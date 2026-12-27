@@ -261,7 +261,7 @@ public final class Cartes
                 if (t.cle().equals("townhall"))
                 {
                     texte = "Ouvre ton hôtel de ville";
-                    relance = "Clic droit sur un de ses murs.";
+                    relance = "Sceptre en main, clic droit sur un mur.";
                 }
                 else if (t.cle().equals("warehouse"))
                 {

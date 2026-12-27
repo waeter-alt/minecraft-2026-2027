@@ -16,7 +16,6 @@ import net.minecraft.util.Tuple;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -40,8 +39,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * A right click on any block of a finished building of the town opens its window, as its hut block does (conception 8.15:
- * twenty gestures were needed to find the way into a town hall with no visible door). Rules in {@link MursRegle}; the
+ * The wand in hand, a right click on any block of a finished building of the town opens its window, as its hut block does
+ * (conception 8.15: twenty gestures were needed to find the way into a town hall with no visible door). Without the wand only
+ * the hut block opens, tutorial included (Duncan, 2026-12-26). Rules in {@link MursRegle}; the
  * window is MineColonies' {@code openGui}, so the hut's own screens and the tutorial's OUVRIR count as for the hut block.
  * <p>
  * {@link #vise()} tells the tutorial's gesture which building such a click would open now (« ⟨clic droit⟩ Ouvrir l'hôtel
@@ -58,12 +58,7 @@ public final class ClicMurs
     private static final double LOIN = 48;
     private static final double LOIN_ENTREPOT = 24;
     /**
-     * Any building of the town answers within this reach, a little past the player's own (naif-3, 104: the bank, a few
-     * steps too far for a block click, opened the catalogue).
-     */
-    private static final double PROCHE = 6;
-    /**
-     * The wand in hand, a block of any finished building of the town aimed at this far opens THAT building; the catalogue
+     * A block of any finished building of the town aimed at this far opens THAT building; the catalogue
      * opens when no building is aimed at (naif-1b, 026 and 096: « Ouvre ton hôtel de ville », the wand aimed at its walls
      * from ten blocks, and the catalogue came up, twice). A block, not the air around it: {@link #loin} keeps its wider aim
      * for the one building the task sends into.
@@ -77,6 +72,12 @@ public final class ClicMurs
 
     private ClicMurs()
     {
+    }
+
+    /** Whether the wand is in the main hand: without it no wall opens anything, near or far. */
+    private static boolean sceptre(final Player player)
+    {
+        return player.getMainHandItem().getItem() instanceof ItemBuildTool;
     }
 
     /** As far as the server lets a right click reach somebody (three past the player's own reach), with a margin. */
@@ -132,34 +133,32 @@ public final class ClicMurs
     public static IBuildingView vise()
     {
         final Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null || minecraft.player == null || minecraft.screen != null || personne(minecraft.level, minecraft.player) != null)
+        if (minecraft.level == null || minecraft.player == null || minecraft.screen != null || !sceptre(minecraft.player)
+              || personne(minecraft.level, minecraft.player) != null)
         {
             return null;
         }
         if (minecraft.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK)
         {
-            final IBuildingView near = ouvrable(minecraft.level, minecraft.player, hit, minecraft.player.getMainHandItem());
+            final IBuildingView near = ouvrable(minecraft.level, minecraft.player, hit);
             if (near != null)
             {
                 return near;
             }
         }
-        final IBuildingView proche = proche(minecraft.level, minecraft.player);
-        return proche != null ? proche : loin(minecraft.level, minecraft.player);
+        return sansBloc(minecraft.level, minecraft.player);
     }
 
     /**
-     * The building whose block is aimed at past the vanilla reach, up to {@link #PROCHE} blocks ({@link #BAGUETTE} with the
-     * wand), its rules met; or null.
+     * The building whose block is aimed at past the vanilla reach, up to {@link #BAGUETTE} blocks, its rules met; or null.
      */
     @Nullable
     private static IBuildingView proche(final Level level, final Player player)
     {
         final Vec3 eye = player.getEyePosition();
-        final double portee = player.getMainHandItem().getItem() instanceof ItemBuildTool ? BAGUETTE : PROCHE;
-        final BlockHitResult hit = level.clip(new ClipContext(eye, eye.add(player.getViewVector(1f).scale(portee)), ClipContext.Block.OUTLINE,
+        final BlockHitResult hit = level.clip(new ClipContext(eye, eye.add(player.getViewVector(1f).scale(BAGUETTE)), ClipContext.Block.OUTLINE,
           ClipContext.Fluid.NONE, player));
-        return hit.getType() == HitResult.Type.BLOCK ? ouvrable(level, player, hit, player.getMainHandItem()) : null;
+        return hit.getType() == HitResult.Type.BLOCK ? ouvrable(level, player, hit) : null;
     }
 
     /**
@@ -180,7 +179,7 @@ public final class ClicMurs
     @Nullable
     private static IBuildingView loin(final Level level, final Player player)
     {
-        if (!ClientConfig.clickOnWalls() || player.isShiftKeyDown() || !ClientTutorial.actif())
+        if (!sceptre(player) || !ClientConfig.clickOnWalls() || player.isShiftKeyDown() || !ClientTutorial.actif())
         {
             return null;
         }
@@ -263,23 +262,6 @@ public final class ClicMurs
     }
 
     /**
-     * Bare hand in the air: no item event fires, the building the tutorial asks opens all the same.
-     */
-    @SubscribeEvent
-    public static void onRightClickEmpty(final PlayerInteractEvent.RightClickEmpty event)
-    {
-        if (!event.getLevel().isClientSide() || event.getHand() != InteractionHand.MAIN_HAND)
-        {
-            return;
-        }
-        final IBuildingView building = sansBloc(event.getLevel(), event.getEntity());
-        if (building != null)
-        {
-            building.openGui(false);
-        }
-    }
-
-    /**
      * The name a gesture says for this building: « l'hôtel de ville », or its own name.
      */
     public static String nom(final IBuildingView building)
@@ -295,7 +277,7 @@ public final class ClicMurs
         {
             return;
         }
-        IBuildingView building = ouvrable(event.getLevel(), event.getEntity(), event.getHitVec(), event.getItemStack());
+        IBuildingView building = ouvrable(event.getLevel(), event.getEntity(), event.getHitVec());
         if (building == null)
         {
             // Its fence, or a block of the yard: the building the tutorial asks still opens, as its gesture says
@@ -310,10 +292,10 @@ public final class ClicMurs
     }
 
     @Nullable
-    private static IBuildingView ouvrable(final Level level, final Player player, final BlockHitResult hit, final ItemStack held)
+    private static IBuildingView ouvrable(final Level level, final Player player, final BlockHitResult hit)
     {
         final BlockPos pos = hit.getBlockPos();
-        if (!ClientConfig.clickOnWalls())
+        if (!sceptre(player) || !ClientConfig.clickOnWalls())
         {
             return null;
         }
@@ -330,11 +312,10 @@ public final class ClicMurs
         {
             return null;
         }
-        final MursRegle.Main main = held.isEmpty() ? MursRegle.Main.VIDE : held.getItem() instanceof ItemBuildTool ? MursRegle.Main.BAGUETTE : MursRegle.Main.AUTRE;
         final boolean termine = building.getBuildingLevel() >= 1 && !building.isDeconstructed();
         // The ground: a top face at the player's feet or lower (the yard's floor belongs to the building's box)
         final boolean sol = hit.getDirection() == net.minecraft.core.Direction.UP && pos.getY() < player.getY();
-        if (!MursRegle.ouvre(true, false, false, main, termine, cibleDuTuto(building), sol))
+        if (!MursRegle.ouvre(true, false, false, true, termine, cibleDuTuto(building), sol))
         {
             return null;
         }

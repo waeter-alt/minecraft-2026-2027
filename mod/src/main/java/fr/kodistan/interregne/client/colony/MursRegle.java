@@ -8,12 +8,6 @@ import java.util.List;
  */
 public final class MursRegle
 {
-    /** What the player holds in his main hand. */
-    public enum Main
-    {
-        VIDE, BAGUETTE, AUTRE
-    }
-
     private MursRegle()
     {
     }
@@ -22,21 +16,21 @@ public final class MursRegle
      * @param actif       the config allows it ({@code buildings.clicSurLesMurs})
      * @param accroupi    sneaking: never (the vanilla gesture to place against a block)
      * @param blocAUsage  the block has a use of its own (door, chest, trapdoor, crafting table, the hut block…): it keeps it
-     * @param main        what he holds
+     * @param sceptre     the wand is in his main hand: without it, never
      * @param termine     the building stands (level 1 or more, not being taken down)
-     * @param cibleDuTuto the tutorial asks him to open this very building: whatever he holds
+     * @param cibleDuTuto the tutorial asks him to open this very building: its ground opens it too
      * @param sol         the block is the ground he aims at (its top face, at his feet or lower): the wand's catalogue then
      */
-    public static boolean ouvre(final boolean actif, final boolean accroupi, final boolean blocAUsage, final Main main, final boolean termine,
+    public static boolean ouvre(final boolean actif, final boolean accroupi, final boolean blocAUsage, final boolean sceptre, final boolean termine,
       final boolean cibleDuTuto, final boolean sol)
     {
-        if (!actif || accroupi || blocAUsage || !termine)
+        if (!actif || accroupi || blocAUsage || !sceptre || !termine)
         {
             return false;
         }
-        // The wand opens any building of the town within close reach, as the bare hand (naif-3, 102-104: the bank stayed shut
-        // while the warehouse, the mine and the academy opened); the ground, the sky and farther stay its catalogue
-        return main == Main.VIDE || cibleDuTuto || main == Main.BAGUETTE && !sol;
+        // Any building of the town (naif-3, 102-104: the bank stayed shut while the warehouse, the mine and the academy
+        // opened); the ground and the sky stay the wand's catalogue
+        return cibleDuTuto || !sol;
     }
 
     /**

@@ -242,7 +242,7 @@ class CartesConsigneTest
         final Consigne ouvrir = new E().bati("townhall", 1).paye(Parcours.FONDER).suit(Parcours.DIRIGER).fait("cible", "townhall").fait("distanceCible", "12").consigne();
         assertEquals("Ouvre ton hôtel de ville", ouvrir.texte());
         assertNull(ouvrir.raison());
-        assertEquals("Clic droit sur un de ses murs.", ouvrir.texteLong());
+        assertEquals("Sceptre en main, clic droit sur un mur.", ouvrir.texteLong());
         assertNull(ouvrir.ou());
         assertEquals("Hôtel de ville · 12 blocs", ouvrir.cible().texte());
         assertEquals(1, ouvrir.faites());

@@ -116,6 +116,7 @@ demarrer() {
   mkdir -p "$J/saves" "$PILOTE" "$JOURNAUX/$partie" "$J/parties/$partie"
   cp -r "$MODELE" "$J/saves/$partie"
   options "$echelle"
+  rm -f "$J/interregne/vue-aerienne.txt"   # un joueur neuf n'a jamais tourné la vue
   rm -f "$PILOTE"/ordre.* "$PILOTE"/reponse.* "$PILOTE/etat.txt"
   printf 'partie=%s\njournal=%s\n' "$partie" "$JOURNAUX/$partie/journal.txt" > "$PILOTE/partie.txt"
   mkdir -p "$(dirname "$FLAG")" && echo "joueur $partie ($NOM_WT)" > "$FLAG"

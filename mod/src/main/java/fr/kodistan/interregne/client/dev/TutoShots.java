@@ -30,6 +30,7 @@ import fr.kodistan.interregne.client.tutorial.consigne.ConsigneMise;
 import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import fr.kodistan.interregne.client.tutorial.Explication;
 import fr.kodistan.interregne.client.tutorial.ExplicationScreen;
+import fr.kodistan.interregne.client.tutorial.Visite;
 import fr.kodistan.interregne.client.tutorial.VisiteScreen;
 import fr.kodistan.interregne.client.tutorial.Conseil;
 import fr.kodistan.interregne.client.tutorial.Conseils;
@@ -607,7 +608,7 @@ public final class TutoShots
             Bandeaux.montrer("Tes habitants sont logés", "+1 caisse de bois", false);
         }));
         // The visit of the counters top right, bubble by bubble
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < Visite.etapes(0).size(); i++)
         {
             final int etape = i;
             targets.add(new UiScenarios.Target("tuto-visite-" + (i + 1), SETTLE, () -> {

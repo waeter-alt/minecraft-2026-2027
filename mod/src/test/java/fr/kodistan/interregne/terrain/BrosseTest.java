@@ -69,9 +69,9 @@ class BrosseTest
             return p;
         }
 
-        void tenir(final Brosse.Mode mode, final int sens, final int x, final int z, final int d, final int passes)
+        void tenir(final Brosse.Mode mode, final int x, final int z, final int d, final int passes)
         {
-            final Brosse.Geste g = new Brosse.Geste(mode, sens);
+            final Brosse.Geste g = new Brosse.Geste(mode);
             for (int k = 0; k < passes; k++)
             {
                 passe(g, x, z, d);
@@ -112,19 +112,19 @@ class BrosseTest
         }
     }
 
+    /** Aplanir tenu depuis le bord : la hauteur est celle du premier clic, le trou se remplit d'un passage. */
     @Test
-    void unTrouDe30BlocsSeBoucheAFleurEnQuelquesClics()
+    void unTrouSeBoucheAFleurDepuisSonBord()
     {
         for (final int profondeur : new int[] {4, 12, 30, 60})
         {
             final Monde m = new Monde(64);
             disque(6, (x, z) -> m.met(x, z, 64 - profondeur));
-            final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.ELEVER, 1);
-            m.passe(g, C, C, 13);
-            m.passe(g, C + 3, C, 13);
-            m.passe(g, C - 3, C + 1, 13);
-            m.passe(g, C, C - 3, 13);
-            assertTrue(g.trou());
+            final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.APLANIR);
+            for (int x = C - 9; x <= C + 6; x += 3)
+            {
+                m.passe(g, x, C, 13);
+            }
             for (final int h : m.sol)
             {
                 assertEquals(64, h, "trou de " + profondeur + " : à fleur, sans bosse autour");
@@ -132,15 +132,18 @@ class BrosseTest
         }
     }
 
-    /** Contre-visite 2 du 24/12 : Élever tenu dans un trou plein d'eau montait une butte. */
     @Test
-    void unTrouPleinDEauSeCombleAFleurMemeEnTenant()
+    void unTrouPleinDEauSeCombleAFleurDepuisSonBord()
     {
         for (final int bas : new int[] {0, 1, 8})
         {
             final Monde m = new Monde(64);
             disque(5, (x, z) -> m.eau(x, z, 64 - bas, 50));
-            m.tenir(Brosse.Mode.ELEVER, 1, C, C, 13, 20);
+            final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.APLANIR);
+            for (int x = C - 8; x <= C + 5; x++)
+            {
+                m.passe(g, x, C, 13);
+            }
             for (int k = 0; k < m.sol.length; k++)
             {
                 assertEquals(64, m.sol[k], "surface " + bas + " sous le bord, en " + k % L + "," + k / L);
@@ -149,86 +152,14 @@ class BrosseTest
         }
     }
 
-    /** Le trou qu'on creuse à la brosse puis qu'on rebouche, avec le même pinceau, ne laisse pas de rigole autour. */
+    /** Lisser seul referme aussi un petit trou, sans creuser autour plus qu'il ne remplit. */
     @Test
-    void unTrouCreuseALaBrosseSeReboucheSansTrace()
+    void lisserCombleUnPetitTrou()
     {
-        final Monde m = new Monde(70);
-        m.tenir(Brosse.Mode.ELEVER, -1, C, C, 7, 22);
-        assertTrue(m.en(C, C) < 62);
-        final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.ELEVER, 1);
-        for (final int[] d : new int[][] {{0, 0}, {4, 0}, {-4, 0}, {0, 4}, {0, -4}})
-        {
-            m.passe(g, C + d[0], C + d[1], 7);
-        }
-        for (final int h : m.sol)
-        {
-            assertEquals(70, h);
-        }
-    }
-
-    @Test
-    void unTrouSeBoucheAuNiveauDeSonTourPasDeSonPointLePlusBas()
-    {
-        final Monde m = new Monde(70);
-        for (int z = 0; z < L; z++)
-        {
-            for (int x = C + 5; x < L; x++)
-            {
-                m.met(x, z, 69);
-            }
-        }
-        disque(5, (x, z) -> m.met(x, z, 55));
-        final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.ELEVER, 1);
-        m.passe(g, C, C, 13);
-        assertEquals(70, g.visee());
-        assertEquals(70, m.en(C - 3, C));
-    }
-
-    /** La fosse de l'écran 1 de Duncan : un cône de 44 de large et 50 de fond, une route au bord, le clic sur le flanc. */
-    @Test
-    void uneGrandeFosseSeBoucheMemeDepuisSonFlanc()
-    {
-        for (final int decale : new int[] {0, 10, 17})
-        {
-            final Monde m = new Monde(70);
-            disque(22, (x, z) -> m.met(x, z, 70 - (int) (50 * Math.min(1, (22 - Math.hypot(x - C, z - C)) / 12))));
-            for (int k = 0; k < L * L; k++)
-            {
-                if (k / L > C + 16)
-                {
-                    m.met(k % L, k / L, 66);
-                    m.drapeaux[k] = Sol.BATI | Sol.INTOUCHABLE;
-                }
-            }
-            final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.ELEVER, 1);
-            m.passe(g, C, C - decale, 13);
-            assertEquals(70, g.visee());
-            assertEquals(70, m.en(C, C - decale));
-        }
-    }
-
-    @Test
-    void unVallonEvaseNEstPasUnTrou()
-    {
-        final Monde m = new Monde(70);
-        disque(40, (x, z) -> m.met(x, z, 66 + (int) (Math.hypot(x - C, z - C) / 10)));
-        final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.ELEVER, 1);
-        m.passe(g, C, C, 9);
-        assertFalse(g.trou());
-        assertEquals(67, m.en(C, C));
-    }
-
-    /** Contre-visite 4 : un clic au fond d'un vallon plat montait une pyramide de 1 500 blocs. */
-    @Test
-    void unVallonAFondPlatNEstPasUnTrou()
-    {
-        final Monde m = new Monde(71);
-        disque(40, (x, z) -> m.met(x, z, 61 + Math.max(0, Math.min(10, ((int) Math.hypot(x - C, z - C) - 14) / 2))));
-        final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.ELEVER, 1);
-        m.passe(g, C, C, 7);
-        assertFalse(g.trou());
-        assertEquals(62, m.en(C, C));
+        final Monde m = new Monde(64);
+        disque(2, (x, z) -> m.met(x, z, 58));
+        m.tenir(Brosse.Mode.LISSER, C, C, 15, 40);
+        disque(12, (x, z) -> assertTrue(m.en(x, z) >= 62 && m.en(x, z) <= 64, "encore un trou en " + x + "," + z + " : " + m.en(x, z)));
     }
 
     @Test
@@ -242,7 +173,8 @@ class BrosseTest
                 m.met(x, z, 40);
             }
         }
-        final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.ELEVER, 1);
+        final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.APLANIR);
+        m.passe(g, C - 8, C - 20, 13);
         for (int z = C - 20; z <= C + 20; z += 4)
         {
             m.passe(g, C, z, 13);
@@ -258,45 +190,6 @@ class BrosseTest
     }
 
     @Test
-    void unAppuiLongSurDuPlatResteUnRelief()
-    {
-        final Monde m = new Monde(64);
-        final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.ELEVER, 1);
-        m.passe(g, C, C, 9);
-        assertFalse(g.trou());
-        assertEquals(65, m.en(C, C), "un clic, un bloc");
-        for (int k = 0; k < 100; k++)
-        {
-            m.passe(g, C, C, 9);
-        }
-        assertTrue(m.en(C, C) >= 64 + 60, "aucune limite de hauteur");
-    }
-
-    /** Contre-visite du 24/12 : 3 s d'appui sur une corniche dressaient une tour de terre à pic. */
-    @Test
-    void unAppuiLongAuBordDUnAPicRedevientUnePente()
-    {
-        final Monde m = new Monde(64);
-        for (int z = 0; z < L; z++)
-        {
-            for (int x = C + 2; x < L; x++)
-            {
-                m.met(x, z, 44);
-            }
-        }
-        m.tenir(Brosse.Mode.ELEVER, 1, C, C, 7, 15);
-        assertTrue(m.en(C, C) >= 70, "le sol a monté");
-        int pire = 0;
-        for (int x = C; x < C + 12; x++)
-        {
-            pire = Math.max(pire, m.en(x, C) - m.en(x + 1, C));
-        }
-        System.out.println("berge : à-pic " + pire + ", centre " + m.en(C, C) + ", pied " + m.en(C + 2, C));
-        assertTrue(pire <= 10, "l'à-pic de 20 est au moins coupé en deux : " + pire);
-        assertTrue(m.en(C + 2, C) > 60, "le pied est remblayé : " + m.en(C + 2, C));
-    }
-
-    @Test
     void lisserAdouciVraimentUneBergeRaide()
     {
         final Monde m = new Monde(64);
@@ -308,7 +201,7 @@ class BrosseTest
             }
         }
         final int[] avant = m.sol.clone();
-        m.tenir(Brosse.Mode.LISSER, 1, C + 3, C, 15, 10);
+        m.tenir(Brosse.Mode.LISSER, C + 3, C, 15, 10);
         int bouge = 0;
         int pire = 0;
         for (int k = 0; k < avant.length; k++)
@@ -330,12 +223,8 @@ class BrosseTest
         for (final int sens : new int[] {1, -1})
         {
             final Monde m = new Monde(64);
-            for (int geste = 0; geste < 6; geste++)
-            {
-                m.tenir(Brosse.Mode.ELEVER, sens, C, C, 9, 40);
-            }
-            assertTrue(Math.abs(m.en(C, C) - 64) > 50, "la montagne est haute");
-            final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.APLANIR, 1);
+            disque(12, (x, z) -> m.met(x, z, 64 + sens * (60 - (int) (4 * Math.hypot(x - C, z - C)))));
+            final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.APLANIR);
             for (int z = C - 40; z <= C + 40; z += 6)
             {
                 for (int x = C - 40; x <= C + 40; x += 6)
@@ -366,7 +255,7 @@ class BrosseTest
             }
             final int d = Brosse.diametre(3 + r.nextInt(31));
             final int h = m.en(C, C);
-            m.passe(new Brosse.Geste(Brosse.Mode.APLANIR, 1), C, C, d);
+            m.passe(new Brosse.Geste(Brosse.Mode.APLANIR), C, C, d);
             for (int z = 0; z < L; z++)
             {
                 for (int x = 0; x < L; x++)
@@ -386,14 +275,20 @@ class BrosseTest
         final Monde m = new Monde(64);
         disque(14, (x, z) -> m.eau(x, z, 63, 45));
         // Depuis la rive : le lac de 18 blocs de fond devient du sol
-        final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.APLANIR, 1);
+        final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.APLANIR);
         m.passe(g, C - 18, C, 13);
         m.passe(g, C - 9, C, 13);
         assertEquals(64, m.en(C - 9, C));
         m.eauTient();
-        // Creuser dedans vide la colonne, les voisines deviennent des berges
-        m.tenir(Brosse.Mode.ELEVER, -1, C + 4, C, 7, 5);
-        assertTrue(m.en(C + 4, C) < 46);
+        // Un sol plus bas mené jusque dans l'eau vide les colonnes, les voisines deviennent des berges
+        disque(3, (x, z) -> m.met(x, z + 20, 50));
+        final Brosse.Geste bas = new Brosse.Geste(Brosse.Mode.APLANIR);
+        m.passe(bas, C, C + 20, 3);
+        for (int z = C + 19; z >= C; z--)
+        {
+            m.passe(bas, C + 2, z, 7);
+        }
+        assertEquals(50, m.en(C + 2, C));
         m.eauTient();
     }
 
@@ -410,7 +305,7 @@ class BrosseTest
         }
         for (int k = 0; k < 4; k++)
         {
-            m.tenir(Brosse.Mode.LISSER, 1, C, C, 15, 30);
+            m.tenir(Brosse.Mode.LISSER, C, C, 15, 30);
         }
         for (int x = C - 4; x < C + 4; x++)
         {
@@ -424,7 +319,9 @@ class BrosseTest
         final Monde m = new Monde(64);
         m.met(C + 1, C, 80);
         m.drapeaux[m.i(C + 1, C)] = Sol.INTOUCHABLE | Brosse.Raison.BATIMENT.drapeau();
-        final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.ELEVER, 1);
+        // Clic sur une butte voisine : le sol du pinceau, sauf le mur, doit monter
+        m.met(C, C, 66);
+        final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.APLANIR);
         final Brosse.Apercu a = g.apercu(m::lire, C, C, 7);
         for (final Brosse.Case c : a.masque())
         {
@@ -436,7 +333,7 @@ class BrosseTest
         assertEquals(1, p.interdites().size());
 
         disque(20, (x, z) -> m.drapeaux[m.i(x, z)] = Sol.INTOUCHABLE | Brosse.Raison.AUTRE_VILLE.drapeau());
-        final Brosse.Passe rien = m.passe(new Brosse.Geste(Brosse.Mode.APLANIR, 1), C, C, 7);
+        final Brosse.Passe rien = m.passe(new Brosse.Geste(Brosse.Mode.APLANIR), C, C, 7);
         assertTrue(rien.bloquee());
         assertEquals(Brosse.Raison.AUTRE_VILLE, rien.raison());
     }
@@ -454,7 +351,7 @@ class BrosseTest
             }
             for (int geste = 0; geste < 12; geste++)
             {
-                m.tenir(Brosse.Mode.values()[r.nextInt(3)], r.nextInt(4) == 0 ? -1 : 1, C - 12 + r.nextInt(24), C - 12 + r.nextInt(24), 3 + 2 * r.nextInt(7),
+                m.tenir(Brosse.Mode.values()[r.nextInt(2)], C - 12 + r.nextInt(24), C - 12 + r.nextInt(24), 3 + 2 * r.nextInt(7),
                   1 + r.nextInt(20));
             }
             for (int z = 1; z < L - 1; z++)
@@ -488,8 +385,8 @@ class BrosseTest
                     m.drapeaux[k] |= Sol.INTOUCHABLE;
                 }
             }
-            final Brosse.Mode mode = Brosse.Mode.values()[essai % 3];
-            final Brosse.Geste g = new Brosse.Geste(mode, essai % 2 == 0 ? 1 : -1);
+            final Brosse.Mode mode = Brosse.Mode.values()[essai % 2];
+            final Brosse.Geste g = new Brosse.Geste(mode);
             final Brosse.Apercu a = g.apercu(m::lire, C, C, 11);
             final Brosse.Passe p = g.passe(m::lire, C, C, 11);
             final java.util.Map<Long, Integer> faites = new java.util.HashMap<>();
@@ -500,21 +397,6 @@ class BrosseTest
             }
             assertEquals(a.visee(), g.visee());
         }
-    }
-
-    /** Contre-visite 5 : appuyer à côté du trou puis glisser dedans poussait un pic. */
-    @Test
-    void eleverQuiGlisseDansUnTrouLeBouche()
-    {
-        final Monde m = new Monde(64);
-        disque(8, (x, z) -> m.met(x, z, 52));
-        final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.ELEVER, 1);
-        m.passe(g, C - 12, C, 5);
-        for (int k = 0; k < 40; k++)
-        {
-            m.passe(g, C, C, 21);
-        }
-        disque(6, (x, z) -> assertEquals(64, m.en(x, z), "le trou n'est pas à fleur"));
     }
 
     /** Contre-visite 5 : aplanir depuis un talus enterrait le bâtiment d'à côté jusqu'au toit. */
@@ -530,7 +412,7 @@ class BrosseTest
             }
         }
         final List<RegleBrosse.Batiment> maison = List.of(new RegleBrosse.Batiment(new net.minecraft.world.level.levelgen.structure.BoundingBox(C, 60, C - 5, C + 10, 80, C + 5), false, 64, null));
-        final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.APLANIR, 1);
+        final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.APLANIR);
         for (int x = C - 14; x <= C; x++)
         {
             for (final Sol.Cible c : g.passe(Brosse.Lecture.pres(m::lire, maison), x, C, 13).cibles())

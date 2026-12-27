@@ -83,7 +83,8 @@ import java.util.Locale;
  * useent text                  (right-click the nearest entity within 6 blocks whose type id or shown name contains text: shops, NPCs)
  * mine x y z                   (left-click and hold on that block until it breaks or the server refuses, 10 s at most)
  * waitbar 200 text             (like waitnote, for the action bar: the city's « pas touche » and the portal's answer)
- * glisser x1 y1 x2 y2 ticks [droit] [nom]
+ * vue                          (the aerial view: its yaw, pitch and distance)
+ * glisser x1 y1 x2 y2 ticks [droit|milieu] [nom]
  *                              (button down at x1 y1 on the open screen, the mouse slid to x2 y2 over that many ticks, then up:
  *                               the terraforming brush; with a name, six images nom-1 to nom-6 taken during the gesture)
  * maintenir x y ticks [droit] [nom]   (the same without moving)
@@ -92,6 +93,8 @@ import java.util.Locale;
  * caravane 1300 fichier        (for that many ticks, the client's position of every horse, cart, driver and soldier of the caravan in
  *                               view, one line each per tick in playdriver/fichier.csv, the player kept above it; read by
  *                               tools/caravane_recul.py)
+ * geste                        (the tutorial's gesture on screen now, the block under the crosshair and its distance, the step)
+ * monde name                   (open that singleplayer world of the client's saves, from the title screen)
  * waitent 3000 text            (until an entity whose type id or shown name contains text is in the client's world: a caravan coming into view)
  * </pre>
  */
@@ -356,6 +359,27 @@ public final class PlayDriver
                     mc.setScreen(new TitleScreen());
                 }
                 return mc.level == null ? "ok" : null;
+            case "monde":
+                if (waited == 0)
+                {
+                    if (mc.level != null)
+                    {
+                        return "ERREUR déjà en jeu";
+                    }
+                    mc.createWorldOpenFlows().openWorld(arg, () -> mc.setScreen(new TitleScreen()));
+                }
+                return mc.player != null && mc.level != null ? "ok, en jeu en " + waited + " ticks" : waited > 2400 ? "ERREUR monde trop long, écran " + describe(mc.screen) : null;
+            case "geste":
+            {
+                if (player == null)
+                {
+                    return "ERREUR pas en jeu";
+                }
+                final String vise = mc.hitResult instanceof BlockHitResult hit && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
+                  ? BuiltInRegistries.BLOCK.getKey(player.level().getBlockState(hit.getBlockPos()).getBlock()) + " " + hit.getBlockPos().toShortString()
+                      + String.format(Locale.ROOT, " à %.1f", player.getEyePosition().distanceTo(hit.getLocation())) : "rien à portée";
+                return "ok geste « " + fr.kodistan.interregne.client.tutorial.GesteHud.affiche() + " » · vise " + vise + " · " + ArbitreTuto.etape();
+            }
             case "quit":
                 mc.stop();
                 return "ok";
@@ -775,6 +799,10 @@ public final class PlayDriver
                 mc.resizeDisplay();
                 return "ok";
             }
+            case "vue":
+                return !fr.kodistan.interregne.client.camera.AerialCamera.active() ? "pas de vue aérienne, écran " + describe(mc.screen)
+                  : String.format(Locale.ROOT, "lacet %.1f inclinaison %.1f recul %.1f, écran %s", net.minecraft.util.Mth.wrapDegrees(fr.kodistan.interregne.client.camera.AerialCamera.yaw()),
+                    fr.kodistan.interregne.client.camera.AerialCamera.pitch(), fr.kodistan.interregne.client.camera.AerialCamera.distance(), describe(mc.screen));
             case "state":
                 if (player == null)
                 {
@@ -820,8 +848,9 @@ public final class PlayDriver
         }
         // A name alone in fifth place is not a button
         final boolean droit = "droit".equals(bouton);
-        final String images = droit || bouton == null || "gauche".equals(bouton) ? nom : bouton;
-        final int b = droit ? 1 : 0;
+        final boolean milieu = "milieu".equals(bouton);
+        final String images = droit || milieu || bouton == null || "gauche".equals(bouton) ? nom : bouton;
+        final int b = droit ? 1 : milieu ? 2 : 0;
         final int n = Math.max(1, duree);
         final double t = Math.min(1, waited / (double) n);
         final int x = (int) Math.round(x1 + (x2 - x1) * t);

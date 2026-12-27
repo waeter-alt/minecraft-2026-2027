@@ -7,6 +7,7 @@
 #   <monde>    nom d'un monde de run/client/saves
 #   <ordres>   fichier d'ordres, un par ligne (# ignoré), finissant par « quit » ; « main » : aucun, on écrit soi-même
 #              run/client1/playdriver/inbox.txt (autre fichier puis mv), réponses dans outbox.txt, finir par « quit »
+#   GARDER_VUE=1 devant : la vue aérienne reste comme l'essai d'avant l'a tournée (sinon nord en haut)
 #   [copie]    dossier gardé dans run/client1/saves (défaut Pilote_essai), effacé et recopié à chaque lancement
 set -euo pipefail
 MONDE="${1:?monde}"; ORDRES="${2:?fichier d ordres ou main}"; DEST="${3:?dossier des images}"; COPIE="${4:-Pilote_essai}"
@@ -19,6 +20,8 @@ WT="$(basename "$(git rev-parse --show-toplevel)")"
 [ -f "run/client/saves/$MONDE/level.dat" ] || { echo "ÉCHEC : run/client/saves/$MONDE absent (./gradlew syncEnv)" >&2; exit 2; }
 rm -rf "$P/saves/${COPIE:?}" "$P/playdriver" "$P/uishot"
 mkdir -p "$P/saves" "$P/playdriver" "$P/uishot" "$(dirname "$FLAG")"
+# La vue aérienne tournée par l'essai d'avant ne doit pas changer les coordonnées des clics de celui-ci
+[ "${GARDER_VUE:-0}" = 1 ] || rm -f "$P/interregne/vue-aerienne.txt"
 cp -r "run/client/saves/$MONDE" "$P/saves/$COPIE"; rm -f "$P/saves/$COPIE/session.lock"
 echo "pilote_essai : client caché sur $COPIE ($(date -Iseconds))" > "$FLAG"
 printf 'world=%s\nscreen=none\n' "$COPIE" > "$P/uishot/request.properties"
