@@ -5,13 +5,14 @@ import com.minecolonies.api.colony.IColonyManager;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.RouteSite;
-import fr.kodistan.interregne.economy.RegionalTreasury;
+import fr.kodistan.interregne.economy.PaiementVille;
 import fr.kodistan.interregne.politics.Alliances;
 import fr.kodistan.interregne.politics.Diplomacy;
 import fr.kodistan.interregne.rpg.xp.XpColonie;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
@@ -29,8 +30,8 @@ import java.util.Set;
  * after a break, like every road.
  * <p>
  * The signing of an alliance lays it for free ({@link #start}). When that one could not be traced, either colony traces
- * it again from its Diplomatie tab ({@link #request}), paid by its treasury ({@code allianceRoadCost}) and given back if
- * there is still no way.
+ * it again from its Diplomatie tab ({@link #request}), paid by its treasury and the coins of whoever asks ({@code allianceRoadCost}),
+ * given back if there is still no way or if the server stops before the site.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class AllianceRoad
@@ -46,6 +47,8 @@ public final class AllianceRoad
     private static final Set<RouteRegistry.Pair> BUILDING = new HashSet<>();
     /** Of {@link #BUILDING}, the pairs still at the study, before the site starts. */
     private static final Set<RouteRegistry.Pair> STUDYING = new HashSet<>();
+    /** Of {@link #STUDYING}, what was paid: a study lost with the server gives it back. */
+    private static final Map<RouteRegistry.Pair, PaiementVille> PAID = new HashMap<>();
     /** Pairs whose last attempt failed, and why. Not saved: a restart tries the allied pairs again anyway. */
     private static final Map<RouteRegistry.Pair, Integer> IMPOSSIBLE = new HashMap<>();
 
@@ -87,27 +90,27 @@ public final class AllianceRoad
         }
         final ServerLevel level = server.overworld();
         trace(server, first, second, RouteEnds.of(level, first, first.getCenter(), second.getCenter()),
-          RouteEnds.of(level, second, second.getCenter(), first.getCenter()), null, 0);
+          RouteEnds.of(level, second, second.getCenter(), first.getCenter()), null);
     }
 
     /**
-     * The « Tracer la route » button of the Diplomatie tab: {@code from} pays {@code allianceRoadCost} from its treasury
-     * and the road to its ally is studied, then built.
+     * The « Tracer la route » button of the Diplomatie tab: {@code from} and {@code player} (null for the treasury alone) pay
+     * {@code allianceRoadCost} and the road to its ally is studied, then built.
      *
      * @return a refusal for the player, or null once the study is under way
      */
     @Nullable
-    public static String request(final MinecraftServer server, final IColony from, final IColony to)
+    public static String request(final MinecraftServer server, @Nullable final ServerPlayer player, final IColony from, final IColony to)
     {
         final ServerLevel level = server.overworld();
-        return request(server, from, to, RouteEnds.of(level, from, from.getCenter(), to.getCenter()), RouteEnds.of(level, to, to.getCenter(), from.getCenter()));
+        return request(server, player, from, to, RouteEnds.of(level, from, from.getCenter(), to.getCenter()), RouteEnds.of(level, to, to.getCenter(), from.getCenter()));
     }
 
     /**
      * Same, between two ends already worked out (the GameTests give their own, having no real colony).
      */
     @Nullable
-    public static String request(final MinecraftServer server, final IColony from, final IColony to, final RouteEnds.End endA, final RouteEnds.End endB)
+    public static String request(final MinecraftServer server, @Nullable final ServerPlayer player, final IColony from, final IColony to, final RouteEnds.End endA, final RouteEnds.End endB)
     {
         final int a = from.getID();
         final int b = to.getID();
@@ -136,11 +139,12 @@ public final class AllianceRoad
             return to.getName() + " est trop loin : une route ne dépasse pas " + RoutePlanning.MAX_DISTANCE + " blocs.";
         }
         final long cost = Config.ALLIANCE_ROAD_COST.get();
-        if (cost > 0 && !RegionalTreasury.get(server).spend(from, cost))
+        final PaiementVille paid = PaiementVille.payer(server, player, from, cost);
+        if (paid == null)
         {
-            return "Il faut " + cost + " couronnes au Trésor pour tracer la route.";
+            return PaiementVille.manque(server, player, from, cost, "tracer la route");
         }
-        trace(server, from, to, endA, endB, from, cost);
+        trace(server, from, to, endA, endB, paid);
         return null;
     }
 
@@ -150,10 +154,10 @@ public final class AllianceRoad
     }
 
     /**
-     * Studies then builds the road; {@code paid} couronnes go back to {@code payer}'s treasury if it cannot be traced.
+     * Studies then builds the road; what was {@code paid} (null for a free one) goes back if it cannot be traced.
      */
     private static void trace(final MinecraftServer server, final IColony first, final IColony second, final RouteEnds.End endA, final RouteEnds.End endB,
-      @Nullable final IColony payer, final long paid)
+      @Nullable final PaiementVille paid)
     {
         final ServerLevel level = server.overworld();
         final int a = first.getID();
@@ -161,16 +165,25 @@ public final class AllianceRoad
         final RouteRegistry.Pair pair = RouteRegistry.Pair.ofColonies(a, b);
         if (WarRoad.building(a, b) || !BUILDING.add(pair))
         {
-            refund(server, payer, paid);
+            refund(server, paid);
             return;
         }
         STUDYING.add(pair);
+        if (paid != null)
+        {
+            PAID.put(pair, paid);
+        }
         IMPOSSIBLE.remove(pair);
         final boolean started = RoutePlanning.study(level, endA, endB, null, plan -> {
-            STUDYING.remove(pair);
+            if (!STUDYING.remove(pair))
+            {
+                // The server is stopping: already given back
+                return;
+            }
+            final PaiementVille owed = PAID.remove(pair);
             if (plan == null)
             {
-                fail(server, pair, a, b, WHY_NO_PATH, payer, paid);
+                fail(server, pair, a, b, WHY_NO_PATH, owed);
                 return;
             }
             final int seconds = Config.WAR_ROAD_SECONDS.get();
@@ -192,7 +205,8 @@ public final class AllianceRoad
         if (!started)
         {
             STUDYING.remove(pair);
-            fail(server, pair, a, b, WHY_TOO_FAR, payer, paid);
+            PAID.remove(pair);
+            fail(server, pair, a, b, WHY_TOO_FAR, paid);
             return;
         }
         sync(server, a, b);
@@ -212,27 +226,24 @@ public final class AllianceRoad
         sync(server, a, b);
     }
 
-    private static void fail(final MinecraftServer server, final RouteRegistry.Pair pair, final int a, final int b, final int why, @Nullable final IColony payer,
-      final long paid)
+    private static void fail(final MinecraftServer server, final RouteRegistry.Pair pair, final int a, final int b, final int why,
+      @Nullable final PaiementVille paid)
     {
         BUILDING.remove(pair);
         IMPOSSIBLE.put(pair, why);
-        refund(server, payer, paid);
+        final String rendu = refund(server, paid);
         final String text = (why == WHY_TOO_FAR ? "Les deux villes alliées sont trop loin l'une de l'autre"
                                                   : "Aucun tracé de route trouvé entre les deux villes alliées")
                               + " : pas de contrats commerciaux tant qu'une route ne les relie pas."
-                              + (paid > 0 ? " " + paid + " couronnes rendues au Trésor." : "");
+                              + (rendu.isEmpty() ? "" : " " + rendu + ".");
         tell(server, a, text);
         tell(server, b, text);
         sync(server, a, b);
     }
 
-    private static void refund(final MinecraftServer server, @Nullable final IColony payer, final long paid)
+    private static String refund(final MinecraftServer server, @Nullable final PaiementVille paid)
     {
-        if (payer != null && paid > 0)
-        {
-            RegionalTreasury.get(server).credit(payer, paid);
-        }
+        return paid == null || paid.total() <= 0 ? "" : paid.rendre(server);
     }
 
     @Nullable
@@ -294,6 +305,14 @@ public final class AllianceRoad
     @SubscribeEvent
     public static void onServerStopping(final ServerStoppingEvent event)
     {
+        refundUnbuilt(event.getServer());
+    }
+
+    /** At the stop, the roads paid and still being studied give their price back; the sites under way are finished by the stop. */
+    public static void refundUnbuilt(final MinecraftServer server)
+    {
+        PAID.values().forEach(paid -> refund(server, paid));
+        PAID.clear();
         BUILDING.clear();
         STUDYING.clear();
         IMPOSSIBLE.clear();

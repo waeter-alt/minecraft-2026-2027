@@ -29,9 +29,9 @@ public final class Contract
      */
     public static final String HOTEL_VENTES = "hotel_des_ventes";
 
-    /** {@link #phase} of a purchase from the Empire: the caravan walks to the south gate empty. */
+    /** {@link #phase} of a trade with the Empire: the caravan walks to the city, empty for a purchase, loaded for a sale. */
     public static final int ALLER = 0;
-    /** {@link #phase} of a purchase from the Empire: loaded at the gate, the caravan walks back to the town. */
+    /** {@link #phase} of a trade with the Empire: the caravan walks back to the town, loaded for a purchase, empty once a sale is paid. */
     public static final int RETOUR = 1;
 
     public final long id;
@@ -79,13 +79,18 @@ public final class Contract
     public final java.util.List<net.minecraft.world.item.ItemStack> goods = new java.util.ArrayList<>();
     /** What the Empire pays for {@link #goods} on arrival, fixed at departure. */
     public long fixedTotal;
-    /** A purchase from the Empire: {@link #ALLER} or {@link #RETOUR}. */
+    /** A trade with the Empire: {@link #ALLER} or {@link #RETOUR}. */
     public int phase = ALLER;
     /**
      * What the town paid the Empire for a purchase, at the order. Not an escrow: the money is the Empire's already, it only
      * comes back if the caravan is lost on the way out or turned back.
      */
     public long prix;
+    /** The part of {@link #prix} that came from the coins of {@link #payeur}, not from the treasury. */
+    public long prixBourse;
+    /** Who ordered the purchase, null when the treasury alone paid. */
+    @Nullable
+    public UUID payeur;
 
     public Contract(final long id, final int seller, final int buyer, final String crate, final int quantity, final long unitPrice)
     {
@@ -109,6 +114,15 @@ public final class Contract
     public boolean achatImperial()
     {
         return seller == IMPERIAL;
+    }
+
+    /**
+     * A sale to the Empire already delivered and paid: the cart only walks home. It carries nothing and no longer takes a
+     * place at the Relais.
+     */
+    public boolean retourAVide()
+    {
+        return imperial() && phase == RETOUR;
     }
 
     /**
@@ -156,11 +170,11 @@ public final class Contract
 
     /**
      * The crates still with the caravan: all of them until it waits at the buyer's door and starts filing them. A purchase
-     * from the Empire carries none on its way out.
+     * from the Empire carries none on its way out, a sale none on its way home.
      */
     public int carried()
     {
-        if (achatImperial() && phase == ALLER)
+        if (achatImperial() && phase == ALLER || retourAVide())
         {
             return 0;
         }
@@ -198,6 +212,11 @@ public final class Contract
         tag.putLong("fixedTotal", fixedTotal);
         tag.putInt("phase", phase);
         tag.putLong("prix", prix);
+        tag.putLong("prixBourse", prixBourse);
+        if (payeur != null)
+        {
+            tag.putUUID("payeur", payeur);
+        }
         return tag;
     }
 
@@ -219,6 +238,8 @@ public final class Contract
         contract.fixedTotal = tag.getLong("fixedTotal");
         contract.phase = tag.getInt("phase");
         contract.prix = tag.getLong("prix");
+        contract.prixBourse = tag.getLong("prixBourse");
+        contract.payeur = tag.hasUUID("payeur") ? tag.getUUID("payeur") : null;
         return contract;
     }
 }

@@ -598,7 +598,7 @@ public final class PlaytestBot
         }
         final Crate crate = CRATES[offersMade % CRATES.length];
         // the game counts every contract of a colony (offers, caravans, both directions) against its capacity: don't even try when full
-        final boolean room = contracts.of(bot).size() < Contracts.capacity(botColony) && contracts.of(human).size() < Contracts.capacity(humanColony);
+        final boolean room = contracts.occupied(bot) < Contracts.capacity(botColony) && contracts.occupied(human) < Contracts.capacity(humanColony);
         if (open < MAX_OPEN_OFFERS && room && crate != null)
         {
             if (Contracts.stockOf(botColony, crate) < MIN_STOCK)
