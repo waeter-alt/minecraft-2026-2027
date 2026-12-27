@@ -2,6 +2,7 @@ package fr.kodistan.interregne.routes;
 
 import fr.kodistan.interregne.routes.plan.HeightField;
 import fr.kodistan.interregne.routes.plan.RoutePlan;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -11,6 +12,7 @@ import fr.kodistan.interregne.network.RoadLinesPayload;
 import fr.kodistan.interregne.walls.WallRegistry;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
@@ -154,6 +156,11 @@ public final class RouteRegistry extends SavedData
     /** Colonies a road already joins, by colony id: a post looks for the nearest colony not in this set. */
     private final Set<Pair> colonyLinks = new HashSet<>();
     private final List<Road> roads = new ArrayList<>();
+    /**
+     * Every block a road laid ({@link RouteBuilder}, {@link RoadDresser}), parapets, lampposts and palisades included: beside a road, only this
+     * tells its decor from a wall a player built there of the same stone.
+     */
+    private final LongOpenHashSet laid = new LongOpenHashSet();
     /** The cells of every road's centre line, rebuilt when a road is added or changed. */
     private Set<Long> centres;
     /** Every column a standing road's slabs cover, rebuilt like {@link #centres}. */
@@ -825,6 +832,23 @@ public final class RouteRegistry extends SavedData
         return new int[][] {r.x(), r.z()};
     }
 
+    void lay(final List<RouteStep> steps)
+    {
+        for (final RouteStep step : steps)
+        {
+            if (RouteBuilder.laid(step.state()) && laid.add(step.pos().asLong()))
+            {
+                setDirty();
+            }
+        }
+    }
+
+    /** Whether this block was laid by one of our roads and still is one of a road's (not what a player put in its place). */
+    public boolean roadBlock(final BlockPos pos, final BlockState state)
+    {
+        return laid.contains(pos.asLong()) && RoadStyle.ours(state);
+    }
+
     /**
      * Whether a road's centre line passes through this cell ({@link WallRegistry#cell}).
      */
@@ -1002,6 +1026,10 @@ public final class RouteRegistry extends SavedData
         {
             registry.posts.add(packed);
         }
+        for (final long packed : tag.getLongArray("laid"))
+        {
+            registry.laid.add(packed);
+        }
         final ListTag roads = tag.getList("roads", Tag.TAG_COMPOUND);
         for (int i = 0; i < roads.size(); i++)
         {
@@ -1045,6 +1073,7 @@ public final class RouteRegistry extends SavedData
     public CompoundTag save(final CompoundTag tag, final HolderLookup.Provider registries)
     {
         tag.putLongArray("posts", posts.stream().mapToLong(Long::longValue).toArray());
+        tag.putLongArray("laid", laid.toLongArray());
         tag.putLongArray("linksLow", links.stream().mapToLong(Pair::low).toArray());
         tag.putLongArray("linksHigh", links.stream().mapToLong(Pair::high).toArray());
         tag.putLongArray("colLinksLow", colonyLinks.stream().mapToLong(Pair::low).toArray());

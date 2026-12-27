@@ -309,6 +309,7 @@ public final class RouteBuilder implements RouteWork
         {
             decor.portal(out, i);
         }
+        registry.lay(out);
         return out;
     }
 

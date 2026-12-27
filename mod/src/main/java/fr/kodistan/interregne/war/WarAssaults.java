@@ -18,6 +18,7 @@ import fr.kodistan.interregne.economy.mine.BuildingMineCouronnes;
 import fr.kodistan.interregne.economy.mine.MinePillage;
 import fr.kodistan.interregne.network.WarRebuildPayload;
 import fr.kodistan.interregne.network.WarRuinsSyncPayload;
+import fr.kodistan.interregne.routes.RouteRegistry;
 import fr.kodistan.interregne.pvp.SafeZones;
 import fr.kodistan.interregne.region.BuildingDepotRegional;
 import fr.kodistan.interregne.region.DepotPillage;
@@ -673,14 +674,19 @@ public final class WarAssaults
     /**
      * Where a troop walks to next on its way to {@code hut}: the hut itself, or the corner of the building that stands in
      * between. The pathfinder gives up on a building as wide as a town hall and its walls: the whole band stood in front of
-     * it, its target right behind.
+     * it, its target right behind. For the rampart, its foot: the breach's own height is the walkway's, reached only through
+     * the town, and that long way round had the troops cut straight ahead as if a player's maze stood there.
      */
     static BlockPos etape(final AssaultTroop troop, final BlockPos hut)
     {
         final Assault assault = BY_DEFENDER.get(colonyOf(troop));
-        if (assault == null || hut.equals(assault.wallBreach == null ? null : assault.wallBreach.center()))
+        if (assault == null)
         {
             return hut;
+        }
+        if (assault.wallBreach != null && hut.equals(assault.wallBreach.center()))
+        {
+            return piedDeBreche((ServerLevel) troop.level(), assault.wallBreach);
         }
         final List<int[]> boites = new ArrayList<>();
         for (final IBuilding building : assault.defender.getBuildingManager().getBuildings().values())
@@ -1011,10 +1017,12 @@ public final class WarAssaults
         final BlockPos max = new BlockPos(Math.max(corners.getA().getX(), corners.getB().getX()),
           Math.max(corners.getA().getY(), corners.getB().getY()),
           Math.max(corners.getA().getZ(), corners.getB().getZ()));
+        final RouteRegistry routes = RouteRegistry.get(level.getServer());
         final List<BlockPos> out = new ArrayList<>();
         for (BlockPos cursor : BlockPos.betweenClosed(min, max))
         {
-            if (!cursor.equals(hut) && isDesignedBlock(level.getBlockState(cursor)))
+            final BlockState state = level.getBlockState(cursor);
+            if (!cursor.equals(hut) && isDesignedBlock(state) && !routes.roadBlock(cursor, state))
             {
                 out.add(cursor.immutable());
             }
@@ -1085,6 +1093,8 @@ public final class WarAssaults
       * {@link Terrain#probe} already uses for laying the wall out. */
     private static List<BlockPos> wallFootprintBlocks(final ServerLevel level, final WallBreach breach)
     {
+        final RouteRegistry routes = RouteRegistry.get(level.getServer());
+        final int foot = piedDeBreche(level, breach).getY();
         final List<BlockPos> out = new ArrayList<>();
         final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int along = -TROOP_BREACH_HALF; along <= TROOP_BREACH_HALF; along++)
@@ -1099,7 +1109,9 @@ public final class WarAssaults
                 for (int dy = 0; dy <= WALL_SCAN_DOWN; dy++)
                 {
                     cursor.set(x, top - dy, z);
-                    if (isDesignedBlock(level.getBlockState(cursor)))
+                    final BlockState state = level.getBlockState(cursor);
+                    // The road running through the gate stays, not what the rampart built over it
+                    if (isDesignedBlock(state) && !(cursor.getY() < foot && routes.roadBlock(cursor, state)))
                     {
                         out.add(cursor.immutable());
                     }
@@ -1616,6 +1628,15 @@ public final class WarAssaults
           breach.center().getZ() + breach.alongZ() * along + breach.outZ() * out);
     }
 
+    /** Just outside the middle of the breach, on the ground (the breach's own height when nothing there can be stood on). */
+    private static BlockPos piedDeBreche(final ServerLevel level, final WallBreach breach)
+    {
+        final int top = breach.center().getY();
+        final BlockPos pied = wallPoint(breach, 0, WALL_OUTER_HALF + 1, top);
+        final int feet = groundAt(level, pied.getX(), pied.getZ(), top, top - WALL_SCAN_DOWN);
+        return feet == Integer.MIN_VALUE ? pied : pied.atY(feet);
+    }
+
     /**
      * The wall-breach equivalent of {@link #siegeSpot}/{@link #rangedSiegeSpot}: there's no building box to search
      * — the wall's own running direction is already known ({@link WallBreach}) — so each troop just claims the
@@ -1632,7 +1653,7 @@ public final class WarAssaults
         final WallBreach breach = assault.wallBreach;
         final ServerLevel level = (ServerLevel) troop.level();
         final Set<BlockPos> occupied = occupiedStands(troop);
-        final int ground = breach.center().getY();
+        final int ground = piedDeBreche(level, breach).getY();
 
         int slot = 0;
         int feet = Integer.MIN_VALUE;
