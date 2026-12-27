@@ -149,7 +149,10 @@ public final class GesteHud
         {
             if (wand(inv.getItem(i)))
             {
-                return minecraft.options.keyHotbarSlots[i].getTranslatedKeyMessage().getString();
+                // The digit row by its digit: on an AZERTY keyboard the 7 is « È », read as the inventory's E on a key cap
+                final com.mojang.blaze3d.platform.InputConstants.Key touche = minecraft.options.keyHotbarSlots[i].getKey();
+                return touche.getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM && touche.getValue() == org.lwjgl.glfw.GLFW.GLFW_KEY_1 + i
+                         ? Integer.toString(i + 1) : touche.getDisplayName().getString();
             }
         }
         for (int i = Inventory.getSelectionSize(); i < inv.items.size(); i++)
@@ -235,12 +238,11 @@ public final class GesteHud
         {
             return aimed.getBuildingType().getRegistryName().getPath();
         }
-        if (cible == null)
-        {
-            return null;
-        }
-        final IBuildingView view = ClientTutorial.building(cible);
-        return view != null && pos != null && view.getPosition().equals(pos) ? cible : null;
+        // The imperial road is opened from the Relais, which is no target of the arrow
+        final Parcours.Tache tache = ClientTutorial.tache();
+        final String hutte = cible == null && tache != null && Parcours.ROUTE.equals(tache.cle()) ? "relais_commercial" : cible;
+        final IBuildingView view = hutte == null ? null : ClientTutorial.building(hutte);
+        return view != null && pos != null && view.getPosition().equals(pos) ? hutte : null;
     }
 
     // --- Drawing ---
