@@ -256,7 +256,7 @@ public final class ObjectiveHud
             {
                 final Row row = rows.get(i);
                 y += row(graphics, font, row, effects[i], i, (width - rowWidth) / 2, y, rowWidth) + 2;
-                unpaid |= row.objective().unpaid();
+                unpaid |= row.objective().unpaid() && !ClientArena.incognito();
             }
             if (unpaid && shown > 0)
             {

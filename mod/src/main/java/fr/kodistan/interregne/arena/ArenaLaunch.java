@@ -247,7 +247,7 @@ public final class ArenaLaunch
             final Flight flight = FLIGHTS.get(player.getUUID());
             if (flight != null)
             {
-                follow(level, player, flight, now, immunity);
+                ArenaIncognito.quietly(player, () -> follow(level, player, flight, now, immunity));
             }
             final Integer last = LAST_LAUNCH.get(player.getUUID());
             if (last != null && now - last < PAD_COOLDOWN_TICKS)
@@ -258,7 +258,7 @@ public final class ArenaLaunch
             {
                 if (onPad(level, player, pad))
                 {
-                    launch(player, pad.type(), pad.landing(), pad.apex(), -1);
+                    ArenaIncognito.quietly(player, () -> launch(player, pad.type(), pad.landing(), pad.apex(), -1));
                     break;
                 }
             }

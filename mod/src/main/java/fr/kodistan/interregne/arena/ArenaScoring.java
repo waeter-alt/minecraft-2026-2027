@@ -204,7 +204,7 @@ public final class ArenaScoring
         final List<UUID> opponents = new ArrayList<>();
         if (arena != null)
         {
-            for (final ServerPlayer other : ArenaSessions.playersIn(player.server, arena))
+            for (final ServerPlayer other : ArenaSessions.playingIn(player.server, arena))
             {
                 if (other != player && !ArenaCamps.sameColony(player, other))
                 {
@@ -490,6 +490,10 @@ public final class ArenaScoring
         SLOT.remove(player.getUUID());
         HURT.remove(player.getUUID());
         REBASED.remove(player.getUUID());
+        if (ArenaIncognito.is(player))
+        {
+            return;
+        }
         player.sendSystemMessage(Component.literal("Arène : " + stats.kills() + " kill(s), " + stats.deaths() + " mort(s), meilleure série "
           + stats.bestStreak() + ", " + stats.influence() + " Influence gagnée.").withStyle(ChatFormatting.LIGHT_PURPLE));
     }

@@ -52,6 +52,7 @@ public final class AdminClient
     public static void onRegisterLayers(final RegisterGuiLayersEvent event)
     {
         event.registerAbove(VanillaGuiLayers.BOSS_OVERLAY, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "admin_pause"), PauseHud::render);
+        event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "admin_invisible"), IncognitoHud::render);
     }
 
     @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)

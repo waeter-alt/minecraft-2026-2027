@@ -4,6 +4,8 @@ import com.minecolonies.api.colony.IColony;
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.admin.Admin;
+import fr.kodistan.interregne.admin.tablette.Tablette;
 import fr.kodistan.interregne.cite.jeux.ArcheryGame;
 import fr.kodistan.interregne.colony.ColonyColors;
 import fr.kodistan.interregne.network.ArenaEnterPayload;
@@ -225,6 +227,14 @@ public final class ArenaSessions
         return data.getCompound(Player.PERSISTED_NBT_TAG);
     }
 
+    /** {@link #playersIn} without the hidden admins: how many people play there, for whoever asks. */
+    public static List<ServerPlayer> playingIn(final MinecraftServer server, final String arena)
+    {
+        final List<ServerPlayer> players = playersIn(server, arena);
+        players.removeIf(ArenaIncognito::is);
+        return players;
+    }
+
     /** The game number of a player in an arena, null otherwise. */
     @Nullable
     public static UUID gameOf(final Player player)
@@ -278,7 +288,7 @@ public final class ArenaSessions
     /** Ticks before the player may enter or leave of their own will again, 0 when they may (combatLockSeconds after a hit). */
     public static int combatLockTicks(final ServerPlayer player)
     {
-        final Integer tick = LAST_HIT.get(player.getUUID());
+        final Integer tick = ArenaIncognito.is(player) ? null : LAST_HIT.get(player.getUUID());
         return tick == null ? 0 : Math.max(0, Config.ARENA_COMBAT_LOCK_SECONDS.get() * 20 - (player.server.getTickCount() - tick));
     }
 
@@ -351,23 +361,53 @@ public final class ArenaSessions
     @Nullable
     public static String enter(final ServerPlayer player, @Nullable final CompoundTag departure)
     {
+        return enter(player, departure, null);
+    }
+
+    /**
+     * An admin into any arena, open or not, unseen and in creative ({@link ArenaIncognito}): same stash, same kit, same
+     * ways out as a player, but no camp. What keeps a player from slipping out of a fight or a war does not apply.
+     *
+     * @return why not, null once inside
+     */
+    @Nullable
+    public static String enterHidden(final ServerPlayer player, final ArenaDefinition arena)
+    {
+        if (!Admin.isAdmin(player))
+        {
+            return Admin.REFUS;
+        }
+        // Left in an arena without a game (an old visit as spectator): from there, the exit would lead nowhere
+        rescue(player);
+        return enter(player, null, arena);
+    }
+
+    /** @param visited the arena an admin enters unseen, null for a player entering the open one */
+    @Nullable
+    private static String enter(final ServerPlayer player, @Nullable final CompoundTag departure, @Nullable final ArenaDefinition visited)
+    {
         final MinecraftServer server = player.server;
+        final boolean hidden = visited != null;
         if (inGame(player))
         {
             return "Tu es déjà dans l'arène.";
         }
-        final String closed = unavailable(server);
+        final String closed = hidden ? null : unavailable(server);
         if (closed != null)
         {
             return closed;
         }
-        final ArenaDefinition arena = Arenas.get(ArenaRuntime.open());
+        final ArenaDefinition arena = hidden ? visited : Arenas.get(ArenaRuntime.open());
         final ServerLevel level = ArenaImporter.level(server, arena);
+        if (level == null || arena.spawns().isEmpty())
+        {
+            return arena.name() + " n'est pas posée sur ce serveur.";
+        }
         if (player.isDeadOrDying())
         {
             return "Impossible : tu es mort.";
         }
-        if (player.isSpectator())
+        if (!hidden && player.isSpectator())
         {
             return "Impossible en mode spectateur.";
         }
@@ -394,11 +434,11 @@ public final class ArenaSessions
             return "Arène indisponible : les emplacements Curios ne peuvent pas être mis à l'abri (voir le journal du serveur).";
         }
         final IColony colony = ArenaCamps.resolve(player);
-        if (colony != null && atWar(colony.getID()))
+        if (!hidden && colony != null && atWar(colony.getID()))
         {
             return "Impossible pendant un assaut ou une marche de guerre de ta ville.";
         }
-        if (recentlyHit(player))
+        if (!hidden && recentlyHit(player))
         {
             return "Tu as été frappé il y a moins de " + Config.ARENA_COMBAT_LOCK_SECONDS.get() + " s : attends un peu.";
         }
@@ -407,7 +447,7 @@ public final class ArenaSessions
             // Its lent bow and arrows would go into the stash, then come back at the exit after the game took them back
             return "Termine d'abord ta partie au stand de tir.";
         }
-        if (falling(player))
+        if (!hidden && falling(player))
         {
             // The entry resets the fall, and the exit brings back to the departure: a free rescue otherwise
             return FALLING;
@@ -455,13 +495,26 @@ public final class ArenaSessions
             persisted.putUUID(GAME, game);
             persisted.put(RETURN, ArenaStash.departure(stash).copy());
             ARENAS.put(player.getUUID(), arena.id());
-            ArenaCamps.start(player.getUUID(), colonyId);
-            ArenaTeams.joinCamp(player);
-            player.setGameMode(GameType.ADVENTURE);
-            final ArenaDefinition.Placement spawn = arena.spawns().get(ArenaDeath.pickSpawn(player, arena, level));
+            if (hidden)
+            {
+                ArenaIncognito.begin(player);
+                ArenaTeams.joinHidden(player);
+                player.setGameMode(GameType.CREATIVE);
+            }
+            else
+            {
+                ArenaCamps.start(player.getUUID(), colonyId);
+                ArenaTeams.joinCamp(player);
+                player.setGameMode(GameType.ADVENTURE);
+            }
+            final ArenaDefinition.Placement spawn = hidden ? arena.spawns().getFirst() : arena.spawns().get(ArenaDeath.pickSpawn(player, arena, level));
             player.teleportTo(level, spawn.pos().getX() + 0.5, spawn.pos().getY(), spawn.pos().getZ() + 0.5, spawn.angle(), 0);
             onAppear(player);
             giveBaseKit(player);
+            if (hidden)
+            {
+                player.getInventory().add(Tablette.create(player));
+            }
             breakdown(player, EntryStep.ARRIVAL);
             savePlayer(player);
         }
@@ -505,7 +558,21 @@ public final class ArenaSessions
             PacketDistributor.sendToPlayer(player, new ArenaEnterPayload(arena.id(), arena.name(), arena.kind().name().toLowerCase(Locale.ROOT)));
             ArenaHud.push(player);
         });
-        ArenaStash.bestEffort(player, "installations de l'arène", () -> ArenaRuntime.ensureFixtures(level, arena));
+        final boolean open = arena.id().equals(ArenaRuntime.open());
+        if (open)
+        {
+            ArenaStash.bestEffort(player, "installations de l'arène", () -> ArenaRuntime.ensureFixtures(level, arena));
+        }
+        if (hidden)
+        {
+            InterregneMod.LOGGER.info("Arène : {} (admin, invisible) entre dans {} (partie {})", player.getGameProfile().getName(), arena.name(), game);
+            if (!open)
+            {
+                player.sendSystemMessage(Component.literal(arena.name() + " est fermée : ses mécanismes dorment tant que tu ne l'ouvres pas.")
+                  .withStyle(ChatFormatting.GOLD));
+            }
+            return null;
+        }
         InterregneMod.LOGGER.info("Arène : {} entre dans {} (partie {})", player.getGameProfile().getName(), arena.name(), game);
         player.sendSystemMessage(Component.literal("⚔ " + arena.name() + " : ton inventaire est à l'abri jusqu'à ta sortie. Clique sur « Changer de kit » pour changer d'équipement ou sortir de l'arène.")
           .withStyle(ChatFormatting.GOLD));
@@ -764,6 +831,8 @@ public final class ArenaSessions
         persisted.remove(GAME);
         keepLeftover(player, noRoom);
         ARENAS.remove(player.getUUID());
+        // Before the teleport: whoever stands where he arrives must be sent his body, and nobody in the arena is within a tick
+        ArenaIncognito.end(player);
         ArenaCamps.end(player.getUUID());
         campsChanged(player);
         savePlayer(player);
@@ -837,6 +906,7 @@ public final class ArenaSessions
         player.setGameMode(server.getDefaultGameType());
         persisted(player).remove(GAME);
         ARENAS.remove(player.getUUID());
+        ArenaIncognito.end(player);
         ArenaCamps.end(player.getUUID());
         ArenaStash.bestEffort(player, "équipe d'arène quittée", () -> ArenaTeams.leave(player));
         campsChanged(player);
@@ -1262,7 +1332,11 @@ public final class ArenaSessions
             return;
         }
         event.setCanceled(true);
-        if (ArenaDeath.isDead(player))
+        if (ArenaIncognito.is(player))
+        {
+            ArenaIncognito.backToSpawn(player);
+        }
+        else if (ArenaDeath.isDead(player))
         {
             refresh(player);
         }

@@ -448,6 +448,8 @@ public final class ImperialAchatTests
             EcoTests.check(helper, CrateStores.warehouse(town) == warehouse, "the town's warehouse must be the one just built");
             EcoTests.check(helper, CrateStores.rackRoom(town, crate) >= 5, "the rack must have room: " + CrateStores.rackRoom(town, crate));
 
+            // The server's own restock, due at any moment, would move the stock during the trip: put off by ten minutes
+            market.slideGameTime(12_000);
             market.setStock(crate, 40);
             final long prix = Contracts.prixAchatImperial(server, crate, 5);
             EcoTests.drain(treasury, town);

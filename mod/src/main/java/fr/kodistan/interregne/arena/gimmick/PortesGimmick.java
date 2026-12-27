@@ -6,6 +6,8 @@ import com.google.gson.JsonObject;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaDefinition;
+import fr.kodistan.interregne.arena.ArenaTargets;
+import fr.kodistan.interregne.arena.ArenaIncognito;
 import fr.kodistan.interregne.arena.ArenaEquipment;
 import fr.kodistan.interregne.arena.ArenaLaunch;
 import fr.kodistan.interregne.arena.ArenaLayout;
@@ -443,7 +445,8 @@ public final class PortesGimmick implements ArenaGimmick
             return;
         }
         final int now = level.getServer().getTickCount();
-        for (final ServerPlayer player : fighters)
+        final List<ServerPlayer> present = ArenaTargets.present(level, arena);
+        for (final ServerPlayer player : present)
         {
             final Vec3 at = player.position();
             final Vec3 before = lastPos.put(player.getUUID(), at);
@@ -454,7 +457,7 @@ public final class PortesGimmick implements ArenaGimmick
             final Portal portal = crossed(data, player.getUUID(), before, at, now);
             if (portal != null)
             {
-                send(level, player, data, portal.index(), wayOut(data, portal.index()), at.subtract(before), now);
+                ArenaIncognito.quietly(player, () -> send(level, player, data, portal.index(), wayOut(data, portal.index()), at.subtract(before), now));
             }
         }
         for (final Portal portal : data.portals())
@@ -475,12 +478,13 @@ public final class PortesGimmick implements ArenaGimmick
             }
         }
         trails.entrySet().removeIf(entry -> entry.getValue().until() < now);
-        for (final ServerPlayer player : fighters)
+        for (final ServerPlayer player : present)
         {
             final Trail trail = trails.get(player.getUUID());
             if (trail != null)
             {
-                level.sendParticles(dust(trail.rgb(), 1.3F), player.getX(), player.getY() + 0.9, player.getZ(), 3, 0.25, 0.45, 0.25, 0);
+                ArenaIncognito.quietly(player, () -> level.sendParticles(dust(trail.rgb(), 1.3F), player.getX(), player.getY() + 0.9, player.getZ(), 3,
+                  0.25, 0.45, 0.25, 0));
             }
         }
         if (scrambled != null && now % FLICKER_TICKS == 0)
@@ -582,8 +586,15 @@ public final class PortesGimmick implements ArenaGimmick
         level.sendParticles(dust(entry.rgb(), 1.6F), entry.centre().x, entry.centre().y, entry.centre().z, 24, 0.6, 1.0, 0.6, 0);
         level.sendParticles(dust(exit.rgb(), 1.6F), at.x, at.y + 1, at.z, 24, 0.5, 0.8, 0.5, 0);
         level.sendParticles(ParticleTypes.REVERSE_PORTAL, at.x, at.y + 1, at.z, 16, 0.3, 0.6, 0.3, 0.15);
-        PacketDistributor.sendToPlayersInDimension(level, new ArenaFxPayload(CHANNEL, "passage", List.of(entry.centre(), at.add(0, 1, 0)), exit.rgb(),
-          12, 1));
+        final ArenaFxPayload passage = new ArenaFxPayload(CHANNEL, "passage", List.of(entry.centre(), at.add(0, 1, 0)), exit.rgb(), 12, 1);
+        if (ArenaIncognito.is(entity))
+        {
+            PacketDistributor.sendToPlayer((ServerPlayer) entity, passage);
+        }
+        else
+        {
+            PacketDistributor.sendToPlayersInDimension(level, passage);
+        }
     }
 
     private static DustParticleOptions dust(final int rgb, final float scale)

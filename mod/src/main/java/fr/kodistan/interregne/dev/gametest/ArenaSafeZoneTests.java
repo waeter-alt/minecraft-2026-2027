@@ -185,6 +185,8 @@ public final class ArenaSafeZoneTests
                     }
                 }
                 level.setBlock(ICE_PAD.below(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                // While their layout is still the one in use: afterwards nobody knows where these gates stand
+                ArenaSafeZones.removeReturnPortals(level, arena, true);
                 ArenaLayouts.clearOverride(arena.id());
             }
         }

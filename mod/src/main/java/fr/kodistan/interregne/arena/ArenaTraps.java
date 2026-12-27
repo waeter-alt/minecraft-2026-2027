@@ -8,6 +8,7 @@ import fr.kodistan.interregne.arena.block.ArenaConsoleBlock;
 import fr.kodistan.interregne.network.ArenaEventPayload;
 import fr.kodistan.interregne.network.ArenaFxPayload;
 import fr.kodistan.interregne.network.ArenaHitPayload;
+import fr.kodistan.interregne.arena.gimmick.PiegeGimmick;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -159,6 +160,8 @@ public final class ArenaTraps
         BUSY,
         /** No trap of the open arena has a console here. */
         NO_TRAP,
+        /** A hidden admin's pull, with a player in the way. */
+        OCCUPIED,
         /** The player is not fighting in the open arena (out of a game, dead, on a safe balcony). */
         NOT_PLAYING
     }
@@ -229,7 +232,7 @@ public final class ArenaTraps
 
         public FireOptions
         {
-            spared = Set.copyOf(spared);
+            spared = spared == ArenaIncognito.EVERYONE ? spared : Set.copyOf(spared);
         }
     }
 
@@ -561,7 +564,7 @@ public final class ArenaTraps
     {
         final String open = ArenaRuntime.open();
         final ArenaDefinition arena = open == null ? null : Arenas.get(open);
-        if (arena == null || !ArenaTargets.isFighter(player, arena))
+        if (arena == null || !ArenaTargets.isPresent(player, arena))
         {
             return Pull.NOT_PLAYING;
         }
@@ -599,7 +602,20 @@ public final class ArenaTraps
     public static Pull fire(final ServerLevel level, final ArenaDefinition arena, final Trap trap, @Nullable final ServerPlayer puller,
       final boolean ignoreCooldown)
     {
-        return fire(level, arena, trap, puller, ignoreCooldown, FireOptions.NONE);
+        if (!ArenaIncognito.is(puller))
+        {
+            return fire(level, arena, trap, puller, ignoreCooldown, FireOptions.NONE);
+        }
+        if (!inVolume(level, arena, trap).isEmpty())
+        {
+            puller.displayClientMessage(Component.literal("Un joueur est dessus : attends qu'il s'écarte.").withStyle(ChatFormatting.RED), true);
+            return Pull.OCCUPIED;
+        }
+        // The trap works and touches nobody; its noise is the arena's, everyone hears it
+        final FireOptions harmless = new FireOptions(ArenaIncognito.EVERYONE, null, PiegeGimmick.rescue(level, List.of(trap), null, trap.centre()), false);
+        final Pull[] result = new Pull[1];
+        ArenaIncognito.aloud(() -> result[0] = fire(level, arena, trap, puller, ignoreCooldown, harmless));
+        return result[0];
     }
 
     /** {@link #fire(ServerLevel, ArenaDefinition, Trap, ServerPlayer, boolean)} with its options (the Noyau's Surcharge). */

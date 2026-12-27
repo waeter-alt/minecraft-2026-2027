@@ -379,7 +379,7 @@ public final class ArenaDeath
         for (final ServerPlayer player : server.getPlayerList().getPlayers())
         {
             final String arenaId = ArenaSessions.arenaOf(player);
-            if (arenaId == null || isDead(player) || !ArenaDimensions.isArena(player.level()))
+            if (arenaId == null || isDead(player) || ArenaIncognito.is(player) || !ArenaDimensions.isArena(player.level()))
             {
                 continue;
             }
