@@ -80,6 +80,7 @@ echo "Partie finale : serveur dédié + $CLIENTS client(s) PlayDriver ($MODE ${2
 
 mkdir -p run/server run/partie-finale/etats "$CAPTURES"
 rm -rf run/server/scenario
+rm -f run/client1/interregne/vue-aerienne.txt run/client2/interregne/vue-aerienne.txt   # vue aérienne : nord en haut au départ
 cp "$EULA_SRC" run/server/eula.txt
 PORT=25751
 RCON_PORT=25752

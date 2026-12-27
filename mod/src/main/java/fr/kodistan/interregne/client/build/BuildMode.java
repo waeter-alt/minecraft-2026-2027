@@ -23,6 +23,7 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.mixin.client.AbstractBlueprintManipulationWindowAccessor;
 import fr.kodistan.interregne.mixin.client.WindowSuppliesInvoker;
 import fr.kodistan.interregne.client.camera.AerialCamera;
+import fr.kodistan.interregne.client.camera.OrientationVue;
 import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
 import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
 import fr.kodistan.interregne.client.catalogue.ChoixStyle;
@@ -778,27 +779,32 @@ public final class BuildMode
         final BlockPos player = minecraft.player.blockPosition();
         // Only the ground around the player is loaded: farther, the view flies over a hole and the ghost has nothing to stand on
         final double charge = Math.max(48, minecraft.options.getEffectiveRenderDistance() * 16 - 64);
+        // North at the top until the player has turned the view himself, then his way, everywhere (R32). Opened from his own look,
+        // the town turned at every opening and he lost where he had built (naif-3, 084, 107, 142)
+        final OrientationVue.Vue vue = OrientationVue.ouverture(OrientationVue.INCLINAISON);
         if (!ClientTutorial.guide())
         {
-            AerialCamera.start(player, minecraft.player.getYRot(), Math.min(RANGE, charge));
-            retenir();
+            ouvrir(player, vue, player, Math.min(RANGE, charge));
             return;
         }
-        // During the tutorial the mode always opens the same way: north at the top, over the town hall (over the player
-        // before the town), high enough to see every building (tour 1, E2). Opened from the player's own look, the town
-        // turned at every opening and the player lost where he had built (naif-3, 084, 107, 142)
+        // During the tutorial, over the town hall (over the player before the town), high enough to see every building (tour 1, E2)
         final IColonyView town = ClientTutorial.colony();
         final IBuildingView hall = town == null ? null : town.getTownHall();
         final double loin = hall == null ? 0 : Math.sqrt(hall.getPosition().atY(0).distSqr(player.atY(0)));
         if (hall == null || loin > charge)
         {
-            AerialCamera.start(player, NORD, Math.min(RANGE, charge));
-            retenir();
+            ouvrir(player, vue, player, Math.min(RANGE, charge));
             return;
         }
         final BlockPos centre = hall.getPosition();
-        AerialCamera.start(centre, NORD, player, Math.min(RANGE + loin, charge));
+        ouvrir(centre, vue, player, Math.min(RANGE + loin, charge));
         AerialCamera.standBackAtLeast(vueVille(centre, town.getBuildings().stream().map(IBuildingView::getPosition).toList()));
+    }
+
+    private static void ouvrir(final BlockPos at, final OrientationVue.Vue vue, final BlockPos autour, final double portee)
+    {
+        AerialCamera.start(at, vue.lacet(), autour, portee);
+        AerialCamera.rotate(0, vue.inclinaison() - AerialCamera.pitch());
         retenir();
     }
 
@@ -812,9 +818,6 @@ public final class BuildMode
         AerialCamera.retenir((x, z) -> Minecraft.getInstance().player.isCreative()
           || (fr.kodistan.interregne.client.colony.VilleJoueur.aUneVille() ? BaguettePortee.constructible(x, z) : BaguettePortee.survolable(x, z)));
     }
-
-    /** The camera's yaw looking north: north at the top of the screen. */
-    static final float NORD = 180;
 
     /**
      * How far the camera stands back to show a town whose buildings are at these places around its centre: enough for the

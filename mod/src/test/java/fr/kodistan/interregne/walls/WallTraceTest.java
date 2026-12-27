@@ -47,6 +47,22 @@ class WallTraceTest
     }
 
     @Test
+    void uneTourTenueAilleursComptePourUnChangement()
+    {
+        final WallTrace mur = carre();
+        mur.close();
+        final int avant = mur.version();
+        assertFalse(mur.bougerait(1, null), "souris sur la carte : rien n'est montré");
+        assertFalse(mur.bougerait(-1, new WallTrace.Point(9, 9)), "aucune tour en main");
+        assertFalse(mur.bougerait(1, new WallTrace.Point(40, 0)), "à sa place : toujours une réparation");
+        assertTrue(mur.bougerait(1, new WallTrace.Point(48, 0)), "ailleurs : une modification, avec son prix");
+        assertEquals(avant, mur.version(), "la question ne change pas le tracé");
+        mur.move(1, new WallTrace.Point(48, 0));
+        assertTrue(mur.version() > avant);
+        assertFalse(mur.bougerait(1, new WallTrace.Point(48, 0)), "posée : plus rien à bouger");
+    }
+
+    @Test
     void retirerUneTourGardeLeTraceFiniTantQuIlTient()
     {
         final WallTrace ferme = carre();

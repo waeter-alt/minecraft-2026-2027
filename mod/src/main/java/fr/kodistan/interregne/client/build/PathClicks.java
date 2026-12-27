@@ -66,7 +66,8 @@ final class PathClicks
     }
 
     /**
-     * Takes back the run being traced if there is one, otherwise the last run set down; false when there was nothing.
+     * One notch back: the bend just started if there is one, otherwise the last point. The first one, left alone, waits again
+     * for its run's end, and goes last (R31). False when there was nothing.
      */
     boolean undo()
     {
@@ -85,10 +86,7 @@ final class PathClicks
             return true;
         }
         points.removeLast();
-        if (points.size() == 1)
-        {
-            points.clear();
-        }
+        open = points.size() == 1;
         return true;
     }
 

@@ -68,8 +68,7 @@ public final class GestesVue
         MURAILLE_EN_CHANTIER(Vue.MURAILLE),
 
         APLANIR(Vue.TERRAIN),
-        LISSER(Vue.TERRAIN),
-        ELEVER(Vue.TERRAIN);
+        LISSER(Vue.TERRAIN);
 
         public final Vue vue;
 
@@ -96,21 +95,20 @@ public final class GestesVue
     {
         new Declaration(Etat.BATIMENT_EN_MAIN).camera().annulable().catalogue()
           .fait(Geste.CLIC_GAUCHE, "Clic gauche", "Poser")
-          .fait(Geste.CLIC_DROIT, "Clic droit", "Lâcher")
           .fait(Geste.CHIFFRES, "1 2 3", "Variante")
           .fait(Geste.TOURNER, "R", "Tourner")
           .fait(Geste.ECHAP, "Échap", "Quitter")
           .sansObjet(Geste.MAJ_CLIC, Geste.GLISSER, Geste.DOUBLE_CLIC, Geste.CTRL_MOLETTE, Geste.FLECHES, Geste.CTRL_FLECHES,
             Geste.VALIDER, Geste.CHEMIN, Geste.REPLIER);
-        new Declaration(Etat.BATIMENT_POSE).camera().annulable().catalogue().pose()
+        new Declaration(Etat.BATIMENT_POSE).camera().annulable().tab().pose()
           .sansObjet(Geste.MAJ_CLIC, Geste.GLISSER, Geste.DOUBLE_CLIC, Geste.CTRL_MOLETTE, Geste.CHEMIN, Geste.REPLIER);
         new Declaration(Etat.MAINS_VIDES).camera().annulable().catalogue()
           .fait(Geste.ECHAP, "Échap", "Quitter")
-          .sansObjet(Geste.CLIC_GAUCHE, Geste.CLIC_DROIT, Geste.MAJ_CLIC, Geste.GLISSER, Geste.DOUBLE_CLIC, Geste.CHIFFRES,
+          .sansObjet(Geste.CLIC_GAUCHE, Geste.MAJ_CLIC, Geste.GLISSER, Geste.DOUBLE_CLIC, Geste.CHIFFRES,
             Geste.CTRL_MOLETTE, Geste.FLECHES, Geste.CTRL_FLECHES, Geste.TOURNER, Geste.VALIDER, Geste.CHEMIN, Geste.REPLIER);
         new Declaration(Etat.BATIMENT_MONTE).camera().catalogue()
           .fait(Geste.ECHAP, "Échap", "Quitter")
-          .sansObjet(Geste.CLIC_GAUCHE, Geste.CLIC_DROIT, Geste.MAJ_CLIC, Geste.GLISSER, Geste.DOUBLE_CLIC, Geste.CHIFFRES,
+          .sansObjet(Geste.CLIC_GAUCHE, Geste.MAJ_CLIC, Geste.GLISSER, Geste.DOUBLE_CLIC, Geste.CHIFFRES,
             Geste.CTRL_MOLETTE, Geste.FLECHES, Geste.CTRL_FLECHES, Geste.ANNULER, Geste.RETABLIR, Geste.TOURNER, Geste.VALIDER,
             Geste.CHEMIN, Geste.REPLIER);
         new Declaration(Etat.CAMP_EN_MAIN).camera().annulable()
@@ -124,69 +122,69 @@ public final class GestesVue
           .sansObjet(Geste.MAJ_CLIC, Geste.GLISSER, Geste.DOUBLE_CLIC, Geste.CTRL_MOLETTE, Geste.CATALOGUE, Geste.CHEMIN,
             Geste.REPLIER);
 
-        new Declaration(Etat.CHEMIN_VIDE).chemin()
+        new Declaration(Etat.CHEMIN_VIDE).chemin().catalogue()
           .fait(Geste.CLIC_GAUCHE, "Clic gauche", "Début du segment")
           .fait(Geste.ECHAP, "Échap", "Quitter")
-          .sansObjet(Geste.CLIC_DROIT, Geste.VALIDER);
-        new Declaration(Etat.PREMIER_SEGMENT).segmentOuvert()
           .sansObjet(Geste.VALIDER);
-        new Declaration(Etat.SEGMENT_OUVERT).segmentOuvert()
+        new Declaration(Etat.PREMIER_SEGMENT).chemin().tab()
+          .fait(Geste.CLIC_GAUCHE, "Clic gauche", "Fin du segment")
+          .fait(Geste.CLIC_DROIT, "Clic droit, Échap", "Retirer le point").avec(Geste.ECHAP, Geste.CLIC_DROIT)
+          .sansObjet(Geste.VALIDER);
+        new Declaration(Etat.SEGMENT_OUVERT).chemin().tab()
+          .fait(Geste.CLIC_GAUCHE, "Clic gauche", "Fin du segment")
+          .fait(Geste.CLIC_DROIT, "Clic droit, Échap", "Annuler le segment").avec(Geste.ECHAP, Geste.CLIC_DROIT)
           .fait(Geste.VALIDER, ENTREE, "Valider");
-        new Declaration(Etat.SEGMENTS_POSES).chemin()
+        new Declaration(Etat.SEGMENTS_POSES).chemin().tab()
           .fait(Geste.CLIC_GAUCHE, "Clic gauche", "Nouveau segment")
-          .fait(Geste.CLIC_DROIT, "Clic droit", "Retirer le segment")
+          .fait(Geste.CLIC_DROIT, "Clic droit", "Retirer le point")
           .fait(Geste.VALIDER, ENTREE, "Valider")
           .fait(Geste.ECHAP, "Échap", "Tout effacer");
 
-        new Declaration(Etat.MURAILLE_VIDE).muraille().annulable()
+        new Declaration(Etat.MURAILLE_VIDE).muraille().annulable().catalogue()
           .fait(Geste.CLIC_GAUCHE, "Clic au sol", "Poser une tour")
           .fait(Geste.ECHAP, "Échap", "Quitter")
-          .sansObjet(Geste.CLIC_DROIT, Geste.MAJ_CLIC, Geste.GLISSER, Geste.DOUBLE_CLIC, Geste.CHIFFRES, Geste.VALIDER);
+          .sansObjet(Geste.MAJ_CLIC, Geste.GLISSER, Geste.DOUBLE_CLIC, Geste.CHIFFRES, Geste.VALIDER);
         new Declaration(Etat.TRACE).trace()
+          .fait(Geste.CLIC_DROIT, "Clic droit", "Retirer la dernière tour")
           .fait(Geste.ECHAP, "Échap", "Tout effacer");
         new Declaration(Etat.TRACE_BATIE).trace()
+          .fait(Geste.CLIC_DROIT, "Clic droit", "Revenir en arrière")
           .fait(Geste.ECHAP, "Échap", "Quitter");
         new Declaration(Etat.TOUR_CHOISIE).tourChoisie()
+          .fait(Geste.CLIC_DROIT, "Clic droit, Échap", "Lâcher la tour")
           .sansObjet(Geste.CHIFFRES, Geste.VALIDER);
         new Declaration(Etat.TOUR_CHOISIE_RETOUCHE).tourChoisie()
+          .fait(Geste.CLIC_DROIT, new Ligne("Clic droit, Échap", "Lâcher la tour"), new Ligne("Clic droit sur une tour", "Retirer"))
           .fait(Geste.CHIFFRES, "1 2 3", "Étape")
           .fait(Geste.VALIDER, ENTREE, "Bâtir");
         new Declaration(Etat.RETOUCHE).retouche()
           .fait(Geste.ECHAP, "Échap", "Tout effacer");
         new Declaration(Etat.RETOUCHE_BATIE).retouche()
           .fait(Geste.ECHAP, "Échap", "Quitter");
-        new Declaration(Etat.PORTES).muraille().annulable()
+        new Declaration(Etat.PORTES).muraille().annulable().tab()
           .fait(Geste.CLIC_GAUCHE, "Clic sur un pan", "Poser une porte")
-          .fait(Geste.CLIC_DROIT, "Clic droit", "Retirer une porte")
+          .fait(Geste.CLIC_DROIT, new Ligne("Clic droit sur une porte", "Retirer"), new Ligne("Clic droit", "Revenir en arrière"))
           .fait(Geste.GLISSER, "Glisser une porte", "Déplacer")
           .fait(Geste.CHIFFRES, "1 2 3", "Étape")
           .fait(Geste.VALIDER, ENTREE, "Bâtir")
           .fait(Geste.ECHAP, "Échap", "Étape précédente")
           .sansObjet(Geste.MAJ_CLIC, Geste.DOUBLE_CLIC);
-        new Declaration(Etat.MURAILLE_PRETE).muraille().annulable()
-          .fait(Geste.CLIC_GAUCHE, "Clic tour puis sol", "Déplacer")
-          .fait(Geste.CLIC_DROIT, "Clic droit", "Retirer")
-          .fait(Geste.GLISSER, "Glisser une tour", "Déplacer")
+        new Declaration(Etat.MURAILLE_PRETE).muraille().annulable().tab()
+          .fait(Geste.GLISSER, "Glisser une tour", "Déplacer").avec(Geste.CLIC_GAUCHE, Geste.GLISSER)
+          .fait(Geste.CLIC_DROIT, "Clic droit", "Revenir en arrière")
           .fait(Geste.CHIFFRES, "1 2 3", "Étape")
           .fait(Geste.VALIDER, ENTREE, "Bâtir")
           .fait(Geste.ECHAP, "Échap", "Étape précédente")
           .sansObjet(Geste.MAJ_CLIC, Geste.DOUBLE_CLIC);
-        new Declaration(Etat.MURAILLE_EN_CHANTIER).muraille()
+        new Declaration(Etat.MURAILLE_EN_CHANTIER).muraille().catalogue()
           .fait(Geste.ECHAP, "Échap", "Quitter")
-          .sansObjet(Geste.CLIC_GAUCHE, Geste.CLIC_DROIT, Geste.MAJ_CLIC, Geste.GLISSER, Geste.DOUBLE_CLIC, Geste.CHIFFRES,
+          .sansObjet(Geste.CLIC_GAUCHE, Geste.MAJ_CLIC, Geste.GLISSER, Geste.DOUBLE_CLIC, Geste.CHIFFRES,
             Geste.ANNULER, Geste.RETABLIR, Geste.VALIDER);
 
         new Declaration(Etat.APLANIR).terrain()
-          .fait(Geste.CLIC_GAUCHE, "Clic maintenu", "Façonner")
-          .fait(Geste.MAJ_CLIC, "Maj clic", "Lisser")
-          .sansObjet(Geste.CLIC_DROIT);
-        new Declaration(Etat.LISSER).terrain()
-          .fait(Geste.CLIC_GAUCHE, "Clic maintenu", "Façonner")
-          .sansObjet(Geste.CLIC_DROIT, Geste.MAJ_CLIC);
-        new Declaration(Etat.ELEVER).terrain()
-          .fait(Geste.CLIC_GAUCHE, "Clic gauche", "Élever")
-          .fait(Geste.CLIC_DROIT, "Clic droit", "Creuser")
           .fait(Geste.MAJ_CLIC, "Maj clic", "Lisser");
+        new Declaration(Etat.LISSER).terrain()
+          .sansObjet(Geste.MAJ_CLIC);
     }
 
     private GestesVue()
@@ -225,11 +223,22 @@ public final class GestesVue
             }
             for (final Ligne ligne : TABLE.get(etat).getOrDefault(geste, List.of()))
             {
-                lignes.add(geste == Geste.CAMERA ? new Ligne(deplacement, ligne.effet())
-                             : variante && variantes == 2 ? new Ligne("1 2", ligne.effet()) : ligne);
+                final Ligne dite = geste == Geste.CAMERA ? new Ligne(deplacement, ligne.effet())
+                                     : variante && variantes == 2 ? new Ligne("1 2", ligne.effet()) : ligne;
+                if (!lignes.contains(dite))
+                {
+                    lignes.add(dite);
+                }
             }
         }
         return lignes;
+    }
+
+    /** La ligne d'Entrée avec le mot du bouton ; sans elle ({@code mot} null) quand le bouton est gris, car la touche ne fait rien. */
+    public static List<Ligne> valider(final List<Ligne> lignes, @Nullable final String mot)
+    {
+        return lignes.stream().filter(ligne -> mot != null || !ligne.touches().equals(ENTREE))
+                 .map(ligne -> ligne.touches().equals(ENTREE) ? new Ligne(ENTREE, mot) : ligne).toList();
     }
 
     /** Remplit la table pour un état ; un geste déclaré deux fois est une erreur d'écriture. */
@@ -265,56 +274,61 @@ public final class GestesVue
             return this;
         }
 
+        /** Ce geste fait la même chose que l'autre, déjà déclaré : la carte n'a qu'une ligne pour les deux. */
+        private Declaration avec(final Geste geste, final Geste autre)
+        {
+            return fait(geste, gestes.get(autre).toArray(Ligne[]::new));
+        }
+
+        /** Partout les mêmes, muraille comprise (où le clic droit glissé pivote aussi). */
         private Declaration camera()
         {
-            return fait(Geste.CAMERA, DEPLACEMENT, "Caméra")
-                     .fait(Geste.ORBITER, "Clic molette", "Orbiter")
-                     .fait(Geste.ZOOM, "Molette", "Zoom");
+            return fait(Geste.CAMERA, DEPLACEMENT, "Bouger")
+                     .fait(Geste.ORBITER, "Clic molette", "Pivoter")
+                     .fait(Geste.ZOOM, "Molette", "Zoomer");
         }
 
         private Declaration annulable()
         {
-            return fait(Geste.ANNULER, "Ctrl Z", "Annuler").fait(Geste.RETABLIR, "Ctrl Y", "Rétablir");
+            return fait(Geste.ANNULER, "Ctrl Z, Ctrl Y", "Annuler, rétablir").avec(Geste.RETABLIR, Geste.ANNULER);
         }
 
-        private Declaration catalogue()
+        /** Il reste quelque chose à retirer au clic droit : seul Tab ouvre le catalogue. */
+        private Declaration tab()
         {
             return fait(Geste.CATALOGUE, "Tab", "Catalogue");
+        }
+
+        /** Plus rien à retirer, ou un bâtiment à la souris : le clic droit ouvre le catalogue. */
+        private Declaration catalogue()
+        {
+            return fait(Geste.CATALOGUE, "Clic droit, Tab", "Catalogue").avec(Geste.CLIC_DROIT, Geste.CATALOGUE);
         }
 
         /** Le fantôme posé, bâtiment ou camp. */
         private Declaration pose()
         {
-            return fait(Geste.CLIC_GAUCHE, "Clic gauche", "Reprendre en main")
-                     .fait(Geste.CLIC_DROIT, "Clic droit", "Reprendre en main")
+            return fait(Geste.CLIC_DROIT, "Clic droit, Échap", "Reprendre")
+                     .avec(Geste.CLIC_GAUCHE, Geste.CLIC_DROIT).avec(Geste.ECHAP, Geste.CLIC_DROIT)
                      .fait(Geste.CHIFFRES, "1 2 3", "Variante")
                      .fait(Geste.FLECHES, "Flèches", "Décaler")
                      .fait(Geste.CTRL_FLECHES, "Ctrl ↑↓", "Monter, descendre")
                      .fait(Geste.TOURNER, "R", "Tourner")
-                     .fait(Geste.VALIDER, ENTREE, "Valider")
-                     .fait(Geste.ECHAP, "Échap", "Reprendre en main");
+                     .fait(Geste.VALIDER, ENTREE, "Valider");
         }
 
         private Declaration chemin()
         {
-            return camera().annulable().catalogue()
+            return camera().annulable()
                      .sansObjet(Geste.MAJ_CLIC, Geste.GLISSER, Geste.DOUBLE_CLIC, Geste.CHIFFRES, Geste.CTRL_MOLETTE, Geste.FLECHES,
                        Geste.CTRL_FLECHES, Geste.TOURNER, Geste.CHEMIN, Geste.REPLIER);
-        }
-
-        private Declaration segmentOuvert()
-        {
-            return chemin()
-                     .fait(Geste.CLIC_GAUCHE, "Clic gauche", "Fin du segment")
-                     .fait(Geste.CLIC_DROIT, "Clic droit", "Annuler le segment")
-                     .fait(Geste.ECHAP, "Échap", "Annuler le segment");
         }
 
         private Declaration trace()
         {
             return tours()
                      .fait(Geste.CLIC_GAUCHE, new Ligne("Clic au sol", "Poser une tour"), new Ligne("Clic 1ʳᵉ tour", "Fermer"),
-                       new Ligne("Clic dernière tour", "Finir"), new Ligne("Clic tour puis sol", "Déplacer"))
+                       new Ligne("Clic dernière tour", "Finir"))
                      .sansObjet(Geste.DOUBLE_CLIC, Geste.CHIFFRES, Geste.VALIDER);
         }
 
@@ -322,14 +336,14 @@ public final class GestesVue
         {
             return tours()
                      .fait(Geste.CLIC_GAUCHE, "Clic au sol", "Déplacer la tour")
-                     .fait(Geste.ECHAP, "Échap", "Lâcher la tour")
+                     .fait(Geste.ECHAP, "Clic droit, Échap", "Lâcher la tour")
                      .sansObjet(Geste.DOUBLE_CLIC);
         }
 
         private Declaration retouche()
         {
-            return tours()
-                     .fait(Geste.CLIC_GAUCHE, "Clic tour puis sol", "Déplacer")
+            return tours().avec(Geste.CLIC_GAUCHE, Geste.GLISSER)
+                     .fait(Geste.CLIC_DROIT, new Ligne("Clic droit sur une tour", "Retirer"), new Ligne("Clic droit", "Revenir en arrière"))
                      .fait(Geste.DOUBLE_CLIC, "Double clic sur un pan", "Ajouter une tour")
                      .fait(Geste.CHIFFRES, "1 2 3", "Étape")
                      .fait(Geste.VALIDER, ENTREE, "Bâtir");
@@ -338,28 +352,22 @@ public final class GestesVue
         /** Ce qu'on fait des tours à l'étape 1, tracé fini ou non. */
         private Declaration tours()
         {
-            return muraille().annulable()
-                     .fait(Geste.CLIC_DROIT, "Clic droit", "Retirer une tour")
+            return muraille().annulable().tab()
                      .fait(Geste.MAJ_CLIC, "Maj clic", "Angle libre")
                      .fait(Geste.GLISSER, "Glisser une tour", "Déplacer");
         }
 
         private Declaration muraille()
         {
-            return catalogue()
-                     .fait(Geste.CAMERA, DEPLACEMENT, "Caméra")
-                     .fait(Geste.ORBITER, "Clic droit glissé", "Orbiter")
-                     .fait(Geste.ZOOM, "Molette", "Zoom")
-                     .sansObjet(Geste.CTRL_MOLETTE, Geste.FLECHES, Geste.CTRL_FLECHES, Geste.TOURNER, Geste.CHEMIN, Geste.REPLIER);
+            return camera().sansObjet(Geste.CTRL_MOLETTE, Geste.FLECHES, Geste.CTRL_FLECHES, Geste.TOURNER, Geste.CHEMIN, Geste.REPLIER);
         }
 
-        /** Les touches d'avant, que Duncan trouve réussies, plus Tab, H et les flèches qui n'étaient pas dites. */
         private Declaration terrain()
         {
             return camera().annulable().catalogue()
-                     .fait(Geste.CHIFFRES, "1 2 3", "Mode")
-                     .fait(Geste.CTRL_MOLETTE, "Ctrl molette", "Taille")
-                     .fait(Geste.FLECHES, "↑↓", "Taille")
+                     .fait(Geste.CLIC_GAUCHE, "Clic maintenu", "Façonner")
+                     .fait(Geste.CHIFFRES, "1 2", "Mode")
+                     .fait(Geste.CTRL_MOLETTE, "Ctrl molette, ↑↓", "Taille").avec(Geste.FLECHES, Geste.CTRL_MOLETTE)
                      .fait(Geste.CHEMIN, "P", "Tracer un chemin")
                      .fait(Geste.REPLIER, "H", "Replier la carte")
                      .fait(Geste.ECHAP, "Échap", "Quitter")

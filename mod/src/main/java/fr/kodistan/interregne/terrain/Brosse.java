@@ -1,14 +1,10 @@
 package fr.kodistan.interregne.terrain;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.PriorityQueue;
-import java.util.Set;
 
 /**
  * La brosse de terraformation, 3e version (24/12/2026). Noyau pur, le même chez le client (aperçu sous le curseur) et le
@@ -24,8 +20,6 @@ import java.util.Set;
  *   un bruit ancré sur les coordonnées du monde (il ne tremble pas quand le pinceau glisse).</li>
  *   <li><b>Aplanir</b> : tout le disque va exactement à la hauteur du premier clic, d'un coup.
  *   Autour, un anneau de {@link #FONDU_MIN} à {@link #FONDU_MAX} colonnes rejoint le terrain.</li>
- *   <li><b>Élever, Creuser</b> : un dôme. Au-delà de deux blocs de marche il s'élargit, de {@link #JUPE} colonnes au plus.</li>
- *   <li><b>Élever dans un trou</b> ({@link Geste#trou}) : le trou monte jusqu'à son bord et s'y arrête, à fleur.</li>
  *   <li><b>Lisser</b> : chaque colonne va vers la moyenne de son voisinage, jusqu'à trois blocs par passe.</li>
  *   <li><b>Eau et lave</b> : une colonne recouverte devient du sol, comblée ou vidée selon la hauteur. L'eau qui se
  *   retrouverait au-dessus d'un sol creusé devient sa berge ({@link Sol.Nature#DIGUE}).</li>
@@ -43,32 +37,7 @@ public final class Brosse
     /** Largeur de l'anneau d'Aplanir, selon la hauteur à rattraper : 45° tant qu'elle tient, plus raide au-delà. */
     public static final int FONDU_MIN = 2;
     public static final int FONDU_MAX = 8;
-    /** Élever, Creuser : colonnes hors du disque que l'élargissement du dôme peut toucher. */
-    public static final int JUPE = 8;
-    /** Marche au-delà de laquelle le dôme s'élargit. */
-    private static final int MARCHE = 2;
-    /** Blocs dont le pied d'un à-pic se remblaie au plus par passe d'Élever. */
-    private static final int REMBLAI = 3;
-    /** Blocs par passe au centre : un clic bref déplace exactement un bloc, rester appuyé continue, puis accélère. */
-    public static final double FORCE_CLIC = 1.0;
-    public static final double FORCE_TENUE = 0.4;
-    public static final double FORCE_LONGUE = 0.8;
-    private static final int PASSES_LENTES = 8;
-    /** Un creux d'au moins cette profondeur sous le curseur est un trou à boucher. */
-    public static final int TROU_MIN = 3;
-    /** Le bord d'un trou se cherche jusque-là, en colonnes. */
-    public static final int TROU_RAYON = 48;
-    /** Une eau plus grande que ça n'est pas un trou plein d'eau. */
-    private static final int MARE_MAX = 400;
-    /**
-     * Un creux plus évasé que ça est un vallon : Élever y fait un relief, comme ailleurs. À un sixième, un clic au fond d'un
-     * vallon plat dressait une pyramide de 1 500 blocs jusqu'à la hauteur de ses pentes (contre-visite 4).
-     */
-    private static final double TROU_PENTE = 1 / 3.0;
-    /** Une faille (ouverte à ses deux bouts) : ses parois se cherchent jusque-là, et montent d'au moins 0,8 bloc par colonne. */
-    private static final int FAILLE_RAYON = 16;
-    private static final double FAILLE_PENTE = 0.8;
-    /** {@link Geste#visee} hors d'Aplanir et d'un trou, ou avant la première passe. */
+    /** {@link Geste#visee} hors d'Aplanir, ou avant la première passe. */
     public static final int SANS_VISEE = Integer.MIN_VALUE;
 
     private static final double DEFORME = 0.12;
@@ -82,8 +51,6 @@ public final class Brosse
     {
         /** Vers la hauteur du sol sous le premier clic, gardée tout le geste. */
         APLANIR,
-        /** Élever ({@code sens > 0}) ou creuser ({@code sens < 0}). */
-        ELEVER,
         LISSER
     }
 
@@ -116,7 +83,7 @@ public final class Brosse
     {
         Sol.Colonne en(int x, int z);
 
-        /** Entre quelles hauteurs un geste peut mener cette colonne, et à quel écart du bâtiment : {bas, haut, écart}, null si rien ne la tient ({@link RegleBrosse#abords}). */
+        /** Entre quelles hauteurs un geste peut mener cette colonne : {bas, haut}, null si rien ne la tient ({@link RegleBrosse#abords}). */
         default int[] abords(final int x, final int z)
         {
             return null;
@@ -181,7 +148,7 @@ public final class Brosse
      *
      * @param masque colonnes sous le pinceau, dans l'ordre z puis x
      * @param frange colonnes hors du masque que le bord fondu toucherait
-     * @param visee  hauteur visée (Aplanir, ou le bord du trou qu'Élever va boucher), {@link #SANS_VISEE} sinon
+     * @param visee  hauteur visée en Aplanir, {@link #SANS_VISEE} sinon
      */
     public record Apercu(List<Case> masque, List<Sol.Cible> frange, int visee)
     {
@@ -201,7 +168,7 @@ public final class Brosse
     /** Colonnes que le bord fondu peut atteindre au-delà du demi-diamètre. */
     public static int debord()
     {
-        return Math.max(FONDU_MAX, JUPE) + 1;
+        return FONDU_MAX + 1;
     }
 
     /**
@@ -221,7 +188,7 @@ public final class Brosse
     }
 
     /**
-     * Poids du dôme d'Élever et force de Lisser : 0 hors du masque, 1 au centre, arrondi jusqu'au bord. Le masque tient
+     * Force de Lisser : 0 hors du masque, 1 au centre, arrondi jusqu'au bord. Le masque tient
      * toujours dans le carré de côté {@code diametre} : au-delà, le bord fondu.
      */
     public static double poids(final int cx, final int cz, final int x, final int z, final int diametre)
@@ -237,18 +204,9 @@ public final class Brosse
     }
 
     /** L'aperçu avant le clic : la première passe d'un geste neuf, simulée sur la carte lue par l'appelant. */
-    public static Apercu apercu(final Sol.Carte carte, final Mode mode, final int sens, final int cx, final int cz, final int diametre)
+    public static Apercu apercu(final Sol.Carte carte, final Mode mode, final int cx, final int cz, final int diametre)
     {
-        return new Geste(mode, sens).apercu(carte::en, cx, cz, diametre);
-    }
-
-    /** Le bord du trou où se tient cette colonne, {@link #SANS_VISEE} si ce n'en est pas un : la hauteur à laquelle Élever le bouche. */
-    public static int trou(final Lecture lecture, final int x, final int z)
-    {
-        final Geste g = new Geste(Mode.ELEVER, 1);
-        g.lecture = lecture;
-        final Col c = g.col(x, z);
-        return c.muette ? SANS_VISEE : c.eau ? g.rebordDeMare(c) : g.bordDuTrou(c);
+        return new Geste(mode).apercu(carte::en, cx, cz, diametre);
     }
 
     /** Bruit doux dans [0, 1], propre à la brosse, ancré sur les coordonnées du monde. */
@@ -313,18 +271,15 @@ public final class Brosse
         int avant;
         boolean eauAvant;
         double w;
-        /** Rang de l'élargissement : 0 sous le pinceau. */
-        int rang;
         boolean listee, bloquee, dessous, digue;
         /** Un bâtiment à côté a arrêté cette colonne pendant la passe. */
         boolean tenue;
-        final int bas, haut, ecart;
+        final int bas, haut;
 
         Col(final int x, final int z, final Sol.Colonne lue, final int[] abords)
         {
             this.bas = abords == null ? Integer.MIN_VALUE : abords[0];
             this.haut = abords == null ? Integer.MAX_VALUE : abords[1];
-            this.ecart = abords == null ? Integer.MAX_VALUE : abords[2];
             this.x = x;
             this.z = z;
             this.s0 = lue.sol();
@@ -341,7 +296,6 @@ public final class Brosse
         {
             this.bas = c.bas;
             this.haut = c.haut;
-            this.ecart = c.ecart;
             this.x = c.x;
             this.z = c.z;
             this.s0 = c.s0;
@@ -364,38 +318,25 @@ public final class Brosse
     public static final class Geste
     {
         private final Mode mode;
-        private final int sens;
         private final Map<Long, Col> carte = new HashMap<>();
         private int visee = SANS_VISEE;
-        /** Élever dans un trou : {@link #visee} est son bord. */
-        private boolean trou;
-        /** Le sol sous le premier appui. */
-        private int depart;
         private int passes;
 
         private Lecture lecture;
-        private boolean essai;
         private List<Col> masque;
         private List<Col> changees;
         private List<Col> bloquees;
 
-        /** @param sens Élever / Creuser : positif élève, négatif creuse ; ignoré sinon */
-        public Geste(final Mode mode, final int sens)
+        public Geste(final Mode mode)
         {
             this.mode = mode;
-            this.sens = sens < 0 ? -1 : 1;
         }
 
-        /**
-         * Le même geste dont la hauteur est déjà connue : l'aperçu d'un geste tenu, où le premier clic l'a fixée.
-         *
-         * @param visee {@link #SANS_VISEE} pour un Élever hors d'un trou
-         */
-        public static Geste enCours(final Mode mode, final int sens, final int visee)
+        /** Le même geste dont la hauteur est déjà connue : l'aperçu d'un geste tenu, où le premier clic l'a fixée. */
+        public static Geste enCours(final Mode mode, final int visee)
         {
-            final Geste g = new Geste(mode, sens);
+            final Geste g = new Geste(mode);
             g.visee = visee;
-            g.trou = mode == Mode.ELEVER && visee != SANS_VISEE;
             g.passes = 1;
             return g;
         }
@@ -405,16 +346,10 @@ public final class Brosse
             return mode;
         }
 
-        /** Hauteur visée : le sol sous le premier clic en Aplanir, le bord du trou en Élever. {@link #SANS_VISEE} sinon. */
+        /** Hauteur visée : le sol sous le premier clic en Aplanir. {@link #SANS_VISEE} sinon. */
         public int visee()
         {
             return visee;
-        }
-
-        /** Vrai si cet Élever bouche un trou. */
-        public boolean trou()
-        {
-            return trou;
         }
 
         /** Nombre de passes jouées. */
@@ -480,21 +415,17 @@ public final class Brosse
         }
 
         /**
-         * Simule la prochaine passe sans toucher au geste, avec la force d'un clic (pour que l'aperçu montre toujours
-         * ce qui bougera). Rend le masque et le bord fondu.
+         * Simule la prochaine passe sans toucher au geste. Rend le masque et le bord fondu.
          */
         public Apercu apercu(final Lecture lecture, final int cx, final int cz, final int diametre)
         {
-            final Geste g = new Geste(mode, sens);
+            final Geste g = new Geste(mode);
             for (final Map.Entry<Long, Col> e : carte.entrySet())
             {
                 g.carte.put(e.getKey(), new Col(e.getValue()));
             }
             g.visee = visee;
-            g.trou = trou;
-            g.depart = depart;
             g.passes = passes;
-            g.essai = true;
             g.jouer(lecture, cx, cz, diametre);
             final List<Case> cases = new ArrayList<>(g.masque.size());
             for (final Col c : g.masque)
@@ -522,31 +453,11 @@ public final class Brosse
             this.bloquees = new ArrayList<>();
             passes++;
             final int d = diametre(diametre);
-            if (passes == 1)
+            final boolean versVisee = mode == Mode.APLANIR;
+            if (passes == 1 && versVisee)
             {
-                final Col centre = col(cx, cz);
-                depart = centre.h;
-                if (mode == Mode.APLANIR)
-                {
-                    visee = solSous(centre, cx, cz, d / 2);
-                }
-                else if (mode == Mode.ELEVER && sens > 0 && !centre.muette)
-                {
-                    visee = centre.eau ? rebordDeMare(centre) : bordDuTrou(centre);
-                    trou = visee != SANS_VISEE;
-                }
+                visee = solSous(col(cx, cz), cx, cz, d / 2);
             }
-            else if (mode == Mode.ELEVER && sens > 0 && !trou && !essai)
-            {
-                // Appuyé à côté du trou puis glissé dedans : on le bouche, au lieu d'y pousser un pic (contre-visite 5)
-                final Col centre = col(cx, cz);
-                if (!centre.muette && centre.h <= depart - TROU_MIN)
-                {
-                    visee = centre.eau ? rebordDeMare(centre) : bordDuTrou(centre);
-                    trou = visee != SANS_VISEE;
-                }
-            }
-            final boolean versVisee = mode == Mode.APLANIR || trou;
             final int demi = d / 2 + (versVisee ? FONDU_MAX : 0);
             for (int z = cz - demi; z <= cz + demi; z++)
             {
@@ -557,7 +468,6 @@ public final class Brosse
                     {
                         final Col c = col(x, z);
                         c.w = w;
-                        c.rang = 0;
                         c.dessous = true;
                         c.bord = 0;
                         masque.add(c);
@@ -584,12 +494,7 @@ public final class Brosse
                     masque.forEach(this::viser);
                 }
             }
-            else if (mode == Mode.ELEVER)
-            {
-                elever();
-                elargir(d);
-            }
-            else if (mode == Mode.LISSER)
+            else
             {
                 lisser(d);
             }
@@ -632,14 +537,13 @@ public final class Brosse
          */
         private void viser(final Col c)
         {
-            if (!c.modifiable || trou && c.s0 >= visee && !(c.eau && c.dessous))
+            if (!c.modifiable)
             {
                 return;
             }
             final int ecart = visee - c.s0;
             int but = visee;
-            // La lèvre d'un trou se comble avec lui, sinon une rigole d'un ou deux blocs dessine encore son tour
-            if (c.bord > 0 && !(trou && ecart < TROU_MIN))
+            if (c.bord > 0)
             {
                 final int large = Math.clamp(Math.abs(ecart), FONDU_MIN, FONDU_MAX);
                 but = c.s0 + (int) Math.round(ecart * Math.max(0, 1 - c.bord / large));
@@ -683,74 +587,6 @@ public final class Brosse
                 }
             }
             return sol;
-        }
-
-        private void elever()
-        {
-            final double force = essai || passes == 1 ? FORCE_CLIC : passes <= PASSES_LENTES ? FORCE_TENUE : FORCE_LONGUE;
-            for (final Col c : masque)
-            {
-                if (!c.modifiable)
-                {
-                    continue;
-                }
-                c.acc += force * c.w;
-                // Un clic seul doit faire une bosse, pas un plateau : la moitié du dôme suffit à lever la colonne
-                if (c.acc < (passes == 1 || essai ? 0.5 : 1) - 1e-9)
-                {
-                    continue;
-                }
-                c.acc -= 1;
-                // Creuser dans l'eau la retire d'abord, puis entame le fond
-                deplacer(c, c.eau && sens < 0 ? Math.min(c.lit, c.h - 1) : c.h + sens);
-            }
-        }
-
-        /** Le dôme s'élargit là où il ferait une marche de plus de {@value #MARCHE} blocs, sans jamais rien retirer. */
-        private void elargir(final int diametre)
-        {
-            // Un petit pinceau tenu au bord d'un ravin ne doit pas en remblayer tout le versant
-            final int jupe = Math.min(JUPE, diametre + 3);
-            final ArrayDeque<Col> file = new ArrayDeque<>(changees);
-            while (!file.isEmpty())
-            {
-                final Col c = file.poll();
-                if (c.rang >= jupe)
-                {
-                    continue;
-                }
-                for (final int[] d : HUIT)
-                {
-                    final Col v = col(c.x + d[0], c.z + d[1]);
-                    // Sous le pinceau, le poids seul décide, sauf pour remblayer le pied d'un à-pic
-                    final boolean remblai = sens > 0 && passes > 1;
-                    if (!v.modifiable || v.dessous && !remblai || v.eau && sens < 0)
-                    {
-                        continue;
-                    }
-                    final boolean cote = d[0] == 0 || d[1] == 0;
-                    final int pente = cote ? MARCHE : MARCHE + 1;
-                    int besoin = c.h - sens * Math.max(pente, Math.abs(c.avant - v.avant));
-                    if (remblai)
-                    {
-                        // Au bord d'un à-pic, garder la marche d'origine ferait monter un mur de terre : tenu, le pied se
-                        // remblaie de quelques blocs par passe jusqu'à redevenir une pente
-                        besoin = Math.max(besoin, Math.min(c.h - pente, v.avant + REMBLAI));
-                    }
-                    if (sens > 0 ? v.h >= besoin : v.h <= besoin)
-                    {
-                        continue;
-                    }
-                    v.rang = Math.min(v.rang, c.rang + 1);
-                    final int sol = v.h;
-                    deplacer(v, besoin);
-                    if (v.h == sol)
-                    {
-                        continue;
-                    }
-                    file.add(v);
-                }
-            }
         }
 
         /** Vers la moyenne du voisinage, lue avant la passe : le résultat ne dépend pas de l'ordre des colonnes. */
@@ -845,199 +681,10 @@ public final class Brosse
             }
         }
 
-        /**
-         * Un trou plein d'eau (une étendue de {@value #MARE_MAX} colonnes au plus) : la hauteur de ses rives. Sa surface n'est pas
-         * un creux, donc Élever tenu y montait une butte au lieu de s'arrêter au bord. Sur une eau plus grande, une île monte ;
-         * dans un trou dont l'eau n'occupe que le fond, c'est le bord du trou.
-         */
-        private int rebordDeMare(final Col c)
-        {
-            final int bord = bordDuTrou(c);
-            if (bord != SANS_VISEE)
-            {
-                return bord;
-            }
-            final int[] compte = new int[TROU_MIN];
-            final ArrayDeque<Col> file = new ArrayDeque<>();
-            final Set<Col> vues = new HashSet<>();
-            file.add(c);
-            vues.add(c);
-            int nombre = 0;
-            while (!file.isEmpty())
-            {
-                final Col ici = file.poll();
-                if (++nombre > MARE_MAX)
-                {
-                    return SANS_VISEE;
-                }
-                for (final int[] d : COTES)
-                {
-                    final Col v = col(ici.x + d[0], ici.z + d[1]);
-                    if (v.muette || !vues.add(v))
-                    {
-                        continue;
-                    }
-                    if (v.eau)
-                    {
-                        file.add(v);
-                    }
-                    else if (v.h >= c.h && v.h - c.h < compte.length)
-                    {
-                        compte[v.h - c.h]++;
-                    }
-                }
-            }
-            int mieux = 0;
-            for (int k = 1; k < compte.length; k++)
-            {
-                mieux = compte[k] > compte[mieux] ? k : mieux;
-            }
-            return c.h + mieux;
-        }
-
-        /**
-         * Le bord du trou où se tient cette colonne : la plus petite hauteur qu'il faut passer pour s'en éloigner de
-         * {@value #TROU_RAYON} colonnes ; à défaut (une faille ouverte à ses bouts), le plus bas de deux parois raides qui se
-         * font face. {@link #SANS_VISEE} si ce n'est pas un trou d'au moins {@value #TROU_MIN} blocs.
-         */
-        private int bordDuTrou(final Col c)
-        {
-            final int[] raides = new int[HUIT.length];
-            int monte = 0;
-            int ouvert = 0;
-            for (int i = 0; i < HUIT.length; i++)
-            {
-                final int[] p = paroi(c, HUIT[i][0], HUIT[i][1]);
-                raides[i] = p[1];
-                monte += p[0] > 0 ? 1 : 0;
-                ouvert += p[0] < 0 ? 1 : 0;
-            }
-            // Une route ou un toit d'un côté n'empêche pas d'être dans un trou ; deux côtés ouverts, c'est une pente
-            if (monte >= 5 && ouvert <= 1)
-            {
-                final int bord = debordement(c);
-                if (bord != SANS_VISEE && bord >= c.h + TROU_MIN)
-                {
-                    return margelle(c, bord);
-                }
-            }
-            int faille = SANS_VISEE;
-            // HUIT va par directions opposées, sauf les diagonales : 4 fait face à 7, 5 à 6
-            for (final int[] f : new int[][] {{0, 1}, {2, 3}, {4, 7}, {5, 6}})
-            {
-                final int bas = Math.min(raides[f[0]], raides[f[1]]);
-                if (bas != SANS_VISEE && bas >= c.h + TROU_MIN)
-                {
-                    faille = Math.max(faille, bas);
-                }
-            }
-            return faille;
-        }
-
-        /** {1 si le sol remonte par là, −1 si non, 0 si une construction le cache ; plus haut sol d'une paroi raide}. */
-        private int[] paroi(final Col c, final int dx, final int dz)
-        {
-            boolean monte = false;
-            boolean cache = false;
-            int raide = SANS_VISEE;
-            final double pas = dx != 0 && dz != 0 ? Math.sqrt(2) : 1;
-            for (int i = 1; i * pas <= TROU_RAYON && (i * pas <= FAILLE_RAYON || !monte); i += i * pas < FAILLE_RAYON ? 1 : 2)
-            {
-                final Col v = col(c.x + dx * i, c.z + dz * i);
-                if (v.muette)
-                {
-                    cache = true;
-                    continue;
-                }
-                final int ecart = v.h - c.h;
-                monte |= ecart >= TROU_MIN && ecart >= TROU_PENTE * i * pas;
-                if (i * pas <= FAILLE_RAYON && ecart >= FAILLE_PENTE * i * pas)
-                {
-                    raide = Math.max(raide, v.h);
-                }
-            }
-            return new int[] {monte ? 1 : cache ? 0 : -1, raide};
-        }
-
-        /**
-         * Inondation depuis la colonne, toujours par le plus bas : la plus haute colonne franchie en sortant du rayon. Une
-         * colonne sur deux dans chaque sens : 1 800 lectures au plus, et une fente d'un bloc dans le bord ne le vide pas.
-         */
-        private int debordement(final Col depart)
-        {
-            final PriorityQueue<Col> file = new PriorityQueue<>(Comparator.<Col>comparingInt(v -> v.h).thenComparingInt(v -> v.z).thenComparingInt(v -> v.x));
-            final Set<Col> vues = new HashSet<>();
-            file.add(depart);
-            vues.add(depart);
-            int niveau = depart.h;
-            while (!file.isEmpty())
-            {
-                final Col c = file.poll();
-                niveau = Math.max(niveau, c.h);
-                final long dx = c.x - depart.x;
-                final long dz = c.z - depart.z;
-                if (dx * dx + dz * dz >= (long) TROU_RAYON * TROU_RAYON)
-                {
-                    return niveau;
-                }
-                for (final int[] d : COTES)
-                {
-                    final Col v = col(c.x + 2 * d[0], c.z + 2 * d[1]);
-                    if (!v.muette && vues.add(v))
-                    {
-                        file.add(v);
-                    }
-                }
-            }
-            return SANS_VISEE;
-        }
-
-        /**
-         * La hauteur la plus courante du tour de ce trou, à deux blocs près au-dessus de son point de débordement : bouché à ce
-         * seul point, un trou dont un côté est un bloc plus bas gardait une marche sur tous les autres.
-         */
-        private int margelle(final Col depart, final int bord)
-        {
-            final int[] compte = new int[TROU_MIN];
-            final ArrayDeque<Col> file = new ArrayDeque<>();
-            final Set<Col> vues = new HashSet<>();
-            file.add(depart);
-            vues.add(depart);
-            while (!file.isEmpty())
-            {
-                final Col c = file.poll();
-                for (final int[] d : COTES)
-                {
-                    final Col v = col(c.x + 2 * d[0], c.z + 2 * d[1]);
-                    if (v.muette || !vues.add(v))
-                    {
-                        continue;
-                    }
-                    if (v.h < bord)
-                    {
-                        file.add(v);
-                    }
-                    else if (v.h - bord < compte.length)
-                    {
-                        compte[v.h - bord]++;
-                    }
-                }
-            }
-            int mieux = 0;
-            for (int k = 1; k < compte.length; k++)
-            {
-                mieux = compte[k] > compte[mieux] ? k : mieux;
-            }
-            return bord + mieux;
-        }
-
         private void deplacer(final Col c, final int voulue)
         {
             // Près d'un bâtiment, le sol s'en éloigne à 45° au plus ; s'en rapprocher est toujours permis
-            // Élever et Creuser ont plus de marge en s'éloignant ; libérés d'un coup, ils dressaient une aiguille (contre-visite 8)
-            final int marge = mode == Mode.ELEVER && c.ecart >= RegleBrosse.ABORDS_ELEVER ? 2 * (c.ecart - RegleBrosse.ABORDS_ELEVER + 1) : 0;
-            final int hauteur = c.ecart == Integer.MAX_VALUE ? voulue
-                                  : Math.clamp(voulue, Math.min(c.bas - marge, c.h), Math.max(c.haut + marge, c.h));
+            final int hauteur = Math.clamp(voulue, Math.min(c.bas, c.h), Math.max(c.haut, c.h));
             if (hauteur != voulue && hauteur == c.h)
             {
                 c.tenue = true;
@@ -1085,7 +732,6 @@ public final class Brosse
                 c.vue = passes;
                 c.avant = c.h;
                 c.eauAvant = c.eau;
-                c.rang = JUPE + 1;
                 c.w = 0;
                 c.listee = false;
                 c.bloquee = false;

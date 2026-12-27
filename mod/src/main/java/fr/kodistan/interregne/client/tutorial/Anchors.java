@@ -53,7 +53,7 @@ public final class Anchors
     public static final String BUILD_PATH_HINT    = "construction.chemin.consigne";
     /** The path dock's « Valider le chemin », once two points are set. */
     public static final String BUILD_PATH_CONFIRM = "construction.chemin.valider";
-    /** The terraforming dock's validation (« Aplanir », « Lisser », « Élever »), once a zone is set. */
+    /** The terraforming dock's validation (« Aplanir », « Lisser »), once a zone is set. */
     public static final String BUILD_TERRA_CONFIRM = "construction.terra.valider";
     /** The walls planner's main button (« Bâtir » and its price, or the reason it waits). */
     public static final String WALL_PLAN_BUILD    = "muraille.construire";

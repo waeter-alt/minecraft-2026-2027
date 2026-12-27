@@ -84,7 +84,39 @@ class GestesVueTest
             final Set<String> vues = new HashSet<>();
             for (final Ligne ligne : GestesVue.lignes(etat, 3, "ZQSD"))
             {
-                assertTrue(vues.add(ligne.touches()), ligne.touches() + " est dit deux fois en " + etat);
+                for (final String touche : ligne.touches().split(", "))
+                {
+                    assertTrue(vues.add(touche), touche + " est dit deux fois en " + etat);
+                }
+            }
+        }
+    }
+
+    /** Relecture des textes du 26/12 : la carte disait trois fois « Reprendre en main ». */
+    @Test
+    void unEffetNEstDitQuUneFoisParEtat()
+    {
+        for (final Etat etat : Etat.values())
+        {
+            final Set<String> effets = new HashSet<>();
+            for (final Ligne ligne : GestesVue.lignes(etat, 3, "ZQSD"))
+            {
+                assertTrue(effets.add(ligne.effet()), ligne.effet() + " est dit deux fois en " + etat);
+            }
+        }
+    }
+
+    /** Les mots de la ligne du bas (BuildModeScreen.keysLine) sont ceux de la carte, dans toutes les vues. */
+    @Test
+    void unSeulMotParGesteDeCamera()
+    {
+        final String ligne = BuildModeScreen.keysLine("ZQSD", true).toLowerCase(java.util.Locale.ROOT);
+        for (final Etat etat : Etat.values())
+        {
+            for (final Geste geste : List.of(Geste.CAMERA, Geste.ORBITER, Geste.ZOOM))
+            {
+                final Ligne dite = GestesVue.declare(etat, geste).getFirst();
+                assertTrue(ligne.contains((dite.touches() + " " + dite.effet()).trim().toLowerCase(java.util.Locale.ROOT)), dite + " en " + etat);
             }
         }
     }
@@ -93,22 +125,18 @@ class GestesVueTest
     void leTerrainGardeSesTouches()
     {
         assertEquals(List.of(
-          new Ligne("Clic gauche", "Élever"),
-          new Ligne("Clic droit", "Creuser"),
+          new Ligne("Clic maintenu", "Façonner"),
+          new Ligne("Clic droit, Tab", "Catalogue"),
           new Ligne("Maj clic", "Lisser"),
-          new Ligne("1 2 3", "Mode"),
-          new Ligne("Ctrl molette", "Taille"),
-          new Ligne("↑↓", "Taille"),
-          new Ligne("Ctrl Z", "Annuler"),
-          new Ligne("Ctrl Y", "Rétablir"),
-          new Ligne("Tab", "Catalogue"),
+          new Ligne("1 2", "Mode"),
+          new Ligne("Ctrl molette, ↑↓", "Taille"),
+          new Ligne("Ctrl Z, Ctrl Y", "Annuler, rétablir"),
           new Ligne("P", "Tracer un chemin"),
           new Ligne("H", "Replier la carte"),
-          new Ligne("ZQSD", "Caméra"),
-          new Ligne("Clic molette", "Orbiter"),
-          new Ligne("Molette", "Zoom"),
-          new Ligne("Échap", "Quitter")), GestesVue.lignes(Etat.ELEVER, 0, "ZQSD"));
-        assertTrue(GestesVue.lignes(Etat.APLANIR, 0, "ZQSD").contains(new Ligne("Clic maintenu", "Façonner")));
+          new Ligne("ZQSD", "Bouger"),
+          new Ligne("Clic molette", "Pivoter"),
+          new Ligne("Molette", "Zoomer"),
+          new Ligne("Échap", "Quitter")), GestesVue.lignes(Etat.APLANIR, 0, "ZQSD"));
         assertFalse(GestesVue.agit(Etat.LISSER, Geste.MAJ_CLIC));
     }
 
@@ -126,10 +154,20 @@ class GestesVueTest
     }
 
     @Test
-    void sansSegmentLeClicDroitDuCheminNeFaitRien()
+    void leClicDroitEstDitCommeIlAgit()
     {
-        assertFalse(GestesVue.agit(Etat.CHEMIN_VIDE, Geste.CLIC_DROIT));
-        assertTrue(GestesVue.agit(Etat.SEGMENTS_POSES, Geste.CLIC_DROIT));
+        final Ligne catalogue = new Ligne("Clic droit, Tab", "Catalogue");
+        for (final Etat etat : List.of(Etat.BATIMENT_EN_MAIN, Etat.MAINS_VIDES, Etat.BATIMENT_MONTE, Etat.CHEMIN_VIDE, Etat.MURAILLE_VIDE,
+          Etat.MURAILLE_EN_CHANTIER, Etat.APLANIR, Etat.LISSER))
+        {
+            assertEquals(List.of(catalogue), GestesVue.declare(etat, Geste.CLIC_DROIT), "" + etat);
+        }
+        for (final Etat etat : List.of(Etat.BATIMENT_POSE, Etat.PREMIER_SEGMENT, Etat.SEGMENT_OUVERT, Etat.SEGMENTS_POSES, Etat.TRACE, Etat.PORTES,
+          Etat.MURAILLE_PRETE))
+        {
+            assertTrue(GestesVue.agit(etat, Geste.CLIC_DROIT) && !GestesVue.declare(etat, Geste.CLIC_DROIT).contains(catalogue), "" + etat);
+        }
+        assertFalse(GestesVue.agit(Etat.CAMP_EN_MAIN, Geste.CLIC_DROIT), "le camp et le navire n'ont pas de catalogue");
     }
 
     @Test
@@ -292,5 +330,15 @@ class GestesVueTest
             assertTrue(touche >= GLFW.GLFW_KEY_SPACE, "GLFW refuse cette touche");
             return true;
         });
+    }
+
+    @Test
+    void entreeDitLeMotDuBoutonEtSeTaitQuandIlEstGris()
+    {
+        final List<Ligne> lignes = GestesVue.lignes(Etat.RETOUCHE_BATIE, 0, "ZQSD");
+        assertTrue(GestesVue.valider(lignes, "Réparer").contains(new Ligne(GestesVue.ENTREE, "Réparer")));
+        assertEquals(lignes.size(), GestesVue.valider(lignes, "Réparer").size());
+        assertEquals(lignes.size() - 1, GestesVue.valider(lignes, null).size());
+        assertFalse(GestesVue.valider(lignes, null).stream().anyMatch(ligne -> ligne.touches().equals(GestesVue.ENTREE)));
     }
 }
