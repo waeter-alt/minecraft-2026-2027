@@ -493,9 +493,12 @@ public final class Ui
     public static int crateLine(final GuiGraphics graphics, final Font font, final int x, final int y, final int width, final CrateRows.Row row)
     {
         Icon.of(row.icon()).draw(graphics, x, y - 1, 10);
-        // Narrow: the icon already says it is a crate, the name keeps only what is inside
+        // Narrow: the icon already says it is a crate, the name keeps only what is inside. Judged on the longest crate
+        // name, so every line of a list takes the same form (« 2 × briques » stood under « 2 × Caisse de bois »)
         String text = row.count() + " × " + row.label().getString();
-        if (font.width(text) > width - 12)
+        final boolean court = java.util.Arrays.stream(fr.kodistan.interregne.region.Crate.values())
+          .anyMatch(c -> font.width(row.count() + " × " + c.displayName()) > width - 12);
+        if (court)
         {
             text = row.count() + " × " + row.label().getString().replaceFirst("^Caisse (de |d'|d’)", "");
         }
