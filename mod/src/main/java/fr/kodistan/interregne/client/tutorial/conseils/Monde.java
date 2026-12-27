@@ -55,7 +55,7 @@ public final class Monde
             final String nom = nom(vise);
             final Geste ouvrir = Geste.clicDroit("Ouvrir " + (nom.equals(nom("")) ? ctx.fait("viseNom", nom) : nom));
             // Loud only for the building the task asks
-            return vise.equals(ctx.fait("cible", null)) ? ouvrir : ouvrir.enDiscret();
+            return vise.equals(ctx.fait("cible", null)) || vise.equals("relais_commercial") && routeImperiale(ctx) ? ouvrir : ouvrir.enDiscret();
         }
         // Still in the imperial city's ring: no town hall can stand here, the card and the arrow lead out first
         if (!ctx.ville() && ctx.fait(Cartes.SORTIE, null) != null)
@@ -103,7 +103,12 @@ public final class Monde
     {
         final String cible = ctx.fait("cible", null);
         return ctx.ville() && (cible != null && !cible.equals(Cartes.MESSAGER) && !cible.equals(Cartes.RIVALE)
-                                 || ctx.tache() != null && Parcours.ROUTE.equals(ctx.tache().cle()));
+                                 || routeImperiale(ctx));
+    }
+
+    private static boolean routeImperiale(final Contexte ctx)
+    {
+        return ctx.tache() != null && Parcours.ROUTE.equals(ctx.tache().cle());
     }
 
     /**

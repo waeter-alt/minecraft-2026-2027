@@ -661,6 +661,19 @@ class ConseilsChoixTest
         assertNull(Monde.geste(avec(ouvrir, "cible", Cartes.RIVALE, "baguette", "3")));
     }
 
+    /** The imperial road is opened from the Relais, which no arrow shows: its gestures are as loud as a target's. */
+    @Test
+    void laRouteImperialeInviteAuSceptrePuisAuRelais()
+    {
+        final Contexte ctx = finAtteinte().bati("farmer", 1).bati("lumberjack", 1).bati("guardtower", 1).bati("tavern", 1).bati("relais_commercial", 1)
+          .action(Parcours.LUE).ctx(true);
+        assertEquals(Monde.PRENDRE, Monde.geste(avec(ctx, "baguette", "3")).texte());
+        final Geste relais = Monde.geste(avec(ctx, "baguette", "main", "vise", "relais_commercial"));
+        assertEquals("Ouvrir le relais commercial", relais.texte());
+        assertFalse(relais.discret());
+        assertTrue(Monde.geste(avec(ctx, "baguette", "main", "vise", "townhall")).discret());
+    }
+
     // --- Secours ---
 
     @Test
