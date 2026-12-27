@@ -1,7 +1,9 @@
 package fr.kodistan.interregne.client.camera;
 
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.ui.ParchmentScreen;
 import fr.kodistan.interregne.network.VueAeriennePayload;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.neoforged.api.distmarker.Dist;
@@ -13,7 +15,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Tells the server the view from above is open, every second while it is, and once when it closes. A blow that still gets
- * through (a war, a fight just left) reddens the edges of the screen: the player's own body is out of the picture.
+ * through (a war, or the catalogue, which stops no monster) reddens the edges of the screen: the player's own body is out of the picture.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class VueAerienneSignal
@@ -21,6 +23,10 @@ public final class VueAerienneSignal
     private static final int RYTHME = 20;
     private static final int BORD = 6;
 
+    /** How long the edges stay red after a blow: one flash of half a second goes unnoticed. */
+    private static final long ROUGE_MS = 2000;
+
+    private static long frappeA = -ROUGE_MS;
     private static boolean dite;
     private static int ticks;
 
@@ -37,6 +43,10 @@ public final class VueAerienneSignal
             dite = false;
             return;
         }
+        if (minecraft.player.hurtTime > 0)
+        {
+            frappeA = Util.getMillis();
+        }
         final boolean ouverte = AerialCamera.active();
         if (ouverte ? !dite || ++ticks >= RYTHME : dite)
         {
@@ -50,14 +60,15 @@ public final class VueAerienneSignal
     public static void onScreen(final ScreenEvent.Render.Post event)
     {
         final Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.player.hurtTime <= 0 || !AerialCamera.active())
+        final long depuis = Util.getMillis() - frappeA;
+        if (minecraft.player == null || depuis >= ROUGE_MS || !AerialCamera.active() && !(event.getScreen() instanceof ParchmentScreen))
         {
             return;
         }
         final GuiGraphics g = event.getGuiGraphics();
         final int w = event.getScreen().width;
         final int h = event.getScreen().height;
-        final int rouge = 0xA0C0281E;
+        final int rouge = (int) (0xC0 * (ROUGE_MS - depuis) / ROUGE_MS) << 24 | 0xC0281E;
         g.fill(0, 0, w, BORD, rouge);
         g.fill(0, h - BORD, w, h, rouge);
         g.fill(0, BORD, BORD, h - BORD, rouge);
