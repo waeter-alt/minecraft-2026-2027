@@ -7,12 +7,14 @@ import com.minecolonies.api.colony.buildings.IBuilding;
 import com.mojang.math.Transformation;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.ConstructionSite;
+import fr.kodistan.interregne.network.WarRecapPayload;
 import fr.kodistan.interregne.terrain.AncreSol;
 import fr.kodistan.interregne.walls.Terrain;
 import fr.kodistan.interregne.walls.WallBlocks;
 import fr.kodistan.interregne.walls.WallRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -21,6 +23,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -45,6 +48,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import io.netty.buffer.ByteBufUtil;
+import io.netty.buffer.Unpooled;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -53,6 +59,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * The end of a rival town ({@link Rivale}): its buildings and its wall come down before the player's eyes, a few blocks a
@@ -72,6 +79,8 @@ public final class Effondrement extends SavedData
     private static final int ATTENTE = 40;
     /** Nobody is hurt by a floor that gives way, a little after the last block too. */
     private static final int SURSIS = 100;
+    /** How long a player back in the world settles before the recap opens. */
+    private static final int PRESENT = 60;
     private static final int CHUTES_MAX = 32;
     private static final int CHUTE_TICKS = 14;
     private static final double VUE = 160;
@@ -335,16 +344,59 @@ public final class Effondrement extends SavedData
 
     // --- The fall ---
 
-    /** The recap of the taken rival, for each winner, and the server tick it opens at: once there is nothing left to watch fall. */
-    private record Bilan(java.util.UUID joueur, fr.kodistan.interregne.network.WarRecapPayload recap, int tick)
+    /**
+     * The recap of the taken rival, one per winner: it opens once there is nothing left to watch fall, and waits, saved, for
+     * a player who left meanwhile.
+     */
+    private static final class Bilan
     {
+        private final UUID joueur;
+        private final WarRecapPayload recap;
+        private int reste;
+        /** Ticks since the player is there and alive: a screen sent during the join is closed by the loading one. */
+        private int present;
+
+        private Bilan(final UUID joueur, final WarRecapPayload recap, final int reste)
+        {
+            this.joueur = joueur;
+            this.recap = recap;
+            this.reste = reste;
+        }
     }
 
-    private static final List<Bilan> BILANS = new ArrayList<>();
+    private final List<Bilan> bilans = new ArrayList<>();
 
-    public static void bilanApres(final MinecraftServer server, final ServerPlayer joueur, final fr.kodistan.interregne.network.WarRecapPayload recap)
+    public static void bilanApres(final MinecraftServer server, final ServerPlayer joueur, final WarRecapPayload recap)
     {
-        BILANS.add(new Bilan(joueur.getUUID(), recap, server.getTickCount() + ATTENTE + DUREE + 40));
+        final Effondrement data = get(server);
+        data.bilans.add(new Bilan(joueur.getUUID(), recap, ATTENTE + DUREE + 40));
+        data.setDirty();
+    }
+
+    /** The recaps this player has still to see (GameTests). */
+    public List<WarRecapPayload> bilansDe(final UUID joueur)
+    {
+        return bilans.stream().filter(b -> b.joueur.equals(joueur)).map(b -> b.recap).toList();
+    }
+
+    private void ouvrirBilans(final MinecraftServer server)
+    {
+        if (bilans.isEmpty())
+        {
+            return;
+        }
+        setDirty();
+        bilans.removeIf(b -> {
+            final ServerPlayer joueur = server.getPlayerList().getPlayer(b.joueur);
+            b.reste = Math.max(0, b.reste - 1);
+            b.present = joueur == null || !joueur.isAlive() ? 0 : b.present + 1;
+            if (b.reste > 0 || b.present < PRESENT)
+            {
+                return false;
+            }
+            PacketDistributor.sendToPlayer(joueur, b.recap);
+            return true;
+        });
     }
 
     @SubscribeEvent
@@ -362,14 +414,7 @@ public final class Effondrement extends SavedData
             c.bloc().discard();
             return true;
         });
-        BILANS.removeIf(b -> {
-            final ServerPlayer joueur = tick < b.tick() ? null : event.getServer().getPlayerList().getPlayer(b.joueur());
-            if (joueur != null)
-            {
-                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(joueur, b.recap());
-            }
-            return joueur != null;
-        });
+        data.ouvrirBilans(event.getServer());
         for (final Chantier c : List.copyOf(data.chantiers))
         {
             avancer(level, c, tick);
@@ -538,7 +583,6 @@ public final class Effondrement extends SavedData
     public static void onServerStopped(final ServerStoppedEvent event)
     {
         CHUTES.clear();
-        BILANS.clear();
     }
 
     // --- Saved ---
@@ -582,6 +626,18 @@ public final class Effondrement extends SavedData
             liste.add(t);
         }
         tag.put("chantiers", liste);
+        final ListTag attendent = new ListTag();
+        for (final Bilan b : bilans)
+        {
+            final CompoundTag t = new CompoundTag();
+            t.putUUID("joueur", b.joueur);
+            t.putInt("reste", b.reste);
+            final RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), (RegistryAccess) provider);
+            WarRecapPayload.STREAM_CODEC.encode(buf, b.recap);
+            t.putByteArray("recap", ByteBufUtil.getBytes(buf));
+            attendent.add(t);
+        }
+        tag.put("bilans", attendent);
         return tag;
     }
 
@@ -623,6 +679,21 @@ public final class Effondrement extends SavedData
             final Chantier c = new Chantier(t.getString("nom"), new BoundingBox(b[0], b[1], b[2], b[3], b[4], b[5]), pas, chunks);
             c.age = t.getInt("age");
             data.chantiers.add(c);
+        }
+        final ListTag attendent = tag.getList("bilans", Tag.TAG_COMPOUND);
+        for (int i = 0; i < attendent.size(); i++)
+        {
+            final CompoundTag t = attendent.getCompound(i);
+            try
+            {
+                data.bilans.add(new Bilan(t.getUUID("joueur"), WarRecapPayload.STREAM_CODEC.decode(
+                  new RegistryFriendlyByteBuf(Unpooled.wrappedBuffer(t.getByteArray("recap")), (RegistryAccess) provider)), t.getInt("reste")));
+            }
+            catch (final RuntimeException ex)
+            {
+                // Written by another version of the mod: a recap lost, never the falls above
+                InterregneMod.LOGGER.warn("Bilan de guerre illisible", ex);
+            }
         }
         return data;
     }

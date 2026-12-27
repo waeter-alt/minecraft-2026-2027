@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.dev.gametest;
 
+import com.mojang.authlib.GameProfile;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.buildings.IBuilding;
@@ -8,25 +9,33 @@ import fr.kodistan.interregne.dev.RivaleControle;
 import fr.kodistan.interregne.dev.gametest.RivaleTests.Monde;
 import fr.kodistan.interregne.garrison.Garrison;
 import fr.kodistan.interregne.network.DiplomacyActionPayload;
+import fr.kodistan.interregne.network.WarRecapPayload;
 import fr.kodistan.interregne.politics.Diplomacy;
+import fr.kodistan.interregne.politics.Wars;
 import fr.kodistan.interregne.terrain.TerritoireLisse;
 import fr.kodistan.interregne.tutorial.Effondrement;
 import fr.kodistan.interregne.tutorial.Rivale;
 import fr.kodistan.interregne.tutorial.RivaleData;
 import fr.kodistan.interregne.war.AssaultTroop;
 import fr.kodistan.interregne.war.WarAssaults;
+import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.entity.BannerPatternLayers;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -324,6 +333,120 @@ public final class GrisemontTests
             helper.assertTrue(restent == 0, restent + " troupe(s) encore dans la ville après la guerre");
             final int rentres = Garrison.count(m.ville(), Garrison.LEGIONNAIRE);
             helper.assertTrue(rentres == 3, rentres + " soldats rentrés sur 3");
+            helper.succeed();
+            m.nettoyer().run();
+        }));
+    }
+
+    /** A winner who quits while the town falls sees the recap once back, even after a restart, and once only. */
+    @GameTest(template = "empty", batch = "grisemont_bilan", timeoutTicks = 1200)
+    public static void leBilanAttendLeRetour(final GameTestHelper helper)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        final GameProfile profil = ArenaSessionTests.profile();
+        final WarRecapPayload recap = new WarRecapPayload(true, WarRecapPayload.CONQUEST, "Ici", "Grisemont", BannerPatternLayers.EMPTY,
+          BannerPatternLayers.EMPTY, 1200, 1, 5, 2, 3, 40, 6, 0, 10, 0);
+        final ServerPlayer avant = ArenaSessionTests.join(helper, profil);
+        Effondrement.bilanApres(server, avant, recap);
+        helper.runAfterDelay(20, () -> {
+            helper.assertTrue(bilans(avant) == 0, "le bilan s'ouvre avant la fin de la chute");
+            ArenaSessionTests.leave(avant);
+            Effondrement.relire(server);
+        });
+        final ServerPlayer[] apres = {null};
+        helper.runAfterDelay(700, () -> {
+            helper.assertTrue(List.of(recap).equals(Effondrement.get(server).bilansDe(profil.getId())), "le bilan est perdu, ou changé, pendant l'absence");
+            apres[0] = ArenaSessionTests.join(helper, profil);
+        });
+        helper.runAfterDelay(710, () -> helper.assertTrue(bilans(apres[0]) == 0, "le bilan part pendant l'entrée en jeu"));
+        helper.runAfterDelay(800, () -> {
+            helper.assertTrue(bilans(apres[0]) == 1, bilans(apres[0]) + " bilans reçus au retour");
+            Effondrement.relire(server);
+        });
+        helper.runAfterDelay(900, () -> {
+            final int recus = bilans(apres[0]);
+            ArenaSessionTests.leave(apres[0]);
+            helper.assertTrue(recus == 1, recus + " bilans reçus en tout");
+            helper.succeed();
+        });
+    }
+
+    private static List<Object> recus(final ServerPlayer joueur)
+    {
+        return List.copyOf(((EmbeddedChannel) joueur.connection.getConnection().channel()).outboundMessages());
+    }
+
+    private static int bilans(final ServerPlayer joueur)
+    {
+        return (int) recus(joueur).stream().filter(p -> p instanceof ClientboundCustomPayloadPacket c && c.payload() instanceof WarRecapPayload).count();
+    }
+
+    /** The chat and the recap screen count the same losses, the tutorial's reinforcements among them. */
+    @GameTest(template = "empty", batch = "grisemont_compte", timeoutTicks = 600)
+    public static void memeCompteDePertesPartout(final GameTestHelper helper)
+    {
+        final Monde m = monde(helper, "co");
+        final RivaleData.Entree e = m.data().entree(m.ville().getID());
+        etape(helper, m, () -> {
+            helper.assertTrue(Rivale.fonder(m.level(), m.ville(), e), "la rivale n'a pas pu être fondée");
+            e.phase = RivaleData.VENGEANCE;
+            final IColony rival = rivale(m, e);
+            for (int dx = -3; dx <= 3; dx++)
+            {
+                for (int dz = -3; dz <= 3; dz++)
+                {
+                    m.level().setChunkForced((rival.getCenter().getX() >> 4) + dx, (rival.getCenter().getZ() >> 4) + dz, true);
+                    e.forces.add(new long[] {(rival.getCenter().getX() >> 4) + dx, (rival.getCenter().getZ() >> 4) + dz});
+                }
+            }
+            for (final BlockPos p : BlockPos.betweenClosed(rival.getCenter().offset(16, 3, 16), rival.getCenter().offset(36, 3, 36)))
+            {
+                m.level().setBlock(p, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+            caserne(helper, m, m.ville());
+            for (int i = 0; i < 3; i++)
+            {
+                helper.assertTrue(Garrison.welcomeBack(m.server(), m.ville(), Garrison.LEGIONNAIRE, 1), "garnison du joueur : soldat " + i + " refusé");
+            }
+            final String refus = Diplomacy.apply(m.joueur(), m.ville(), rival, DiplomacyActionPayload.DECLARE_WAR);
+            helper.assertTrue(refus == null, "déclaration refusée : " + refus);
+        });
+        helper.runAfterDelay(40, () -> etape(helper, m, () -> {
+            final IColony rival = rivale(m, e);
+            final List<Integer> partis = Garrison.depart(m.server(), m.ville(), Garrison.LEGIONNAIRE, 3);
+            final String refus = WarAssaults.launch(m.level(), m.ville(), rival, null, partis, List.of(), rival.getCenter().offset(24, 4, 24), true, List.of(2, 2), List.of());
+            helper.assertTrue(refus == null, "assaut refusé : " + refus);
+        }));
+        helper.runAfterDelay(50, () -> etape(helper, m, () -> {
+            final IColony rival = rivale(m, e);
+            final List<AssaultTroop> troupes = WarAssaults.troopsOf(rival).stream().sorted(java.util.Comparator.comparingInt(Entity::getId)).toList();
+            helper.assertTrue(troupes.size() == 5, troupes.size() + " troupes sur le terrain");
+            // One of the garrison, one reinforcement
+            troupes.getFirst().die(m.level().damageSources().generic());
+            troupes.getLast().die(m.level().damageSources().generic());
+            WarAssaults.recall(m.ville(), rival.getID());
+            final long[] bilan = Wars.get(m.server()).stats(m.ville().getID(), rival.getID());
+            helper.assertTrue(bilan[Wars.SENT] == 5 && bilan[Wars.LOST] == 2, "écran : " + bilan[Wars.LOST] + " perdus sur " + bilan[Wars.SENT]);
+        }));
+        // The packets leave the test player's channel a little later
+        helper.runAfterDelay(60, () -> etape(helper, m, () -> {
+            final List<String> retour = recus(m.joueur()).stream().filter(ClientboundSystemChatPacket.class::isInstance)
+              .map(p -> ((ClientboundSystemChatPacket) p).content().getString()).filter(l -> l.contains("Retour de")).toList();
+            helper.assertTrue(retour.size() == 1 && retour.getFirst().contains("2 soldats rentrent") && retour.getFirst().contains("2 perdus"), "chat : " + retour);
+            // Nobody of his own left: the reinforcements alone
+            final IColony rival = rivale(m, e);
+            final String refus = WarAssaults.launch(m.level(), m.ville(), rival, null, List.of(), List.of(), rival.getCenter().offset(24, 4, 24), true, List.of(2, 2), List.of());
+            helper.assertTrue(refus == null, "second assaut refusé : " + refus);
+        }));
+        helper.runAfterDelay(70, () -> etape(helper, m, () -> {
+            final IColony rival = rivale(m, e);
+            WarAssaults.troopsOf(rival).getFirst().die(m.level().damageSources().generic());
+            WarAssaults.recall(m.ville(), rival.getID());
+        }));
+        helper.runAfterDelay(80, () -> etape(helper, m, () -> {
+            final List<String> retour = recus(m.joueur()).stream().filter(ClientboundSystemChatPacket.class::isInstance)
+              .map(p -> ((ClientboundSystemChatPacket) p).content().getString()).filter(l -> l.contains("Retour de")).toList();
+            helper.assertTrue(retour.size() == 2 && retour.getLast().contains("0 soldat rentre") && retour.getLast().contains("1 perdu."), "chat des renforts seuls : " + retour);
             helper.succeed();
             m.nettoyer().run();
         }));

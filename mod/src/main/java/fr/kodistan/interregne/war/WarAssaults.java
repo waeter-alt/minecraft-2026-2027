@@ -183,6 +183,8 @@ public final class WarAssaults
         int sent;
         /** Troops on the field that no garrison sent (the tutorial's reinforcements, its rival's own): for the tally only. */
         int sansGarnison;
+        /** Of those, the fallen ones. */
+        int renfortsTombes;
         int destroyed;
         long loot;
         /** The part of {@link #loot} taken from the defender's mines' stock, which the per-assault loot cap leaves out. */
@@ -2057,6 +2059,10 @@ public final class WarAssaults
         {
             Garrison.fallen(troop.level().getServer(), assault.attacker, marched.kind(), marched.level());
         }
+        if (marched == null)
+        {
+            assault.renfortsTombes++;
+        }
         if (assault.troopIds.isEmpty() && !assault.over)
         {
             GARRISON_WINS.put(assault.defender.getID(), assault.guardKills == assault.troopsDead);
@@ -2781,7 +2787,8 @@ public final class WarAssaults
                 }
             }
         }
-        final int lost = assault.sent - back - homeless;
+        // One count for the chat and the recap screen: every soldier engaged that is no more, reinforcements included
+        final int perdus = assault.sent - back + assault.renfortsTombes;
         assault.marched.clear();
         assault.troopIds.clear();
         assault.troupes.clear();
@@ -2803,17 +2810,17 @@ public final class WarAssaults
             announceParCamp(assault, issue ? (repelled ? "§c" : "§a") + nu : line, issue ? (repelled ? "§a" : "§c") + nu : line);
         }
         // With a colony gone the caller tells the other one; an attacker still there hears only about its troops
-        if (assault.sent > 0 && assault.attacker.getID() != gone && world != null)
+        if (assault.sent + assault.sansGarnison > 0 && assault.attacker.getID() != assault.defender.getID() && assault.attacker.getID() != gone && world != null)
         {
             Diplomacy.notifyMembers(world.getServer(), assault.attacker, "⚔ Retour de " + assault.defender.getName() + " : "
-              + back + (back > 1 ? " soldats rentrent" : " soldat rentre") + " à la garnison, " + lost + (lost > 1 ? " tombés" : " tombé")
-              + (homeless > 0 ? ", " + homeless + " sans place libre dans la garnison (perdus)" : "") + ".");
+              + back + (back > 1 ? " soldats rentrent" : " soldat rentre") + " à la garnison, " + perdus + (perdus > 1 ? " perdus" : " perdu")
+              + (homeless > 0 ? ", dont " + homeless + " faute de place" : "") + ".");
         }
         // No war record nor sync for a colony that is gone: its war is closed by the caller
         if (gone < 0 && assault.defender.getWorld() instanceof ServerLevel level)
         {
             Wars.get(level.getServer()).record(assault.attacker.getID(), assault.defender.getID(), assault.sent + assault.sansGarnison,
-              lost + homeless + Math.max(0, assault.troopsDead - lost),
+              perdus,
               assault.destroyed, assault.loot, assault.fallen);
             Wars.get(level.getServer()).finishAssault(assault.attacker.getID(), assault.defender.getID(), level.getGameTime(), repelled);
             // No blow struck, no Influence (Duncan, 2026-12-22): two complicit towns could otherwise farm it by letting the
