@@ -672,9 +672,18 @@ public final class Diplomacy
             {
                 continue;
             }
-            PacketDistributor.sendToPlayer(player, new WarRecapPayload(won, outcome, winner.getName(), loser.getName(), winnerFlag, loserFlag, duration,
+            final WarRecapPayload recap = new WarRecapPayload(won, outcome, winner.getName(), loser.getName(), winnerFlag, loserFlag, duration,
               (int) tally[Wars.ASSAULTS], (int) tally[Wars.SENT], (int) tally[Wars.LOST], (int) tally[Wars.DESTROYED], tally[Wars.LOOT],
-              (int) tally[Wars.FALLEN], tribute, influence, shieldTicks, aid[0], aid[1]));
+              (int) tally[Wars.FALLEN], tribute, influence, shieldTicks, aid[0], aid[1]);
+            if (outcome == WarRecapPayload.CONQUEST && fr.kodistan.interregne.tutorial.Rivale.estRivale(server, loser.getID()))
+            {
+                // The rival's town falls to ruins now: the screen would hide it
+                fr.kodistan.interregne.tutorial.Effondrement.bilanApres(server, player, recap);
+            }
+            else
+            {
+                PacketDistributor.sendToPlayer(player, recap);
+            }
         }
     }
 

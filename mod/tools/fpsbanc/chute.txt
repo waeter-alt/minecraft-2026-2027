@@ -1,0 +1,12 @@
+# La ville rivale qui s'effondre (MONDE=Terrain_accidente_rivale, laissé par « tools/monde_accidente.sh rivale ») : même vue
+# avant, pendant et après, depuis le pied d'une maison
+mode creative
+heure 6000
+tp -499 77 893 180 0
+attendre 300
+mesure ville_debout 15 fixe
+dire execute positioned -500 72 845 run rivale_tombe
+mesure pendant_la_chute 26 fixe
+image chute_fin
+attendre 100
+mesure ruines 15 fixe

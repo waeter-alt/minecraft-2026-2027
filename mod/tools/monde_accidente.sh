@@ -14,6 +14,10 @@
 #                                                        rapport terrain-j1-done.txt dedans) ; images : tools/routeshot_copie.sh
 #   cd mod && bash tools/monde_accidente.sh territoire   fonde une ville sur le plat, lissage du territoire forcé, mesure
 #                                                        (run/client/saves/Terrain_accidente_territoire, rapport territoire-done.txt dedans)
+#   cd mod && bash tools/monde_accidente.sh rivale       fonde la ville rivale du tuto sur six terrains (plat, pente, colline,
+#                                                        rive, forêt, raide) et la contrôle (run/client/saves/Terrain_accidente_rivale,
+#                                                        rapport rivale-done.txt et poses rivale-sites-shots.txt dedans) ;
+#                                                        SITES="nom,x,z;..." les choisit au lieu de les chercher
 #   cd mod && bash tools/monde_accidente.sh captures-territoire <dossier>   trois vues aériennes avant puis après le lissage
 #                                                        (RouteShot, client caché, commande de dev /territoire_mesure entre les deux)
 #   cd mod && bash tools/monde_accidente.sh captures <dossier>   photographie les emplacements du monde « avant » (RouteShot,
@@ -103,7 +107,7 @@ simulation-distance=6
 PROPS
   echo "eula=true" > "$SERVER/eula.txt"
   rm -f "$SERVER/scenario/done.txt"
-  printf 'scenario=%s\nticks=%s\nevery=2000\nstop=true\n' "$2" "$3" > "$SERVER/scenario/request.properties"
+  printf 'scenario=%s\nticks=%s\nevery=2000\nstop=true\nsites=%s\n' "$2" "$3" "${SITES:-}" > "$SERVER/scenario/request.properties"
   LOG="$SERVER/monde_accidente_$2.log"
   echo "monde_accidente : scénario $2 sur $1 par ./gradlew runServer (journal : $LOG)"
   ./gradlew runServer --console=plain > "$LOG" 2>&1 || true
@@ -234,6 +238,23 @@ gzip.open(sys.argv[1], 'wb').write(data)
     cp "$SERVER/scenario/done.txt" "$SAVES/$TER/territoire-done.txt"
     livrer "$SAVES/$TER"
     echo "monde_accidente : $SAVES/$TER prêt, mesures dans $SAVES/$TER/territoire-done.txt"
+    ;;
+  rivale)
+    [ -f "$SAVES/$NOM/level.dat" ] || bash "$0" monde
+    RIV=Terrain_accidente_rivale
+    rm -rf "${SERVER:?}/$RIV"
+    cp -r "$SAVES/$NOM" "$SERVER/$RIV"
+    rm -f "$SERVER/$RIV/session.lock"
+    # Rouge ou vert, le monde se garde : c'est lui qu'on photographie pour comprendre
+    ( serveur "$RIV" rivale-sites 60000 "" ) && VERDICT=0 || VERDICT=1
+    ranger "$RIV"
+    cp -r "$SERVER/$RIV" "$SAVES/$RIV"
+    rm -rf "${SERVER:?}/$RIV"
+    cp "$SERVER/scenario/done.txt" "$SAVES/$RIV/rivale-done.txt"
+    cp "$SERVER/scenario/rivale-sites-shots.txt" "$SAVES/$RIV/"
+    livrer "$SAVES/$RIV"
+    echo "monde_accidente : $SAVES/$RIV prêt, mesures dans $SAVES/$RIV/rivale-done.txt"
+    exit $VERDICT
     ;;
   captures-territoire)
     DEST="${2:?dossier des images}"

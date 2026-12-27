@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.tutorial;
 
 import fr.kodistan.interregne.terrain.AncreSol;
+import com.ldtteam.structurize.api.RotationMirror;
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
 import com.ldtteam.structurize.storage.StructurePacks;
 import com.minecolonies.api.IMinecoloniesAPI;
@@ -72,7 +73,7 @@ import java.util.UUID;
  * The tutorial's war act (tutoriel-2): a rival town run by nobody, built once about 300 blocks from the player's town when
  * « Repousse l'assaut » opens. Its troops attack until one assault is repelled (a lost defence leaves real ruins: once they
  * are rebuilt, it attacks again); then the player declares war on it for free, launches an assault with offered troops,
- * and takes its town hall. The town is then deleted from MineColonies and its blocks stay as ruins.
+ * and takes its town hall. The town is then deleted from MineColonies and falls into low ruins ({@link Effondrement}).
  * <p>
  * Everything is driven from saved state ({@link RivaleData}) every second, so a restart in the middle of a fight only
  * starts that assault again.
@@ -86,8 +87,16 @@ public final class Rivale
     private static final int PRES = 160;
     /** Delay before an attack comes back. */
     private static final int APPROCHE_TICKS = 30 * 20;
-    /** Delay between the town hall taken and the town's deletion (the ruins' sweep runs meanwhile). */
-    private static final int SUPPRESSION_TICKS = 45 * 20;
+    /** Before its messenger shows up in the player's town. */
+    private static final int MESSAGER_TICKS = 10 * 20;
+    /** A town used once, always the same: plans without a cellar, checked one by one (docs/tutoriel.md). */
+    private static final String STYLE = "Nordic Spruce";
+    private static final String HOTEL = "fundamentals/townhall1.blueprint";
+    /** Ground made flat before its first building: its buildings and its wall stand on it, the slope begins beyond. */
+    private static final int PLAT = 70;
+    private static final int RAYON = 90;
+    /** Free blocks between its town hall and the buildings around. */
+    private static final int ECART = 5;
     private static final int TICK_EVERY = 20;
     /** The rival's assault: few, weak, level 1 (Duncan, 2026-12-11: the defence must be hard to lose). */
     public static final List<Integer> LEGION_ATTAQUE = Collections.nCopies(3, 1);
@@ -116,8 +125,8 @@ public final class Rivale
     public static final int DEFENSEURS = 4;
     /** How far in front of its town hall they stand. */
     private static final int DEFENSEURS_DEVANT = 20;
-    /** Chunk radius forced around the rival while the player's troops may fight there. */
-    private static final int RAYON_FORCE = 4;
+    /** Chunk radius forced around the rival while it is built and while the player's troops may fight there. */
+    private static final int RAYON_FORCE = 6;
 
     private static final String[] NOMS = {"Morteval", "Grisemont", "Corbière", "Malbourg", "Noirval", "Sombreval"};
 
@@ -127,6 +136,10 @@ public final class Rivale
     private static final Map<UUID, RivaleSyncPayload> ENVOYE = new HashMap<>();
     /** Rivals whose wall was already tried this session. */
     private static final java.util.Set<Integer> MUR_ESSAYE = new java.util.HashSet<>();
+    /** The levelling under way, per rival id: memory only, a restart begins it again on ground already half done. */
+    private static final Map<Integer, fr.kodistan.interregne.terrain.TerritoireLisse.Chantier> NIVELLEMENTS = new HashMap<>();
+    /** The search for a spot, per town id: one direction a pass, its chunks prepared in the background. */
+    private static final Map<Integer, Recherche> RECHERCHES = new HashMap<>();
     /** Test hook: when false, the driver does nothing on its own (GameTests drive each step). */
     public static volatile boolean auto = true;
 
@@ -219,6 +232,11 @@ public final class Rivale
     /** Whether a living member of the town stands before the rival. */
     public static boolean joueurDevant(final MinecraftServer server, final IColony ville, final IColony rival)
     {
+        final RivaleData.Entree e = RivaleData.get(server).deRivale(rival.getID());
+        if (e != null && !e.batie)
+        {
+            return false;
+        }
         final BlockPos centre = rival.getCenter();
         for (final ServerPlayer player : server.getPlayerList().getPlayers())
         {
@@ -290,7 +308,7 @@ public final class Rivale
         if (prise != null && prise.ville == winner.getID())
         {
             prise.phase = RivaleData.DETRUITE;
-            prise.prochain = now + SUPPRESSION_TICKS;
+            prise.prochain = now;
             data.changer();
             // Whatever the way here (an admin's war), a rival gone attacks no more: its assault counts as repelled
             Tutorial.onGuerre(winner, null, Parcours.REPOUSSE);
@@ -299,7 +317,7 @@ public final class Rivale
         }
     }
 
-    /** {@code AdminTutorial.skip}: the town leaves the tutorial, its rival goes (blocks kept). */
+    /** {@code AdminTutorial.skip}: the town leaves the tutorial, its rival goes the same way as a beaten one. */
     public static void abandonner(final MinecraftServer server, final IColony ville)
     {
         final RivaleData data = RivaleData.get(server);
@@ -428,6 +446,10 @@ public final class Rivale
     {
         final RivaleData data = RivaleData.get(server);
         final long now = level.getGameTime();
+        if (e.rivale >= 0 && !e.batie && e.phase != RivaleData.DETRUITE)
+        {
+            continuer(level, ville, e);
+        }
         switch (e.phase)
         {
             case RivaleData.A_BATIR ->
@@ -443,32 +465,18 @@ public final class Rivale
                     {
                         return;
                     }
-                    if (!fonder(level, ville, e))
+                    final BlockPos site = chercher(level, ville, e);
+                    if (site == null || !fonder(level, ville, e, site))
                     {
-                        // No spot found: tried again in a minute
-                        e.prochain = now + 1200;
-                        data.changer();
+                        envoyer(server, ville, e);
                         return;
                     }
                 }
-                final IColony rival = colonie(level, e.rivale);
-                if (rival == null)
-                {
-                    e.rivale = -1;
-                    data.changer();
-                    return;
-                }
-                // Its huts and wall stand up to 64 blocks from its town hall, out of the player's view distance: a site
-                // in an unloaded chunk would place nothing and never finish
-                forcer(level, e);
-                if (batir(level, ville, rival, e))
-                {
-                    relacher(level, e);
-                    e.phase = RivaleData.DEFENSE;
-                    e.pret = false;
-                    e.prochain = 0;
-                    data.changer();
-                }
+                // It is built while its messenger and its first troops keep the player busy at home
+                e.phase = RivaleData.DEFENSE;
+                e.pret = false;
+                e.prochain = now + MESSAGER_TICKS;
+                data.changer();
                 envoyer(server, ville, e);
             }
             case RivaleData.DEFENSE ->
@@ -524,7 +532,7 @@ public final class Rivale
             {
                 envoyer(server, ville, e);
                 final IColony rival = colonie(level, e.rivale);
-                if (rival != null && now >= e.prochain && !WarAssaults.hasAssault(rival))
+                if (rival != null && !WarAssaults.hasAssault(rival))
                 {
                     supprimer(level, e);
                     relacher(level, e);
@@ -545,23 +553,24 @@ public final class Rivale
      */
     public static boolean fonder(final ServerLevel level, final IColony ville, final RivaleData.Entree e)
     {
-        final IBuilding hotel = ville.getBuildingManager().getTownHall();
-        if (hotel == null)
-        {
-            return false;
-        }
         final BlockPos site = emplacement(level, ville);
-        if (site == null)
+        return site != null && fonder(level, ville, e, site);
+    }
+
+    /** Same, on a spot already chosen, whose y is the ground's (the terrain bench, dev.RivaleSites). */
+    public static boolean fonder(final ServerLevel level, final IColony ville, final RivaleData.Entree e, final BlockPos site)
+    {
+        final String nom = nom(ville);
+        final String pack = STYLE;
+        final String chemin = HOTEL;
+        final Blueprint plan = StructurePacks.getBlueprint(pack, chemin, true, level.registryAccess());
+        if (plan == null)
         {
-            InterregneMod.LOGGER.warn("Rivale du tuto : aucun emplacement autour de {}", ville.getName());
+            InterregneMod.LOGGER.error("Rivale du tuto : plan {} {} introuvable", pack, chemin);
             return false;
         }
-        final String nom = nom(ville);
-        final String pack = hotel.getStructurePack();
-        final String chemin = niveau(hotel.getBlueprintPath(), 1);
-        final Blueprint plan = StructurePacks.getBlueprint(pack, chemin, true, level.registryAccess());
-        final BlockPos pos = plan == null ? site : ancre(level, site, plan);
-        final BlockState state = hotel.getBuildingType().getBuildingBlock().defaultBlockState();
+        final BlockPos pos = ancre(site, plan);
+        final BlockState state = com.minecolonies.api.blocks.ModBlocks.blockHutTownHall.defaultBlockState();
         level.setBlock(pos, state, Block.UPDATE_ALL);
         state.getBlock().setPlacedBy(level, pos, state, null, ItemStack.EMPTY);
         if (!(level.getBlockEntity(pos) instanceof AbstractTileEntityColonyBuilding hut))
@@ -571,17 +580,25 @@ public final class Rivale
         }
         hut.setStructurePack(StructurePacks.getStructurePack(pack));
         hut.setBlueprintPath(chemin);
+        // Left unset, it is guessed from the hut's facing and the plan comes out turned round, against a house
+        hut.setRotationMirror(RotationMirror.NONE);
         final IColony rival = IColonyManager.getInstance().createColony(level, pos, proprietaire(level, ville), nom, pack);
         if (rival == null)
         {
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             return false;
         }
-        rival.getBuildingManager().addNewBuilding(hut, level);
+        final IBuilding hotel = rival.getBuildingManager().addNewBuilding(hut, level);
+        if (hotel != null)
+        {
+            hotel.setRotationMirror(RotationMirror.NONE);
+        }
         // Before the founding event: the tutorial would otherwise follow it as a town of its own
         e.rivale = rival.getID();
         e.centre = pos;
         e.nom = nom;
+        e.nivele = false;
+        e.batie = false;
         RivaleData.get(level.getServer()).changer();
         IMinecoloniesAPI.getInstance().getEventBus().post(new ColonyCreatedModEvent(rival));
         Tutorial.exempt(rival);
@@ -619,12 +636,74 @@ public final class Rivale
         return NOMS[Math.floorMod(ville.getID(), NOMS.length)] + " " + ville.getID();
     }
 
+    /** What a direction is worth: how uneven and how wet its ground is. The lowest wins. */
+    private record Note(BlockPos site, double defaut)
+    {
+    }
+
+    private static final class Recherche
+    {
+        int essai;
+        long depuis = -1;
+        @Nullable
+        Note moinsPire;
+    }
+
+    /** Rings tried one after the other, 18 directions each. */
+    private static final int[] DISTANCES = {DISTANCE, DISTANCE + 60, DISTANCE - 50, DISTANCE + 120, DISTANCE + 200};
+    private static final int DIRECTIONS = 18;
+    /** Ground good enough to take at once. */
+    private static final double BON = 3;
+    /** Beyond it, the next ring is looked at too. */
+    private static final double MAUVAIS = 15;
+    /** Half side of the ground read, wall included, and its step (under a chunk: they are all loaded by it). */
+    private static final int ETENDUE = 70;
+    private static final int MAILLE = 14;
+    private static final net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos> TICKET = net.minecraft.server.level.TicketType.create(
+      "interregne_rivale", java.util.Comparator.comparingLong(net.minecraft.world.level.ChunkPos::toLong), 100);
+
     /**
-     * A spot {@link #DISTANCE} blocks from the town, turning by 20° from the direction that leads away from the city until
-     * the ground is dry, inside the Empire, out of the city's margin and of every town.
+     * A spot about {@link #DISTANCE} blocks from the town, turning by 20° from the direction that leads away from the city:
+     * the first even, dry one, otherwise the least bad of the ring, which {@link #niveler} makes flat. Never on anything
+     * built, in the city's margin, out of the Empire or near another town. All at once (GameTests).
      */
     @Nullable
     public static BlockPos emplacement(final ServerLevel level, final IColony ville)
+    {
+        final Recherche r = new Recherche();
+        while (r.essai < DISTANCES.length * DIRECTIONS)
+        {
+            final BlockPos site = essayer(level, ville, r, true);
+            if (site != null)
+            {
+                return site;
+            }
+        }
+        return null;
+    }
+
+    /** One step of {@link #emplacement} a pass, without holding the server up while new chunks are made. */
+    @Nullable
+    private static BlockPos chercher(final ServerLevel level, final IColony ville, final RivaleData.Entree e)
+    {
+        final Recherche r = RECHERCHES.computeIfAbsent(ville.getID(), id -> new Recherche());
+        final BlockPos site = essayer(level, ville, r, false);
+        if (site != null)
+        {
+            RECHERCHES.remove(ville.getID());
+        }
+        else if (r.essai >= DISTANCES.length * DIRECTIONS)
+        {
+            InterregneMod.LOGGER.warn("Rivale du tuto : aucun emplacement autour de {}", ville.getName());
+            RECHERCHES.remove(ville.getID());
+            e.prochain = level.getGameTime() + 1200;
+            RivaleData.get(level.getServer()).changer();
+        }
+        return site;
+    }
+
+    @Nullable
+    private static BlockPos essayer(final ServerLevel level, final IColony ville, final Recherche r, final boolean toutDeSuite)
     {
         final BlockPos centre = ville.getCenter();
         final CityZone cite = Empire.get(level.getServer()).cityZone();
@@ -636,29 +715,68 @@ public final class Rivale
             ox = (b[0] + b[2]) / 2;
             oz = (b[1] + b[3]) / 2;
         }
-        double base = Math.atan2(centre.getZ() - oz, centre.getX() - ox);
-        if (Math.abs(centre.getX() - ox) + Math.abs(centre.getZ() - oz) < 1)
-        {
-            base = 0;
-        }
+        final double base = Math.abs(centre.getX() - ox) + Math.abs(centre.getZ() - oz) < 1 ? 0 : Math.atan2(centre.getZ() - oz, centre.getX() - ox);
         final String dim = level.dimension().location().toString();
-        for (int k = 0; k < 18; k++)
+        final int distance = DISTANCES[r.essai / DIRECTIONS];
+        for (; r.essai < DISTANCES.length * DIRECTIONS && DISTANCES[r.essai / DIRECTIONS] == distance; r.essai++, r.depuis = -1)
         {
-            final int pas = (k + 1) / 2 * (k % 2 == 0 ? -1 : 1);
-            final double angle = base + Math.toRadians(20 * pas);
-            final int x = centre.getX() + (int) Math.round(Math.cos(angle) * DISTANCE);
-            final int z = centre.getZ() + (int) Math.round(Math.sin(angle) * DISTANCE);
-            if (cite != null && FondationLimites.refus(cite, dim, x, z, List.of(), Fondation.limites()) != null)
+            final int k = r.essai % DIRECTIONS;
+            final double angle = base + Math.toRadians(20 * ((k + 1) / 2 * (k % 2 == 0 ? -1 : 1)));
+            final int x = centre.getX() + (int) Math.round(Math.cos(angle) * distance);
+            final int z = centre.getZ() + (int) Math.round(Math.sin(angle) * distance);
+            if (cite != null && FondationLimites.refus(cite, dim, x, z, List.of(), Fondation.limites()) != null || procheDUneVille(level, ville, x, z))
             {
                 continue;
             }
-            if (procheDUneVille(level, ville, x, z) || !solFerme(level, x, z))
+            if (!toutDeSuite && !charge(level, x, z))
             {
+                if (r.depuis < 0)
+                {
+                    r.depuis = level.getGameTime();
+                }
+                if (level.getGameTime() - r.depuis < 600)
+                {
+                    return null;
+                }
                 continue;
             }
-            return new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
+            final Note note = noter(level, x, z);
+            if (note != null && note.defaut() <= BON)
+            {
+                return note.site();
+            }
+            if (note != null && (r.moinsPire == null || note.defaut() < r.moinsPire.defaut()))
+            {
+                r.moinsPire = note;
+            }
+            if (!toutDeSuite && k < DIRECTIONS - 1)
+            {
+                r.essai++;
+                r.depuis = -1;
+                return null;
+            }
         }
-        return null;
+        // The ring is over: the best it had, unless it is mostly water or mountain and another ring is left
+        return r.moinsPire != null && (r.moinsPire.defaut() <= MAUVAIS || r.essai >= DISTANCES.length * DIRECTIONS) ? r.moinsPire.site() : null;
+    }
+
+    /** Asks for the ground to read; true once it is all there. */
+    private static boolean charge(final ServerLevel level, final int x, final int z)
+    {
+        final net.minecraft.world.level.ChunkPos chunk = new net.minecraft.world.level.ChunkPos(x >> 4, z >> 4);
+        final int rayon = (ETENDUE >> 4) + 1;
+        level.getChunkSource().addRegionTicket(TICKET, chunk, rayon, chunk);
+        for (int cx = chunk.x - rayon; cx <= chunk.x + rayon; cx++)
+        {
+            for (int cz = chunk.z - rayon; cz <= chunk.z + rayon; cz++)
+            {
+                if (!level.hasChunk(cx, cz))
+                {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     private static boolean procheDUneVille(final ServerLevel level, final IColony ville, final int x, final int z)
@@ -676,43 +794,62 @@ public final class Rivale
                 return true;
             }
         }
-        return IColonyManager.getInstance().getColonyByPosFromWorld(level, new BlockPos(x, 64, z)) != null;
-    }
-
-    /** Dry and gentle ground on a 7 × 7 grid 64 blocks wide around the spot (generates the chunks). */
-    private static boolean solFerme(final ServerLevel level, final int x, final int z)
-    {
-        int eau = 0;
-        int min = Integer.MAX_VALUE;
-        int max = Integer.MIN_VALUE;
-        for (int i = -3; i <= 3; i++)
+        for (final int[] c : new int[][] {{0, 0}, {-RAYON, 0}, {RAYON, 0}, {0, -RAYON}, {0, RAYON}})
         {
-            for (int j = -3; j <= 3; j++)
+            if (IColonyManager.getInstance().getColonyByPosFromWorld(level, new BlockPos(x + c[0], 64, z + c[1])) != null)
             {
-                final int px = x + i * 10;
-                final int pz = z + j * 10;
-                level.getChunk(px >> 4, pz >> 4);
-                final Terrain.Probe probe = Terrain.probe(level, px, pz);
-                if (probe.water())
-                {
-                    eau++;
-                }
-                min = Math.min(min, probe.ground());
-                max = Math.max(max, probe.ground());
+                return true;
             }
         }
-        return eau <= 4 && max - min <= 12;
+        return false;
     }
 
-    /** The hut's spot for a blueprint centred on {@code site}, standing on the ground there. */
-    private static BlockPos ancre(final ServerLevel level, final BlockPos site, final Blueprint plan)
+    /** The spot at this column with the ground's height, whatever its worth; null when something is built there. */
+    @Nullable
+    public static BlockPos site(final ServerLevel level, final int x, final int z)
+    {
+        final Note note = noter(level, x, z);
+        return note == null ? null : note.site();
+    }
+
+    /** How good the ground is around this spot, its height included; null when something is built there. */
+    @Nullable
+    private static Note noter(final ServerLevel level, final int x, final int z)
+    {
+        final List<Integer> hauteurs = new ArrayList<>();
+        int eau = 0;
+        for (int dx = -ETENDUE; dx <= ETENDUE; dx += MAILLE)
+        {
+            for (int dz = -ETENDUE; dz <= ETENDUE; dz += MAILLE)
+            {
+                level.getChunk(x + dx >> 4, z + dz >> 4);
+                final Terrain.Probe probe = Terrain.probe(level, x + dx, z + dz);
+                eau += probe.water() ? 1 : 0;
+                hauteurs.add(probe.ground());
+            }
+        }
+        for (int dx = -ETENDUE; dx <= ETENDUE; dx++)
+        {
+            for (int dz = -ETENDUE; dz <= ETENDUE; dz++)
+            {
+                if (Terrain.probe(level, x + dx, z + dz).blocked())
+                {
+                    return null;
+                }
+            }
+        }
+        hauteurs.sort(null);
+        final int milieu = hauteurs.get(hauteurs.size() / 2);
+        final double ecart = hauteurs.stream().mapToInt(h -> Math.abs(h - milieu)).average().orElse(0);
+        final int pire = Math.max(hauteurs.getLast() - milieu, milieu - hauteurs.getFirst());
+        return new Note(new BlockPos(x, milieu, z), ecart + Math.max(0, pire - 8) * 0.25 + eau * 0.25);
+    }
+
+    /** The hut's spot for a blueprint centred on {@code site}, whose y is the ground's. */
+    private static BlockPos ancre(final BlockPos site, final Blueprint plan)
     {
         final BlockPos offset = plan.getPrimaryBlockOffset();
-        final int x = site.getX() - plan.getSizeX() / 2 + offset.getX();
-        final int z = site.getZ() - plan.getSizeZ() / 2 + offset.getZ();
-        level.getChunk(x >> 4, z >> 4);
-        final int ground = Terrain.probe(level, site.getX(), site.getZ()).ground();
-        return new BlockPos(x, ground + AncreSol.decalage(plan), z);
+        return new BlockPos(site.getX() - plan.getSizeX() / 2 + offset.getX(), site.getY() + AncreSol.decalage(plan), site.getZ() - plan.getSizeZ() / 2 + offset.getZ());
     }
 
     /** A blueprint path at another level: « …/townhall2.blueprint » to « …/townhall1.blueprint ». */
@@ -723,17 +860,49 @@ public final class Rivale
 
     // --- Building ---
 
-    private record Plan(String type, int dx, int dz, int niveau)
+    /** A building of the rival, on the side {@code (dx, dz)} of its town hall. */
+    private record Plan(com.minecolonies.api.colony.buildings.registry.BuildingEntry type, String chemin, int dx, int dz)
     {
     }
 
+    /** Its huts and wall stand out of the player's view distance: a site in an unloaded chunk would place nothing and never finish. */
+    private static void continuer(final ServerLevel level, final IColony ville, final RivaleData.Entree e)
+    {
+        final IColony rival = colonie(level, e.rivale);
+        if (rival == null)
+        {
+            return;
+        }
+        forcer(level, e);
+        if (batir(level, ville, rival, e))
+        {
+            e.batie = true;
+            RivaleData.get(level.getServer()).changer();
+            if (e.phase == RivaleData.DEFENSE)
+            {
+                relacher(level, e);
+            }
+            InterregneMod.LOGGER.info("Rivale du tuto : {} bâtie", e.nom);
+        }
+    }
+
     /**
-     * One step of the rival's building, a step a call (each site is finished at once): its town hall up to level 2, three
-     * huts copied from the player's own town around it, then a free wall. True once nothing is left to do.
+     * One step of the rival's building, a step a call (each site is finished at once): its ground made flat, then its town
+     * hall up to level 2, three huts around it, then a free wall. The ground first: made flat afterwards, it left one house at
+     * the bottom of a pit and another on a mound (Duncan, 2026-12-26). True once nothing is left to do.
      */
     public static boolean batir(final ServerLevel level, final IColony ville, final IColony rival, final RivaleData.Entree e)
     {
         final long now = level.getGameTime();
+        final IBuilding hotel = rival.getBuildingManager().getTownHall();
+        if (hotel == null)
+        {
+            return true;
+        }
+        if (!e.nivele && !niveler(level, rival, hotel, e))
+        {
+            return false;
+        }
         boolean enCours = false;
         for (final ConstructionManager.SiteView site : ConstructionManager.sitesOf(rival))
         {
@@ -751,11 +920,6 @@ public final class Rivale
             return false;
         }
         ATTENTE.put(rival.getID(), now + 100);
-        final IBuilding hotel = rival.getBuildingManager().getTownHall();
-        if (hotel == null)
-        {
-            return true;
-        }
         if (hotel.getBuildingLevel() < 2)
         {
             InstantBuilder.proceed(rival, WorkOrderBuilding.create(hotel.getBuildingLevel() == 0 ? WorkOrderType.BUILD : WorkOrderType.UPGRADE, hotel), null);
@@ -764,27 +928,19 @@ public final class Rivale
         final double[] front = front(ville, rival);
         for (final Plan plan : plans(front))
         {
-            final IBuilding modele = modele(ville, plan.type());
-            // Without a barracks it would have no defender: built from the town hall's style when the player has pulled his down
-            final boolean sans = modele == null && "barracks".equals(plan.type());
-            if (modele == null && !sans)
+            final Blueprint dessin = StructurePacks.getBlueprint(STYLE, plan.chemin(), true, level.registryAccess());
+            if (dessin == null)
+            {
+                InterregneMod.LOGGER.error("Rivale du tuto : plan {} {} introuvable", STYLE, plan.chemin());
+                continue;
+            }
+            final BlockPos pos = ancre(aCote(level, hotel, dessin, plan), dessin);
+            final IBuilding deja = rival.getBuildingManager().getBuilding(pos);
+            if (deja != null && deja.getBuildingLevel() > 0)
             {
                 continue;
             }
-            final com.minecolonies.api.colony.buildings.registry.BuildingEntry type = sans
-              ? com.minecolonies.api.colony.buildings.ModBuildings.barracks.get() : modele.getBuildingType();
-            final BlockPos site = rival.getCenter().offset(plan.dx(), 0, plan.dz());
-            if (rival.getBuildingManager().getBuildings().values().stream().anyMatch(b -> b.getBuildingType() == type
-                  && b.getPosition().distManhattan(site) < 40))
-            {
-                continue;
-            }
-            IBuilding hutte = hutte(level, rival, site, type, sans ? hotel.getStructurePack() : modele.getStructurePack(),
-              sans ? "military/barracks1.blueprint" : modele.getBlueprintPath());
-            if (hutte == null && sans)
-            {
-                hutte = hutte(level, rival, site, type, hotel.getStructurePack(), "military/alternative/barracks1.blueprint");
-            }
+            final IBuilding hutte = deja != null ? deja : hutte(level, rival, pos, plan);
             if (hutte != null)
             {
                 InstantBuilder.proceed(rival, WorkOrderBuilding.create(WorkOrderType.BUILD, hutte), null);
@@ -793,11 +949,75 @@ public final class Rivale
         }
         if (WallRegistry.get(level.getServer()).of(rival) == null && MUR_ESSAYE.add(rival.getID()))
         {
-            muraille(level, ville, rival, front);
+            muraille(level, ville, rival, sol(level, hotel), front);
             return false;
         }
+        for (final IBuilding b : rival.getBuildingManager().getBuildings().values())
+        {
+            // The merged barracks digs a trench one block deep along its edge
+            final Blueprint dessin = StructurePacks.getBlueprint(STYLE, niveau(b.getBlueprintPath(), b.getBuildingLevel()), true, level.registryAccess());
+            if (dessin != null)
+            {
+                fr.kodistan.interregne.colony.DemolitionSite.reboucher(level, b.getPosition(), dessin);
+            }
+        }
+        // Raising the town hall to level 2 knocks its first torches off: they lay on the floor
+        level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+          net.minecraft.world.phys.AABB.encapsulatingFullBlocks(hotel.getCorners().getA(), hotel.getCorners().getB()).inflate(3)).forEach(net.minecraft.world.entity.Entity::discard);
         ATTENTE.remove(rival.getID());
         return true;
+    }
+
+    /** Makes the town's ground flat at the height of its town hall, over several seconds; true once done. */
+    private static boolean niveler(final ServerLevel level, final IColony rival, final IBuilding hotel, final RivaleData.Entree e)
+    {
+        if (hotel.getBuildingLevel() == 0 && fr.kodistan.interregne.terrain.TerritoireLisse.actif(level.getServer()))
+        {
+            final var chantier = NIVELLEMENTS.get(rival.getID());
+            if (chantier == null)
+            {
+                final BlockPos sol = sol(level, hotel);
+                final int cx = e.centre.getX() >> 4;
+                final int cz = e.centre.getZ() >> 4;
+                NIVELLEMENTS.put(rival.getID(), fr.kodistan.interregne.terrain.TerritoireLisse.lancer(level, new fr.kodistan.interregne.terrain.TerritoireLisse.Zone(
+                  sol.getX(), sol.getZ(), sol.getY(), cx - RAYON_FORCE << 4, cz - RAYON_FORCE << 4, (cx + RAYON_FORCE << 4) + 15, (cz + RAYON_FORCE << 4) + 15,
+                  (x, z) -> {
+                      final IColony terre = IColonyManager.getInstance().getColonyByPosFromWorld(level, new BlockPos((x << 4) + 8, 64, (z << 4) + 8));
+                      return (terre == null || terre.getID() == rival.getID()) && !fr.kodistan.interregne.cite.CiteGarde.chunkProtege(level, x, z);
+                  }, List.of(), PLAT, RAYON, null, -1, true)));
+                return false;
+            }
+            if (!chantier.fini())
+            {
+                return false;
+            }
+        }
+        NIVELLEMENTS.remove(rival.getID());
+        e.nivele = true;
+        RivaleData.get(level.getServer()).changer();
+        return true;
+    }
+
+    /** The middle of the town hall's plot, at the height of the ground it stands on. */
+    private static BlockPos sol(final ServerLevel level, final IBuilding hotel)
+    {
+        final BlockPos p = hotel.getPosition();
+        final Blueprint plan = StructurePacks.getBlueprint(STYLE, HOTEL, true, level.registryAccess());
+        if (plan == null)
+        {
+            return p.below();
+        }
+        final BlockPos offset = plan.getPrimaryBlockOffset();
+        return new BlockPos(p.getX() - offset.getX() + plan.getSizeX() / 2, p.getY() - AncreSol.decalage(plan), p.getZ() - offset.getZ() + plan.getSizeZ() / 2);
+    }
+
+    /** The middle of a building's plot, {@link #ECART} blocks away from the town hall's on its side. */
+    private static BlockPos aCote(final ServerLevel level, final IBuilding hotel, final Blueprint dessin, final Plan plan)
+    {
+        final BlockPos centre = sol(level, hotel);
+        final int ex = (hotel.getCorners().getB().getX() - hotel.getCorners().getA().getX() + 1 + dessin.getSizeX() + 1) / 2 + ECART;
+        final int ez = (hotel.getCorners().getB().getZ() - hotel.getCorners().getA().getZ() + 1 + dessin.getSizeZ() + 1) / 2 + ECART;
+        return centre.offset(plan.dx() * Math.abs(ex), 0, plan.dz() * Math.abs(ez));
     }
 
     /**
@@ -809,7 +1029,11 @@ public final class Rivale
     public static void garnir(final ServerLevel level, final IColony rival, final BlockPos assaillants)
     {
         final double[] f = vers(rival.getCenter(), assaillants);
-        final BlockPos devant = rival.getCenter().offset((int) Math.round(f[0] * DEFENSEURS_DEVANT), 0, (int) Math.round(f[1] * DEFENSEURS_DEVANT));
+        BlockPos devant = rival.getCenter();
+        for (int d = DEFENSEURS_DEVANT; d == DEFENSEURS_DEVANT || d < 44 && surUnToit(rival, devant); d++)
+        {
+            devant = rival.getCenter().offset((int) Math.round(f[0] * d), 0, (int) Math.round(f[1] * d));
+        }
         final BlockPos poste = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, devant);
         for (int i = Garrison.count(rival, Garrison.LEGIONNAIRE); i < DEFENSEURS; i++)
         {
@@ -839,6 +1063,12 @@ public final class Rivale
         }
     }
 
+    private static boolean surUnToit(final IColony rival, final BlockPos pos)
+    {
+        return rival.getBuildingManager().getBuildings().values().stream().anyMatch(b -> pos.getX() >= b.getCorners().getA().getX() - 1
+          && pos.getX() <= b.getCorners().getB().getX() + 1 && pos.getZ() >= b.getCorners().getA().getZ() - 1 && pos.getZ() <= b.getCorners().getB().getZ() + 1);
+    }
+
     /** Unit vector from the rival towards the player's town. */
     private static double[] front(final IColony ville, final IColony rival)
     {
@@ -853,49 +1083,30 @@ public final class Rivale
         return new double[] {dx / n, dz / n};
     }
 
-    /** The barracks behind the town hall, two houses on its sides. */
+    /** The barracks behind the town hall seen from the player's town, a house on each side: along the grid, never at an angle. */
     private static List<Plan> plans(final double[] f)
     {
-        final double[] s = {-f[1], f[0]};
-        return List.of(new Plan("barracks", (int) Math.round(-f[0] * 30), (int) Math.round(-f[1] * 30), 1),
-          new Plan("residence", (int) Math.round(s[0] * 30), (int) Math.round(s[1] * 30), 1),
-          new Plan("residence", (int) Math.round(-s[0] * 30), (int) Math.round(-s[1] * 30), 1));
-    }
-
-    /** One of the player's buildings of this type, whose style and blueprint the rival copies. */
-    @Nullable
-    private static IBuilding modele(final IColony ville, final String type)
-    {
-        for (final IBuilding b : ville.getBuildingManager().getBuildings().values())
-        {
-            if (b.getBuildingType().getRegistryName().getPath().equals(type) && b.getStructurePack() != null && b.getBlueprintPath() != null)
-            {
-                return b;
-            }
-        }
-        return null;
+        final boolean enX = Math.abs(f[0]) > Math.abs(f[1]);
+        final int bx = enX ? -(int) Math.signum(f[0]) : 0;
+        final int bz = enX ? 0 : f[1] < 0 ? 1 : -1;
+        final var maison = com.minecolonies.api.colony.buildings.ModBuildings.home.get();
+        return List.of(new Plan(com.minecolonies.api.colony.buildings.ModBuildings.barracks.get(), "military/barracks1.blueprint", bx, bz),
+          new Plan(maison, "fundamentals/residence1.blueprint", bz, bx), new Plan(maison, "fundamentals/residence1.blueprint", -bz, -bx));
     }
 
     @Nullable
-    private static IBuilding hutte(final ServerLevel level, final IColony rival, final BlockPos site,
-      final com.minecolonies.api.colony.buildings.registry.BuildingEntry type, final String pack, final String modele)
+    private static IBuilding hutte(final ServerLevel level, final IColony rival, final BlockPos pos, final Plan plan)
     {
-        final String chemin = niveau(modele, 1);
-        final Blueprint plan = StructurePacks.getBlueprint(pack, chemin, true, level.registryAccess());
-        if (plan == null)
-        {
-            return null;
-        }
-        final BlockPos pos = ancre(level, site, plan);
-        final BlockState state = type.getBuildingBlock().defaultBlockState();
+        final BlockState state = plan.type().getBuildingBlock().defaultBlockState();
         level.setBlock(pos, state, Block.UPDATE_ALL);
         state.getBlock().setPlacedBy(level, pos, state, null, ItemStack.EMPTY);
         if (!(level.getBlockEntity(pos) instanceof AbstractTileEntityColonyBuilding hut))
         {
             return null;
         }
-        hut.setStructurePack(StructurePacks.getStructurePack(pack));
-        hut.setBlueprintPath(chemin);
+        hut.setStructurePack(StructurePacks.getStructurePack(STYLE));
+        hut.setBlueprintPath(plan.chemin());
+        hut.setRotationMirror(RotationMirror.NONE);
         IBuilding building = rival.getBuildingManager().getBuilding(pos);
         if (building == null)
         {
@@ -903,17 +1114,17 @@ public final class Rivale
         }
         if (building != null)
         {
-            building.setStructurePack(pack);
-            building.setBlueprintPath(chemin);
+            building.setStructurePack(STYLE);
+            building.setBlueprintPath(plan.chemin());
+            building.setRotationMirror(RotationMirror.NONE);
         }
         return building;
     }
 
-    /** A square wall around the town, its gate on the side facing the player's town; skipped if the ground refuses it. */
-    private static void muraille(final ServerLevel level, final IColony ville, final IColony rival, final double[] f)
+    /** An eight-sided wall around the town, its gate on the side facing the player's town; skipped if the ground refuses it. */
+    private static void muraille(final ServerLevel level, final IColony ville, final IColony rival, final BlockPos c, final double[] f)
     {
-        final BlockPos c = rival.getCenter();
-        // Its huts copy the player's: a large barracks reaches past the smallest square, which then crossed it and was refused
+        // The barracks reaches past the smallest wall; a street is left between them
         int r = 46;
         for (final IBuilding b : rival.getBuildingManager().getBuildings().values())
         {
@@ -921,14 +1132,19 @@ public final class Rivale
             final BlockPos q = b.getCorners().getB();
             for (final int d : new int[] {p.getX() - c.getX(), q.getX() - c.getX(), p.getZ() - c.getZ(), q.getZ() - c.getZ()})
             {
-                r = Math.max(r, Math.abs(d) + WallLevels.WIDTH);
+                r = Math.max(r, Math.abs(d) + WallLevels.WIDTH + 4);
             }
         }
         final int large = r + 12;
         for (; r <= large && WallRegistry.get(level.getServer()).of(rival) == null; r += 4)
         {
-            final List<WallTrace.Point> points = List.of(new WallTrace.Point(c.getX() - r, c.getZ() - r), new WallTrace.Point(c.getX() + r, c.getZ() - r),
-              new WallTrace.Point(c.getX() + r, c.getZ() + r), new WallTrace.Point(c.getX() - r, c.getZ() + r));
+            // Its corners cut: a square's would stand on the slope around the flat ground
+            final int k = r / 2;
+            final List<WallTrace.Point> points = new ArrayList<>();
+            for (final int[] p : new int[][] {{-k, -r}, {k, -r}, {r, -k}, {r, k}, {k, r}, {-k, r}, {-r, k}, {-r, -k}})
+            {
+                points.add(new WallTrace.Point(c.getX() + p[0], c.getZ() + p[1]));
+            }
             final WallLayout layout = WallLayout.of(points, true, List.of(), WallLevels.of(1), (x, z) -> Terrain.probe(level, x, z), (x, z) -> true);
             final WallTrace.Point porte = porte(layout, c.getX(), c.getZ(), r, f);
             if (porte != null)
@@ -943,7 +1159,7 @@ public final class Rivale
     }
 
     /**
-     * The gate on the side of the square wall (centre cx, cz, half side r) facing f. A diagonal front lands on a corner,
+     * The gate on the side of the wall (centre cx, cz, half side r) facing f. A diagonal front lands on a corner,
      * where no gate fits: slide along that edge toward its middle. Null if no cell of that edge takes one.
      */
     static WallTrace.Point porte(final WallLayout layout, final int cx, final int cz, final int r, final double[] f)
@@ -1231,37 +1447,44 @@ public final class Rivale
     }
 
     /**
-     * Deletes the rival from MineColonies, its blocks kept: no citizen, claim or war left, only ruins. Its hut blocks
-     * become cobblestone (a hut block with no town has no window to open).
+     * Deletes the rival from MineColonies: no citizen, claim, right or war left. What it built then falls by itself.
      */
     private static void supprimer(final ServerLevel level, final RivaleData.Entree e)
     {
         final IColony rival = colonie(level, e.rivale);
         if (rival != null)
         {
-            final List<BlockPos> huttes = new ArrayList<>(rival.getBuildingManager().getBuildings().keySet());
             final MinecraftServer server = level.getServer();
             Wars.get(server).end(e.rivale, e.ville);
             Wars.get(server).end(e.ville, e.rivale);
-            IColonyManager.getInstance().deleteColonyByWorld(rival.getID(), false, level);
-            // MineColonies takes its hut blocks with the town: a block of rubble stands in each one's place
-            for (final BlockPos pos : huttes)
-            {
-                if (level.getBlockEntity(pos) instanceof AbstractTileEntityColonyBuilding)
-                {
-                    level.removeBlockEntity(pos);
-                }
-                if (level.getBlockEntity(pos) == null && (level.getBlockState(pos).isAir() || level.getBlockState(pos).getBlock()
-                  instanceof com.minecolonies.api.blocks.AbstractBlockHut<?>))
-                {
-                    level.setBlock(pos, Blocks.MOSSY_COBBLESTONE.defaultBlockState(), Block.UPDATE_ALL);
-                }
-            }
-            InterregneMod.LOGGER.info("Rivale du tuto : {} supprimée, ruines gardées", e.nom);
+            raser(level, rival);
+            InterregneMod.LOGGER.info("Rivale du tuto : {} supprimée", e.nom);
         }
         ATTENTE.remove(e.rivale);
         MUR_ESSAYE.remove(e.rivale);
+        NIVELLEMENTS.remove(e.rivale);
         e.rivale = -1;
+    }
+
+    /** The town is gone at once, what it built falls by itself. */
+    public static void raser(final ServerLevel level, final IColony rival)
+    {
+        // A site still open would put its wall back in the registry after the town is gone
+        for (final ConstructionManager.SiteView site : ConstructionManager.sitesOf(rival))
+        {
+            ConstructionManager.finishNow(rival, site.anchor());
+        }
+        Effondrement.lancer(level, rival);
+        final List<BlockPos> huttes = new ArrayList<>(rival.getBuildingManager().getBuildings().keySet());
+        IColonyManager.getInstance().deleteColonyByWorld(rival.getID(), false, level);
+        for (final BlockPos pos : huttes)
+        {
+            if (level.getBlockEntity(pos) instanceof AbstractTileEntityColonyBuilding)
+            {
+                level.removeBlockEntity(pos);
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            }
+        }
     }
 
     @Nullable
@@ -1326,5 +1549,14 @@ public final class Rivale
         ENVOYE.clear();
         MUR_ESSAYE.clear();
         ATTENTE.clear();
+        NIVELLEMENTS.clear();
+        RECHERCHES.clear();
+    }
+
+    /** Another world opened by the same game has towns of the same ids: its rival had no wall. */
+    @SubscribeEvent
+    public static void onServerStopped(final net.neoforged.neoforge.event.server.ServerStoppedEvent event)
+    {
+        oublierEnvois();
     }
 }
