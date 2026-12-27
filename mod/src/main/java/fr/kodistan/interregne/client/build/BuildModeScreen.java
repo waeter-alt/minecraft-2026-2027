@@ -3,6 +3,7 @@ package fr.kodistan.interregne.client.build;
 import fr.kodistan.interregne.client.dev.PlayDriver;
 import com.mojang.blaze3d.platform.InputConstants;
 import fr.kodistan.interregne.client.camera.AerialCamera;
+import fr.kodistan.interregne.client.camera.OrientationVue;
 import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
 import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.client.tutorial.ClientTutorial;
@@ -32,7 +33,7 @@ import java.util.function.DoublePredicate;
  * The build mode's screen: the world seen from above is the background, the mouse points where the building goes and a
  * click sets the ghost down. The ghost can then be nudged, turned, flipped or swapped for another variant, and the
  * order only leaves when the player validates. The movement keys slide the camera, the middle button orbits, the right
- * button opens the catalogue. The game is not paused.
+ * button goes one notch back, then opens the catalogue ({@link ClicDroit}). The game is not paused.
  * <p>
  * The interface is a column of cards on the left (what is being placed, what the checks say, the ghost's tools, the
  * shortcuts), which folds into a small tab, and one dock at the bottom for the action of the moment.
@@ -53,6 +54,12 @@ public final class BuildModeScreen extends Screen
     /** Whether the shortcuts are open; null until the first screen decides from its size. */
     @Nullable
     private static Boolean helpOpen;
+    /**
+     * The player opened the shortcuts where they do not fit under the other cards: they take the whole column while this state
+     * lasts, as in the walls' view. Left open from elsewhere, they only fold: the cards stay.
+     */
+    @Nullable
+    private GestesVue.Etat helpSeul;
 
     private record Button(int x, int y, int width, int height, Runnable action)
     {
@@ -72,6 +79,9 @@ public final class BuildModeScreen extends Screen
     private long lastFrame;
     private long lastSent;
     private boolean orbiting;
+    private final GestesVue.SuiviTouches touches = new GestesVue.SuiviTouches();
+    /** The key that acted last, while it is held: its repeats are one gesture for Ctrl+Z. */
+    private int toucheTenue = GLFW.GLFW_KEY_UNKNOWN;
     /** The catalogue's building being placed ({@code "lumberjack"}), or null when not known (a path, the camp, a hut set by hand). */
     @Nullable
     private final String building;
@@ -116,6 +126,8 @@ public final class BuildModeScreen extends Screen
     {
         BuildMode.ensureStarted();
         lastFrame = Util.getMillis();
+        touches.amorcer(this::enfoncee);
+        helpSeul = null;
         if (helpOpen == null)
         {
             helpOpen = height >= HELP_MIN_HEIGHT;
@@ -156,6 +168,11 @@ public final class BuildModeScreen extends Screen
         lastFrame = now;
         montrerLeChantier(seconds);
         BuildMode.tenirLaVue();
+        touches.purger(this::enfoncee);
+        if (!enfoncee(toucheTenue))
+        {
+            toucheTenue = GLFW.GLFW_KEY_UNKNOWN;
+        }
         steer(seconds);
         BuildMode.suivreSol(false);
         BuildMode.checks();
@@ -241,14 +258,22 @@ public final class BuildModeScreen extends Screen
     private boolean held(final KeyMapping key)
     {
         final InputConstants.Key bound = key.getKey();
-        return bound.getType() == InputConstants.Type.KEYSYM && InputConstants.isKeyDown(minecraft.getWindow().getWindow(), bound.getValue());
+        // Ctrl+Z on AZERTY is « sprint + forward »: the Z that undid does not move the view (the brush has its own rule, steer)
+        return bound.getType() == InputConstants.Type.KEYSYM && enfoncee(bound.getValue())
+                 && (BuildMode.forTerra() || !touches.consommee(bound.getValue()));
+    }
+
+    private boolean enfoncee(final int keyCode)
+    {
+        return keyCode >= GLFW.GLFW_KEY_SPACE && InputConstants.isKeyDown(minecraft.getWindow().getWindow(), keyCode);
     }
 
     // --- Left column ---
 
     private int cardWidth()
     {
-        return Mth.clamp(width / 4, 150, 190);
+        // Never so narrow that the longest shortcut breaks inside a word
+        return Mth.clamp(width / 4, 12 + font.width("Clic droit, Échap") + 8 + 4 + font.width("Reprendre") + 1, 190);
     }
 
     /**
@@ -256,7 +281,7 @@ public final class BuildModeScreen extends Screen
      */
     private int renderTab(final GuiGraphics graphics, final int mouseX, final int mouseY)
     {
-        final String label = Ui.fitBold(font, BuildMode.name(), 110);
+        final String label = Ui.fitBold(font, titre(), 110);
         final int w = 16 + 10 + font.width(Component.literal(label).withStyle(ChatFormatting.BOLD)) + 8;
         final int h = 18;
         final boolean hover = Ui.inside(mouseX, mouseY, PAD, PAD, w, h);
@@ -277,6 +302,12 @@ public final class BuildModeScreen extends Screen
         return PAD + w + GAP + cw + PAD;
     }
 
+    /** What the card is about: the name of the thing in hand, the view's own when the hands are empty. */
+    private String titre()
+    {
+        return BuildMode.mainsVides() ? getTitle().getString() : BuildMode.name();
+    }
+
     /**
      * The cards. Returns the x where the free area begins.
      */
@@ -285,21 +316,30 @@ public final class BuildModeScreen extends Screen
         final int w = cardWidth();
         final int inner = w - 12;
         int y = PAD;
+        helpSeul = helpSeul == etat() ? helpSeul : null;
+        if (helpSeul != null)
+        {
+            // The icons' names are at the bottom, as when the card shows them
+            terraIcones = BuildMode.forTerra() && terraLayout(inner).icons();
+            renderHelp(graphics, mouseX, mouseY, y, w);
+            return PAD + w + PAD;
+        }
 
         // What is being placed
-        final int variants = BuildMode.regarde() ? 1 : BuildMode.variantCount();
+        final boolean fantome = BuildMode.hasBuilding();
+        final int variants = fantome ? BuildMode.variantCount() : 1;
         final boolean supplies = BuildMode.forSupplies();
         final boolean path = BuildMode.forPath();
         final boolean terra = BuildMode.forTerra();
-        final String serie = supplies || path || terra ? null : serie();
+        final String serie = supplies || path || terra || BuildMode.mainsVides() ? null : serie();
         final String loin = supplies || path || terra ? null : loin();
         final TerraLayout terraLayout = terra ? terraLayout(inner) : null;
         terraIcones = terraLayout != null && terraLayout.icons();
-        final int headH = 6 + 12 + (variants > 1 ? 16 : 0) + (serie != null ? 12 : 0) + (loin != null ? 12 : 0) + (supplies ? 18 : 0)
+        final int headH = 6 + 12 + (variants > 1 ? 16 : 0) + (fantome ? 16 : 0) + (serie != null ? 12 : 0) + (loin != null ? 12 : 0) + (supplies ? 18 : 0)
                             + (terraLayout != null ? terraLayout.height() : 0) + (supplies ? 0 : 18) + 4;
         card(graphics, PAD, y, w, headH);
         int cy = y + 6;
-        graphics.drawString(font, Component.literal(Ui.fitBold(font, BuildMode.name(), inner - 20)).withStyle(ChatFormatting.BOLD), PAD + 6, cy + 1, Palette.INK, false);
+        graphics.drawString(font, Component.literal(Ui.fitBold(font, titre(), inner - 20)).withStyle(ChatFormatting.BOLD), PAD + 6, cy + 1, Palette.INK, false);
         smallButton(graphics, mouseX, mouseY, PAD + w - 6 - 14, cy - 1, 14, 12, "<", () -> panelOpen = false);
         cy += 14;
         if (serie != null)
@@ -315,8 +355,13 @@ public final class BuildModeScreen extends Screen
         if (variants > 1)
         {
             graphics.drawString(font, "Variante " + (BuildMode.variantIndex() + 1) + " / " + variants, PAD + 6, cy + 2, Palette.MUTED, false);
-            smallButton(graphics, mouseX, mouseY, PAD + w - 6 - 30, cy, 14, 12, "<", () -> BuildMode.switchVariant(-1));
-            smallButton(graphics, mouseX, mouseY, PAD + w - 6 - 14, cy, 14, 12, ">", () -> BuildMode.switchVariant(1));
+            smallButton(graphics, mouseX, mouseY, PAD + w - 6 - 30, cy, 14, 12, "<", () -> BuildMode.geste(false, () -> BuildMode.switchVariant(-1)));
+            smallButton(graphics, mouseX, mouseY, PAD + w - 6 - 14, cy, 14, 12, ">", () -> BuildMode.geste(false, () -> BuildMode.switchVariant(1)));
+            cy += 16;
+        }
+        if (fantome)
+        {
+            button(graphics, mouseX, mouseY, PAD + 6, cy + 1, inner, 14, "Retourner", Ui.ButtonStyle.SECONDARY, true, () -> BuildMode.geste(false, BuildMode::mirror));
             cy += 16;
         }
         if (supplies)
@@ -332,7 +377,6 @@ public final class BuildModeScreen extends Screen
         {
             cy += 18;
         }
-        // Back to the catalogue, which only the right click did before
         catalogueButton(graphics, mouseX, mouseY, PAD + 6, cy + 1, inner);
         y += headH + GAP;
 
@@ -439,44 +483,33 @@ public final class BuildModeScreen extends Screen
      */
     private int renderHelp(final GuiGraphics graphics, final int mouseX, final int mouseY, final int y, final int w)
     {
-        final List<String[]> rows = helpRows();
+        final List<GestesVue.Ligne> rows = helpRows();
         final boolean open = Boolean.TRUE.equals(helpOpen);
-        // Unfolded only if it fits under the other cards and above the bottom
-        final List<List<FormattedCharSequence>> texts = new ArrayList<>();
-        int full = 6 + 12 + 6;
-        for (final String[] row : rows)
-        {
-            // A text too long beside its keys goes on as many lines as it needs, never cut
-            final List<FormattedCharSequence> split = font.split(Component.literal(row[1]), Math.max(20, w - 12 - (font.width(row[0]) + 8) - 4));
-            texts.add(split);
-            full += ROW + (Math.max(1, split.size()) - 1) * 10;
-        }
-        final boolean show = open && y + full <= height - PAD;
+        final List<List<FormattedCharSequence>> texts = helpTexts(rows, w);
+        final int full = helpHeight(texts);
+        final boolean place = y + full <= height - PAD;
+        final boolean show = helpSeul != null || open && place;
         final int h = show ? full : 6 + 12 + 6 - 4;
         card(graphics, PAD, y, w, h);
-        // No room below (the brush's card is tall): the list opens beside, else the click did nothing
-        final int beside = open && !show ? PAD + w + GAP : -1;
-        if (beside >= 0)
-        {
-            final int listH = Math.min(full - 14, height - 2 * PAD);
-            card(graphics, beside, PAD, w, listH);
-        }
         Anchors.mark(Anchors.BUILD_KEYS, PAD, y, w, h);
         final boolean hover = Ui.inside(mouseX, mouseY, PAD, y, w, 18);
         graphics.drawString(font, "Raccourcis", PAD + 6, y + 6, hover ? Palette.INK : Palette.MUTED, false);
-        graphics.drawString(font, open ? "v" : ">", PAD + w - 6 - font.width(">"), y + 6, hover ? Palette.INK : Palette.MUTED, false);
-        add(PAD, y, w, 18, () -> helpOpen = !open);
-        if (open)
+        graphics.drawString(font, show ? "v" : ">", PAD + w - 6 - font.width(">"), y + 6, hover ? Palette.INK : Palette.MUTED, false);
+        add(PAD, y, w, 18, () -> {
+            helpOpen = !show;
+            // No room under the other cards: the list alone in the column. Beside them, it hid the building
+            helpSeul = show || place ? null : etat();
+        });
+        if (show)
         {
-            final int left = show ? PAD : beside;
-            int ry = show ? y + 6 + 14 : PAD + 6;
+            int ry = y + 6 + 14;
             for (int i = 0; i < rows.size(); i++)
             {
-                final int caps = keycaps(graphics, left + 6, ry, rows.get(i)[0]);
+                final int caps = keycaps(graphics, PAD + 6, ry, rows.get(i).touches());
                 final List<FormattedCharSequence> lines = texts.get(i);
                 for (int l = 0; l < lines.size(); l++)
                 {
-                    graphics.drawString(font, lines.get(l), left + 6 + caps + 4, ry + 2 + l * 10, Palette.INK, false);
+                    graphics.drawString(font, lines.get(l), PAD + 6 + caps + 4, ry + 2 + l * 10, Palette.INK, false);
                 }
                 ry += ROW + (Math.max(1, lines.size()) - 1) * 10;
             }
@@ -484,82 +517,73 @@ public final class BuildModeScreen extends Screen
         return y + h + GAP;
     }
 
+    /** What each key does, on as many lines as it needs beside its key in a card this wide, never cut. */
+    private List<List<FormattedCharSequence>> helpTexts(final List<GestesVue.Ligne> rows, final int w)
+    {
+        final List<List<FormattedCharSequence>> texts = new ArrayList<>();
+        for (final GestesVue.Ligne row : rows)
+        {
+            texts.add(font.split(Component.literal(row.effet()), Math.max(20, w - 12 - (font.width(row.touches()) + 8) - 4)));
+        }
+        return texts;
+    }
+
+    /** The unfolded card's height, its title included. */
+    private static int helpHeight(final List<List<FormattedCharSequence>> texts)
+    {
+        int h = 6 + 12 + 6;
+        for (final List<FormattedCharSequence> lines : texts)
+        {
+            h += ROW + (Math.max(1, lines.size()) - 1) * 10;
+        }
+        return h;
+    }
+
     /**
      * The shortcuts that apply now: the keys, then what they do.
      */
-    private List<String[]> helpRows()
+    private List<GestesVue.Ligne> helpRows()
     {
-        final List<String[]> rows = new ArrayList<>();
-        final boolean terra = BuildMode.forTerra();
+        final List<GestesVue.Ligne> rows = GestesVue.lignes(etat(), BuildMode.variantCount(), keyName(minecraft.options.keyUp)
+          + keyName(minecraft.options.keyLeft) + keyName(minecraft.options.keyDown) + keyName(minecraft.options.keyRight));
+        if (!validable())
+        {
+            // The button is grey and Entrée does nothing: it is not listed
+            rows.removeIf(row -> row.touches().equals(GestesVue.ENTREE));
+        }
+        return GestesVue.annulation(rows, BuildMode.annulable(), BuildMode.retablissable());
+    }
+
+    /** Whether the validation button is green: what it needs (a place, a path) is there, and the server would not refuse it. */
+    private static boolean validable()
+    {
+        return BuildMode.forPath() ? PathTool.valid() && PathTool.price() <= PathTool.owned()
+                 : BuildMode.worst() != Ui.State.BAD || PlacementCheck.refus(BuildMode.checks()) == null;
+    }
+
+    private static GestesVue.Etat etat()
+    {
+        if (BuildMode.forTerra())
+        {
+            return switch (TerraTool.mode())
+            {
+                case APLANIR -> GestesVue.Etat.APLANIR;
+                case LISSER -> GestesVue.Etat.LISSER;
+            };
+        }
         if (BuildMode.forPath())
         {
-            rows.add(new String[] {"Clic gauche", PathTool.tracing() ? "Fin du segment" : PathTool.points() > 0 ? "Nouveau segment" : "Début du segment"});
-            rows.add(new String[] {"Retour", PathTool.tracing() ? "Annuler le segment" : "Retirer le segment"});
-            rows.add(new String[] {"Entrée", "Valider"});
+            return PathTool.tracing() ? PathTool.points() < 2 ? GestesVue.Etat.PREMIER_SEGMENT : GestesVue.Etat.SEGMENT_OUVERT : PathTool.points() > 0 ? GestesVue.Etat.SEGMENTS_POSES : GestesVue.Etat.CHEMIN_VIDE;
         }
-        else if (terra)
+        if (BuildMode.regarde())
         {
-            if (TerraTool.mode() == Brosse.Mode.ELEVER)
-            {
-                rows.add(new String[] {"Clic gauche", "Élever"});
-                rows.add(new String[] {"Clic droit", "Creuser"});
-            }
-            else
-            {
-                rows.add(new String[] {"Clic maintenu", "Façonner"});
-            }
-            if (TerraTool.mode() != Brosse.Mode.LISSER)
-            {
-                rows.add(new String[] {"Maj clic", "Lisser"});
-            }
-            rows.add(new String[] {"1 2 3", "Mode"});
-            rows.add(new String[] {"Ctrl molette", "Taille"});
-            rows.add(new String[] {"Ctrl Z", "Annuler"});
-            rows.add(new String[] {"Ctrl Y", "Rétablir"});
+            return GestesVue.Etat.BATIMENT_MONTE;
         }
-        else if (BuildMode.regarde())
+        if (BuildMode.forSupplies())
         {
-            // Watching the building rise: only the view's keys
+            return BuildMode.placed() ? GestesVue.Etat.CAMP_POSE : GestesVue.Etat.CAMP_EN_MAIN;
         }
-        else if (BuildMode.placed())
-        {
-            rows.add(new String[] {"Clic gauche", "Reprendre en main"});
-            rows.add(new String[] {"Flèches", "Décaler"});
-            rows.add(new String[] {"Ctrl ↑↓", "Monter, descendre"});
-            rows.add(new String[] {"Entrée", "Valider"});
-        }
-        else
-        {
-            rows.add(new String[] {"Clic gauche", "Poser"});
-        }
-        if (!BuildMode.forPath() && !terra && !BuildMode.regarde())
-        {
-            rows.add(new String[] {"R F", "Tourner, retourner"});
-        }
-        if (BuildMode.variantCount() > 1 && !BuildMode.regarde())
-        {
-            rows.add(new String[] {"Tab", "Autre variante"});
-        }
-        if (!BuildMode.forSupplies() && !terra)
-        {
-            rows.add(new String[] {"Clic droit", "Catalogue"});
-        }
-        if (!BuildMode.forSupplies() && !BuildMode.forPath())
-        {
-            rows.add(new String[] {"P", "Tracer un chemin"});
-        }
-        rows.add(new String[] {keyName(minecraft.options.keyUp) + keyName(minecraft.options.keyLeft) + keyName(minecraft.options.keyDown) + keyName(minecraft.options.keyRight), "Caméra"});
-        rows.add(new String[] {"Clic molette", "Orbiter"});
-        rows.add(new String[] {"Molette", "Zoom"});
-        if (BuildMode.forPath())
-        {
-            rows.add(new String[] {"Échap", PathTool.points() > 0 ? "Tout effacer" : "Quitter"});
-        }
-        else if (!BuildMode.placed())
-        {
-            rows.add(new String[] {"Échap", "Quitter"});
-        }
-        return rows;
+        return BuildMode.mainsVides() ? GestesVue.Etat.MAINS_VIDES : BuildMode.placed() ? GestesVue.Etat.BATIMENT_POSE : GestesVue.Etat.BATIMENT_EN_MAIN;
     }
 
     private static String keyName(final KeyMapping key)
@@ -584,7 +608,7 @@ public final class BuildModeScreen extends Screen
         }
         final String keys = keyName(minecraft.options.keyUp) + keyName(minecraft.options.keyLeft) + keyName(minecraft.options.keyDown)
                               + keyName(minecraft.options.keyRight);
-        final String text = keysLine(keys, !BuildMode.regarde());
+        final String text = keysLine(keys, !BuildMode.regarde() && !BuildMode.mainsVides());
         final int room = width - PAD - left;
         final List<FormattedCharSequence> lines = font.split(Component.literal(text), room);
         final int h = lines.size() * 10;
@@ -657,7 +681,7 @@ public final class BuildModeScreen extends Screen
             // Before the click already: why the spot is refused, in red where the hint stands, or the ground that will be levelled
             // over it (naif j1, 024 and 020)
             final String refus = survol && !BuildMode.forSupplies() && BuildMode.worst() == Ui.State.BAD ? PlacementCheck.refus(BuildMode.checks()) : null;
-            final String text = refus != null ? refus : !BuildMode.hasBuilding() ? "Chargement du plan…" : survol ? encore : null;
+            final String text = refus != null ? refus : BuildMode.mainsVides() ? "Choisis un bâtiment (Tab)" : !BuildMode.hasBuilding() ? "Chargement du plan…" : survol ? encore : null;
             final int[] plaque = text != null ? renderHintPlate(graphics, left, centre, y, text, refus != null ? Palette.RED : Palette.INK) : null;
             final int blocs = refus == null && survol && !BuildMode.forSupplies() ? BuildMode.blocsAAplanir() : 0;
             if (plaque == null && blocs == 0)
@@ -694,7 +718,7 @@ public final class BuildModeScreen extends Screen
         final int prixW = prix == 0 ? 0 : 8 + 12 + font.width(figure);
         final String cancel = "Reprendre";
         final int[] at = dockLayout(left, y, 84, font.width(cancel) + 16, Math.max(150, font.width(confirm) + prixW + 40), font.width(confirm) + prixW + 16);
-        button(graphics, mouseX, mouseY, at[0], at[1], at[2], DOCK_H, cancel, Ui.ButtonStyle.SECONDARY, true, BuildMode::pickUp);
+        button(graphics, mouseX, mouseY, at[0], at[1], at[2], DOCK_H, cancel, Ui.ButtonStyle.SECONDARY, true, () -> BuildMode.geste(false, BuildMode::pickUp));
         final int cx = at[3];
         final int confirmW = at[4];
         final boolean hover = Ui.inside(mouseX, mouseY, cx, y, confirmW, DOCK_H);
@@ -811,7 +835,7 @@ public final class BuildModeScreen extends Screen
             // Stacked: « Reprendre » goes over the taller button
             at[1] = top - GAP - DOCK_H;
         }
-        button(graphics, mouseX, mouseY, at[0], at[1], at[2], DOCK_H, cancel, Ui.ButtonStyle.SECONDARY, true, BuildMode::pickUp);
+        button(graphics, mouseX, mouseY, at[0], at[1], at[2], DOCK_H, cancel, Ui.ButtonStyle.SECONDARY, true, () -> BuildMode.geste(false, BuildMode::pickUp));
         Ui.plate(graphics, cx, top, cx + cw, y + DOCK_H, Palette.PAPER_DARK, Palette.EDGE, Palette.PAPER_DARK);
         for (int i = 0; i < lines.size(); i++)
         {
@@ -874,14 +898,14 @@ public final class BuildModeScreen extends Screen
         final long price = PathTool.price();
         final long owned = PathTool.owned();
         final boolean payable = price <= owned;
-        final boolean enabled = payable && PathTool.valid();
+        final boolean enabled = validable();
         final String label = "Valider le chemin";
         final String figure = price == 0 ? "gratuit" : payable ? Long.toString(price) : owned + " / " + price;
         final int priceW = 9 + 3 + font.width(figure);
         final int content = font.width(label) + 8 + priceW;
-        final String undo = PathTool.tracing() ? "Annuler le segment" : "Retirer le segment";
+        final String undo = PathTool.tracing() ? "Annuler le segment" : "Retirer le point";
         // Sized for the longer of its two labels, so « Valider » does not move when a run starts
-        final int undoW = Math.max(font.width("Annuler le segment"), font.width("Retirer le segment")) + 16;
+        final int undoW = Math.max(font.width("Annuler le segment"), font.width("Retirer le point")) + 16;
         final int[] at = dockLayout(left, y, Math.max(84, undoW), undoW, content + 20, content + 12);
         button(graphics, mouseX, mouseY, at[0], at[1], at[2], DOCK_H, undo, Ui.ButtonStyle.SECONDARY, true, PathTool::undo);
         final int cx = at[3];
@@ -937,11 +961,10 @@ public final class BuildModeScreen extends Screen
 
     // --- Terraforming tool (conception v2, 2.6) ---
 
-    /** The brush's three modes, in the order of their buttons and of the keys 1, 2, 3, with the item shown when they turn into icons. */
-    private static final Brosse.Mode[] MODES = {Brosse.Mode.APLANIR, Brosse.Mode.LISSER, Brosse.Mode.ELEVER};
-    private static final String[] MODE_NAMES = {"Aplanir", "Lisser", "Élever"};
-    private static final net.minecraft.world.item.Item[] MODE_ICONS = {net.minecraft.world.item.Items.IRON_SHOVEL, net.minecraft.world.item.Items.IRON_HOE,
-      net.minecraft.world.item.Items.IRON_PICKAXE};
+    /** The brush's two modes, in the order of their buttons and of the keys 1 and 2, with the item shown when they turn into icons. */
+    private static final Brosse.Mode[] MODES = {Brosse.Mode.APLANIR, Brosse.Mode.LISSER};
+    private static final String[] MODE_NAMES = {"Aplanir", "Lisser"};
+    private static final net.minecraft.world.item.Item[] MODE_ICONS = {net.minecraft.world.item.Items.IRON_SHOVEL, net.minecraft.world.item.Items.IRON_HOE};
     private static final int TOGGLE_H = 14;
     private static final int TOGGLE_GAP = 2;
 
@@ -963,7 +986,7 @@ public final class BuildModeScreen extends Screen
         {
             widest = Math.max(widest, font.width(name));
         }
-        final boolean icons = minecraft.getWindow().getGuiScale() >= 4 || widest + 6 > (inner - 2 * TOGGLE_GAP) / 3;
+        final boolean icons = minecraft.getWindow().getGuiScale() >= 4 || widest + 6 > (inner - TOGGLE_GAP) / 2;
         final String phrase = terraEtat();
         // An empty state line takes no room: font.split would still give one blank line
         final List<FormattedCharSequence> etat = phrase.isEmpty() ? List.of() : font.split(Component.literal(phrase), inner);
@@ -972,7 +995,7 @@ public final class BuildModeScreen extends Screen
         return new TerraLayout(icons, etat, height);
     }
 
-    /** The card's one sentence: what the server is doing, what it kept, what the last gesture moved, else nothing. */
+    /** The card's one sentence: what the server is doing, what it kept, else nothing. */
     private static String terraEtat()
     {
         if (TerraTool.occupe())
@@ -983,12 +1006,6 @@ public final class BuildModeScreen extends Screen
         if (gardees > 0)
         {
             return gardees + (gardees > 1 ? " colonnes gardées" : " colonne gardée") + " : modifiée" + (gardees > 1 ? "s" : "") + " depuis";
-        }
-        // Partie j2 : un geste d'un bloc ne se voyait pas
-        final int deplaces = TerraTool.deplaces();
-        if (deplaces >= 0)
-        {
-            return deplaces == 0 ? "Rien à déplacer ici" : deplaces + (deplaces > 1 ? " blocs déplacés" : " bloc déplacé");
         }
         return "";
     }
@@ -1013,7 +1030,7 @@ public final class BuildModeScreen extends Screen
       final TerraLayout layout)
     {
         int cy = top + 1;
-        final int modeW = (inner - 2 * TOGGLE_GAP) / 3;
+        final int modeW = (inner - TOGGLE_GAP) / 2;
         for (int i = 0; i < MODES.length; i++)
         {
             final Brosse.Mode mode = MODES[i];
@@ -1089,25 +1106,11 @@ public final class BuildModeScreen extends Screen
             return;
         }
         final String refus = TerraTool.refus();
-        final String text = refus != null ? refus
-          : TerraTool.mode() == Brosse.Mode.ELEVER ? "Élever : clic gauche · Creuser : clic droit"
-            : terraIcones ? MODE_NAMES[modeIndex(TerraTool.mode())] : null;
+        final String text = refus != null ? refus : terraIcones ? MODE_NAMES[modeIndex(TerraTool.mode())] : null;
         if (text != null)
         {
             renderHintPlate(graphics, left, centre, y, text, Palette.INK);
         }
-    }
-
-    /** Ctrl Z on the key that reads Z, whatever the keyboard (W on AZERTY's physical place). */
-    private static boolean toucheZ(final int keyCode, final int scanCode)
-    {
-        return touche(keyCode, scanCode, "z", GLFW.GLFW_KEY_Z);
-    }
-
-    private static boolean touche(final int keyCode, final int scanCode, final String lettre, final int qwerty)
-    {
-        final String name = GLFW.glfwGetKeyName(keyCode, scanCode);
-        return name != null ? name.equalsIgnoreCase(lettre) : keyCode == qwerty;
     }
 
     /**
@@ -1221,6 +1224,12 @@ public final class BuildModeScreen extends Screen
 
     // --- Actions ---
 
+    /** The mouse is on a card or on a button (those of a ghost set down stand on no card): a right click there does nothing. */
+    private boolean surPanneau(final double mouseX, final double mouseY)
+    {
+        return overUi(mouseX, mouseY) || buttons.stream().anyMatch(b -> Ui.inside(mouseX, mouseY, b.x, b.y, b.width, b.height));
+    }
+
     private void openCatalogue()
     {
         CatalogueScreen.open(minecraft.player.blockPosition(), this);
@@ -1243,7 +1252,7 @@ public final class BuildModeScreen extends Screen
         {
             BuildMode.suivreSol(true);
         }
-        if (forBuilding && PlacementCheck.refus(BuildMode.checks(true)) != null)
+        if ((forBuilding || BuildMode.forSupplies()) && PlacementCheck.refus(BuildMode.checks(true)) != null || BuildMode.forPath() && !validable())
         {
             // The grey button says why; Entrée does not send it either
             return;
@@ -1436,7 +1445,7 @@ public final class BuildModeScreen extends Screen
 
     static boolean bonneNouvelle(final String line)
     {
-        return line.startsWith("Chantier lancé") || line.startsWith("Chantier terminé") || line.startsWith("Chantier du chemin") || line.startsWith("Payé")
+        return line.startsWith("Chantier lancé") || line.startsWith("Chantier terminé") || line.startsWith("Chemin posé") || line.startsWith("Payé")
                  || line.startsWith("Terrassement :") || line.startsWith("Dernier geste annulé");
     }
 
@@ -1444,17 +1453,20 @@ public final class BuildModeScreen extends Screen
     public void removed()
     {
         TerraTool.relacher();
+        touches.vider();
+        orbiting = false;
+        OrientationVue.garder();
         super.removed();
     }
 
     /**
-     * The brush's keys: Ctrl+Z undoes, Ctrl+Y and Ctrl+Shift+Z redo (read by the letter, so AZERTY's Z works), 1 2 3 pick the
+     * The brush's keys: Ctrl+Z undoes, Ctrl+Y and Ctrl+Shift+Z redo (read by the letter, so AZERTY's Z works), 1 and 2 pick the
      * mode, the up and down arrows and the keypad's + and − change the size. True when the key was the tool's.
      */
     private boolean terraKey(final int keyCode, final int scanCode, final int modifiers)
     {
         final boolean ctrl = hasControlDown() || (modifiers & (net.minecraft.client.Minecraft.ON_OSX ? GLFW.GLFW_MOD_SUPER : GLFW.GLFW_MOD_CONTROL)) != 0;
-        if (ctrl && toucheZ(keyCode, scanCode))
+        if (ctrl && touche(keyCode, scanCode, "z", GLFW.GLFW_KEY_Z))
         {
             if (hasShiftDown())
             {
@@ -1475,7 +1487,6 @@ public final class BuildModeScreen extends Screen
         {
             case GLFW.GLFW_KEY_1, GLFW.GLFW_KEY_KP_1 -> TerraTool.setMode(MODES[0]);
             case GLFW.GLFW_KEY_2, GLFW.GLFW_KEY_KP_2 -> TerraTool.setMode(MODES[1]);
-            case GLFW.GLFW_KEY_3, GLFW.GLFW_KEY_KP_3 -> TerraTool.setMode(MODES[2]);
             case GLFW.GLFW_KEY_UP, GLFW.GLFW_KEY_KP_ADD -> TerraTool.changerTaille(1);
             case GLFW.GLFW_KEY_DOWN, GLFW.GLFW_KEY_KP_SUBTRACT -> TerraTool.changerTaille(-1);
             default ->
@@ -1484,6 +1495,12 @@ public final class BuildModeScreen extends Screen
             }
         }
         return true;
+    }
+
+    /** Read by the letter written on the key, whatever the keyboard. */
+    private static boolean touche(final int keyCode, final int scanCode, final String lettre, final int qwerty)
+    {
+        return GestesVue.touche(GestesVue.CLAVIER, keyCode, scanCode, lettre, qwerty);
     }
 
     /**
@@ -1527,7 +1544,7 @@ public final class BuildModeScreen extends Screen
                 if (BuildMode.forTerra())
                 {
                     // Shift is read now only: held for the whole gesture or not at all
-                    TerraTool.appuyer(0, hasShiftDown(), AerialCamera.ray(mouseX / (double) width, mouseY / (double) height));
+                    TerraTool.appuyer(hasShiftDown());
                 }
                 else if (BuildMode.placed())
                 {
@@ -1535,7 +1552,7 @@ public final class BuildModeScreen extends Screen
                     final Vec3[] ray = AerialCamera.ray(mouseX / (double) width, mouseY / (double) height);
                     if (ray != null && BuildMode.hitsGhost(ray[0], ray[1]))
                     {
-                        BuildMode.pickUp();
+                        BuildMode.geste(false, BuildMode::pickUp);
                     }
                     else if (BuildMode.worst() == Ui.State.BAD)
                     {
@@ -1543,7 +1560,7 @@ public final class BuildModeScreen extends Screen
                         final BlockHitResult hit = AerialCamera.pick(mouseX / (double) width, mouseY / (double) height, BuildMode.aimsAtWater());
                         if (hit != null)
                         {
-                            BuildMode.setDown(hit);
+                            BuildMode.geste(false, () -> BuildMode.setDown(hit));
                         }
                     }
                 }
@@ -1553,7 +1570,7 @@ public final class BuildModeScreen extends Screen
                     final BlockHitResult hit = AerialCamera.pick(mouseX / (double) width, mouseY / (double) height, BuildMode.aimsAtWater());
                     if (hit != null)
                     {
-                        BuildMode.setDown(hit);
+                        BuildMode.geste(false, () -> BuildMode.setDown(hit));
                     }
                 }
             }
@@ -1561,17 +1578,9 @@ public final class BuildModeScreen extends Screen
         }
         if (button == 1)
         {
-            if (BuildMode.forTerra())
+            if (!surPanneau(mouseX, mouseY))
             {
-                // The right button digs here: the catalogue is behind its button and Escape
-                if (!overUi(mouseX, mouseY))
-                {
-                    TerraTool.appuyer(1, hasShiftDown(), AerialCamera.ray(mouseX / (double) width, mouseY / (double) height));
-                }
-            }
-            else if (!BuildMode.forSupplies())
-            {
-                openCatalogue();
+                clicDroit();
             }
             return true;
         }
@@ -1589,7 +1598,7 @@ public final class BuildModeScreen extends Screen
         if (button == 2)
         {
             BuildMode.vueAuJoueur();
-            AerialCamera.rotate(dragX * 0.5, dragY * 0.4);
+            OrientationVue.tourner(dragX * 0.5, dragY * 0.4);
             return true;
         }
         return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
@@ -1598,13 +1607,14 @@ public final class BuildModeScreen extends Screen
     @Override
     public boolean mouseReleased(final double mouseX, final double mouseY, final int button)
     {
-        if (button == 0 || button == 1)
+        if (button == 0)
         {
-            TerraTool.relacher(button);
+            TerraTool.relacher();
         }
         if (button == 2)
         {
             orbiting = false;
+            OrientationVue.garder();
             return true;
         }
         return super.mouseReleased(mouseX, mouseY, button);
@@ -1624,110 +1634,142 @@ public final class BuildModeScreen extends Screen
     }
 
     @Override
+    public boolean keyReleased(final int keyCode, final int scanCode, final int modifiers)
+    {
+        touches.relacher(keyCode);
+        if (keyCode == toucheTenue)
+        {
+            toucheTenue = GLFW.GLFW_KEY_UNKNOWN;
+        }
+        return super.keyReleased(keyCode, scanCode, modifiers);
+    }
+
+    @Override
     public boolean keyPressed(final int keyCode, final int scanCode, final int modifiers)
     {
-        // Letters are the same physical keys on QWERTY and AZERTY here (R, F, H)
+        final GestesVue.Appui appui = touches.appui(keyCode, scanCode, modifiers);
+        final boolean suite = keyCode == toucheTenue;
+        toucheTenue = keyCode;
+        final boolean terra = BuildMode.forTerra();
+        if (terra && terraKey(keyCode, scanCode, modifiers))
+        {
+            return true;
+        }
+        if (!terra && appui != GestesVue.Appui.AUTRE)
+        {
+            if (appui == GestesVue.Appui.ANNULER)
+            {
+                BuildMode.annuler();
+            }
+            else if (appui == GestesVue.Appui.RETABLIR)
+            {
+                BuildMode.retablir();
+            }
+            return true;
+        }
         switch (keyCode)
         {
             case GLFW.GLFW_KEY_ESCAPE ->
             {
-                if (BuildMode.placed())
-                {
-                    BuildMode.pickUp();
-                }
-                else if (BuildMode.forPath() && PathTool.points() > 0)
-                {
-                    PathTool.clear();
-                }
-                else
-                {
-                    onClose();
-                }
+                echap();
                 return true;
-            }
-            case GLFW.GLFW_KEY_BACKSPACE ->
-            {
-                if (BuildMode.forPath())
-                {
-                    PathTool.undo();
-                    return true;
-                }
-            }
-            case GLFW.GLFW_KEY_P ->
-            {
-                if (!BuildMode.forPath() && !BuildMode.forSupplies())
-                {
-                    BuildMode.beginPath();
-                    return true;
-                }
             }
             case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER ->
             {
                 confirm();
                 return true;
             }
-            case GLFW.GLFW_KEY_R ->
-            {
-                BuildMode.rotate(hasShiftDown() ? Rotation.COUNTERCLOCKWISE_90 : Rotation.CLOCKWISE_90);
-                return true;
-            }
-            case GLFW.GLFW_KEY_F ->
-            {
-                BuildMode.mirror();
-                return true;
-            }
-            case GLFW.GLFW_KEY_H ->
-            {
-                panelOpen = !panelOpen;
-                return true;
-            }
             case GLFW.GLFW_KEY_TAB ->
             {
-                BuildMode.switchVariant(hasShiftDown() ? -1 : 1);
+                if (!BuildMode.forSupplies())
+                {
+                    openCatalogue();
+                }
                 return true;
             }
+            case GLFW.GLFW_KEY_1, GLFW.GLFW_KEY_KP_1 -> BuildMode.geste(suite, () -> BuildMode.choisirVariante(0));
+            case GLFW.GLFW_KEY_2, GLFW.GLFW_KEY_KP_2 -> BuildMode.geste(suite, () -> BuildMode.choisirVariante(1));
+            case GLFW.GLFW_KEY_3, GLFW.GLFW_KEY_KP_3 -> BuildMode.geste(suite, () -> BuildMode.choisirVariante(2));
             default ->
             {
             }
         }
-        if (BuildMode.forTerra() && terraKey(keyCode, scanCode, modifiers))
+        if (touche(keyCode, scanCode, "r", GLFW.GLFW_KEY_R))
         {
+            BuildMode.geste(suite, () -> BuildMode.rotate(Rotation.CLOCKWISE_90));
+            return true;
+        }
+        if (terra && touche(keyCode, scanCode, "p", GLFW.GLFW_KEY_P))
+        {
+            BuildMode.beginPath();
+            return true;
+        }
+        if (terra && touche(keyCode, scanCode, "h", GLFW.GLFW_KEY_H))
+        {
+            panelOpen = !panelOpen;
             return true;
         }
         if (BuildMode.placed())
         {
-            switch (keyCode)
+            // With Ctrl the up and down arrows raise and lower the ghost; the others move it over the ground
+            final boolean ctrl = (modifiers & (net.minecraft.client.Minecraft.ON_OSX ? GLFW.GLFW_MOD_SUPER : GLFW.GLFW_MOD_CONTROL)) != 0;
+            final Runnable decaler = switch (keyCode)
             {
-                // With Ctrl the up and down arrows raise and lower the ghost; the others move it over the ground
-                case GLFW.GLFW_KEY_UP -> {
-                    if (hasControlDown())
-                    {
-                        BuildMode.nudge(0, 1, 0);
-                    }
-                    else
-                    {
-                        nudge(1, 0);
-                    }
-                }
-                case GLFW.GLFW_KEY_DOWN -> {
-                    if (hasControlDown())
-                    {
-                        BuildMode.nudge(0, -1, 0);
-                    }
-                    else
-                    {
-                        nudge(-1, 0);
-                    }
-                }
-                case GLFW.GLFW_KEY_RIGHT -> nudge(0, 1);
-                case GLFW.GLFW_KEY_LEFT -> nudge(0, -1);
-                default ->
-                {
-                    return super.keyPressed(keyCode, scanCode, modifiers);
-                }
+                case GLFW.GLFW_KEY_UP -> ctrl ? () -> BuildMode.nudge(0, 1, 0) : () -> nudge(1, 0);
+                case GLFW.GLFW_KEY_DOWN -> ctrl ? () -> BuildMode.nudge(0, -1, 0) : () -> nudge(-1, 0);
+                case GLFW.GLFW_KEY_RIGHT -> () -> nudge(0, 1);
+                case GLFW.GLFW_KEY_LEFT -> () -> nudge(0, -1);
+                default -> null;
+            };
+            if (decaler != null)
+            {
+                BuildMode.geste(suite, decaler);
+                return true;
             }
-            return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    /** One notch back in the preview, then the catalogue ({@link ClicDroit}). */
+    private void clicDroit()
+    {
+        final ClicDroit.Cran cran = BuildMode.forTerra() ? ClicDroit.terrain(TerraTool.tenu())
+          : BuildMode.forPath() ? ClicDroit.chemin(PathTool.points())
+            : ClicDroit.batiment(!BuildMode.forSupplies(), BuildMode.placed(), BuildMode.hasBuilding());
+        switch (cran)
+        {
+            case REPRENDRE -> BuildMode.geste(false, BuildMode::pickUp);
+            case LACHER ->
+            {
+                BuildMode.geste(false, BuildMode::lacher);
+                openCatalogue();
+            }
+            case RETIRER -> PathTool.undo();
+            case CATALOGUE -> openCatalogue();
+            case RIEN ->
+            {
+            }
+        }
+    }
+
+    /** One step back, then out. */
+    private void echap()
+    {
+        if (BuildMode.placed())
+        {
+            BuildMode.geste(false, BuildMode::pickUp);
+        }
+        else if (BuildMode.forPath() && PathTool.tracing())
+        {
+            PathTool.undo();
+        }
+        else if (BuildMode.forPath() && PathTool.points() > 0)
+        {
+            PathTool.effacer();
+        }
+        else
+        {
+            onClose();
+        }
     }
 }

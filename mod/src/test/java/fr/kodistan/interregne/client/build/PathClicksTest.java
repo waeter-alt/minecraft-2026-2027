@@ -60,7 +60,7 @@ class PathClicksTest
     }
 
     @Test
-    void undoTakesBackTheOpenRunThenTheLastRun()
+    void leClicDroitFermeLeVirageCommencePuisRetireChaquePointJusquAuPremier()
     {
         final PathClicks clicks = new PathClicks();
         clicks.click(at(0, 0));
@@ -71,9 +71,13 @@ class PathClicksTest
         assertTrue(clicks.undo(), "annule le segment en cours");
         assertFalse(clicks.open());
         assertEquals(3, clicks.points().size());
-        assertTrue(clicks.undo(), "retire le dernier segment posé");
+        assertTrue(clicks.undo(), "retire le dernier point");
         assertEquals(List.of(at(0, 0), at(10, 0)), clicks.points());
-        assertTrue(clicks.undo(), "retire le premier segment : rien ne reste");
+        assertFalse(clicks.open());
+        assertTrue(clicks.undo(), "retire le deuxième point");
+        assertEquals(List.of(at(0, 0)), clicks.points());
+        assertTrue(clicks.open(), "le trait suit de nouveau la souris depuis le premier point");
+        assertTrue(clicks.undo(), "retire le premier point : rien ne reste");
         assertTrue(clicks.points().isEmpty());
         assertFalse(clicks.undo());
     }
@@ -112,5 +116,98 @@ class PathClicksTest
         assertEquals(List.of(at(0, 0), at(10, 0)), clicks.points());
         assertFalse(clicks.open(), "rien ne suit la souris");
         assertTrue(clicks.undo());
+    }
+
+    /** Three runs, each with its two clicks. */
+    private static PathClicks troisSegments()
+    {
+        final PathClicks clicks = new PathClicks();
+        clicks.click(at(0, 0));
+        clicks.click(at(10, 0));
+        clicks.click(at(10, 0));
+        clicks.click(at(10, 10));
+        clicks.click(at(10, 10));
+        clicks.click(at(20, 10));
+        return clicks;
+    }
+
+    @Test
+    void unRetraitSAnnuleEtSeRetablit()
+    {
+        final PathClicks clicks = troisSegments();
+        final List<BlockPos> entier = List.copyOf(clicks.points());
+        assertTrue(clicks.undo());
+        assertEquals(2, clicks.runs());
+        clicks.annuler();
+        assertEquals(entier, clicks.points(), "Ctrl+Z rend le segment retiré");
+        clicks.retablir();
+        assertEquals(2, clicks.runs(), "Ctrl+Y le retire de nouveau");
+    }
+
+    @Test
+    void troisSegmentsPartentPointParPointEtLeClicDeTropNeFaitRien()
+    {
+        final PathClicks clicks = troisSegments();
+        for (int reste = 3; reste >= 0; reste--)
+        {
+            assertTrue(clicks.undo());
+            assertEquals(reste, clicks.points().size());
+        }
+        assertFalse(clicks.undo());
+        clicks.annuler();
+        assertEquals(List.of(at(0, 0)), clicks.points(), "le clic droit de trop n'a rien noté");
+        clicks.annuler();
+        assertEquals(1, clicks.runs(), "Ctrl+Z rend les points un par un");
+    }
+
+    @Test
+    void annulerRemonteClicParClic()
+    {
+        final PathClicks clicks = new PathClicks();
+        clicks.click(at(0, 0));
+        clicks.click(at(10, 0));
+        clicks.annuler();
+        assertTrue(clicks.open(), "le segment attend de nouveau sa fin");
+        assertEquals(List.of(at(0, 0)), clicks.points());
+        clicks.annuler();
+        assertTrue(clicks.points().isEmpty());
+        assertFalse(clicks.open());
+        clicks.annuler();
+        assertTrue(clicks.points().isEmpty());
+    }
+
+    @Test
+    void toutEffacerSAnnule()
+    {
+        final PathClicks clicks = troisSegments();
+        final List<BlockPos> entier = List.copyOf(clicks.points());
+        clicks.effacer();
+        assertTrue(clicks.points().isEmpty());
+        clicks.annuler();
+        assertEquals(entier, clicks.points());
+    }
+
+    /** Ctrl+Z then Entrée would pay the same path twice. */
+    @Test
+    void unCheminEnvoyeNeRevientPasParCtrlZ()
+    {
+        final PathClicks clicks = troisSegments();
+        clicks.clear();
+        clicks.annuler();
+        clicks.retablir();
+        assertTrue(clicks.points().isEmpty());
+    }
+
+    @Test
+    void unCheminRefuseSeRetireAuClicDroitMaisPasParCtrlZ()
+    {
+        final PathClicks clicks = troisSegments();
+        final List<BlockPos> envoye = List.copyOf(clicks.points());
+        clicks.clear();
+        clicks.restore(envoye);
+        clicks.annuler();
+        assertEquals(envoye, clicks.points(), "Ctrl+Z ne remonte pas avant l'envoi");
+        assertTrue(clicks.undo());
+        assertEquals(2, clicks.runs());
     }
 }

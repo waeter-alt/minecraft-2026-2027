@@ -159,7 +159,7 @@ final class AdminPilotage
         {
             return AdminActions.Result.no(other.getGameProfile().getName() + " est mort : attends qu'il réapparaisse.");
         }
-        final String refusal = AdminTeleports.move(other, actor.serverLevel(), actor.getX(), actor.getY(), actor.getZ(), actor.getYRot() + 180, false, false);
+        final String refusal = AdminTeleports.move(other, actor.serverLevel(), actor.getX(), actor.getY(), actor.getZ(), actor.getYRot() + 180, false);
         if (refusal == null)
         {
             other.sendSystemMessage(Component.literal("L'Intendance t'a fait venir."));
@@ -177,7 +177,7 @@ final class AdminPilotage
         }
         if (!StarterKit.give(other))
         {
-            return AdminActions.Result.no("Le sceptre de construction manque sur le serveur : pas de kit.");
+            return AdminActions.Result.no("Le sceptre de bâtisseur manque sur le serveur : pas de kit.");
         }
         other.sendSystemMessage(Component.literal("L'Intendance te rend ton équipement de départ."));
         return AdminActions.Result.ok("Équipement de départ rendu à " + other.getGameProfile().getName() + ".", AdminRequestPayload.JOUEURS);

@@ -5,21 +5,25 @@ import com.minecolonies.api.colony.IColonyManager;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.RouteSite;
-import fr.kodistan.interregne.economy.RegionalTreasury;
+import fr.kodistan.interregne.economy.PaiementVille;
 import fr.kodistan.interregne.politics.Diplomacy;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 /**
  * The road a declaration of war lays between two colonies that have none: same tracing and building as a trade road,
- * dressed for war (deepslate, blackstone, soul lanterns). The declarer's treasury pays for it; if no road can be traced,
- * the price goes back to that treasury and the troops will have to come without one.
+ * dressed for war (deepslate, blackstone, soul lanterns). The declarer pays for it (its treasury, then the coins of
+ * whoever declares); if no road can be traced, the price goes back where it came from and the troops will have to come without one.
  * <p>
  * Once built it is an ordinary road of the registry: it stays after the war, like every road.
  */
@@ -28,6 +32,9 @@ public final class WarRoad
 {
     /** Pairs whose war road is being studied or built: one site at a time. */
     private static final Set<RouteRegistry.Pair> BUILDING = new HashSet<>();
+
+    /** Of {@link #BUILDING}, what was paid for those still being studied: a study lost with the server gives it back. */
+    private static final Map<RouteRegistry.Pair, PaiementVille> PAID = new HashMap<>();
 
     /** Pairs for which no road can be traced: troops of these wars come without one. */
     private static final Set<RouteRegistry.Pair> IMPOSSIBLE = new HashSet<>();
@@ -47,10 +54,10 @@ public final class WarRoad
     }
 
     /**
-     * Starts the road from the declarer to the target; {@code paid} couronnes go back to the declarer's treasury if
-     * it cannot be traced.
+     * Starts the road from the declarer to the target; what was {@code paid} (null for a free one) goes back if it cannot
+     * be traced.
      */
-    public static void start(final ServerLevel level, final IColony declarer, final IColony target, final long paid)
+    public static void start(final ServerLevel level, final IColony declarer, final IColony target, @Nullable final PaiementVille paid)
     {
         final RouteRegistry.Pair pair = RouteRegistry.Pair.ofColonies(declarer.getID(), target.getID());
         if (!BUILDING.add(pair))
@@ -58,21 +65,32 @@ public final class WarRoad
             return;
         }
         IMPOSSIBLE.remove(pair);
+        if (paid != null)
+        {
+            PAID.put(pair, paid);
+        }
         final RouteEnds.End endA = RouteEnds.of(level, declarer, declarer.getCenter(), target.getCenter());
         final RouteEnds.End endB = RouteEnds.of(level, target, target.getCenter(), declarer.getCenter());
         final int a = declarer.getID();
         final int b = target.getID();
         final boolean started = RoutePlanning.study(level, endA, endB, null, plan -> {
+            if (!BUILDING.contains(pair))
+            {
+                // The server is stopping: already given back
+                return;
+            }
             if (!debout(level, declarer, target))
             {
                 BUILDING.remove(pair);
+                refund(level.getServer(), pair);
                 return;
             }
             if (plan == null)
             {
-                fail(level, pair, a, b, paid);
+                fail(level, pair, a, b);
                 return;
             }
+            PAID.remove(pair);
             final int seconds = Config.WAR_ROAD_SECONDS.get();
             RouteSite.launch(level, new RouteBuilder(level, plan, true), seconds, Component.literal("⚔ Route de guerre"), () -> {
                 BUILDING.remove(pair);
@@ -92,7 +110,7 @@ public final class WarRoad
         });
         if (!started)
         {
-            fail(level, pair, a, b, paid);
+            fail(level, pair, a, b);
         }
     }
 
@@ -105,22 +123,24 @@ public final class WarRoad
         return colony(level, declarer.getID()) == declarer && colony(level, target.getID()) == target;
     }
 
-    private static void fail(final ServerLevel level, final RouteRegistry.Pair pair, final int a, final int b, final long paid)
+    private static void fail(final ServerLevel level, final RouteRegistry.Pair pair, final int a, final int b)
     {
         BUILDING.remove(pair);
         IMPOSSIBLE.add(pair);
-        final IColony declarer = colony(level, a);
-        if (declarer != null && paid > 0)
-        {
-            RegionalTreasury.get(level.getServer()).credit(declarer, paid);
-        }
+        final String rendu = refund(level.getServer(), pair);
         if (fr.kodistan.interregne.tutorial.Rivale.estRivale(level.getServer(), b) || fr.kodistan.interregne.tutorial.Rivale.estRivale(level.getServer(), a))
         {
             // The tutorial's troops take no road
             return;
         }
-        tell(level, a, "Aucune route de guerre possible jusqu'à l'ennemi" + (paid > 0 ? " : " + paid + " couronnes rendues au Trésor." : ".")
+        tell(level, a, "Aucune route de guerre possible jusqu'à l'ennemi" + (rendu.isEmpty() ? "." : " : " + rendu + ".")
           + " Les troupes partiront sans route.");
+    }
+
+    private static String refund(final MinecraftServer server, final RouteRegistry.Pair pair)
+    {
+        final PaiementVille paid = PAID.remove(pair);
+        return paid == null || paid.total() <= 0 ? "" : paid.rendre(server);
     }
 
     private static IColony colony(final ServerLevel level, final int id)
@@ -140,6 +160,14 @@ public final class WarRoad
     @SubscribeEvent
     public static void onServerStopping(final ServerStoppingEvent event)
     {
+        refundUnbuilt(event.getServer());
+    }
+
+    /** At the stop, the roads paid and still being studied give their price back; the sites under way are finished by the stop. */
+    public static void refundUnbuilt(final MinecraftServer server)
+    {
+        PAID.values().forEach(paid -> paid.rendre(server));
+        PAID.clear();
         BUILDING.clear();
         IMPOSSIBLE.clear();
     }

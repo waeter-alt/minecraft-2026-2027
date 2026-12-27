@@ -140,7 +140,7 @@ public class AssaultRangedGoal extends Goal
                 // Kept until the troop is there: asked again at every step, two corners as good as each other would hold it
                 if (etape == null || !hut.equals(etapeVers) || troop.getNavigation().isDone())
                 {
-                    etape = wallTarget ? hut : WarAssaults.etape(troop, hut);
+                    etape = WarAssaults.etape(troop, hut);
                     etapeVers = hut;
                 }
                 march(etape);

@@ -35,7 +35,7 @@ public final class RegleBrosse
      */
     public record Batiment(BoundingBox boite, boolean chantier, int sol, @org.jetbrains.annotations.Nullable Murs murs)
     {
-        /** Colonnes jusqu'à ses murs, pas jusqu'au bord de sa cour : Élever refusait l'herbe nue devant le Relais (contre-visite 6). */
+        /** Colonnes jusqu'à ses murs, pas jusqu'au bord de sa cour : la brosse refusait l'herbe nue devant le Relais (contre-visite 6). */
         int ecart(final int x, final int z)
         {
             final int boiteA = Math.max(0, Math.max(Math.max(boite.minX() - x, x - boite.maxX()), Math.max(boite.minZ() - z, z - boite.maxZ())));
@@ -136,7 +136,7 @@ public final class RegleBrosse
             }
         }
         final int pente = Math.max(0, ecart - 1);
-        return proche == null ? null : new int[] {proche.sol() - pente, proche.sol() + pente, ecart};
+        return proche == null ? null : new int[] {proche.sol() - pente, proche.sol() + pente};
     }
 
     /** À qui est cette colonne : {@link Brosse.Raison#AUCUNE} si la brosse peut y aller. */
@@ -155,8 +155,6 @@ public final class RegleBrosse
      * une paroi de terre au-dessus du Relais (contre-visite 7).
      */
     private static final int ABORDS = 16;
-    /** Pour Élever et Creuser, qui n'avancent que d'un bloc à la fois là où l'on vise. */
-    static final int ABORDS_ELEVER = 8;
 
     private RegleBrosse()
     {

@@ -20,8 +20,8 @@ public final class ClientConfig
     }
 
     public static final ModConfigSpec.BooleanValue CLICK_ON_WALLS = BUILDER
-      .comment("A right click on any block of a finished building of your town opens its window, as the hut block does.",
-               "Empty hand only (or whatever you hold, on the building the tutorial asks to open); never while sneaking,",
+      .comment("The wand in hand, a right click on any block of a finished building of your town opens its window, as the hut block does.",
+               "Never without the wand, nor while sneaking,",
                "and a block with a use of its own (door, chest, trapdoor, crafting table...) keeps it")
       .define("clicSurLesMurs", true);
 

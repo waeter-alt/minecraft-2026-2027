@@ -88,4 +88,52 @@ public final class EcoCaravanLossTests
         EcoTests.drain(treasury, buyer);
         helper.succeed();
     }
+
+    /**
+     * A contract paid partly with coins, then broken or pillaged: the coins go back to the member who paid, the treasury
+     * gets only its own part (manager, 2026-12-27).
+     */
+    @GameTest(template = "empty", batch = "eco_or_porte_rendu", timeoutTicks = 200)
+    public static void theCoinsOfABrokenContractGoBackToWhoPaidThem(final GameTestHelper helper)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        final RegionalTreasury treasury = RegionalTreasury.get(server);
+        final Contracts contracts = Contracts.get(server);
+        final IColony seller = EcoTests.colony(9633, EcoTests.permissions());
+        final IColony buyer = EcoTests.colony(9634, EcoTests.permissions());
+        final java.util.function.IntFunction<IColony> colonies = i -> i == 9633 ? seller : i == 9634 ? buyer : null;
+        final BlockPos at = helper.absolutePos(new BlockPos(4, 2, 4));
+        final net.minecraft.server.level.ServerPlayer payer = ArenaSessionTests.join(helper, ArenaSessionTests.profile());
+        final Runnable clean = () -> {
+            EcoTests.drain(treasury, seller);
+            EcoTests.drain(treasury, buyer);
+            ArenaSessionTests.leave(payer);
+        };
+        ArenaPickupTests.step(clean, () -> {
+            for (int cas = 0; cas < 2; cas++)
+            {
+                EcoTests.drain(treasury, seller);
+                EcoTests.drain(treasury, buyer);
+                final long before = SabotageBCaravaneTests.purse(payer);
+                final Contract contract = caravan(9_633_001 + cas, 9633, 9634, at);
+                contract.prixBourse = 200;
+                contract.payeur = payer.getUUID();
+                contracts.all().add(contract);
+                if (cas == 0)
+                {
+                    contracts.plunder(helper.getLevel(), contract, at, colonies);
+                }
+                else
+                {
+                    contracts.abort(server, helper.getLevel(), contract, colonies);
+                    contracts.all().remove(contract);
+                }
+                pickUpCrates(helper, at);
+                EcoTests.expect(helper, before + 200, SabotageBCaravaneTests.purse(payer), "the payer's coins, case " + cas);
+                EcoTests.expect(helper, 64 * 5 - 200, treasury.balance(buyer), "the treasury part, case " + cas);
+            }
+            clean.run();
+            helper.succeed();
+        });
+    }
 }

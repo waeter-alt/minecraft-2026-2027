@@ -18,6 +18,7 @@ import fr.kodistan.interregne.economy.mine.BuildingMineCouronnes;
 import fr.kodistan.interregne.economy.mine.MinePillage;
 import fr.kodistan.interregne.network.WarRebuildPayload;
 import fr.kodistan.interregne.network.WarRuinsSyncPayload;
+import fr.kodistan.interregne.routes.RouteRegistry;
 import fr.kodistan.interregne.pvp.SafeZones;
 import fr.kodistan.interregne.region.BuildingDepotRegional;
 import fr.kodistan.interregne.region.DepotPillage;
@@ -43,6 +44,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -131,11 +134,15 @@ public final class WarAssaults
     private static final class SweepJob
     {
         final ServerLevel   level;
+        final int           ville;
+        final boolean       rivale;
         final Deque<BlockPos> remaining;
 
-        SweepJob(final ServerLevel level, final List<BlockPos> blocks)
+        SweepJob(final ServerLevel level, final int ville, final List<BlockPos> blocks)
         {
             this.level = level;
+            this.ville = ville;
+            this.rivale = fr.kodistan.interregne.tutorial.Rivale.estRivale(level.getServer(), ville);
             this.remaining = new ArrayDeque<>(blocks);
         }
     }
@@ -150,6 +157,8 @@ public final class WarAssaults
         final IColony        attacker;
         final UUID           commander;
         final List<Integer>  troopIds   = new ArrayList<>();
+        /** The troops' lasting identity, to their current entity id: a troop read back from its chunk gets a new id. */
+        final Map<UUID, Integer> troupes = new HashMap<>();
         final List<BlockPos> targets    = new ArrayList<>();
         final Map<BlockPos, Integer> structure = new HashMap<>();
         final Map<BlockPos, Integer> spTotal   = new HashMap<>();
@@ -175,6 +184,8 @@ public final class WarAssaults
         int sent;
         /** Troops on the field that no garrison sent (the tutorial's reinforcements, its rival's own): for the tally only. */
         int sansGarnison;
+        /** Of those, the fallen ones. */
+        int renfortsTombes;
         int destroyed;
         long loot;
         /** The part of {@link #loot} taken from the defender's mines' stock, which the per-assault loot cap leaves out. */
@@ -392,6 +403,8 @@ public final class WarAssaults
             troop.setColony(defender);
             troop.setEventID(event.getID());
             troop.setSenderColor(fr.kodistan.interregne.colony.ColonyColors.rgb(assault.attacker));
+            // Before it joins the world, which only takes in the troops of a running assault (onJoin)
+            assault.troupes.put(troop.getUUID(), troop.getId());
             level.addFreshEntity(troop);
             // Glowing outline, trackable from afar through walls: setGlowingTag alone doesn't stick, since
             // LivingEntity re-syncs that flag every tick from the real GLOWING effect (absent here, it
@@ -673,14 +686,19 @@ public final class WarAssaults
     /**
      * Where a troop walks to next on its way to {@code hut}: the hut itself, or the corner of the building that stands in
      * between. The pathfinder gives up on a building as wide as a town hall and its walls: the whole band stood in front of
-     * it, its target right behind.
+     * it, its target right behind. For the rampart, its foot: the breach's own height is the walkway's, reached only through
+     * the town, and that long way round had the troops cut straight ahead as if a player's maze stood there.
      */
     static BlockPos etape(final AssaultTroop troop, final BlockPos hut)
     {
         final Assault assault = BY_DEFENDER.get(colonyOf(troop));
-        if (assault == null || hut.equals(assault.wallBreach == null ? null : assault.wallBreach.center()))
+        if (assault == null)
         {
             return hut;
+        }
+        if (assault.wallBreach != null && hut.equals(assault.wallBreach.center()))
+        {
+            return piedDeBreche((ServerLevel) troop.level(), assault.wallBreach);
         }
         final List<int[]> boites = new ArrayList<>();
         for (final IBuilding building : assault.defender.getBuildingManager().getBuildings().values())
@@ -1011,10 +1029,12 @@ public final class WarAssaults
         final BlockPos max = new BlockPos(Math.max(corners.getA().getX(), corners.getB().getX()),
           Math.max(corners.getA().getY(), corners.getB().getY()),
           Math.max(corners.getA().getZ(), corners.getB().getZ()));
+        final RouteRegistry routes = RouteRegistry.get(level.getServer());
         final List<BlockPos> out = new ArrayList<>();
         for (BlockPos cursor : BlockPos.betweenClosed(min, max))
         {
-            if (!cursor.equals(hut) && isDesignedBlock(level.getBlockState(cursor)))
+            final BlockState state = level.getBlockState(cursor);
+            if (!cursor.equals(hut) && isDesignedBlock(state) && !routes.roadBlock(cursor, state))
             {
                 out.add(cursor.immutable());
             }
@@ -1085,6 +1105,8 @@ public final class WarAssaults
       * {@link Terrain#probe} already uses for laying the wall out. */
     private static List<BlockPos> wallFootprintBlocks(final ServerLevel level, final WallBreach breach)
     {
+        final RouteRegistry routes = RouteRegistry.get(level.getServer());
+        final int foot = piedDeBreche(level, breach).getY();
         final List<BlockPos> out = new ArrayList<>();
         final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int along = -TROOP_BREACH_HALF; along <= TROOP_BREACH_HALF; along++)
@@ -1099,7 +1121,9 @@ public final class WarAssaults
                 for (int dy = 0; dy <= WALL_SCAN_DOWN; dy++)
                 {
                     cursor.set(x, top - dy, z);
-                    if (isDesignedBlock(level.getBlockState(cursor)))
+                    final BlockState state = level.getBlockState(cursor);
+                    // The road running through the gate stays, not what the rampart built over it
+                    if (isDesignedBlock(state) && !(cursor.getY() < foot && routes.roadBlock(cursor, state)))
                     {
                         out.add(cursor.immutable());
                     }
@@ -1182,7 +1206,7 @@ public final class WarAssaults
         }
         if (!toSweep.isEmpty())
         {
-            PENDING_SWEEPS.add(new SweepJob(level, new ArrayList<>(toSweep)));
+            PENDING_SWEEPS.add(new SweepJob(level, assault.defender.getID(), new ArrayList<>(toSweep)));
         }
         level.playSound(null, hut, net.minecraft.world.level.block.SoundType.STONE.getBreakSound(),
           net.minecraft.sounds.SoundSource.HOSTILE, 3.0F, 0.6F);
@@ -1354,7 +1378,7 @@ public final class WarAssaults
             }
             if (!toSweep.isEmpty())
             {
-                PENDING_SWEEPS.add(new SweepJob(level, toSweep));
+                PENDING_SWEEPS.add(new SweepJob(level, assault.defender.getID(), toSweep));
             }
             final long loot = takeLoot(assault, level.getServer());
             assault.destroyed++;
@@ -1616,6 +1640,15 @@ public final class WarAssaults
           breach.center().getZ() + breach.alongZ() * along + breach.outZ() * out);
     }
 
+    /** Just outside the middle of the breach, on the ground (the breach's own height when nothing there can be stood on). */
+    private static BlockPos piedDeBreche(final ServerLevel level, final WallBreach breach)
+    {
+        final int top = breach.center().getY();
+        final BlockPos pied = wallPoint(breach, 0, WALL_OUTER_HALF + 1, top);
+        final int feet = groundAt(level, pied.getX(), pied.getZ(), top, top - WALL_SCAN_DOWN);
+        return feet == Integer.MIN_VALUE ? pied : pied.atY(feet);
+    }
+
     /**
      * The wall-breach equivalent of {@link #siegeSpot}/{@link #rangedSiegeSpot}: there's no building box to search
      * — the wall's own running direction is already known ({@link WallBreach}) — so each troop just claims the
@@ -1632,7 +1665,7 @@ public final class WarAssaults
         final WallBreach breach = assault.wallBreach;
         final ServerLevel level = (ServerLevel) troop.level();
         final Set<BlockPos> occupied = occupiedStands(troop);
-        final int ground = breach.center().getY();
+        final int ground = piedDeBreche(level, breach).getY();
 
         int slot = 0;
         int feet = Integer.MIN_VALUE;
@@ -1851,13 +1884,32 @@ public final class WarAssaults
             final SweepJob job = jobs.next();
             for (int i = 0; i < SWEEP_BLOCKS_PER_TICK && !job.remaining.isEmpty(); i++)
             {
-                job.level.destroyBlock(job.remaining.poll(), false);
+                raser(job.level, job.remaining.poll(), job.rivale);
             }
             if (job.remaining.isEmpty())
             {
                 jobs.remove();
             }
         }
+    }
+
+    /** A block of a fallen building goes; in the tutorial's rival, what hung on it leaves no item on the ground either. */
+    public static void raser(final ServerLevel level, final BlockPos pos, final boolean rivale)
+    {
+        if (!rivale)
+        {
+            level.destroyBlock(pos, false);
+            return;
+        }
+        final BlockState state = level.getBlockState(pos);
+        if (state.isAir())
+        {
+            return;
+        }
+        level.levelEvent(net.minecraft.world.level.block.LevelEvent.PARTICLES_DESTROY_BLOCK, pos, Block.getId(state));
+        // setBlock forgets the « no drops » flag for the neighbours it updates: they are told by hand
+        level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        Blocks.AIR.defaultBlockState().updateNeighbourShapes(level, pos, Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS);
     }
 
     /** How often the taking of a ruined town hall looks at who stands around it, in ticks. */
@@ -2027,6 +2079,10 @@ public final class WarAssaults
         if (marched != null && troop.level().getServer() != null)
         {
             Garrison.fallen(troop.level().getServer(), assault.attacker, marched.kind(), marched.level());
+        }
+        if (marched == null)
+        {
+            assault.renfortsTombes++;
         }
         if (assault.troopIds.isEmpty() && !assault.over)
         {
@@ -2689,6 +2745,8 @@ public final class WarAssaults
                 end(assault, "", false, server, colony);
             }
         }
+        // Nor does the land, given back to everyone, keep crumbling
+        PENDING_SWEEPS.removeIf(job -> job.ville == colony);
         // Its soldiers at war (marching or fighting) have no garrison to come back to
         fr.kodistan.interregne.garrison.GarrisonRoster.get(server).forgetCampaigns(colony);
     }
@@ -2750,9 +2808,11 @@ public final class WarAssaults
                 }
             }
         }
-        final int lost = assault.sent - back - homeless;
+        // One count for the chat and the recap screen: every soldier engaged that is no more, reinforcements included
+        final int perdus = assault.sent - back + assault.renfortsTombes;
         assault.marched.clear();
         assault.troopIds.clear();
+        assault.troupes.clear();
         if (assault.defender.getID() != gone)
         {
             for (final var entry : assault.defender.getEventManager().getEvents().values())
@@ -2771,17 +2831,17 @@ public final class WarAssaults
             announceParCamp(assault, issue ? (repelled ? "§c" : "§a") + nu : line, issue ? (repelled ? "§a" : "§c") + nu : line);
         }
         // With a colony gone the caller tells the other one; an attacker still there hears only about its troops
-        if (assault.sent > 0 && assault.attacker.getID() != gone && world != null)
+        if (assault.sent + assault.sansGarnison > 0 && assault.attacker.getID() != assault.defender.getID() && assault.attacker.getID() != gone && world != null)
         {
             Diplomacy.notifyMembers(world.getServer(), assault.attacker, "⚔ Retour de " + assault.defender.getName() + " : "
-              + back + (back > 1 ? " soldats rentrent" : " soldat rentre") + " à la garnison, " + lost + (lost > 1 ? " tombés" : " tombé")
-              + (homeless > 0 ? ", " + homeless + " sans place libre dans la garnison (perdus)" : "") + ".");
+              + back + (back > 1 ? " soldats rentrent" : " soldat rentre") + " à la garnison, " + perdus + (perdus > 1 ? " perdus" : " perdu")
+              + (homeless > 0 ? ", dont " + homeless + " faute de place" : "") + ".");
         }
         // No war record nor sync for a colony that is gone: its war is closed by the caller
         if (gone < 0 && assault.defender.getWorld() instanceof ServerLevel level)
         {
             Wars.get(level.getServer()).record(assault.attacker.getID(), assault.defender.getID(), assault.sent + assault.sansGarnison,
-              lost + homeless + Math.max(0, assault.troopsDead - lost),
+              perdus,
               assault.destroyed, assault.loot, assault.fallen);
             Wars.get(level.getServer()).finishAssault(assault.attacker.getID(), assault.defender.getID(), level.getGameTime(), repelled);
             // No blow struck, no Influence (Duncan, 2026-12-22): two complicit towns could otherwise farm it by letting the
@@ -2796,6 +2856,48 @@ public final class WarAssaults
             if (repelled)
             {
                 Diplomacy.assaultRepelled(level.getServer(), assault.attacker, assault.defender, assault.engaged);
+            }
+        }
+    }
+
+    /** Whether a running assault counts this troop as its own; a free troop (no colony) belongs to nobody and stays. */
+    static boolean connue(final AssaultTroop troop)
+    {
+        final Assault assault = BY_DEFENDER.get(colonyOf(troop));
+        return troop.getColony() == null || assault != null && !assault.over && assault.troupes.containsKey(troop.getUUID());
+    }
+
+    /**
+     * A troop unloaded with its chunk comes back under another entity id: its assault follows it, or it would neither count
+     * nor go home, and stay in the town for good. One whose assault ended meanwhile is already home: it does not come back.
+     */
+    @SubscribeEvent
+    public static void onJoin(final net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event)
+    {
+        if (event.getLevel().isClientSide() || !(event.getEntity() instanceof AssaultTroop troop) || WarMarches.isPuppet(troop) || troop.getColony() == null)
+        {
+            return;
+        }
+        if (!connue(troop))
+        {
+            event.setCanceled(true);
+            return;
+        }
+        final Assault assault = BY_DEFENDER.get(colonyOf(troop));
+        final int id = troop.getId();
+        final int avant = assault.troupes.put(troop.getUUID(), id);
+        if (avant != id && assault.troopIds.remove(Integer.valueOf(avant)))
+        {
+            assault.troopIds.add(id);
+            final Marched marched = assault.marched.remove(avant);
+            if (marched != null)
+            {
+                assault.marched.put(id, marched);
+            }
+            final BlockPos stand = assault.standByTroop.remove(avant);
+            if (stand != null)
+            {
+                assault.standByTroop.put(id, stand);
             }
         }
     }

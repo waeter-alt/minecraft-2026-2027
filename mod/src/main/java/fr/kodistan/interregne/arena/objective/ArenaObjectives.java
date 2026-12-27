@@ -5,6 +5,7 @@ import com.mojang.brigadier.context.CommandContext;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaCamps;
+import fr.kodistan.interregne.arena.ArenaIncognito;
 import fr.kodistan.interregne.arena.ArenaCommands;
 import fr.kodistan.interregne.arena.ArenaDefinition;
 import fr.kodistan.interregne.arena.ArenaImporter;
@@ -365,7 +366,7 @@ public final class ArenaObjectives
             return;
         }
         state.ticks++;
-        state.players = players.size();
+        state.players = (int) players.stream().filter(player -> !ArenaIncognito.is(player)).count();
         final List<ServerPlayer> fighters = ArenaTargets.fighters(level, arena);
         for (final Live live : state.objectives)
         {

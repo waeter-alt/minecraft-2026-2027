@@ -93,7 +93,7 @@ public final class DepotRegional
             final IColony here = level.isLoaded(pos) ? IColonyManager.getInstance().getIColony(level, pos) : null;
             final BuildingDepotRegional active = here == null ? null : of(here);
             player.sendSystemMessage(Component.literal(active == null
-              ? "Ce dépôt n'est pas encore construit : il produira dès que le bâtisseur aura fini."
+              ? "Ce dépôt produira une fois construit."
               : "Une ville n'a qu'un dépôt : celui de " + here.getName() + " est en " + active.getPosition().toShortString() + ". Celui-ci est en trop, tu peux le démolir.")
                                        .withStyle(ChatFormatting.GRAY));
         }

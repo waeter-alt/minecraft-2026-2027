@@ -145,7 +145,7 @@ public final class Contenu
 
     /**
      * The tutorial's actions done since this screen opened: a mode that stays open after its step says so once, and only
-     * in the very screen where it was done (« Chemin lancé. » was false on a later visit).
+     * in the very screen where it was done (« Chemin posé. » was false on a later visit).
      */
     private static java.util.Set<String> faitesIci(final Screen screen)
     {

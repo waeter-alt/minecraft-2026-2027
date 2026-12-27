@@ -130,7 +130,7 @@ public final class Cartes
     /** The end card's title: the words of the server's last banner, so that nobody wonders whether it is over (naif-2). */
     public static final String ET_MAINTENANT = "Tutoriel terminé";
     public static final String AMELIORER = "Hôtel de ville › Améliorer";
-    private static final String BAGUETTE = "Ouvre la baguette : clic droit.";
+    private static final String BAGUETTE = "Utilise le sceptre : clic droit.";
 
     private record Chapitre(String nom, int faites, int total, boolean pret)
     {
@@ -237,7 +237,7 @@ public final class Cartes
         final boolean dehors = ctx.oui("horsDeSaVille");
         final String baguette = dehors ? "Suis la flèche." : BAGUETTE;
         final String loin = cible == null ? null : dehors ? "Suis la flèche."
-          : "Suis la flèche, ou ouvre-" + Monde.pronom(cible) + " depuis la baguette.";
+          : "Suis la flèche, ou ouvre-" + Monde.pronom(cible) + " avec le sceptre.";
         final List<Consigne.Pas> pas = pas(suivi, t, etat);
         if (chantier(t, etat))
         {
@@ -261,7 +261,7 @@ public final class Cartes
                 if (t.cle().equals("townhall"))
                 {
                     texte = "Ouvre ton hôtel de ville";
-                    relance = "Clic droit sur un de ses murs.";
+                    relance = "Sceptre en main, clic droit sur un mur.";
                 }
                 else if (t.cle().equals("warehouse"))
                 {
@@ -361,11 +361,16 @@ public final class Cartes
                 image = icone.apply(t.cle());
                 if (t.nombre() == 1 && t.niveau() > 1)
                 {
-                    // The town hall's level 2
+                    // The town hall's level 2, or the habitation's right after it
                     final boolean tout = ctx.oui("peutAmeliorer");
                     if (ctx.oui("chantierNiveau2"))
                     {
                         return new Consigne("Niveau 2 en chantier…", null, null, image, null, List.of(), null, null, null, ch.nom(), ch.faites(), ch.total(), true, false);
+                    }
+                    if (Parcours.ameliorer(t))
+                    {
+                        return new Consigne(texte, dehors ? "Suis la flèche." : raison, dehors ? null : loin, image, null, List.of(), vers, null, null, ch.nom(), ch.faites(),
+                          ch.total(), false, false);
                     }
                     return new Consigne("Améliore l'hôtel de ville", tout ? "Tu as tout ! Débloque l'armée, le commerce, les murailles." : raison,
                       null, image, null, List.of(), vers, new Consigne.Ou(AMELIORER, null), null, ch.nom(), ch.faites(),
@@ -621,8 +626,8 @@ public final class Cartes
             return new Consigne("Éloigne-toi de la ville", null, "Toutes les directions conviennent, sauf vers elle.", baguette,
               new Consigne.Compteur(reste, 0, reste > 1 ? "blocs" : "bloc"), List.of(), null, null, AMI, ch.nom(), ch.faites(), ch.total(), false, false);
         }
-        return new Consigne("Trouve où fonder ta ville", ctx.oui(TERRAIN) ? "Suis la flèche ou choisis ailleurs, puis ouvre la baguette." : "Puis ouvre la baguette de ton inventaire.",
-          ctx.oui(TERRAIN) ? "Suis la flèche, ou fonde ici : baguette en main, clic droit." : "L'endroit te plaît ? Baguette en main, clic droit.", baguette,
+        return new Consigne("Trouve où fonder ta ville", ctx.oui(TERRAIN) ? "Suis la flèche ou choisis ailleurs, puis utilise le sceptre." : "Puis utilise le sceptre de bâtisseur de ton inventaire.",
+          ctx.oui(TERRAIN) ? "Suis la flèche, ou fonde ici : sceptre en main, clic droit." : "L'endroit te plaît ? Sceptre en main, clic droit.", baguette,
           null, List.of(), null, null, AMI, ch.nom(), ch.faites(), ch.total(), false, false);
     }
 

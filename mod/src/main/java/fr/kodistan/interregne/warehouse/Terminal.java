@@ -38,6 +38,8 @@ public final class Terminal
     private static final int LAST_MAIN_SLOT  = 35;
     /** How far from the warehouse's walls the register still answers, in blocks. */
     public static final int PORTEE = 8;
+    /** Beyond this from the hut block, the player is too far whatever the warehouse's size: more than half the widest one, plus {@link #PORTEE}. */
+    static final int LOIN_SANS_COINS = 48;
 
     private Terminal()
     {
@@ -161,5 +163,19 @@ public final class Terminal
     public static boolean aPortee(final BlockPos cornerA, final BlockPos cornerB, final Vec3 at)
     {
         return AABB.encapsulatingFullBlocks(cornerA, cornerB).inflate(PORTEE).contains(at);
+    }
+
+    /**
+     * The same rule as a client can tell it. It may not know the corners yet (hut block not received: null; received without
+     * its blueprint: both on the hut block): a player near the hut is then believed at the warehouse, never told he is too
+     * far while standing in it; the server still decides.
+     */
+    public static boolean aPorteeClient(final BlockPos hutte, @Nullable final BlockPos cornerA, @Nullable final BlockPos cornerB, final Vec3 at)
+    {
+        if (cornerA == null || cornerB == null || cornerA.equals(hutte) && cornerB.equals(hutte))
+        {
+            return Vec3.atCenterOf(hutte).distanceToSqr(at) <= LOIN_SANS_COINS * LOIN_SANS_COINS;
+        }
+        return aPortee(cornerA, cornerB, at);
     }
 }

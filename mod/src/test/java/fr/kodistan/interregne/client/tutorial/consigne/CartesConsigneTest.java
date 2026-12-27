@@ -117,6 +117,12 @@ class CartesConsigneTest
 
     private static E niveau2()
     {
+        return avantAmeliorer().bati("residence", 2, 1, 1, 1, 1).paye(Parcours.AMELIORER);
+    }
+
+    /** Level 2 just reached: a habitation to upgrade. */
+    private static E avantAmeliorer()
+    {
         return avantOr().bati("townhall", 2).bati("banque_regionale", 1).bati("mine_couronnes", 1).action(Parcours.FILONS).bati("chickenherder", 1).bati("cook", 1)
           .paye(Parcours.OR, Parcours.NOURRIR, Parcours.NIVEAU2);
     }
@@ -139,8 +145,8 @@ class CartesConsigneTest
     {
         final Consigne c = new E().consigne(false);
         assertEquals("Trouve où fonder ta ville", c.texte());
-        assertEquals("Puis ouvre la baguette de ton inventaire.", c.raison());
-        assertEquals("L'endroit te plaît ? Baguette en main, clic droit.", c.texteLong());
+        assertEquals("Puis utilise le sceptre de bâtisseur de ton inventaire.", c.raison());
+        assertEquals("L'endroit te plaît ? Sceptre en main, clic droit.", c.texteLong());
         assertEquals(Cartes.AMI, c.note());
         assertEquals(Cartes.CHAPITRE1, c.chapitre());
         assertEquals(2, c.total());
@@ -180,7 +186,7 @@ class CartesConsigneTest
           new E().fait(Cartes.SORTIE, "120").fait("dansLesMurs", "non").fait(Cartes.TERRAIN, "oui").consigne(false).texteLong());
         // The arrow writes its own distance: « 3 blocs » beside « 135 blocs » (G3)
         assertNull(new E().fait(Cartes.SORTIE, "3").fait(Cartes.TERRAIN, "oui").consigne(false).compteur());
-        assertEquals("Suis la flèche, ou fonde ici : baguette en main, clic droit.", new E().fait(Cartes.TERRAIN, "oui").consigne(false).texteLong());
+        assertEquals("Suis la flèche, ou fonde ici : sceptre en main, clic droit.", new E().fait(Cartes.TERRAIN, "oui").consigne(false).texteLong());
         assertEquals("1 bloc", compteur(new E().fait(Cartes.SORTIE, "1").consigne(false)));
     }
 
@@ -236,7 +242,7 @@ class CartesConsigneTest
         final Consigne ouvrir = new E().bati("townhall", 1).paye(Parcours.FONDER).suit(Parcours.DIRIGER).fait("cible", "townhall").fait("distanceCible", "12").consigne();
         assertEquals("Ouvre ton hôtel de ville", ouvrir.texte());
         assertNull(ouvrir.raison());
-        assertEquals("Clic droit sur un de ses murs.", ouvrir.texteLong());
+        assertEquals("Sceptre en main, clic droit sur un mur.", ouvrir.texteLong());
         assertNull(ouvrir.ou());
         assertEquals("Hôtel de ville · 12 blocs", ouvrir.cible().texte());
         assertEquals(1, ouvrir.faites());
@@ -253,7 +259,7 @@ class CartesConsigneTest
         assertEquals("1/2", compteur(poser));
         assertNull(poser.raison());
         assertEquals("Catalogue › Fondamentaux", ou(poser));
-        assertEquals("Ouvre la baguette : clic droit.", poser.texteLong());
+        assertEquals("Utilise le sceptre : clic droit.", poser.texteLong());
         assertEquals(Cartes.CHAPITRE2, poser.chapitre());
         assertFalse(poser.attente());
 
@@ -269,7 +275,7 @@ class CartesConsigneTest
         assertEquals("2/2", compteur(ouvrir));
         assertEquals("Un cadeau t'attend.", ouvrir.raison());
         assertNull(ouvrir.ou());
-        assertEquals("Suis la flèche, ou ouvre-le depuis la baguette.", ouvrir.texteLong());
+        assertEquals("Suis la flèche, ou ouvre-le avec le sceptre.", ouvrir.texteLong());
     }
 
     @Test
@@ -354,7 +360,7 @@ class CartesConsigneTest
         assertEquals("Ramasse l'or de la mine", ramasser.texte());
         assertEquals("3/3", compteur(ramasser));
         assertNull(ramasser.raison());
-        assertEquals("Suis la flèche, ou ouvre-la depuis la baguette.", ramasser.texteLong());
+        assertEquals("Suis la flèche, ou ouvre-la avec le sceptre.", ramasser.texteLong());
         assertNull(ramasser.ou());
     }
 
@@ -406,6 +412,22 @@ class CartesConsigneTest
     // --- Act 3 ---
 
     @Test
+    void acte3CommenceParAmeliorerUneHabitation()
+    {
+        final E a = avantAmeliorer().fait("cible", "residence").fait("distanceCible", "20");
+        final Consigne c = a.consigne();
+        assertEquals("Améliore une habitation", c.texte());
+        assertEquals("Un lit de plus !", c.raison());
+        assertEquals("Suis la flèche, ou ouvre-la avec le sceptre.", c.texteLong());
+        assertEquals("Habitation", c.cible().nom());
+        assertNull(c.ou());
+        assertEquals(Cartes.GRANDIR, c.chapitre());
+        final Consigne chantier = avantAmeliorer().fait("chantierNiveau2", "oui").consigne();
+        assertEquals("Niveau 2 en chantier…", chantier.texte());
+        assertTrue(chantier.attente());
+    }
+
+    @Test
     void acte3DoleanceGarnisonMuraillesCaissesDecoration()
     {
         final Consigne doleance = niveau2().consigne();
@@ -413,7 +435,7 @@ class CartesConsigneTest
         assertEquals("Un habitant est malade.", doleance.raison());
         assertEquals(Cartes.INTENDANCE, ou(doleance));
         assertEquals(Cartes.GRANDIR, doleance.chapitre());
-        assertEquals(5, doleance.total());
+        assertEquals(6, doleance.total());
 
         final E g = niveau2().action(Parcours.SOIN).paye(Parcours.DOLEANCES);
         final Consigne caserne = g.consigne();
@@ -429,7 +451,7 @@ class CartesConsigneTest
         assertEquals("Recrute 3 soldats", recruter.texte());
         assertEquals("0/3", compteur(recruter));
         assertEquals("Les deux derniers sont offerts.", recruter.raison());
-        assertEquals("Suis la flèche, ou ouvre-la depuis la baguette.", recruter.texteLong());
+        assertEquals("Suis la flèche, ou ouvre-la avec le sceptre.", recruter.texteLong());
         final Consigne encore = g.action(Parcours.recrue(1)).consigne();
         assertEquals("1/3", compteur(encore));
         assertNull(encore.raison());
@@ -439,7 +461,7 @@ class CartesConsigneTest
         assertEquals("Trace une muraille", muraille.texte());
         assertEquals("Offerte, quelle que soit sa taille : entoure toute ta ville.", muraille.raison());
         assertEquals("Catalogue › Murailles", ou(muraille));
-        assertEquals(2, muraille.faites());
+        assertEquals(3, muraille.faites());
 
         final E d = m.action(Parcours.MURAILLE).paye(Parcours.MURAILLES);
         final Consigne depot = d.consigne();
@@ -631,6 +653,7 @@ class CartesConsigneTest
         toutes.add(avantOr().consigne());
         toutes.add(avantOr().bati("mine_couronnes", 0).consigne());
         toutes.add(avantOr().bati("banque_regionale", 1).consigne());
+        toutes.add(avantAmeliorer().fait("cible", "residence").fait("distanceCible", "20").consigne());
         toutes.add(niveau2().consigne());
         toutes.add(niveau2().action(Parcours.SOIN).paye(Parcours.DOLEANCES).bati("barracks", 1).consigne());
         toutes.add(niveau2().action(Parcours.SOIN).action(Parcours.RECRUTEMENT).paye(Parcours.DOLEANCES, Parcours.GARNISON).consigne());

@@ -43,6 +43,13 @@
     "AbstractWorkOrderMixin",
     "ArenaCommandBlockMixin",
     "ArenaDeadPlayerMixin",
+    "ArenaIncognitoAdvancementsMixin",
+    "ArenaIncognitoEntityMixin",
+    "ArenaIncognitoPacketsMixin",
+    "ArenaIncognitoParticlesMixin",
+    "ArenaIncognitoPickupMixin",
+    "ArenaIncognitoPlayerMixin",
+    "ArenaIncognitoSoundsMixin",
     "ArenaFireBlockMixin",
     "CiteFireBlockMixin",
     "LecternMenuMixin",
@@ -52,6 +59,7 @@
     "ArenaLavaFluidMixin",
     "ArenaLavaWalkMixin",
     "BuildRequestMessageMixin",
+    "BuildToolNameMixin",
     "BuildingEntryMixin",
     "BuildingTownHallMixin",
     "CitizenAIMixin",
@@ -117,11 +125,11 @@
     "client.ChevalApercuAccessor",
     "client.KeyMappingAccessor",
     "client.AbstractBlockHutMixin",
-    "client.BuildToolNameMixin",
     "client.CantFoundColonyMixin",
     "client.FoundingCovenantMixin",
     "client.ParticularCascadesMixin",
     "client.DistantHorizonsFonduMixin",
+    "client.BrouillardSansShaderMixin",
     "client.AbstractBlueprintManipulationWindowAccessor",
     "client.AbstractWindowModuleBuildingAccessor",
     "client.AbstractWindowModuleBuildingMixin",
@@ -164,6 +172,7 @@
     "client.WindowPostBoxAccessor",
     "client.WindowRequestDetailAccessor",
     "client.WindowSuggestBuildToolMixin",
-    "client.WindowSuppliesInvoker"
+    "client.WindowSuppliesInvoker",
+    "client.WindowSuppliesMixin"
   ]
 }

@@ -12,6 +12,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -151,9 +152,15 @@ public final class Messager implements ShopBehaviour
     {
         if (e.messager != null)
         {
-            if (!level.areEntitiesLoaded(ChunkPos.asLong(e.messagerPos)) || level.getEntity(e.messager) != null)
+            final Entity la = level.getEntity(e.messager);
+            if (!level.areEntitiesLoaded(ChunkPos.asLong(e.messagerPos)) || la != null && level.noBlockCollision(la, la.getBoundingBox().deflate(0.1)))
             {
                 return;
+            }
+            // A building site laid its blocks over him (the town hall raised around him): he comes back beside it
+            if (la != null)
+            {
+                la.discard();
             }
             e.messager = null;
         }

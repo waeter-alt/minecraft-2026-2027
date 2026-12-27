@@ -60,7 +60,8 @@ import java.util.Set;
  *   <li>Only in a world with the city: its load functions at each start, then the pose, once, all of it before the
  *       first player comes in (some seconds of loading; over ticks, it froze the game for as long). Its last step, a few
  *       seconds later, marks {@code #donjon_N interregne_donjons}; a pose cut by a stop starts again at the next one.</li>
- *   <li>Its tick functions only while a player is in it.</li>
+ *   <li>Its tick functions only while a player is in it, its whole zone loaded: they take a fight for won as soon as they see
+ *       no monster of it ({@link #tick}).</li>
  *   <li>The first one in after the last one left finds it reset (Luca's {@code _reset}): each group gets a fresh run. Its
  *       zone has unloaded by then: the group waits a moment in its portal's line while it loads ({@link #prepare}).</li>
  *   <li>A death does not lead out (Luca, 2026-12-25): back at the point the dungeon gave, else at its entrance. It is the same
@@ -118,18 +119,57 @@ public final class DonjonInstances
 
     /** Holds a dungeon's zone loaded, its blocks and its entities, nothing ticking in it; a little longer than needed, for the walk in. */
     private static final TicketType<ChunkPos> TICKET = TicketType.create("interregne_donjon", Comparator.comparingLong(ChunkPos::toLong), 100);
-    /** Past this, the reset runs on what is loaded: a chunk that cannot be read never says it is, and the dungeon would stay shut. */
+    /** Past this, the dungeon goes on with what is loaded: a chunk that cannot be read never says it is, and the dungeon would stay shut. */
     private static final long LONGEST_LOADING_MS = 30_000;
 
-    /** A dungeon being reset for the group waiting in its portal's line. */
-    private static final class Preparation
+    /** The whole zone of a dungeon, loaded and kept so for as long as it is held. */
+    private static final class Zone
     {
         private final long since = Util.getMillis();
-        /** Whether its zone has been held for a whole tick. */
+        /** Whether it has been held for a whole tick. */
         private boolean held;
+        /** Whether all of it is loaded, or never will be. */
+        private boolean ready;
+
+        /**
+         * To call every tick.
+         *
+         * @return whether the dungeon can go on with it.
+         */
+        boolean hold(final ServerLevel level, final Instance instance)
+        {
+            if (ready && level.getServer().getTickCount() % 20 != 0)
+            {
+                return true;
+            }
+            final List<ChunkPos> chunks = ChunkPos.rangeClosed(instance.from().toChunkPos(), instance.to().toChunkPos()).toList();
+            chunks.forEach(chunk -> level.getChunkSource().addRegionTicket(TICKET, chunk, 0, chunk));
+            if (ready)
+            {
+                return true;
+            }
+            // Not in the tick that asks for the zone: a chunk on its way out still says its entities are loaded, and hides them
+            final boolean loaded = held
+                                     && chunks.stream().allMatch(c -> level.getChunkSource().getChunkNow(c.x, c.z) != null && level.areEntitiesLoaded(c.toLong()));
+            held = true;
+            final long loading = Util.getMillis() - since;
+            if (loaded)
+            {
+                InterregneMod.LOGGER.info("Donjons : {} chargé en {} ms", instance.id(), loading);
+            }
+            else if (loading >= LONGEST_LOADING_MS)
+            {
+                InterregneMod.LOGGER.warn("Donjons : {} pas entièrement chargé après {} ms, ouvert tel quel", instance.id(), loading);
+            }
+            ready = loaded || loading >= LONGEST_LOADING_MS;
+            return ready;
+        }
     }
 
-    private static final Map<Instance, Preparation> PREPARATIONS = new HashMap<>();
+    /** The dungeons being reset for the group waiting in their portal's line. */
+    private static final Map<Instance, Zone> PREPARATIONS = new HashMap<>();
+    /** The dungeons somebody is in, dead or not. */
+    private static final Map<Instance, Zone> OCCUPIED = new HashMap<>();
 
     /** What the dungeons' flat dimensions are generated with (data/interregne/dimension/donjon_N.json): the lowest ground is at {@link #GROUND}. */
     private static final Set<Block> GENERATED = Set.of(Blocks.BEDROCK, Blocks.STONE, Blocks.DIRT, Blocks.GRASS_BLOCK);
@@ -319,6 +359,7 @@ public final class DonjonInstances
     {
         started = false;
         PREPARATIONS.clear();
+        OCCUPIED.clear();
     }
 
     @SubscribeEvent
@@ -341,11 +382,30 @@ public final class DonjonInstances
             {
                 placeGate(level, instance);
             }
-            if (!level.players().isEmpty())
-            {
-                run(server, instance, "tick");
-            }
+            tick(server, instance);
         }
+    }
+
+    /**
+     * One tick of the dungeon's rules, while a player is in it. A fight whose monsters are not loaded would be won: the whole zone
+     * stays loaded as long as somebody is in, however far or dead, and whoever comes back to an empty dungeon waits for it.
+     *
+     * @return whether the rules ran.
+     */
+    public static boolean tick(final MinecraftServer server, final Instance instance)
+    {
+        final ServerLevel level = server.getLevel(instance.dimension());
+        if (empty(level))
+        {
+            OCCUPIED.remove(instance);
+            return false;
+        }
+        if (!OCCUPIED.computeIfAbsent(instance, i -> new Zone()).hold(level, instance) || level.players().isEmpty())
+        {
+            return false;
+        }
+        run(server, instance, "tick");
+        return true;
     }
 
     // --- a fresh dungeon for each group ------------------------------------------------------------------------
@@ -370,7 +430,7 @@ public final class DonjonInstances
         {
             return true;
         }
-        PREPARATIONS.computeIfAbsent(instance, i -> new Preparation());
+        PREPARATIONS.computeIfAbsent(instance, i -> new Zone());
         return false;
     }
 
@@ -388,7 +448,6 @@ public final class DonjonInstances
     {
         for (final Instance instance : List.copyOf(PREPARATIONS.keySet()))
         {
-            final Preparation preparation = PREPARATIONS.get(instance);
             final ServerLevel level = server.getLevel(instance.dimension());
             if (!empty(level))
             {
@@ -396,28 +455,19 @@ public final class DonjonInstances
                 PREPARATIONS.remove(instance);
                 continue;
             }
-            final List<ChunkPos> zone = ChunkPos.rangeClosed(instance.from().toChunkPos(), instance.to().toChunkPos()).toList();
-            zone.forEach(chunk -> level.getChunkSource().addRegionTicket(TICKET, chunk, 0, chunk));
-            // Not in the tick that asks for the zone: a chunk on its way out still says its entities are loaded, and hides them
-            final boolean loaded = preparation.held
-                                     && zone.stream().allMatch(c -> level.getChunkSource().getChunkNow(c.x, c.z) != null && level.areEntitiesLoaded(c.toLong()));
-            preparation.held = true;
-            final long loading = Util.getMillis() - preparation.since;
-            if (!loaded && loading < LONGEST_LOADING_MS)
+            final Zone zone = PREPARATIONS.get(instance);
+            if (!zone.hold(level, instance))
             {
                 continue;
-            }
-            if (!loaded)
-            {
-                InterregneMod.LOGGER.warn("Donjons : {} pas entièrement chargé après {} ms, remis à zéro tel quel", instance.id(), loading);
             }
             final long start = Util.getMillis();
             run(server, instance, "reset");
             // Where nothing ticks, a killed monster stays up until somebody is there to see it fall
             level.getEntities(EntityTypeTest.forClass(LivingEntity.class), LivingEntity::isDeadOrDying).forEach(Entity::discard);
-            InterregneMod.LOGGER.info("Donjons : {} remis à zéro pour un nouveau groupe (zone chargée en {} ms, remise à zéro en {} ms)", instance.id(), loading,
-              Util.getMillis() - start);
+            InterregneMod.LOGGER.info("Donjons : {} remis à zéro pour un nouveau groupe en {} ms", instance.id(), Util.getMillis() - start);
             PREPARATIONS.remove(instance);
+            // The rules of the group going in need not wait for it again
+            OCCUPIED.put(instance, zone);
             // The line goes in within the same tick. Should it be empty by now, the dungeon still counts as used: whoever comes in
             // without a portal (a reconnection, a /tp) would play in it, and the next group would find it so
             setScore(server, instance.holder() + "_utilise", 0);

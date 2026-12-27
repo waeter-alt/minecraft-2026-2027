@@ -54,6 +54,12 @@ public final class BodyKit
         {
             Anchors.mark(id, x, y, width, height);
         }
+
+        /** How much of the body shows without scrolling. */
+        default int visible()
+        {
+            return Integer.MAX_VALUE;
+        }
     }
 
     public static final long[] AMOUNTS = {10, 100, 1_000, 10_000};
@@ -77,6 +83,11 @@ public final class BodyKit
     public void hit(final int x, final int y, final int width, final int height, final Runnable action)
     {
         host.hit(x, y, width, height, action);
+    }
+
+    public int visible()
+    {
+        return host.visible();
     }
 
     public void slot(final int x, final int y, final int size, final ItemStack stack)

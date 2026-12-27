@@ -62,7 +62,8 @@ public final class ArtisanRecipesScreen extends ModuleScreen
 
     private ArtisanRecipesScreen(final IBuildingView building, final String moduleId, @Nullable final Screen parent)
     {
-        super("Recettes", building, parent, 420);
+        // The name of its entry in the left column: a hut may have two (« Recettes » and « Cuisson »)
+        super(Component.translatable("com.minecolonies.coremod.gui.workerhuts.recipe." + moduleId).getString(), building, parent, 420);
         this.moduleId = moduleId;
         this.previewing = preview != null;
         if (preview != null)

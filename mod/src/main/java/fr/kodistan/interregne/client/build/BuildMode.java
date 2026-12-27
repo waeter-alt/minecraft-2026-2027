@@ -23,6 +23,7 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.mixin.client.AbstractBlueprintManipulationWindowAccessor;
 import fr.kodistan.interregne.mixin.client.WindowSuppliesInvoker;
 import fr.kodistan.interregne.client.camera.AerialCamera;
+import fr.kodistan.interregne.client.camera.OrientationVue;
 import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
 import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
 import fr.kodistan.interregne.client.catalogue.ChoixStyle;
@@ -138,6 +139,19 @@ public final class BuildMode
     private static boolean hauteurFixe;
     /** The ghost is set down: it no longer follows the mouse and waits to be confirmed. */
     private static boolean placed;
+    /** The player let go of the ghost: the view waits for a choice in the catalogue ({@link #lacher}). */
+    private static boolean mainsVides;
+    private static final Historique<Pose> HISTORIQUE = new Historique<>();
+
+    /**
+     * The ghost at one moment, for Ctrl+Z and Ctrl+Y.
+     *
+     * @param sol its ground block once set down; null while it follows the mouse, whose moves are no gesture
+     */
+    private record Pose(int variante, RotationMirror rotation, @Nullable BlockPos sol, int decalage, boolean mainsVides)
+    {
+    }
+
     /**
      * Where the last order was given, while the player watches the building rise: no ghost over it. The view only ends by his
      * own action (retour R7 de Duncan). Null the rest of the time.
@@ -256,10 +270,11 @@ public final class BuildMode
     public static boolean begin(final CatalogueIndex.Entry entry, final int variant)
     {
         final List<CatalogueIndex.Ref> refs = entry.variants();
+        oublierGestes();
         key = KEY;
         supplies = null;
+        // A path not validated yet stays behind: the catalogue's « Chemin » takes it up again
         path = false;
-        PathTool.reset();
         terraOutil = false;
         TerraTool.reset();
         if (refs.isEmpty() || !load(refs.get(Math.min(variant, refs.size() - 1)), RotationMirror.NONE))
@@ -307,7 +322,18 @@ public final class BuildMode
         {
             return;
         }
+        if (ChoixStyle.doitChoisir())
+        {
+            // The starting camp too: the style first, then a new window, which reads the plan of that style. The ghost goes
+            // meanwhile: left there, it would stay in the world once the gallery is closed without a choice
+            final BlockPos at = RenderingCache.removeBlueprint(SUPPLIES_KEY).getPos();
+            HighlightManager.clearHighlightsForKey(SUPPLIES_HIGHLIGHTS);
+            final String type = WindowSuppliesInvoker.interregne$type();
+            minecraft.setScreen(StyleScreen.premierChoix(() -> new WindowSupplies(at, type).open()));
+            return;
+        }
         final boolean back = switching && supplies != null;
+        oublierGestes();
         switching = false;
         path = false;
         PathTool.reset();
@@ -392,10 +418,12 @@ public final class BuildMode
 
     /**
      * Starts tracing a path by hand instead of placing a building: points on the ground, priced by their length. From the
-     * catalogue when the mode is not up yet (the caller then shows a {@link BuildModeScreen}), or from the mode itself.
+     * catalogue when the mode is not up yet (the caller then shows a {@link BuildModeScreen}), or from the mode itself. A path
+     * left unfinished since the view was opened is taken up where it was.
      */
     public static void beginPath()
     {
+        oublierGestes();
         chantier = null;
         range = null;
         key = KEY;
@@ -415,7 +443,10 @@ public final class BuildMode
         message = null;
         checks = List.of();
         checksKey = null;
-        PathTool.reset();
+        if (PathTool.points() == 0)
+        {
+            PathTool.reset();
+        }
         terraOutil = false;
         TerraTool.reset();
         path = true;
@@ -444,7 +475,6 @@ public final class BuildMode
     {
         beginPath();
         path = false;
-        PathTool.reset();
         name = "Terraformation";
         terraOutil = true;
     }
@@ -477,6 +507,12 @@ public final class BuildMode
     static boolean isCamp()
     {
         return supplies != null && ((AbstractBlueprintManipulationWindowAccessor) supplies).interregne$groundstyle() == Constants.GROUNDSTYLE_LEGACY_CAMP;
+    }
+
+    /** Whether the player is picking another style for the camp or ship being placed: that pick holds, not his town's style. */
+    public static boolean changeDeStyle()
+    {
+        return switching;
     }
 
     /**
@@ -588,6 +624,7 @@ public final class BuildMode
      */
     public static boolean showForUiShot(final CatalogueIndex.Ref ref, final String label, final BlockPos ground, final RotationMirror rotation)
     {
+        oublierGestes();
         chantier = null;
         range = null;
         key = KEY;
@@ -628,15 +665,41 @@ public final class BuildMode
         {
             return;
         }
-        final RotationMirror rotation = RenderingCache.getOrCreateBlueprintPreviewData(key).getRotationMirror();
-        final int next = Math.floorMod(variantIndex + step, variants.size());
-        final BlockPos milieu = milieu();
-        if (load(variants.get(next), rotation))
+        choisirVariante(Math.floorMod(variantIndex + step, variants.size()));
+    }
+
+    /** This variant (from 0), where the ghost stands and turned the same way; nothing when the building has no such one. */
+    static void choisirVariante(final int next)
+    {
+        if (next == variantIndex || next >= variants.size() || !hasBuilding())
         {
-            variantIndex = next;
+            return;
+        }
+        final BlockPos milieu = milieu();
+        if (changerDePlan(next, RenderingCache.getOrCreateBlueprintPreviewData(key).getRotationMirror()))
+        {
             surface = milieu == null ? surface : centrer(milieu);
             applyPosition();
         }
+    }
+
+    /**
+     * Loads this variant in the ghost's place. A preview without a position hides its plan: neither its middle nor the
+     * advised height could be read from it, so the new one starts where the old one stood.
+     */
+    private static boolean changerDePlan(final int variante, final RotationMirror rotation)
+    {
+        final BlockPos pos = mainsVides ? null : RenderingCache.getOrCreateBlueprintPreviewData(key).getPos();
+        if (!load(variants.get(variante), rotation))
+        {
+            return false;
+        }
+        variantIndex = variante;
+        if (pos != null)
+        {
+            RenderingCache.getOrCreateBlueprintPreviewData(key).setPos(pos);
+        }
+        return true;
     }
 
     public static int variantCount()
@@ -651,7 +714,7 @@ public final class BuildMode
 
     public static boolean hasBuilding()
     {
-        if (path || terraOutil || chantier != null)
+        if (path || terraOutil || chantier != null || mainsVides)
         {
             // Watching a site: the ghost is put aside, a click or a key must not wake an empty one (Escape would then only drop it)
             return false;
@@ -716,27 +779,32 @@ public final class BuildMode
         final BlockPos player = minecraft.player.blockPosition();
         // Only the ground around the player is loaded: farther, the view flies over a hole and the ghost has nothing to stand on
         final double charge = Math.max(48, minecraft.options.getEffectiveRenderDistance() * 16 - 64);
+        // North at the top until the player has turned the view himself, then his way, everywhere (R32). Opened from his own look,
+        // the town turned at every opening and he lost where he had built (naif-3, 084, 107, 142)
+        final OrientationVue.Vue vue = OrientationVue.ouverture(OrientationVue.INCLINAISON);
         if (!ClientTutorial.guide())
         {
-            AerialCamera.start(player, minecraft.player.getYRot(), Math.min(RANGE, charge));
-            retenir();
+            ouvrir(player, vue, player, Math.min(RANGE, charge));
             return;
         }
-        // During the tutorial the mode always opens the same way: north at the top, over the town hall (over the player
-        // before the town), high enough to see every building (tour 1, E2). Opened from the player's own look, the town
-        // turned at every opening and the player lost where he had built (naif-3, 084, 107, 142)
+        // During the tutorial, over the town hall (over the player before the town), high enough to see every building (tour 1, E2)
         final IColonyView town = ClientTutorial.colony();
         final IBuildingView hall = town == null ? null : town.getTownHall();
         final double loin = hall == null ? 0 : Math.sqrt(hall.getPosition().atY(0).distSqr(player.atY(0)));
         if (hall == null || loin > charge)
         {
-            AerialCamera.start(player, NORD, Math.min(RANGE, charge));
-            retenir();
+            ouvrir(player, vue, player, Math.min(RANGE, charge));
             return;
         }
         final BlockPos centre = hall.getPosition();
-        AerialCamera.start(centre, NORD, player, Math.min(RANGE + loin, charge));
+        ouvrir(centre, vue, player, Math.min(RANGE + loin, charge));
         AerialCamera.standBackAtLeast(vueVille(centre, town.getBuildings().stream().map(IBuildingView::getPosition).toList()));
+    }
+
+    private static void ouvrir(final BlockPos at, final OrientationVue.Vue vue, final BlockPos autour, final double portee)
+    {
+        AerialCamera.start(at, vue.lacet(), autour, portee);
+        AerialCamera.rotate(0, vue.inclinaison() - AerialCamera.pitch());
         retenir();
     }
 
@@ -750,9 +818,6 @@ public final class BuildMode
         AerialCamera.retenir((x, z) -> Minecraft.getInstance().player.isCreative()
           || (fr.kodistan.interregne.client.colony.VilleJoueur.aUneVille() ? BaguettePortee.constructible(x, z) : BaguettePortee.survolable(x, z)));
     }
-
-    /** The camera's yaw looking north: north at the top of the screen. */
-    static final float NORD = 180;
 
     /**
      * How far the camera stands back to show a town whose buildings are at these places around its centre: enough for the
@@ -787,6 +852,7 @@ public final class BuildMode
             RenderingCache.removeBlueprint(SUPPLIES_KEY);
             supplies = null;
         }
+        oublierGestes();
         chantier = null;
         range = null;
         key = KEY;
@@ -842,6 +908,7 @@ public final class BuildMode
      */
     static void regarder(final boolean autre, final int poses)
     {
+        oublierGestes();
         ordreA = Util.getMillis();
         avantOrdre = poses;
         refuse = false;
@@ -1014,6 +1081,7 @@ public final class BuildMode
         {
             return;
         }
+        oublierGestes();
         RenderingCache.queue(key, range);
         placed = pose && surface != null;
         if (!pose)
@@ -1103,6 +1171,127 @@ public final class BuildMode
     {
         placed = false;
         decalage = 0;
+    }
+
+    /** Lets go of the ghost in hand: the view stays, empty-handed, until the catalogue gives another building. */
+    static void lacher()
+    {
+        RenderingCache.removeBlueprint(KEY);
+        mainsVides = true;
+        placed = false;
+        surface = null;
+        decalage = 0;
+        checks = List.of();
+        checksKey = null;
+        SolApercu.vider();
+    }
+
+    /** The ghost was let go of ({@link #lacher}): nothing is loading, a building is to be chosen. */
+    static boolean mainsVides()
+    {
+        return mainsVides;
+    }
+
+    // --- Undo and redo ---
+
+    /** Nothing before this moment can be undone: another ghost, or an order that has left. */
+    private static void oublierGestes()
+    {
+        mainsVides = false;
+        HISTORIQUE.vider();
+    }
+
+    /** The ghost now, or null when there is nothing to undo about it (a path, the brush, a site being watched, a plan loading). */
+    @Nullable
+    private static Pose pose()
+    {
+        if (mainsVides)
+        {
+            return new Pose(variantIndex, RotationMirror.NONE, null, 0, true);
+        }
+        return !hasBuilding() ? null
+                 : new Pose(variantIndex, RenderingCache.getOrCreateBlueprintPreviewData(key).getRotationMirror(), placed ? surface : null, decalage, false);
+    }
+
+    /**
+     * Runs a gesture of the player on the ghost, and notes it for Ctrl+Z if it changed something.
+     *
+     * @param suite the key is still held since the gesture before: one Ctrl+Z takes back the whole of it
+     */
+    static void geste(final boolean suite, final Runnable action)
+    {
+        final Pose avant = pose();
+        action.run();
+        if (!suite && avant != null && !avant.equals(pose()))
+        {
+            HISTORIQUE.noter(avant);
+        }
+    }
+
+    static void annuler()
+    {
+        if (path)
+        {
+            PathTool.annuler();
+            return;
+        }
+        final Pose present = pose();
+        remettre(present == null ? null : HISTORIQUE.annuler(present));
+    }
+
+    static void retablir()
+    {
+        if (path)
+        {
+            PathTool.retablir();
+            return;
+        }
+        final Pose present = pose();
+        remettre(present == null ? null : HISTORIQUE.retablir(present));
+    }
+
+    /** Whether Ctrl+Z would do something now. */
+    static boolean annulable()
+    {
+        final Pose present = path || terraOutil ? null : pose();
+        return path ? PathTool.annulable() : terraOutil ? TerraTool.annulables() > 0 : present != null && HISTORIQUE.annulable(present);
+    }
+
+    /** Whether Ctrl+Y would do something now. */
+    static boolean retablissable()
+    {
+        return path ? PathTool.retablissable() : terraOutil ? TerraTool.retablissables() > 0 : pose() != null && HISTORIQUE.retablissable();
+    }
+
+    private static void remettre(@Nullable final Pose pose)
+    {
+        if (pose == null)
+        {
+            return;
+        }
+        if (pose.mainsVides())
+        {
+            lacher();
+            return;
+        }
+        final BlockPos milieu = milieu();
+        if (mainsVides || pose.variante() != variantIndex)
+        {
+            if (!changerDePlan(pose.variante(), pose.rotation()))
+            {
+                return;
+            }
+            mainsVides = false;
+        }
+        else
+        {
+            RenderingCache.getOrCreateBlueprintPreviewData(key).setRotationMirror(pose.rotation());
+        }
+        placed = pose.sol() != null;
+        decalage = pose.decalage();
+        // Back in hand, it stays under the mouse until the next frame aims it
+        surface = placed ? pose.sol() : milieu == null ? null : centrer(milieu);
+        applyPosition();
     }
 
     /**
@@ -1408,10 +1597,13 @@ public final class BuildMode
         return lignes;
     }
 
-    /** Whether the ghost stands where the server would refuse it: the dock says why. */
+    /**
+     * Nothing can be set down as things are, and the dock says why: the server would refuse the spot, or the hands are empty.
+     * The tutorial then keeps quiet (« Choisis l'endroit, puis clique »).
+     */
     public static boolean refuse()
     {
-        return hasBuilding() && hasPosition() && worst() == Ui.State.BAD;
+        return mainsVides || hasBuilding() && hasPosition() && worst() == Ui.State.BAD;
     }
 
     /**

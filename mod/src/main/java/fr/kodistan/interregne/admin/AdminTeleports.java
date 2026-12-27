@@ -4,8 +4,10 @@ import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.buildings.IBuilding;
 import fr.kodistan.interregne.arena.ArenaDefinition;
 import fr.kodistan.interregne.arena.ArenaDimensions;
-import fr.kodistan.interregne.arena.ArenaImporter;
+import fr.kodistan.interregne.arena.ArenaIncognito;
+import fr.kodistan.interregne.arena.ArenaRuntime;
 import fr.kodistan.interregne.arena.ArenaSessions;
+import fr.kodistan.interregne.arena.ArenaState;
 import fr.kodistan.interregne.arena.Arenas;
 import fr.kodistan.interregne.cite.eglise.PortalConfig;
 import fr.kodistan.interregne.cite.eglise.PortalDefs;
@@ -15,7 +17,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.jetbrains.annotations.Nullable;
 
@@ -35,12 +36,13 @@ public final class AdminTeleports
 
     /**
      * Why the admin cannot be moved now, or null. In an arena game the stash would give back the wrong mode and the
-     * game would lose a player without its exit; dead, the death screen is in front and the body is gone.
+     * game would lose a player without its exit (a visit as a hidden admin ends by itself, see {@link #move}); dead, the
+     * death screen is in front and the body is gone.
      */
     @Nullable
     public static String refusal(final ServerPlayer actor)
     {
-        if (ArenaSessions.inGame(actor))
+        if (ArenaSessions.inGame(actor) && !ArenaIncognito.is(actor))
         {
             return EN_PARTIE;
         }
@@ -61,11 +63,11 @@ public final class AdminTeleports
             final ServerLevel level = server.getLevel(arrivee.dimension());
             if (level != null)
             {
-                return move(actor, level, arrivee.pos().getX() + 0.5, arrivee.pos().getY(), arrivee.pos().getZ() + 0.5, arrivee.yaw(), false, false);
+                return move(actor, level, arrivee.pos().getX() + 0.5, arrivee.pos().getY(), arrivee.pos().getZ() + 0.5, arrivee.yaw(), false);
             }
         }
         final BlockPos spawn = server.overworld().getSharedSpawnPos();
-        return move(actor, server.overworld(), spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, actor.getYRot(), true, false);
+        return move(actor, server.overworld(), spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, actor.getYRot(), true);
     }
 
     @Nullable
@@ -77,10 +79,10 @@ public final class AdminTeleports
         }
         final IBuilding hall = colony.getBuildingManager().getTownHall();
         final BlockPos at = hall != null ? hall.getPosition() : colony.getCenter();
-        return move(actor, level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, actor.getYRot(), true, false);
+        return move(actor, level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, actor.getYRot(), true);
     }
 
-    /** To the first spawn of an arena, in spectator: the arena's own rules send back anyone else who is not playing. */
+    /** Into an arena, at its first spawn: in creative and unseen, with everything in it at hand. */
     @Nullable
     public static String toArene(final ServerPlayer actor, final String arenaId)
     {
@@ -89,13 +91,49 @@ public final class AdminTeleports
         {
             return "Arène inconnue : " + arenaId + ".";
         }
-        final ServerLevel level = ArenaImporter.level(actor.server, arena);
-        if (level == null || arena.spawns().isEmpty())
+        final String refusal = enter(actor, arena);
+        if (refusal == null)
         {
-            return arena.name() + " n'est pas posée sur ce serveur.";
+            final ArenaDefinition.Placement spawn = arena.spawns().getFirst();
+            actor.teleportTo(actor.serverLevel(), spawn.pos().getX() + 0.5, spawn.pos().getY(), spawn.pos().getZ() + 0.5, spawn.angle(), 0);
         }
-        final ArenaDefinition.Placement spawn = arena.spawns().getFirst();
-        return move(actor, level, spawn.pos().getX() + 0.5, spawn.pos().getY(), spawn.pos().getZ() + 0.5, spawn.angle(), false, true);
+        return refusal;
+    }
+
+    /** The admin hidden in this arena, wherever he is now (another arena included: out of it first). */
+    @Nullable
+    private static String enter(final ServerPlayer actor, final ArenaDefinition arena)
+    {
+        final String refusal = refusal(actor);
+        if (refusal != null)
+        {
+            return refusal;
+        }
+        if (ArenaIncognito.is(actor) && arena.id().equals(ArenaSessions.arenaOf(actor)))
+        {
+            return null;
+        }
+        if (!arena.id().equals(ArenaRuntime.open()) && ArenaState.get(actor.server).placed(arena.id()) == null)
+        {
+            return arena.name() + " n'est pas encore installée : ouvre-la d'abord.";
+        }
+        final String out = outOfArena(actor);
+        if (out != null)
+        {
+            return out;
+        }
+        if (actor.isSleeping())
+        {
+            actor.stopSleeping();
+        }
+        return ArenaSessions.enterHidden(actor, arena);
+    }
+
+    /** Ends the admin's visit of an arena, if any: his things and his mode back, where he came from. */
+    @Nullable
+    public static String outOfArena(final ServerPlayer actor)
+    {
+        return ArenaIncognito.is(actor) ? ArenaSessions.leave(actor) : null;
     }
 
     @Nullable
@@ -116,7 +154,7 @@ public final class AdminTeleports
         {
             return "La dimension de " + PortalConfig.name(def) + " manque sur le serveur.";
         }
-        return move(actor, level, d.x(), d.y(), d.z(), d.yaw(), false, false);
+        return move(actor, level, d.x(), d.y(), d.z(), d.yaw(), false);
     }
 
     @Nullable
@@ -131,8 +169,34 @@ public final class AdminTeleports
         {
             return "C'est toi.";
         }
-        return move(actor, other.serverLevel(), other.getX(), other.getY(), other.getZ(), other.getYRot(), false,
-          ArenaDimensions.isArena(other.level()));
+        if (ArenaDimensions.isArena(other.level()))
+        {
+            final ArenaDefinition arena = arenaAt(other.serverLevel());
+            if (arena == null)
+            {
+                return "L'arène de ce joueur est inconnue.";
+            }
+            final String refusal = enter(actor, arena);
+            if (refusal == null)
+            {
+                actor.teleportTo(other.serverLevel(), other.getX(), other.getY(), other.getZ(), other.getYRot(), 0);
+            }
+            return refusal;
+        }
+        return move(actor, other.serverLevel(), other.getX(), other.getY(), other.getZ(), other.getYRot(), false);
+    }
+
+    @Nullable
+    private static ArenaDefinition arenaAt(final ServerLevel level)
+    {
+        for (final ArenaDefinition arena : Arenas.all())
+        {
+            if (arena.dimension().equals(level.dimension().location()))
+            {
+                return arena;
+            }
+        }
+        return null;
     }
 
     @Nullable
@@ -150,16 +214,21 @@ public final class AdminTeleports
 
     /**
      * Moves the admin: off his mount or bed first, then to the spot (the highest standing place of the column when
-     * {@code surface}), in spectator when {@code spectator}.
+     * {@code surface}). A visit of an arena ends first.
      */
     @Nullable
     static String move(final ServerPlayer actor, final ServerLevel level, final double x, final double y, final double z, final float yaw,
-      final boolean surface, final boolean spectator)
+      final boolean surface)
     {
         final String refusal = refusal(actor);
         if (refusal != null)
         {
             return refusal;
+        }
+        final String out = outOfArena(actor);
+        if (out != null)
+        {
+            return out;
         }
         double ty = y;
         if (surface)
@@ -171,10 +240,6 @@ public final class AdminTeleports
         if (actor.isSleeping())
         {
             actor.stopSleeping();
-        }
-        if (spectator && actor.gameMode.getGameModeForPlayer() != GameType.SPECTATOR)
-        {
-            actor.setGameMode(GameType.SPECTATOR);
         }
         actor.resetFallDistance();
         actor.teleportTo(level, x, ty, z, yaw, actor.getXRot());

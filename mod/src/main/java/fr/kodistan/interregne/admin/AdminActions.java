@@ -165,7 +165,8 @@ public final class AdminActions
             case MODE -> mode(actor, (int) p.n());
             case TP_CITE -> tp(AdminTeleports.toCite(actor), "Arrivé à la cité.");
             case TP_VILLE -> tp(AdminTeleports.toVille(actor, town), "Arrivé à " + town.getName() + ".");
-            case TP_ARENE -> tp(AdminTeleports.toArene(actor, p.cible()), "Arrivé dans l'arène, en spectateur.");
+            case TP_ARENE -> tp(AdminTeleports.toArene(actor, p.cible()), "Tu es dans l'arène, invisible.");
+            case ARENE_SORTIR -> tp(AdminTeleports.outOfArena(actor), "Sorti de l'arène.");
             case TP_DONJON -> tp(AdminTeleports.toDonjon(actor, p.cible()), "Arrivé au donjon.");
             case TP_JOUEUR -> toJoueur(actor, p.cible());
             case JOUR_SUIVANT -> paused().orElseGet(() -> {
@@ -393,7 +394,7 @@ public final class AdminActions
     private static int sentOff(final MinecraftServer server, @Nullable final String keep)
     {
         final String open = ArenaRuntime.open();
-        return open == null || open.equals(keep) ? 0 : ArenaSessions.playersIn(server, open).size();
+        return open == null || open.equals(keep) ? 0 : ArenaSessions.playingIn(server, open).size();
     }
 
     private static Result force(final MinecraftServer server, final ArenaRotation.Forcing forcing, final String message)

@@ -33,7 +33,7 @@ class TutorialRewardsTest
     {
         for (final Parcours.Objectif objectif : Parcours.objectifs())
         {
-            if (!Parcours.BINOME.equals(objectif.id()) && !Parcours.DOLEANCES.equals(objectif.id()) && !Parcours.ROUTE_IMPERIALE.equals(objectif.id()))
+            if (!Parcours.BINOME.equals(objectif.id()) && !Parcours.DOLEANCES.equals(objectif.id()) && !Parcours.AMELIORER.equals(objectif.id()) && !Parcours.ROUTE_IMPERIALE.equals(objectif.id()))
             {
                 assertTrue(TutorialRewards.of(objectif.id()).couronnes() > 0, objectif.id() + " sans récompense");
             }
@@ -119,6 +119,21 @@ class TutorialRewardsTest
             }
             needed.forEach((crate, count) -> assertTrue(given.getOrDefault(crate, 0) >= count, order + " : " + crate + " " + given));
         }
+    }
+
+    /** « Améliore une habitation » pays nothing: what « niveau2 » has just brought covers its whole price. */
+    @Test
+    void niveau2CoversTheUpgrade()
+    {
+        final TutorialRewards.Reward niveau2 = TutorialRewards.of(Parcours.NIVEAU2);
+        assertEquals(0, TutorialRewards.of(Parcours.AMELIORER).couronnes());
+        assertTrue(niveau2.couronnes() >= fr.kodistan.interregne.colony.BuildCosts.forLevel("residence", 2));
+        final Map<Crate, Integer> recu = new HashMap<>();
+        niveau2.caissesEntrepot().forEach((id, count) -> recu.put(Crate.byId(id), count));
+        assertEquals(Map.of(), Amelioration.manque(CrateRequirements.forLevel(2), recu));
+        // Spent elsewhere: just what is missing, whatever the kind
+        assertEquals(CrateRequirements.forLevel(2), Amelioration.manque(CrateRequirements.forLevel(2), Map.of(Crate.BLE, 9)));
+        assertEquals(Map.of(Crate.PIERRE, 1), Amelioration.manque(CrateRequirements.forLevel(2), Map.of(Crate.BOIS, 3)));
     }
 
     @Test

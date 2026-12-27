@@ -348,7 +348,7 @@ public final class SabotageBCaravaneTests
         }
     }
 
-    private static long purse(final ServerPlayer player)
+    static long purse(final ServerPlayer player)
     {
         return Wallet.value(new PlayerMainInvWrapper(player.getInventory()));
     }

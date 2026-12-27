@@ -217,6 +217,15 @@ public final class Batiments
                 }
                 return Premieres.batiment(ctx, type);
             }
+            case "residence" ->
+            {
+                if (tache != null && Parcours.ameliorer(tache))
+                {
+                    // Its label says the rest. Greyed (Couronnes or crates missing for a moment), it is not to be clicked
+                    return ctx.oui("achetable") && ctx.visible(Anchors.HUT_UPGRADE) ? Conseil.cadre("habitation.ameliorer", Anchors.HUT_UPGRADE) : null;
+                }
+                return Premieres.batiment(ctx, type);
+            }
             case "combatacademy" ->
             {
                 if (action(tache, Parcours.RECRUTEMENT) && ctx.visible(Anchors.GARRISON_RECRUIT))

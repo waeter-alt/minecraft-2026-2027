@@ -87,8 +87,23 @@ public final class TutorialScreen extends ModuleScreen
             ClientTutorial.replay();
             Conseils.oublier();
         });
-        button(graphics, mouseX, mouseY, x, ry + 16, VISITE, Ui.ButtonStyle.SECONDARY, true, null, () -> VisiteScreen.revoir(this));
-        y = ry + 34;
+        int bx = x + button(graphics, mouseX, mouseY, x, ry + 16, VISITE, Ui.ButtonStyle.SECONDARY, true, null, () -> VisiteScreen.revoir(this)) + 4;
+        int by = ry + 16;
+        for (final Explication each : Explication.values())
+        {
+            // Only what has happened to him: nothing to see « again » before
+            if (!each.due())
+            {
+                continue;
+            }
+            if (bx + buttonWidth(each.revoir()) > x + width)
+            {
+                bx = x;
+                by += 16;
+            }
+            bx += button(graphics, mouseX, mouseY, bx, by, each.revoir(), Ui.ButtonStyle.SECONDARY, true, null, () -> ExplicationScreen.revoir(each, this)) + 4;
+        }
+        y = by + 18;
         return y + 4;
     }
 

@@ -121,7 +121,7 @@ public final class AdminSnapshots
         final double pace = Math.max(0.01, fr.kodistan.interregne.Config.CARAVAN_BLOCKS_PER_SECOND.get());
         for (final fr.kodistan.interregne.commerce.Contract contract : fr.kodistan.interregne.commerce.Contracts.get(server).all())
         {
-            if (!contract.hotelVentes())
+            if (!contract.hotelVentes() || contract.retourAVide())
             {
                 continue;
             }
@@ -304,7 +304,7 @@ public final class AdminSnapshots
         for (final ArenaDefinition arena : all)
         {
             rows.add(new AdminArenePayload.ArenaRow(arena.id(), arena.name(), ArenaRuntime.openable(server, arena.id()),
-              ArenaSessions.playersIn(server, arena.id()).size()));
+              ArenaSessions.playingIn(server, arena.id()).size()));
         }
         final List<AdminArenePayload.EventRow> events = new ArrayList<>();
         final ArenaEventClock.Status now = ArenaEvents.status();

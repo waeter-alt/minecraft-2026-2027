@@ -129,11 +129,4 @@ class HandPathTest
         assertEquals(0, BuildCosts.forPath(0));
         assertEquals(BuildCosts.forPath(10) * 2, BuildCosts.forPath(20));
     }
-
-    @Test
-    void worksTakeLongerForLongerPathsUpToAMinute()
-    {
-        assertTrue(HandPath.seconds(10) < HandPath.seconds(200));
-        assertEquals(60, HandPath.seconds(100_000));
-    }
 }

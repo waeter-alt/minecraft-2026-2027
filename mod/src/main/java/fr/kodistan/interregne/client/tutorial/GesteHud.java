@@ -55,6 +55,13 @@ public final class GesteHud
         return geste != null && cible != null && geste.souris() == Geste.Souris.DROIT && geste.texte().equals("Ouvrir " + Monde.nom(cible));
     }
 
+    /** The words of the gesture on screen now, « 3 : Prendre le sceptre », or « aucun » (test tools). */
+    public static String affiche()
+    {
+        final Geste geste = dernier;
+        return geste == null ? "aucun" : (geste.touche() == null ? "" : geste.touche() + " : ") + geste.texte() + (geste.discret() ? " (pâle)" : "");
+    }
+
     /** The gesture on screen now, {x0, y0, x1, y1}, or null: the edge arrow keeps off it. */
     @Nullable
     static int[] boite()
@@ -129,6 +136,7 @@ public final class GesteHud
         return new Contexte(ClientTutorial.etat(), ClientTutorial.suivi(), tache, Set.of(), faits, false, ClientTutorial.villeFondee(), ClientTutorial.etat().vus());
     }
 
+    /** {@code main}, or the key that leads to the wand: its slot's, the inventory's, the hands' swap; null without a wand. */
     @Nullable
     private static String baguette(final Minecraft minecraft)
     {
@@ -141,10 +149,20 @@ public final class GesteHud
         {
             if (wand(inv.getItem(i)))
             {
-                return minecraft.options.keyHotbarSlots[i].getTranslatedKeyMessage().getString();
+                // The digit row by its digit: on an AZERTY keyboard the 7 is « È », read as the inventory's E on a key cap
+                final com.mojang.blaze3d.platform.InputConstants.Key touche = minecraft.options.keyHotbarSlots[i].getKey();
+                return touche.getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM && touche.getValue() == org.lwjgl.glfw.GLFW.GLFW_KEY_1 + i
+                         ? Integer.toString(i + 1) : touche.getDisplayName().getString();
             }
         }
-        return null;
+        for (int i = Inventory.getSelectionSize(); i < inv.items.size(); i++)
+        {
+            if (wand(inv.getItem(i)))
+            {
+                return minecraft.options.keyInventory.getTranslatedKeyMessage().getString();
+            }
+        }
+        return wand(minecraft.player.getOffhandItem()) ? minecraft.options.keySwapOffhand.getTranslatedKeyMessage().getString() : null;
     }
 
     private static boolean wand(final ItemStack stack)
@@ -213,19 +231,18 @@ public final class GesteHud
         {
             return "nom";
         }
-        // The building a right click opens now (8.15: any block of it, its rules met; T2: the target from afar, the air over
-        // its roof included; naif-3: any building of the town close by, the wand in hand), or the target's hut block
+        // The building a right click opens now, the wand in hand (8.15: any block of it, its rules met; T2: the target from
+        // afar, the air over its roof included; naif-3: any building of the town), or the target's hut block, whatever he holds
         final IBuildingView aimed = fr.kodistan.interregne.client.colony.ClicMurs.vise();
         if (aimed != null && aimed.getBuildingType() != null)
         {
             return aimed.getBuildingType().getRegistryName().getPath();
         }
-        if (cible == null)
-        {
-            return null;
-        }
-        final IBuildingView view = ClientTutorial.building(cible);
-        return view != null && pos != null && view.getPosition().equals(pos) ? cible : null;
+        // The imperial road is opened from the Relais, which is no target of the arrow
+        final Parcours.Tache tache = ClientTutorial.tache();
+        final String hutte = cible == null && tache != null && Parcours.ROUTE.equals(tache.cle()) ? "relais_commercial" : cible;
+        final IBuildingView view = hutte == null ? null : ClientTutorial.building(hutte);
+        return view != null && pos != null && view.getPosition().equals(pos) ? hutte : null;
     }
 
     // --- Drawing ---

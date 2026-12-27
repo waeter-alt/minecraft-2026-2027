@@ -74,8 +74,20 @@ public final class Visite
         return aFaire || suivi != null && suivi.acte() == fr.kodistan.interregne.tutorial.Parcours.Acte.GUERRE;
     }
 
+    private final int nombre;
     private int calme;
     private int etape;
+
+    public Visite()
+    {
+        this(NOMBRE);
+    }
+
+    /** The same rules for another pause of the tutorial ({@link Explication}), with its own count of bubbles. */
+    Visite(final int nombre)
+    {
+        this.nombre = nombre;
+    }
 
     /**
      * One tick: whether the visit opens now.
@@ -103,7 +115,7 @@ public final class Visite
      */
     public boolean suivant()
     {
-        if (etape >= NOMBRE - 1)
+        if (etape >= nombre - 1)
         {
             return false;
         }

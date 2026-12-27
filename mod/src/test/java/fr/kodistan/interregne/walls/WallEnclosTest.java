@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.function.BiPredicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -159,6 +160,38 @@ class WallEnclosTest
         final WallEnclos.Enclos enclos = WallEnclos.proposer(boites, 0, tour, tour, MARGE, ECART, RETRAIT);
         assertNotNull(enclos);
         assertEquals(1, enclos.dehors().size(), "dehors : " + enclos.dehors());
+    }
+
+    /** The new player's town of 26/12: three buildings to the east, told « trop près de la limite » when he walled them in by hand. */
+    private static final List<WallEnclos.Boite> NEUF = List.of(new WallEnclos.Boite(-175, 2389, -160, 2404), new WallEnclos.Boite(-180, 2410, -165, 2425),
+      new WallEnclos.Boite(-194, 2521, -179, 2536), new WallEnclos.Boite(-113, 2503, -98, 2510), new WallEnclos.Boite(-222, 2473, -207, 2480),
+      new WallEnclos.Boite(-119, 2480, -104, 2495), new WallEnclos.Boite(-206, 2498, -191, 2513), new WallEnclos.Boite(-176, 2465, -145, 2496),
+      new WallEnclos.Boite(-178, 2429, -163, 2444), new WallEnclos.Boite(-125, 2443, -101, 2473), new WallEnclos.Boite(-170, 2507, -142, 2526));
+
+    /** Its limit, chunk by chunk, read off the capture 188 and the box the log gives (-272, 2352 to -47, 2593). */
+    private static boolean limiteNeuf(final int x, final int z)
+    {
+        final int rang = Math.floorDiv(z, 16) * 16;
+        final int debut = rang < 2368 ? -224 : rang < 2416 ? -240 : rang < 2528 ? -272 : rang < 2560 ? -256 : -240;
+        final int fin = rang < 2400 ? -113 : rang < 2432 ? -65 : rang < 2560 ? -49 : rang < 2576 ? -65 : -129;
+        return rang >= 2352 && rang <= 2576 && x >= debut && x <= fin;
+    }
+
+    @Test
+    void unBatimentHorsDuRectangleNEstPasDitCollerALaLimite()
+    {
+        final BiPredicate<Integer, Integer> tour = couvre(WallEnclosTest::limiteNeuf, 3, 4);
+        final BiPredicate<Integer, Integer> mur = couvre(WallEnclosTest::limiteNeuf, 2, 3);
+        final WallEnclos.Enclos enclos = WallEnclos.proposer(NEUF, 7, tour, mur, MARGE, 4, 3, e -> true);
+        assertNotNull(enclos);
+        assertEquals(List.of(3, 5, 9), enclos.dehors(), "les trois bâtiments de l'est, comme en jeu");
+        for (final int index : enclos.dehors())
+        {
+            assertFalse(WallEnclos.colleALaLimite(NEUF.get(index), mur, 4), "un mur passe tout autour du bâtiment " + index);
+        }
+        // The hen house of the first test is really against the limit
+        assertTrue(WallEnclos.colleALaLimite(new WallEnclos.Boite(-50, 55, -40, 66), ville(68), ECART));
+        assertFalse(WallEnclos.colleALaLimite(new WallEnclos.Boite(20, 20, 30, 30), ville(68), ECART));
     }
 
     @Test

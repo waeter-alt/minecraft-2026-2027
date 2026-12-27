@@ -233,9 +233,9 @@ public final class SettingsScreen extends ModuleScreen
         }
         if (GuardTaskSetting.GUARD.equals(value) || (GuardTaskSetting.PATROL.equals(value) && manual))
         {
-            final String label = GuardTaskSetting.GUARD.equals(value) ? "Prendre le sceptre · placer le poste" : "Prendre le sceptre · placer les points";
+            final String label = GuardTaskSetting.GUARD.equals(value) ? "Sceptre du garde · placer le poste" : "Sceptre du garde · placer les points";
             final ToolModuleView tool = building.getModuleView(BuildingModules.GUARD_TOOL);
-            button(graphics, mouseX, mouseY, x, y, label, Ui.ButtonStyle.PRIMARY, tool != null, "Clic droit avec le sceptre sur les blocs à garder.", () -> {
+            button(graphics, mouseX, mouseY, x, y, label, Ui.ButtonStyle.PRIMARY, tool != null, "Clic droit avec lui sur les blocs à garder.", () -> {
                 new GiveToolMessage(building, tool.getTool()).sendToServer();
                 minecraft.setScreen(null);
             });

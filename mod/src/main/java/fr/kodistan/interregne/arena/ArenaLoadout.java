@@ -82,6 +82,12 @@ public final class ArenaLoadout
     {
     }
 
+    /** Nothing to pay: an evening of free kits, or an admin nobody sees. */
+    private static boolean free(final ServerPlayer player)
+    {
+        return freeKits || ArenaIncognito.is(player);
+    }
+
     private static Session session(final ServerPlayer player)
     {
         return SESSIONS.computeIfAbsent(player.getUUID(), uuid -> new Session(player.server.getTickCount()));
@@ -397,7 +403,7 @@ public final class ArenaLoadout
         {
             return null;
         }
-        final boolean bought = !freeKits && !session.owned.contains(kit.id());
+        final boolean bought = !free(player) && !session.owned.contains(kit.id());
         final Refusal unpaid = pay(player, session, kit);
         if (unpaid != null)
         {
@@ -420,7 +426,7 @@ public final class ArenaLoadout
     @Nullable
     private static Refusal pay(final ServerPlayer player, final Session session, final ArenaKit kit)
     {
-        if (freeKits || session.owned.contains(kit.id()))
+        if (free(player) || session.owned.contains(kit.id()))
         {
             return null;
         }
@@ -465,7 +471,7 @@ public final class ArenaLoadout
                     // Logged when given
                 }
             }
-            kits.add(new ArenaKitsPayload.Kit(kit.id(), kit.name(), ArenaKits.icon(kit), freeKits ? 0 : kit.price(), items));
+            kits.add(new ArenaKitsPayload.Kit(kit.id(), kit.name(), ArenaKits.icon(kit), free(player) ? 0 : kit.price(), items));
         }
         final int window;
         if (context == ArenaKitsPayload.Context.RESPAWN)

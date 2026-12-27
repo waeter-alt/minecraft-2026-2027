@@ -222,6 +222,7 @@ public final class Membres
         {
             perms.addPlayer(joueur.getUUID(), joueur.getGameProfile().getName(), perms.getRankOfficer());
         }
+        fr.kodistan.interregne.colony.StylesJoueurs.rejointVille(server, joueur.getUUID());
         final Set<Integer> villesTouchees = new LinkedHashSet<>();
         for (final MembresData.Invitation autre : data.retirerToutes(joueur.getUUID()))
         {
@@ -432,6 +433,7 @@ public final class Membres
         {
             perms.addPlayer(cible, cibleNom, perms.getRankOfficer());
         }
+        fr.kodistan.interregne.colony.StylesJoueurs.rejointVille(server, cible);
         data.attendre(cible, 0);
         data.purgerAttentes(now());
         final Set<Integer> villesTouchees = new LinkedHashSet<>();

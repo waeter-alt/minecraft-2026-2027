@@ -103,7 +103,7 @@ final class AdminTestsPage extends AdminPage
           () -> ClientAdmin.act(AdminAction.TP_VILLE, String.valueOf(ClientAdmin.ville), "", 0));
         final boolean arena = header != null && !header.arenaOpen().isEmpty();
         s.button(g, mx, my, flow.place(s.buttonW("Arène ouverte")), flow.y(), "Arène ouverte", Ui.ButtonStyle.SECONDARY, arena,
-          arena ? "Tu y vas en spectateur, sans entrer en partie." : "Aucune arène ouverte : ouvre-en une dans l'onglet Arène.",
+          arena ? AdminArenePage.ENTRER : "Aucune arène ouverte : ouvre-en une dans l'onglet Arène.",
           () -> ClientAdmin.act(AdminAction.TP_ARENE, header.arenaOpen(), "", 0));
         if (ClientAdmin.donjons != null)
         {

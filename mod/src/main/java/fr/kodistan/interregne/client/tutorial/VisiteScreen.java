@@ -205,6 +205,7 @@ public final class VisiteScreen extends Screen
     {
         ClientTutorial.marquerVu(Visite.ID);
         VISITE.recommencer();
+        Explication.fermee(Visite.ID, net.minecraft.Util.getMillis());
         minecraft.setScreen(parent);
     }
 
@@ -223,16 +224,22 @@ public final class VisiteScreen extends Screen
 
     // --- The moment ---
 
-    private static Visite.Moment moment(final Minecraft mc, final LocalPlayer player)
+    /**
+     * The moment for one of the tutorial's pauses, read the same way for all of them.
+     *
+     * @param due     what it explains has happened
+     * @param visible what it points at is on screen
+     * @param aFaire  the card holds a task that comes before it
+     */
+    static Visite.Moment moment(final Minecraft mc, final LocalPlayer player, final String id, final boolean due, final boolean visible, final boolean aFaire)
     {
         final boolean combat = player.tickCount - coup < Visite.COMBAT
           || player.getLastHurtMob() != null && player.tickCount - player.getLastHurtMobTimestamp() < Visite.COMBAT;
-        return new Visite.Moment(ClientTutorial.actif() && !TutoShots.enCours(), ClientTutorial.vu(Visite.ID),
-          ClientTutorial.etat().payes().contains(Parcours.OR),
-          !mc.options.hideGui && InterregneHud.zone(InterregneHud.Compteur.OR) != null, mc.screen != null, Bandeaux.occupe(), ClientArena.inArena(),
+        return new Visite.Moment(ClientTutorial.actif() && !TutoShots.enCours(), ClientTutorial.vu(id), due,
+          !mc.options.hideGui && visible, mc.screen != null, Bandeaux.occupe(), ClientArena.inArena(),
           assaut(mc), combat,
           player.isDeadOrDying() || player.isSpectator() || player.isFallFlying() || player.fallDistance > 2 || mc.options.keyAttack.isDown() || mc.options.keyUse.isDown(),
-          Visite.attend(CarteHud.aFaire(), ClientTutorial.suivi()));
+          Visite.attend(aFaire, ClientTutorial.suivi()) || Explication.tropTot(id, net.minecraft.Util.getMillis()));
     }
 
     private static boolean ennemi(final LocalPlayer player)
@@ -281,7 +288,7 @@ public final class VisiteScreen extends Screen
             }
             sante = player.getHealth();
             final boolean ouverte = mc.screen instanceof VisiteScreen;
-            if (!ouverte && (ClientTutorial.vu(Visite.ID) || !ClientTutorial.actif()))
+            if (!ouverte && !(mc.screen instanceof ExplicationScreen) && (!ClientTutorial.actif() || ClientTutorial.vu(Visite.ID) && !Explication.reste()))
             {
                 return;
             }
@@ -289,11 +296,14 @@ public final class VisiteScreen extends Screen
             {
                 coup = player.tickCount;
             }
-            final Visite.Moment moment = moment(mc, player);
+            ExplicationScreen.tick(mc, player);
+            final Visite.Moment moment = moment(mc, player, Visite.ID, ClientTutorial.etat().payes().contains(Parcours.OR),
+              InterregneHud.zone(InterregneHud.Compteur.OR) != null, CarteHud.aFaire());
             if (ouverte)
             {
                 if (moment.danger() && !TutoShots.enCours())
                 {
+                    Explication.fermee(Visite.ID, net.minecraft.Util.getMillis());
                     mc.setScreen(null);
                 }
             }
@@ -304,9 +314,17 @@ public final class VisiteScreen extends Screen
         }
 
         @SubscribeEvent
+        public static void onLogin(final ClientPlayerNetworkEvent.LoggingIn event)
+        {
+            // The one read just before he left still counts
+            Explication.fermee("", net.minecraft.Util.getMillis());
+        }
+
+        @SubscribeEvent
         public static void onLogout(final ClientPlayerNetworkEvent.LoggingOut event)
         {
             VISITE.recommencer();
+            Explication.oublier();
             sante = -1;
             coup = Integer.MIN_VALUE / 2;
         }

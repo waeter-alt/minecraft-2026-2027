@@ -36,4 +36,23 @@ class TerminalPorteeTest
         assertFalse(Terminal.aPortee(A, B, new Vec3(119.5, 64, -15)));
         assertFalse(Terminal.aPortee(A, B, new Vec3(105, 64, -29)));
     }
+
+    /** R29: the client may not know the corners yet; a player standing in the warehouse is never told he is too far. */
+    @Test
+    void unknownCornersNeverSayTooFarOnTheSpot()
+    {
+        final BlockPos hutte = new BlockPos(100, 64, -20);
+        final Vec3 fond = new Vec3(120, 65, -2);
+        assertTrue(Terminal.aPorteeClient(hutte, null, null, fond));
+        // Received without its blueprint: both corners on the hut block
+        assertTrue(Terminal.aPorteeClient(hutte, hutte, hutte, fond));
+        assertFalse(Terminal.aPorteeClient(hutte, null, null, new Vec3(200, 65, -20)));
+    }
+
+    @Test
+    void knownCornersFollowTheServersRule()
+    {
+        assertTrue(Terminal.aPorteeClient(A, A, B, new Vec3(118.9, 64, -15)));
+        assertFalse(Terminal.aPorteeClient(A, A, B, new Vec3(119.5, 64, -15)));
+    }
 }

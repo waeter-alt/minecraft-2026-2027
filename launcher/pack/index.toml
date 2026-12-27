@@ -2,7 +2,7 @@ hash-format = "sha256"
 
 [[files]]
 file = "config/DistantHorizons.toml"
-hash = "c24f5e95d505ab2636913e0d54dd6535e470d33e0ce4a9443d9660856d1e2d80"
+hash = "a22950b7608c913cdc4a75d1eec772b8b62cb613335946d7cca3550f8423a36c"
 
 [[files]]
 file = "config/fancymenu/assets/kodistan/titre_avant.afma"
@@ -319,7 +319,7 @@ metafile = true
 
 [[files]]
 file = "mods/interregne.pw.toml"
-hash = "44b19bd63014144a4fddd6be8b0d49c2ce718a4f3e87b908ecf05b887a772027"
+hash = "60c1484fb9943fe42434a7b3ef73c917871a5fef91d0accf80784be48bdbe49e"
 metafile = true
 
 [[files]]

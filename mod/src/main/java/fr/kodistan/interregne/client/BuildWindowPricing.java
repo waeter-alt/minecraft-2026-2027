@@ -20,6 +20,7 @@ import fr.kodistan.interregne.colony.BuildCosts;
 import fr.kodistan.interregne.economy.Wallet;
 import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
 import fr.kodistan.interregne.colony.Yields;
+import fr.kodistan.interregne.client.hud.InterregneHud;
 import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import fr.kodistan.interregne.tutorial.TutorialSpeed;
 import net.minecraft.client.Minecraft;
@@ -43,7 +44,8 @@ public final class BuildWindowPricing
 {
     private static final int WHITE = Color.getByName("white", 0);
     private static final int RED   = Color.getByName("red", 0);
-    private static final int GOLD  = Color.getByName("gold", 0);
+    /** Written out: Structurize's colours have no « gold », and the default was black on this dark window. */
+    private static final int GOLD  = 0xFFFFAA00;
     private static final int AQUA  = Color.getByName("aqua", 0);
 
     /**
@@ -190,17 +192,26 @@ public final class BuildWindowPricing
             priceButton(demolish, confirm ? "Confirmer" : "Démolir", cost, free, owned);
             if (confirm)
             {
-                rows.add(0, new PriceRow(Component.literal("Démolir ce bâtiment ? Rien n'est remboursé."), WARNING, false));
+                // The question alone with its price: nothing to scroll, so it cannot be out of sight under « Confirmer »
+                rows.clear();
+                rows.add(new PriceRow(Component.literal("Démolir ce bâtiment ? Rien n'est remboursé."), WARNING, false));
             }
             rows.add(new PriceRow(Component.literal("Démolir · " + BuildCosts.formatSeconds(Config.DEMOLITION_SECONDS.get())), cost, free || owned >= cost));
         }
 
-        addProductionRows(rows, building);
+        if (window != demolitionDemandee)
+        {
+            addProductionRows(rows, building);
+        }
 
         rows.add(new PriceRow(Component.literal("Trésor"), (int) Math.min(Integer.MAX_VALUE, treasury), true));
         rows.add(new PriceRow(free ? Component.literal("Mode créatif : gratuit") : Component.literal("Couronnes sur toi"), (int) Math.min(Integer.MAX_VALUE, carried), true));
 
         showRows(window, rows, payment);
+        if (window == demolitionDemandee)
+        {
+            window.findPaneOfTypeByID(LIST_RESOURCES, ScrollingList.class).setScrollY(0);
+        }
     }
 
     /**
@@ -268,7 +279,8 @@ public final class BuildWindowPricing
                     rowPane.findPaneOfTypeByID(RESOURCE_ICON, ItemIcon.class).setItem(ItemStack.EMPTY);
                     return;
                 }
-                quantity.setText(Component.literal(Integer.toString(row.amount())));
+                // Four digits fit the column: « 12490 » was cut to « 1249 »
+                quantity.setText(Component.literal(row.amount() < 10_000 ? Integer.toString(row.amount()) : InterregneHud.compact(row.amount())));
                 name.setColors(last ? GOLD : WHITE);
                 quantity.setColors(row.affordable() ? (last ? GOLD : WHITE) : RED);
                 rowPane.findPaneOfTypeByID(RESOURCE_ICON, ItemIcon.class).setItem(row.icon().isEmpty() ? new ItemStack(payment) : row.icon());
@@ -284,6 +296,15 @@ public final class BuildWindowPricing
         final int level = building.getBuildingLevel();
         final boolean producer = Yields.isRawProducer(building.getBuildingType());
         final boolean canUpgrade = level < building.getBuildingMaxLevel();
+        if ("residence".equals(building.getBuildingType().getRegistryName().getPath()))
+        {
+            // No one works here: the level is the number of beds, as on the hut's sheet
+            if (canUpgrade)
+            {
+                rows.add(new PriceRow(Component.literal("+ 1 lit"), INFO, true));
+            }
+            return;
+        }
         if (producer)
         {
             final String now = level == 0 ? "—" : "×" + format(Yields.outputMultiplier(level));

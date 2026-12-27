@@ -117,10 +117,33 @@ final class PathTool
         return undone;
     }
 
-    static void clear()
+    /** Wipes the whole line; Ctrl+Z gives it back. */
+    static void effacer()
     {
-        CLICKS.clear();
+        CLICKS.effacer();
         stamp = "";
+    }
+
+    static void annuler()
+    {
+        CLICKS.annuler();
+        stamp = "";
+    }
+
+    static void retablir()
+    {
+        CLICKS.retablir();
+        stamp = "";
+    }
+
+    static boolean annulable()
+    {
+        return CLICKS.annulable();
+    }
+
+    static boolean retablissable()
+    {
+        return CLICKS.retablissable();
     }
 
     private static boolean same(final BlockPos a, final BlockPos b)
@@ -275,7 +298,8 @@ final class PathTool
         }
         PacketDistributor.sendToServer(new HandPathPayload(colony.getID(), flat));
         final List<BlockPos> trace = List.copyOf(POINTS);
-        clear();
+        CLICKS.clear();
+        stamp = "";
         envoye = trace;
         envoyeA = Util.getMillis();
         return true;

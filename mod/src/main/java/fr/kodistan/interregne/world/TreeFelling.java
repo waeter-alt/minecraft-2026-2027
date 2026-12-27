@@ -6,13 +6,17 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -24,8 +28,12 @@ import java.util.Set;
  */
 public final class TreeFelling
 {
-    private static final int MAX_LOGS = 48;
+    /** The giants of the jungle and the old taiga are four logs a level, thirty levels high, branches besides. */
+    private static final int MAX_LOGS = 256;
     private static final int MAX_LEAVES = 1200;
+    /** The tallest giant mushroom's stem, and how far its cap goes from it. */
+    private static final int MUSHROOM_HEIGHT = 14;
+    private static final int CAP_REACH = 3;
     /** A leaf lives within this many leaves of a log (vanilla). */
     private static final int LEAF_DISTANCE = 6;
 
@@ -59,6 +67,65 @@ public final class TreeFelling
                 {
                     logs.add(near.asLong());
                     queue.add(near.immutable());
+                }
+            }
+        }
+    }
+
+    /**
+     * Adds to blocks the giant mushroom this stem belongs to, stem and cap. Its cap is what tells it from a player's work: a
+     * stem with none on top is left out. No wider than the game grows them, so a house in the same blocks beside it stays.
+     */
+    public static void mushroom(final ServerLevel level, final BlockPos stem, final Set<Long> blocks)
+    {
+        BlockPos top = stem;
+        while (level.getBlockState(top.above()).is(Blocks.MUSHROOM_STEM) && top.getY() - stem.getY() < MUSHROOM_HEIGHT)
+        {
+            top = top.above();
+        }
+        final Block cap = level.getBlockState(top.above()).getBlock();
+        if (cap != Blocks.RED_MUSHROOM_BLOCK && cap != Blocks.BROWN_MUSHROOM_BLOCK)
+        {
+            return;
+        }
+        for (BlockPos at = top; level.getBlockState(at).is(Blocks.MUSHROOM_STEM) && top.getY() - at.getY() < MUSHROOM_HEIGHT; at = at.below())
+        {
+            blocks.add(at.asLong());
+        }
+        final Deque<BlockPos> queue = new ArrayDeque<>(List.of(top.above()));
+        blocks.add(top.above().asLong());
+        while (!queue.isEmpty())
+        {
+            for (final BlockPos near : around(queue.poll()))
+            {
+                if (Math.abs(near.getX() - top.getX()) <= CAP_REACH && Math.abs(near.getZ() - top.getZ()) <= CAP_REACH && near.getY() > top.getY() - CAP_REACH
+                      && near.getY() <= top.getY() + 1 && level.getBlockState(near).is(cap) && blocks.add(near.asLong()))
+                {
+                    queue.add(near);
+                }
+            }
+        }
+    }
+
+    private static List<BlockPos> around(final BlockPos at)
+    {
+        final List<BlockPos> out = new ArrayList<>();
+        BlockPos.betweenClosed(at.offset(-1, -1, -1), at.offset(1, 1, 1)).forEach(near -> out.add(near.immutable()));
+        return out;
+    }
+
+    /** Adds to nests the wild bee nests that hung on these logs and that no other log beside them holds. */
+    public static void nests(final ServerLevel level, final Set<Long> logs, final Set<Long> nests)
+    {
+        for (final long log : logs)
+        {
+            for (final Direction dir : Direction.Plane.HORIZONTAL)
+            {
+                final BlockPos at = BlockPos.of(log).relative(dir);
+                if (level.getBlockState(at).is(Blocks.BEE_NEST)
+                      && Direction.Plane.HORIZONTAL.stream().map(at::relative).noneMatch(side -> !logs.contains(side.asLong()) && level.getBlockState(side).is(BlockTags.LOGS)))
+                {
+                    nests.add(at.asLong());
                 }
             }
         }
@@ -142,5 +209,80 @@ public final class TreeFelling
                 leaves.add(entry.getKey());
             }
         }
+    }
+
+    /**
+     * Same question as {@link #orphans}, for a caller that fells many trees in the same tick (a path laid at once): the distance
+     * a leaf carries is only brought up to date by the game over the next ticks, so right after a neighbour fell it still tells
+     * of a log that is gone. Here nothing is read from it: every distance is counted again from the logs that stand.
+     *
+     * @param removed the logs and leaves about to go
+     * @param leaves  receives every natural leaf that nothing holds without them
+     */
+    public static void unheld(final ServerLevel level, final Set<Long> removed, final Set<Long> leaves)
+    {
+        // The leaves the removal may leave hanging, then those through which a log further off may hold them
+        final Map<Long, Integer> reached = new HashMap<>();
+        final Set<Long> natural = new HashSet<>();
+        Set<Long> held = new HashSet<>();
+        Collection<Long> ring = removed;
+        for (int reach = 1; reach <= 2 * LEAF_DISTANCE && !ring.isEmpty(); reach++)
+        {
+            final List<Long> next = new ArrayList<>();
+            for (final long from : ring)
+            {
+                for (final Direction dir : Direction.values())
+                {
+                    final long near = BlockPos.offset(from, dir);
+                    if (removed.contains(near))
+                    {
+                        continue;
+                    }
+                    final BlockPos pos = BlockPos.of(near);
+                    final boolean known = level.isLoaded(pos);
+                    final BlockState state = known ? level.getBlockState(pos) : null;
+                    if (!known || state.is(BlockTags.LOGS))
+                    {
+                        // What is not loaded may be a log: better a leaf too many than a neighbour stripped
+                        if (reach > 1)
+                        {
+                            held.add(from);
+                        }
+                    }
+                    else if (reach < 2 * LEAF_DISTANCE && state.getBlock() instanceof LeavesBlock && reached.putIfAbsent(near, reach) == null)
+                    {
+                        next.add(near);
+                        if (reach <= LEAF_DISTANCE && !state.getValue(LeavesBlock.PERSISTENT))
+                        {
+                            natural.add(near);
+                        }
+                    }
+                }
+            }
+            ring = next;
+        }
+        // Leaf after leaf from the logs that stand
+        for (int d = 1; d <= LEAF_DISTANCE && !held.isEmpty(); d++)
+        {
+            final Set<Long> next = new HashSet<>();
+            for (final long at : held)
+            {
+                if (reached.remove(at) == null)
+                {
+                    continue;
+                }
+                natural.remove(at);
+                for (final Direction dir : Direction.values())
+                {
+                    final long near = BlockPos.offset(at, dir);
+                    if (reached.containsKey(near))
+                    {
+                        next.add(near);
+                    }
+                }
+            }
+            held = next;
+        }
+        leaves.addAll(natural);
     }
 }

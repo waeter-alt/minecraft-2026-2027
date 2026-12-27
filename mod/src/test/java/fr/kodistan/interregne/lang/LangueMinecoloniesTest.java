@@ -28,8 +28,12 @@ class LangueMinecoloniesTest
 {
     private static final Pattern INTERDIT = Pattern.compile("citoyen|\\bcolonies?\\b|\\bvous\\b|\\bvotre\\b|\\bvos\\b|\\bveuillez\\b",
       Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS);
-    /** Not shown in game: configuration screens, commands, the template of a quest. */
-    private static final Pattern HORS_JEU = Pattern.compile("config|command|questtemplate");
+    /**
+     * Not shown in game: configuration screens, commands, the template of a quest, and MineColonies' own help pages
+     * ({@code WindowInfo}): only its hut windows open them, and {@code BOWindowMixin} replaces every one of those with our
+     * screens as long as {@code Config.INSTANT_BUILD} is on.
+     */
+    private static final Pattern HORS_JEU = Pattern.compile("config|command|questtemplate|coremod\\.info");
     /** Reworded on purpose with fewer values. */
     private static final java.util.Set<String> REDITS = java.util.Set.of("com.minecolonies.coremod.colonysizechange", "com.minecolonies.core.gui.supplies.place");
     private static final Pattern FORMAT = Pattern.compile("%(?:\\d+\\$)?[\\w%]");

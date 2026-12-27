@@ -38,7 +38,7 @@ Jamais cliqué dans le vrai écran. Hôtel de ville > onglet Diplomatie.
 
 ## 2. Relais commercial : construction (PR #36)
 
-- [ ] **B1 Catalogue** : dans la baguette de construction, le Relais apparaît dans **chaque style** (catégorie Logistique), avec nom et description, mais **pas** de style « Couronne Vacante » dans la galerie des styles.
+- [ ] **B1 Catalogue** : dans le catalogue du sceptre de bâtisseur, le Relais apparaît dans **chaque style** (catégorie Logistique), avec nom et description, mais **pas** de style « Couronne Vacante » dans la galerie des styles.
 - [ ] **B2 Pose** : le placer depuis le catalogue, hors d'une colonie et dans une colonie (il doit n'être accepté que dans la colonie), puis demander le chantier. La construction instantanée le bâtit sans bâtisseur.
 - [ ] **B3 Apparence** : le bloc-hutte (cube à enseigne marchande, 4 orientations, objet en main/inventaire) est lisible ; le bâtiment du niveau 1 est joli et la hutte accessible à l'intérieur.
 - [ ] **B4 Améliorations 1 → 5** : monter jusqu'au niveau 5 (coûts MineColonies/mod). À chaque niveau, regarder le résultat (compare à `screenshots/relais/relais_planche.png`) : rien ne flotte, la hutte reste en place, la cour du niveau 4 et le caravansérail du niveau 5 ne gênent pas.

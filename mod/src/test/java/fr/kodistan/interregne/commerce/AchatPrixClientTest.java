@@ -26,7 +26,7 @@ class AchatPrixClientTest
 
     private static RelaisStatePayload.Imperial imperial(final int[] stock)
     {
-        return new RelaisStatePayload.Imperial(400, 0, Contracts.maxImperial(), stock, ImperialMarket.sellCurve(), RelaisDesk.buyCurve(), 0, List.of(), List.of());
+        return new RelaisStatePayload.Imperial(400, Contracts.maxImperial(), stock, ImperialMarket.sellCurve(), RelaisDesk.buyCurve(), 3, 0, List.of(), List.of());
     }
 
     @Test

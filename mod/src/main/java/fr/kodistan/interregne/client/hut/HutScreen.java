@@ -165,6 +165,12 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
     }
 
     @Override
+    public int visible()
+    {
+        return mainBottom() - mainTop();
+    }
+
+    @Override
     @Nullable
     public EditBox field()
     {
@@ -405,7 +411,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         {
             stockRefresh = 20;
             stock.clear();
-            stock.addAll(TerminalScreen.stockOf(building));
+            stock.addAll(fr.kodistan.interregne.client.dev.DevOverrides.stock != null ? fr.kodistan.interregne.client.dev.DevOverrides.stock : TerminalScreen.stockOf(building));
         }
     }
 
@@ -619,64 +625,66 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
     public static boolean registreAPortee(final IBuildingView view)
     {
         final Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null
-              || !(mc.level.getBlockEntity(view.getPosition()) instanceof com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding hut))
+        if (mc.player == null || mc.level == null || !mc.level.dimension().equals(view.getColony().getDimension()))
         {
             return false;
         }
-        final var corners = hut.getInWorldCorners();
-        return corners != null && corners.getA() != null && corners.getB() != null
-                 && fr.kodistan.interregne.warehouse.Terminal.aPortee(corners.getA(), corners.getB(), mc.player.position());
+        final var corners = mc.level.getBlockEntity(view.getPosition()) instanceof com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding hut
+                              && hut.getSchematicCorners().getA() != null && hut.getSchematicCorners().getB() != null ? hut.getInWorldCorners() : null;
+        return fr.kodistan.interregne.warehouse.Terminal.aPorteeClient(view.getPosition(), corners == null ? null : corners.getA(),
+          corners == null ? null : corners.getB(), mc.player.position());
     }
 
     /**
      * A warehouse's middle column: everything in its racks, searchable; with the magic network, storing all that is
-     * carried in one click and taking one item or a stack from each line.
+     * carried in one click and taking one item or a stack from each line. Too far to use it, the buttons are gone, a red
+     * banner says so and the stock is only a faded list (Duncan, R29: a small line over grey buttons went unseen).
      */
     private void renderStock(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int top, final int width, final int bottom)
     {
         final boolean magic = MagicNetwork.enabled();
-        final boolean near = magic && registreAPortee(building);
-        if (magic)
+        final boolean loin = magic && !registreAPortee(building);
+        final boolean buttons = magic && !loin;
+        int searchTop = top + 1;
+        if (loin)
+        {
+            searchTop = top + renderTropLoin(graphics, x, top, width) + 4;
+        }
+        if (buttons)
         {
             final String deposit = "Tout ranger";
             final int bw = font.width(deposit) + 10;
             final boolean over = Ui.inside(mouseX, mouseY, x, top, bw, 14);
-            Ui.button(graphics, font, x, top, bw, 14, deposit, Ui.ButtonStyle.PRIMARY, near, over);
+            Ui.button(graphics, font, x, top, bw, 14, deposit, Ui.ButtonStyle.PRIMARY, true, over);
             Anchors.mark(Anchors.WAREHOUSE_STORE, x, top, bw, 14);
-            if (near)
-            {
-                hits.add(new Hit(x, top, bw, 14, () -> {
-                    PacketDistributor.sendToServer(new TerminalDepositPayload(building.getID()));
-                    stockRefresh = 5;
-                }));
-            }
-            if (over && near)
+            hits.add(new Hit(x, top, bw, 14, () -> {
+                PacketDistributor.sendToServer(new TerminalDepositPayload(building.getID()));
+                stockRefresh = 5;
+            }));
+            if (over)
             {
                 hint = "Range tout ce que tu portes, sauf ta barre d'action.";
             }
         }
         if (stockSearch != null)
         {
-            stockSearch.setX(x + width - 110);
-            stockSearch.setY(top + 1);
+            stockSearch.setWidth(loin ? width : 110);
+            stockSearch.setX(x + width - stockSearch.getWidth());
+            stockSearch.setY(searchTop);
             stockSearch.render(graphics, mouseX, mouseY, 0);
             Anchors.mark(Anchors.WAREHOUSE_SEARCH, stockSearch.getX(), stockSearch.getY(), stockSearch.getWidth(), stockSearch.getHeight());
         }
 
-        int listTop = top + 19;
-        if (magic && !near)
-        {
-            // Why the buttons are grey, on top of the list
-            graphics.drawString(font, Ui.fit(font, "Approche-toi pour prendre ou ranger.", width), x + 2, listTop, Palette.AMBER_TEXT, false);
-            listTop += 12;
-        }
+        final int listTop = searchTop + (loin ? 15 : 18);
         scroll = Math.max(0, Math.min(scroll, contentHeight - (bottom - listTop)));
         final int my = Ui.inside(mouseX, mouseY, x, listTop, width, bottom - listTop) ? mouseY : Integer.MIN_VALUE;
         final String query = stockSearch == null ? "" : stockSearch.getValue().trim().toLowerCase(Locale.ROOT);
         graphics.enableScissor(x, listTop, x + width, bottom);
-        // Its core is the first line, whatever the list holds
-        Anchors.mark(Anchors.WAREHOUSE_LIST, x, listTop, width, bottom - listTop, x, listTop, width, Math.min(22, bottom - listTop));
+        if (!loin)
+        {
+            // Its core is the first line, whatever the list holds; from afar nothing can be taken: no bubble may point here
+            Anchors.mark(Anchors.WAREHOUSE_LIST, x, listTop, width, bottom - listTop, x, listTop, width, Math.min(22, bottom - listTop));
+        }
         int y = listTop - scroll;
         int shown = 0;
         for (final ItemStorage storage : stock)
@@ -688,31 +696,47 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
                 continue;
             }
             shown++;
-            Ui.card(graphics, x, y, width, 20, false, false, false);
+            if (loin)
+            {
+                graphics.fill(x, y + 20, x + width, y + 21, Palette.RULE);
+            }
+            else
+            {
+                Ui.card(graphics, x, y, width, 20, false, false, false);
+            }
             Icon.of(icon).draw(graphics, x + 2, y + 2, 16);
+            if (loin)
+            {
+                // Items ignore the shader colour: the page's own colour over the icon fades it
+                graphics.pose().pushPose();
+                graphics.pose().translate(0, 0, 200);
+                graphics.fill(x + 2, y + 2, x + 18, y + 18, Palette.PAPER & 0x00FFFFFF | 0x80000000);
+                graphics.pose().popPose();
+            }
             if (Ui.inside(mouseX, my, x + 2, y + 2, 16, 16))
             {
                 slots.add(new Ui.Slot(x + 2, y + 2, 16, icon));
             }
             final String count = storage.getAmount() >= 10_000 ? storage.getAmount() / 1000 + "k" : String.valueOf(storage.getAmount());
-            graphics.drawString(font, Component.literal(count).withStyle(ChatFormatting.BOLD), x + 22, y + 6, Palette.INK, false);
+            graphics.drawString(font, Component.literal(count).withStyle(ChatFormatting.BOLD), x + 22, y + 6, loin ? Palette.MUTED : Palette.INK, false);
             // Narrow window: « 1 » and « 64 » instead of « Un » and « Une pile » when names would lack room
             final int fullButtonsW = font.width("Une pile") + 10 + 3 + font.width("Un") + 10 + 4;
             final boolean shortLabels = width - 56 - fullButtonsW - 6 < 110;
             final String pile = shortLabels ? "64" : "Une pile";
             final String one = shortLabels ? "1" : "Un";
-            final int buttonsW = magic ? font.width(pile) + 10 + 3 + font.width(one) + 10 + 4 : 0;
-            graphics.drawString(font, Ui.fit(font, name, width - 56 - buttonsW - 6), x + 56, y + 6, Palette.INK, false);
-            if (magic)
+            final int buttonsW = buttons ? font.width(pile) + 10 + 3 + font.width(one) + 10 + 4 : 0;
+            graphics.drawString(font, Ui.fit(font, name, width - 56 - buttonsW - 6), x + 56, y + 6, loin ? Palette.MUTED : Palette.INK, false);
+            if (buttons)
             {
                 int bx = x + width - 4 - (font.width(pile) + 10);
-                stockButton(graphics, mouseX, my, bx, y + 3, pile, near, () -> take(storage, 64));
+                stockButton(graphics, mouseX, my, bx, y + 3, pile, () -> take(storage, 64));
                 bx -= font.width(one) + 10 + 3;
-                stockButton(graphics, mouseX, my, bx, y + 3, one, near, () -> take(storage, 1));
+                stockButton(graphics, mouseX, my, bx, y + 3, one, () -> take(storage, 1));
             }
-            y += 22;
+            y += loin ? 21 : 22;
         }
-        if (shown == 0)
+        // From very far the racks are not loaded: an unknown stock is not an empty one
+        if (shown == 0 && !(loin && stock.isEmpty() && minecraft.level.getBlockEntity(building.getPosition()) == null))
         {
             graphics.drawString(font, stock.isEmpty() ? "L'entrepôt est vide." : "Rien ne correspond.", x + 2, y + 2, Palette.MUTED, false);
             y += 14;
@@ -729,15 +753,49 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         }
     }
 
-    private void stockButton(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, int y, final String label, final boolean active,
+    private void stockButton(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, int y, final String label,
       final Runnable action)
     {
         final int bw = font.width(label) + 10;
-        Ui.button(graphics, font, x, y, bw, 14, label, Ui.ButtonStyle.SECONDARY, active, Ui.inside(mouseX, mouseY, x, y, bw, 14));
-        if (active)
+        Ui.button(graphics, font, x, y, bw, 14, label, Ui.ButtonStyle.SECONDARY, true, Ui.inside(mouseX, mouseY, x, y, bw, 14));
+        addHit(x, y, bw, 14, action);
+    }
+
+    /**
+     * The red banner of a warehouse opened from too far: a padlock, then why nothing can be used and what to do.
+     *
+     * @return its height.
+     */
+    private int renderTropLoin(final GuiGraphics graphics, final int x, final int y, final int width)
+    {
+        final int lock = 25;
+        final int textX = x + lock + 5;
+        final int textW = width - lock - 9;
+        final List<net.minecraft.util.FormattedCharSequence> title =
+          font.split(Component.literal("Trop loin de l'entrepôt").withStyle(ChatFormatting.BOLD), textW);
+        final List<net.minecraft.util.FormattedCharSequence> text = font.split(Component.literal("Approche-toi pour l'utiliser."), textW);
+        final int height = 10 + 10 * (title.size() + text.size());
+        Ui.plate(graphics, x, y, x + width, y + height, Palette.RED_SOFT, Palette.RED, Palette.RED_SOFT);
+        graphics.fill(x + 1, y + 1, x + lock, y + height - 1, Palette.RED);
+        final int lx = x + 7;
+        final int ly = y + (height - 16) / 2;
+        graphics.fill(lx + 3, ly, lx + 9, ly + 2, Palette.PAPER_LIGHT);
+        graphics.fill(lx + 2, ly + 1, lx + 4, ly + 7, Palette.PAPER_LIGHT);
+        graphics.fill(lx + 8, ly + 1, lx + 10, ly + 7, Palette.PAPER_LIGHT);
+        graphics.fill(lx, ly + 7, lx + 12, ly + 16, Palette.PAPER_LIGHT);
+        graphics.fill(lx + 5, ly + 10, lx + 7, ly + 14, Palette.RED);
+        int ty = y + 6;
+        for (final net.minecraft.util.FormattedCharSequence line : title)
         {
-            addHit(x, y, bw, 14, action);
+            graphics.drawString(font, line, textX, ty, Palette.RED, false);
+            ty += 10;
         }
+        for (final net.minecraft.util.FormattedCharSequence line : text)
+        {
+            graphics.drawString(font, line, textX, ty, Palette.INK, false);
+            ty += 10;
+        }
+        return height;
     }
 
     private void take(final ItemStorage storage, final int amount)
@@ -1255,6 +1313,12 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
                 }
                 y += 2;
             }
+            else if ("residence".equals(idOf(building)))
+            {
+                // No one works here: the level is the number of beds (MineColonies), and a work speed said nothing
+                graphics.drawString(font, fit("+ 1 lit", width), x, y, Palette.GREEN, false);
+                y += 12;
+            }
             else
             {
                 if (Yields.isRawProducer(building.getBuildingType()))
@@ -1286,6 +1350,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         Anchors.mark(Anchors.HUT_REPAIR, x, secondaryY, width, Ui.BUTTON_H);
         sideButton(graphics, mouseX, mouseY, x, secondaryY, width, secondary, Ui.ButtonStyle.SECONDARY, true, this::openBuildWindow);
         // Green when it can be done now, grey with the reason otherwise
+        Anchors.mark(Anchors.HUT_UPGRADE, x, buttonY, width, Ui.BUTTON_H);
         sideButton(graphics, mouseX, mouseY, x, buttonY, width, offer.action(font, width - 6), Ui.ButtonStyle.PRIMARY, offer.canBuy(), () ->
         {
             offer.buy(building);

@@ -2,6 +2,7 @@ package fr.kodistan.interregne.client.tutorial;
 
 import fr.kodistan.interregne.client.tutorial.conseils.Acte1;
 import fr.kodistan.interregne.client.tutorial.conseils.Batiments;
+import fr.kodistan.interregne.client.tutorial.conseils.Cartes;
 import fr.kodistan.interregne.client.tutorial.conseils.Monde;
 import fr.kodistan.interregne.tutorial.Parcours;
 import org.junit.jupiter.api.Test;
@@ -397,7 +398,7 @@ class ConseilsChoixTest
 
     private static E niveau2()
     {
-        return acte2().bati("residence", 1, 1, 1, 1, 1).bati("banque_regionale", 1).bati("mine_couronnes", 1).action(Parcours.FILONS)
+        return acte2().bati("residence", 2, 1, 1, 1, 1).bati("banque_regionale", 1).bati("mine_couronnes", 1).action(Parcours.FILONS)
           .action(Parcours.TERRASSEMENT).action(Parcours.CHEMIN).bati("chickenherder", 1).bati("cook", 1).bati("townhall", 2);
     }
 
@@ -494,6 +495,18 @@ class ConseilsChoixTest
         final Conseil payer = Batiments.hub(visibles(hub, Anchors.hubPage("INTENDANCE"), Anchors.HUB_GRIEVANCES_PAY));
         assertEquals(Anchors.HUB_GRIEVANCES_PAY, payer.ancre());
         assertNull(payer.texte());
+    }
+
+    /** « Améliore une habitation »: the button's frame alone, on a habitation, once it can be clicked. */
+    @Test
+    void habitationCadreSurAmeliorer()
+    {
+        final Contexte ctx = niveau2().bati("residence", 1, 1, 1, 1, 1).ctx(true);
+        assertEquals(Parcours.AMELIORER, ctx.suivi().id());
+        final Conseil c = Batiments.hutte(visibles(avec(ctx, "hutte", "residence", "achetable", "oui"), Anchors.HUT_UPGRADE));
+        assertEquals(Anchors.HUT_UPGRADE, c.ancre());
+        assertNull(c.texte());
+        assertNull(Batiments.hutte(visibles(avec(ctx, "hutte", "residence", "achetable", "non"), Anchors.HUT_UPGRADE)));
     }
 
     @Test
@@ -633,6 +646,44 @@ class ConseilsChoixTest
         assertTrue(Monde.geste(avec(ctx, "cible", "townhall", "vise", "banque_regionale")).discret());
         assertEquals("Ouvrir le poulailler", Monde.geste(avec(ctx, "vise", "chickenherder")).texte());
         assertEquals("Ouvrir Bibliothèque", Monde.geste(avec(ctx, "vise", "library", "viseNom", "Bibliothèque")).texte());
+    }
+
+    /** R33: the walls open with the wand only, so every step that sends into a building asks for it first. */
+    @Test
+    void sansLeSceptreEnMainLEtapeInviteALePrendre()
+    {
+        final Contexte ouvrir = new E().bati("townhall", 1).ctx(Parcours.DIRIGER);
+        final Geste g = Monde.geste(avec(ouvrir, "cible", "townhall", "baguette", "3"));
+        assertEquals(Monde.PRENDRE, g.texte());
+        assertEquals("3", g.touche());
+        for (final String cible : List.of("warehouse", "mine_couronnes", "combatacademy", "depot_regional"))
+        {
+            assertEquals(Monde.PRENDRE, Monde.geste(avec(ouvrir, "cible", cible, "baguette", "E")).texte(), cible);
+        }
+        // At its hut block, which opens whatever he holds
+        assertEquals("Ouvrir l'hôtel de ville", Monde.geste(avec(ouvrir, "cible", "townhall", "vise", "townhall", "baguette", "3")).texte());
+        // In hand and nothing aimed at: the arrow shows the way
+        assertNull(Monde.geste(avec(ouvrir, "cible", "townhall", "baguette", "main")));
+        // Lost, far from home, or nothing but to wait: silent
+        assertNull(Monde.geste(avec(ouvrir, "cible", "townhall")));
+        assertNull(Monde.geste(avec(ouvrir, "cible", "townhall", "baguette", "3", "loin", "oui")));
+        assertNull(Monde.geste(avec(ouvrir, "cible", "townhall", "baguette", "3", "attente", "oui")));
+        // Not a window of his own town
+        assertNull(Monde.geste(avec(ouvrir, "cible", Cartes.MESSAGER, "baguette", "3")));
+        assertNull(Monde.geste(avec(ouvrir, "cible", Cartes.RIVALE, "baguette", "3")));
+    }
+
+    /** The imperial road is opened from the Relais, which no arrow shows: its gestures are as loud as a target's. */
+    @Test
+    void laRouteImperialeInviteAuSceptrePuisAuRelais()
+    {
+        final Contexte ctx = finAtteinte().bati("farmer", 1).bati("lumberjack", 1).bati("guardtower", 1).bati("tavern", 1).bati("relais_commercial", 1)
+          .action(Parcours.LUE).ctx(true);
+        assertEquals(Monde.PRENDRE, Monde.geste(avec(ctx, "baguette", "3")).texte());
+        final Geste relais = Monde.geste(avec(ctx, "baguette", "main", "vise", "relais_commercial"));
+        assertEquals("Ouvrir le relais commercial", relais.texte());
+        assertFalse(relais.discret());
+        assertTrue(Monde.geste(avec(ctx, "baguette", "main", "vise", "townhall")).discret());
     }
 
     // --- Secours ---

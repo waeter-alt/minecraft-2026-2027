@@ -140,8 +140,16 @@ public final class CarteHud
         return aFaire;
     }
 
+    /** The followed upgrade is paid and its site rises: the town hall's, or any other building's once that is the task. */
     static boolean chantierNiveau2()
     {
+        final Parcours.Tache tache = ClientTutorial.tache();
+        if (tache != null && Parcours.ameliorer(tache))
+        {
+            final com.minecolonies.api.colony.IColonyView ville = ClientTutorial.colony();
+            return ville != null && ville.getBuildings().stream().anyMatch(b -> b.getBuildingLevel() >= 1 && b.isBuilding() && b.getBuildingType() != null
+                                                                                    && !b.getBuildingType().getRegistryName().getPath().equals("townhall"));
+        }
         final IBuildingView hall = ClientTutorial.building("townhall");
         return hall != null && hall.getBuildingLevel() == 1 && hall.isBuilding();
     }
@@ -335,6 +343,7 @@ public final class CarteHud
         {
             // Never over a window (P6): the change of task waits for it to close
             SUITE.ecran();
+            SUITE.retenir(Util.getMillis());
             return;
         }
         Secours.monde(ClientTutorial.etat());
@@ -367,10 +376,18 @@ public final class CarteHud
         // One after the other: the change of task never plays over the town's sign nor the zone's
         final boolean libre = !Bandeaux.retient() && !fr.kodistan.interregne.client.hud.ColonyBanner.enCours() && !LimiteHud.message()
                                 && !fr.kodistan.interregne.client.zone.PanneauZone.enCours();
-        final boolean visite = !ClientTutorial.vu(Visite.ID) && !fr.kodistan.interregne.client.dev.TutoShots.enCours()
-                                 && InterregneHud.zone(InterregneHud.Compteur.OR) != null;
+        final java.util.Set<String> pauses = Explication.attendues();
+        if (!ClientTutorial.vu(Visite.ID) && !fr.kodistan.interregne.client.dev.TutoShots.enCours() && !Explication.tropTot(Visite.ID, now)
+              && InterregneHud.zone(InterregneHud.Compteur.OR) != null)
+        {
+            pauses.add(Parcours.OR);
+        }
+        if (Bandeaux.occupe() || Bandeaux.autreVisible())
+        {
+            SUITE.retenir(now);
+        }
         final ConsigneSuite.Vue vue = figee != null ? new ConsigneSuite.Vue(null, figee, figeeA, List.of())
-                                        : SUITE.image(now, consigne, libre, visite, Parcours.OR);
+                                        : SUITE.image(now, consigne, libre, pauses);
         vue.sons().forEach(CarteHud::son);
         dire(vue.carte() != null ? vue.carte() : vue.sequence() != null && vue.t() >= Changement.debutAnnonce(vue.sequence()) ? vue.sequence().nouvelle() : null, consigne);
         aFaire = vue.carte() != null && !vue.carte().attente() || vue.sequence() != null && vue.sequence().nouvelle() != null

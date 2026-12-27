@@ -86,6 +86,8 @@ public final class KingdomMap
             final String what = contract.quantity + " × " + (crate == null ? "?" : crate.displayName().toLowerCase());
             final String label = contract.achatImperial()
               ? contract.phase == Contract.ALLER ? names.getOrDefault(contract.buyer, "?") + " → l'Empire : achat de " + what : "l'Empire → " + names.getOrDefault(contract.buyer, "?") + " : " + what
+              : contract.retourAVide()
+              ? "l'Empire → " + names.getOrDefault(contract.seller, "?") + " : caravane vide"
               : contract.hotelVentes()
               ? names.getOrDefault(contract.seller, "?") + " → l'Hôtel des Ventes : " + contract.quantity + " objets"
               : names.getOrDefault(contract.seller, "?") + " → " + (contract.imperial() ? "l'Empire" : names.getOrDefault(contract.buyer, "?")) + " : " + what;

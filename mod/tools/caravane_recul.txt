@@ -1,0 +1,19 @@
+wait 100
+say /gamemode creative
+say /time set noon
+say /gamerule doDaylightCycle false
+say /tp @s 438 90 447
+say /diplomatie allier 1 2
+say /commerce relais 1 3
+say /commerce relais 2 3
+say /commerce caisses 1 bois 60
+say /commerce tresor 1 20000
+say /commerce tresor 2 100
+wait 100
+say /commerce offre 1 2 bois 10 5 3
+wait 20
+say /commerce accepter 2 1
+say /tp @s 60 92 440
+caravane 2500 releve
+shot releve
+quit

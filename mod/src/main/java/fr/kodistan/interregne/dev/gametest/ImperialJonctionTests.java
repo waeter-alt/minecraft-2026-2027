@@ -138,12 +138,16 @@ public final class ImperialJonctionTests
         final IColony second = colony(NEXT_COLONY.incrementAndGet(), startSecond.above());
         final long cost = Config.IMPERIAL_ROAD_COST.get();
         final long back = ImperialRoutes.joinRefund(cost, Config.IMPERIAL_ROAD_JOIN_SHARE.get());
-        treasury.credit(second, cost);
+        // Paid by both: what comes back must be shared as if the branch alone had been paid
+        final long carried = cost - back / 2;
+        treasury.credit(second, cost - carried);
+        final net.minecraft.server.level.ServerPlayer player = OrPorteTests.joueur(helper, carried);
         // The end the Relais gives is the Empire's whatever colony it says: open() names it
-        final String refusal = routes.open(helper.getLevel(), second, market, new RouteEnds.End(startSecond, null, second.getID(), -1, false),
+        final String refusal = routes.open(helper.getLevel(), player, second, market, new RouteEnds.End(startSecond, null, second.getID(), -1, false),
           new RouteEnds.End(market.below(), null, 0, -1, false));
-        if (refusal != null || treasury.balance(second) != 0)
+        if (refusal != null || treasury.balance(second) != 0 || OrPorteTests.bourse(player) != 0)
         {
+            ArenaSessionTests.leave(player);
             registry.erase(firstRoad);
             helper.fail("the road must be paid in full before its study: refusal " + refusal + ", balance " + treasury.balance(second));
             return;
@@ -173,8 +177,10 @@ public final class ImperialJonctionTests
             helper.assertTrue(registry.path(own).length < path.length,
               "only the branch is built: " + registry.path(own).length + " cells of its own for a way of " + path.length
                 + " (did the road end on the first one?)");
-            helper.assertTrue(treasury.balance(second) == back,
-              "a grafted road gives " + back + " of its " + cost + " back to the treasury, balance " + treasury.balance(second));
+            final long bourse = OrPorteTests.bourse(player);
+            helper.assertTrue(bourse == Math.min(back, carried) && treasury.balance(second) == back - bourse,
+              "a grafted road gives " + back + " of its " + cost + " back, the player's coins first: purse " + bourse + ", balance " + treasury.balance(second));
+            ArenaSessionTests.leave(player);
             // The roads lie outside the small template: a test placed next to this one later must not find them across its ground
             registry.erase(own);
             registry.erase(firstRoad);

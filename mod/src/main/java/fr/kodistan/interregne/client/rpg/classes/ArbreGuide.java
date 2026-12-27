@@ -189,6 +189,11 @@ public final class ArbreGuide
             rappelDebut = 0;
             rappelFige = false;
             fige = null;
+            // Another world asks its server again: a new player there must see both bubbles
+            ouverteVue = false;
+            tardCompris = false;
+            // The tree still open when the server cuts closes after this: it must not mark the bubble seen for the next world
+            ouverteMontree = false;
         });
     }
 
