@@ -880,15 +880,20 @@ public final class TerraformationTests
         int arbres = 0;
         if (foret)
         {
-            for (int dx = -40; dx <= 40; dx += 6)
+            // Un arbre au sommet de chaque bosse : dans un creux, la pente d'à côté l'empêche de pousser
+            for (int dz = -20; dz <= 20; dz += 4)
             {
-                for (int dz = -21; dz <= 21; dz += 6)
+                for (int dx = (dz & 4) == 0 ? -38 : -34; dx <= 40; dx += 8)
                 {
-                    final int x = dx + (dz / 6 & 1) * 3;
-                    arbres += arbre(s.level, new BlockPos(s.x(x), sol(s, x, dz) + 1, s.z(dz))) ? 1 : 0;
+                    arbres += arbre(s.level, new BlockPos(s.x(dx), sol(s, dx, dz) + 1, s.z(dz))) ? 1 : 0;
                 }
             }
-            check(arbres > 80, "mise en place : " + arbres + " arbres seulement");
+            if (arbres <= 80)
+            {
+                // Sans ménage, la ville laissée là fait échouer les tests d'à côté
+                nettoyer(s);
+                throw new GameTestAssertException("mise en place : " + arbres + " arbres seulement");
+            }
         }
         final int nArbres = arbres;
         final int idA = prochainGeste++;
