@@ -126,6 +126,8 @@ demarrer() {
   local limite=$(( $(date +%s) + ${JOUEUR_DEMARRAGE:-1800} ))
   until [ -f "$PILOTE/etat.txt" ] && grep -q '^en-jeu' "$PILOTE/etat.txt"; do
     if ! vivant; then echo "ÉCHEC : le client s'est arrêté, voir $PILOTE/client.log" >&2; tail -20 "$PILOTE/client.log" >&2; rm -f "$FLAG"; exit 1; fi
+    # Le délai court à partir du vrai lancement, pas pendant la file du verrou (heavy.sh écrit « … » lancé)
+    grep -q "» lancé" "$PILOTE/client.log" 2>/dev/null || limite=$(( $(date +%s) + ${JOUEUR_DEMARRAGE:-1800} ))
     [ "$(date +%s)" -ge $limite ] && { echo "ÉCHEC : pas en jeu après ${JOUEUR_DEMARRAGE:-1800} s" >&2; exit 1; }
     sleep 3
   done
