@@ -381,6 +381,8 @@ public final class BubblePlacement
         {
             out.add(at(s, size, cx, s.panel().bottom() + MARGIN));
             out.add(at(s, size, cx, s.height() - size[1] - 8));
+            // Still at the bottom, clear of the right column's buttons, before covering the window's header
+            out.add(at(s, size, s.panel().x() + MARGIN, s.height() - size[1] - 8));
             out.add(at(s, size, cx, MARGIN));
         }
         else

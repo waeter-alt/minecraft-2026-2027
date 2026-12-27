@@ -463,6 +463,18 @@ public final class Conseils
             // A bubble landed on the level 2's price (G5)
             out.add(new Box(prix.x(), prix.y(), prix.width(), prix.height()));
         }
+        if (screen instanceof fr.kodistan.interregne.client.hut.HutScreen)
+        {
+            // A sentence without target landed on « Hôtel niv. 2 requis », the column's main button
+            for (final String bouton : new String[] {Anchors.HUT_UPGRADE, Anchors.HUT_REPAIR})
+            {
+                final Anchors.Rect r = Anchors.all().get(bouton);
+                if (r != null)
+                {
+                    out.add(new Box(r.x(), r.y(), r.width(), r.height()));
+                }
+            }
+        }
         if (screen instanceof fr.kodistan.interregne.client.catalogue.StyleScreen styles)
         {
             for (final int[] b : styles.occupied())
