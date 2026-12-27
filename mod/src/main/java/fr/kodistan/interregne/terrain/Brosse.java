@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.terrain;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -44,6 +45,8 @@ public final class Brosse
     private static final int PAS_BRUIT = 4;
     private static final int SEL_BORD = 0xB205;
     private static final int LISSER_PAR_PASSE = 3;
+    /** Dans le tableau de Lisser : une colonne pas encore lue. */
+    private static final int PAS_LUE = Integer.MAX_VALUE;
     private static final int[][] COTES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
     private static final int[][] HUIT = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
 
@@ -593,10 +596,56 @@ public final class Brosse
         private void lisser(final int diametre)
         {
             // Trop petit, le voisinage ne voit d'une berge raide qu'un plan incliné, égal à sa propre moyenne : rien ne
-            // bougeait. Il grandit donc avec le pinceau, une colonne sur deux quand il est large
-            final int saut = diametre >= 17 ? 2 : 1;
-            final int rayon = Math.clamp(diametre / 4, 2, 6) / saut * saut;
+            // bougeait. Il grandit donc avec le pinceau. Toutes ses colonnes comptent : une sur deux, les paires et les impaires
+            // ne se voyaient pas, et un trou lissé gardait un damier
+            final int rayon = diametre >= 17 ? Math.clamp(diametre / 4, 2, 6) / 2 * 2 : Math.clamp(diametre / 4, 2, 6);
+            final int cote = 2 * rayon + 1;
+            final double[] noyau = new double[cote * cote];
+            for (int k = 0; k < noyau.length; k++)
+            {
+                final int dx = k % cote - rayon;
+                final int dz = k / cote - rayon;
+                noyau[k] = 1.0 / (1 + (dx * dx + dz * dz) * 4.0 / (rayon * rayon));
+            }
             final List<int[]> voulus = new ArrayList<>();
+            if (masque.isEmpty())
+            {
+                return;
+            }
+            int x0 = Integer.MAX_VALUE;
+            int z0 = Integer.MAX_VALUE;
+            int x1 = Integer.MIN_VALUE;
+            int z1 = Integer.MIN_VALUE;
+            for (final Col c : masque)
+            {
+                x0 = Math.min(x0, c.x - rayon);
+                z0 = Math.min(z0, c.z - rayon);
+                x1 = Math.max(x1, c.x + rayon);
+                z1 = Math.max(z1, c.z + rayon);
+            }
+            // Les hauteurs à plat, lues une fois : la carte du geste serait interrogée jusqu'à 169 fois par colonne
+            final int large = x1 - x0 + 1;
+            final int[] sols = new int[large * (z1 - z0 + 1)];
+            Arrays.fill(sols, PAS_LUE);
+            for (final Col c : masque)
+            {
+                if (!c.modifiable || c.eau)
+                {
+                    continue;
+                }
+                for (int z = c.z - rayon; z <= c.z + rayon; z++)
+                {
+                    for (int x = c.x - rayon; x <= c.x + rayon; x++)
+                    {
+                        final int k = x - x0 + large * (z - z0);
+                        if (sols[k] == PAS_LUE)
+                        {
+                            final Col v = col(x, z);
+                            sols[k] = v.muette ? SANS_VISEE : v.avant;
+                        }
+                    }
+                }
+            }
             for (int i = 0; i < masque.size(); i++)
             {
                 final Col c = masque.get(i);
@@ -608,18 +657,13 @@ public final class Brosse
                 double somme = 0;
                 double poids = 0;
                 int rive = Integer.MIN_VALUE;
-                for (int dz = -rayon; dz <= rayon; dz += saut)
+                for (int k = 0; k < noyau.length; k++)
                 {
-                    for (int dx = -rayon; dx <= rayon; dx += saut)
+                    final int sol = sols[c.x - rayon + k % cote - x0 + large * (c.z - rayon + k / cote - z0)];
+                    if (sol != SANS_VISEE)
                     {
-                        final Col v = col(c.x + dx, c.z + dz);
-                        if (v.muette)
-                        {
-                            continue;
-                        }
-                        final double p = 1.0 / (1 + (dx * dx + dz * dz) * 4.0 / (rayon * rayon));
-                        somme += v.avant * p;
-                        poids += p;
+                        somme += sol * noyau[k];
+                        poids += noyau[k];
                     }
                 }
                 for (final int[] v8 : HUIT)

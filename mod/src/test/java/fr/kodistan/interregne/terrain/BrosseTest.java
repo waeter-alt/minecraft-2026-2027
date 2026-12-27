@@ -162,6 +162,31 @@ class BrosseTest
         disque(12, (x, z) -> assertTrue(m.en(x, z) >= 62 && m.en(x, z) <= 64, "encore un trou en " + x + "," + z + " : " + m.en(x, z)));
     }
 
+    /** Un trou lissé au grand pinceau n'a ni damier ni rayures : presque aucune colonne plus haute que ses deux voisines d'un même axe. */
+    @Test
+    void lisserNeLaissePasDeDamier()
+    {
+        for (final int d : new int[] {15, 17, 19, 21, 27, 33})
+        {
+            for (final int passes : new int[] {8, 16, 30})
+            {
+                final Monde m = new Monde(64);
+                disque(6, (x, z) -> m.met(x, z, 54));
+                m.tenir(Brosse.Mode.LISSER, C, C, d, passes);
+                int dents = 0;
+                for (int z = C - 5; z <= C + 5; z++)
+                {
+                    for (int x = C - 5; x <= C + 5; x++)
+                    {
+                        final int h = m.en(x, z);
+                        dents += h > Math.max(m.en(x - 1, z), m.en(x + 1, z)) || h > Math.max(m.en(x, z - 1), m.en(x, z + 1)) ? 1 : 0;
+                    }
+                }
+                assertTrue(dents <= 1, "pinceau " + d + ", " + passes + " passes : " + dents + " dents");
+            }
+        }
+    }
+
     @Test
     void uneFailleOuverteAuxDeuxBoutsSeBouche()
     {
