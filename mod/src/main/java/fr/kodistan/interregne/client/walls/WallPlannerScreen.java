@@ -152,6 +152,8 @@ public final class WallPlannerScreen extends Screen
      * The finished trace is being touched up (step 1 again) rather than reviewed before building (step 3).
      */
     private boolean retouche;
+    /** The player went to step 1 himself, or opened a standing wall on it: not just a tower moved on the way ({@link #pasAffiche}). */
+    private boolean retoucheVoulue;
     /**
      * Dev captures only: a mock-up says itself whether the town's first wall is still a gift, instead of the server
      * ({@link ClientWalls#premiereOfferte}).
@@ -563,7 +565,7 @@ public final class WallPlannerScreen extends Screen
         if (cas.equals("choisie"))
         {
             // A tower chosen by a click, waiting for its new place
-            screen.retouche = true;
+            screen.allerAuPas(1);
             screen.selected = 1;
         }
         net.minecraft.client.Minecraft.getInstance().setScreen(screen);
@@ -1941,6 +1943,7 @@ public final class WallPlannerScreen extends Screen
     private void finDuTrace()
     {
         retouche = false;
+        retoucheVoulue = false;
         gateMode = porteManque();
         finiA = Util.getMillis();
         finiX = clicX;
@@ -2883,6 +2886,17 @@ public final class WallPlannerScreen extends Screen
         selected = -1;
         gateMode = pas == 2;
         retouche = pas == 1;
+        retoucheVoulue = retouche;
+    }
+
+    /**
+     * The step the thread shows: a tower moved from step 3 opens the trace again, but once it is let go the wall is as ready
+     * to build as before.
+     */
+    private int pasAffiche()
+    {
+        final int pas = pas();
+        return pas == 1 && trace.done() && !retoucheVoulue && selected < 0 && !gesteEnCours() && !porteManque() ? 3 : pas;
     }
 
     // --- Undo ---
@@ -3064,7 +3078,7 @@ public final class WallPlannerScreen extends Screen
         final String[] names = {"Trace", "Pose une porte", upgrade ? "Améliore" : "Bâtis"};
         final boolean done = trace.done();
         final boolean[] fait = {done, done && gateCount() > 0 && !porteManque(), false};
-        final int pas = pas();
+        final int pas = pasAffiche();
         final int left = panelX1 + 6;
         final int room = Math.max(60, width - PAD - left);
         final int h = Ui.BUTTON_H + 2;
@@ -3153,7 +3167,7 @@ public final class WallPlannerScreen extends Screen
                      : pans.isEmpty() ? porteManque() ? "" : "Aucun pan droit assez long pour une porte."
                          : "Clique un pan droit (nord-sud ou est-ouest), loin des tours.";
         }
-        if (retouche)
+        if (pasAffiche() == 1)
         {
             return "Clique une tour, puis sa nouvelle place (ou glisse-la).";
         }
