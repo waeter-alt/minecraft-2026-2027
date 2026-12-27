@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class NomDuSceptreTest
 {
     private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
-    private static final Pattern ANCIENS = Pattern.compile("(baguette|outil|sceptre)s? de construction|build tool", FLAGS);
+    private static final Pattern ANCIENS = Pattern.compile("(baguette|outil|sceptre)s? de construction|(ton|ta|votre) outil pour l[ea] placer|build[- ]tool", FLAGS);
     private static final Pattern BAGUETTE = Pattern.compile("baguette", FLAGS);
     /** Comments first, so that a quote inside one opens no string. */
     private static final Pattern JAVA = Pattern.compile("//[^\\n]*|/\\*.*?\\*/|'(?:\\\\.|[^'\\\\\\n])+'|\"\"\"(.*?)\"\"\"|\"((?:\\\\.|[^\"\\\\\\n])*)\"", Pattern.DOTALL);
@@ -116,8 +116,20 @@ class NomDuSceptreTest
     @Test
     void minecoloniesEnFrancaisAussi() throws IOException
     {
+        minecolonies("fr_fr");
+    }
+
+    /** What a game set to English reads, and a dedicated server. */
+    @Test
+    void minecoloniesEnAnglaisAussi() throws IOException
+    {
+        minecolonies("en_us");
+    }
+
+    private static void minecolonies(final String langue) throws IOException
+    {
         final List<JsonObject> fichiers = new ArrayList<>();
-        for (final URL url : Collections.list(NomDuSceptreTest.class.getClassLoader().getResources("assets/minecolonies/lang/fr_fr.json")))
+        for (final URL url : Collections.list(NomDuSceptreTest.class.getClassLoader().getResources("assets/minecolonies/lang/" + langue + ".json")))
         {
             try (Reader reader = new InputStreamReader(url.openStream(), StandardCharsets.UTF_8))
             {

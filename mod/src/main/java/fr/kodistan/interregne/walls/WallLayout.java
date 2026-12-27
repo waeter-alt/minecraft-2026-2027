@@ -489,12 +489,14 @@ public final class WallLayout
     /**
      * Every cell a gate of the player's can take, in the order of the trace: the stretches the planner lights up. A
      * gatehouse stands one block wider than the wall on each side: where the wall itself just passes beside a building or
-     * the town's limit, it may not.
+     * the town's limit, it may not. Off the towers by {@link #MARGE_TOUR} blocks; on a stretch too short for that, as far
+     * from them as it goes.
      */
     public List<WallTrace.Point> pans(final List<WallTrace.Point> others, final WallLevels.Level level, final Ground ground, final Claim claim)
     {
         final int depth = level.thickness() / 2 + 1;
         final List<WallTrace.Point> pans = new ArrayList<>();
+        final List<Integer> marges = new ArrayList<>();
         for (int i = 0; i < center.size(); i++)
         {
             final WallTrace.Point cell = center.get(i);
@@ -502,9 +504,71 @@ public final class WallLayout
             if (u != null && clearOf(cell, others) && gateStatus(cell, u, depth, ground, claim) == Status.OK)
             {
                 pans.add(cell);
+                marges.add(margeTour(i));
+            }
+            if (towerCells.contains(key(cell.x(), cell.z())) || i == center.size() - 1)
+            {
+                // The end of a stretch: its best cells only
+                final int voulue = marges.stream().mapToInt(Integer::intValue).max().orElse(0);
+                for (int k = marges.size() - 1; k >= 0; k--)
+                {
+                    if (marges.get(k) < voulue)
+                    {
+                        pans.remove(pans.size() - marges.size() + k);
+                        marges.remove(k);
+                    }
+                }
+                marges.clear();
             }
         }
         return pans;
+    }
+
+    /** Blocks of plain wall kept between a gatehouse and the towers beside it, where the stretch has room for them. */
+    static final int MARGE_TOUR = 3;
+
+    /** Blocks of plain wall between a gatehouse centred on this index and the nearest tower, {@link #MARGE_TOUR} at most. */
+    private int margeTour(final int i)
+    {
+        final int n = center.size();
+        for (int marge = 0; marge < MARGE_TOUR; marge++)
+        {
+            for (final int k : new int[] {i - GATE_HALF - 1 - marge, i + GATE_HALF + 1 + marge})
+            {
+                if (!closed && (k < 0 || k >= n))
+                {
+                    continue;
+                }
+                final WallTrace.Point cell = center.get(Math.floorMod(k, n));
+                if (towerCells.contains(key(cell.x(), cell.z())))
+                {
+                    return marge;
+                }
+            }
+        }
+        return MARGE_TOUR;
+    }
+
+    /**
+     * Why no stretch takes a gate, once {@link #pans} is empty: among the straight ones long enough, whether one is refused for
+     * the town's limit (first), for a building (second). Neither: none is long enough.
+     */
+    public boolean[] pansRefuses(final List<WallTrace.Point> others, final WallLevels.Level level, final Ground ground, final Claim claim)
+    {
+        final int depth = level.thickness() / 2 + 1;
+        final boolean[] refus = new boolean[2];
+        for (int i = 0; i < center.size(); i++)
+        {
+            final WallTrace.Point cell = center.get(i);
+            final int[] u = direction(center, i, closed, towerCells);
+            if (u != null && clearOf(cell, others))
+            {
+                final Status status = gateStatus(cell, u, depth, ground, claim);
+                refus[0] |= status == Status.OUTSIDE;
+                refus[1] |= status == Status.BLOCKED;
+            }
+        }
+        return refus;
     }
 
     /** The cell of {@code pans} nearest this one, nearer than {@code carre} (a squared distance); null when none. */
@@ -559,6 +623,109 @@ public final class WallLayout
         }
         final WallLayout reste = of(points, false, List.of(), level, ground, claim);
         return gates.stream().filter(reste::holds).toList();
+    }
+
+    /**
+     * The gates once the trace moved under them.
+     *
+     * @param retirees gates taken off: no place left for them on their own stretch (new wall), or anywhere (a wall that stands)
+     * @param changees gates of a standing wall set again on another stretch
+     */
+    public record Suivi(List<WallTrace.Point> gates, int retirees, int changees)
+    {
+    }
+
+    /**
+     * Where the gates go when towers are moved, added or taken off. A gate follows its own stretch of wall, to the nearest
+     * place there that takes it. On a new wall it never goes to another: which side opens is the player's choice, so the gate
+     * comes off and he is asked again. A wall that stands keeps its gates, on another stretch if need be, and he is told.
+     */
+    public static Suivi suivre(final List<WallTrace.Point> gates, final WallTrace.Etat avant, final WallTrace.Etat apres, final boolean neuve,
+      final WallLevels.Level level, final Ground ground, final Claim claim)
+    {
+        final WallLayout nu = of(apres.points(), apres.closed(), List.of(), level, ground, claim);
+        final List<WallTrace.Point> kept = new ArrayList<>();
+        int retirees = 0;
+        int changees = 0;
+        for (final WallTrace.Point gate : gates)
+        {
+            if (nu.holds(gate) && !kept.contains(gate))
+            {
+                kept.add(gate);
+                continue;
+            }
+            // Where the ground takes it if it can: set beside a building, it would hold « Bâtir » back
+            final java.util.function.Predicate<WallTrace.Point> sien = spot -> memePan(gate, avant, spot, apres);
+            WallTrace.Point spot = plusProche(nu.pans(kept, level, ground, claim).stream().filter(sien).toList(), gate, Integer.MAX_VALUE);
+            if (spot == null)
+            {
+                spot = plusProche(nu.center.stream().filter(sien).filter(cell -> nu.holds(cell) && clearOf(cell, kept)).toList(), gate, Integer.MAX_VALUE);
+            }
+            if (spot == null && !neuve)
+            {
+                spot = plusProche(nu.pans(kept, level, ground, claim), gate, Integer.MAX_VALUE);
+                spot = spot != null ? spot : nu.nearestSpot(gate, kept);
+                changees += spot == null ? 0 : 1;
+            }
+            if (spot == null)
+            {
+                retirees++;
+            }
+            else
+            {
+                kept.add(spot);
+            }
+        }
+        return new Suivi(kept, retirees, changees);
+    }
+
+    /**
+     * Whether this cell of the new trace is on the stretch the gate stood on: the one between the same two towers, one of them
+     * moved at most; or, a tower added or taken off, one that runs where the old one did, the same way.
+     */
+    private static boolean memePan(final WallTrace.Point gate, final WallTrace.Etat avant, final WallTrace.Point spot, final WallTrace.Etat apres)
+    {
+        final List<WallTrace.Point> a = avant.points();
+        final List<WallTrace.Point> b = apres.points();
+        for (int i = 0; i < (avant.closed() ? a.size() : a.size() - 1); i++)
+        {
+            final int suivant = (i + 1) % a.size();
+            final List<WallTrace.Point> pan = WallTrace.line(a.get(i), a.get(suivant));
+            if (!pan.contains(gate))
+            {
+                continue;
+            }
+            // The same way: a corner dragged off may bring the next side across the end of this one
+            if (enLargeur(a.get(i), a.get(suivant)) == largeurDuPan(b, apres.closed(), spot) && pan.stream().anyMatch(cell -> cell.distanceSq(spot) <= 4))
+            {
+                return true;
+            }
+            if (a.size() == b.size() && avant.closed() == apres.closed() && (a.get(i).equals(b.get(i)) || a.get(suivant).equals(b.get(suivant)))
+                  && WallTrace.line(b.get(i), b.get(suivant)).contains(spot))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean enLargeur(final WallTrace.Point a, final WallTrace.Point b)
+    {
+        return Math.abs(b.x() - a.x()) > Math.abs(b.z() - a.z());
+    }
+
+    /** Whether the stretch this cell is on runs east-west rather than north-south. */
+    private static boolean largeurDuPan(final List<WallTrace.Point> points, final boolean closed, final WallTrace.Point cell)
+    {
+        for (int i = 0; i < (closed ? points.size() : points.size() - 1); i++)
+        {
+            final WallTrace.Point suivante = points.get((i + 1) % points.size());
+            if (WallTrace.line(points.get(i), suivante).contains(cell))
+            {
+                return enLargeur(points.get(i), suivante);
+            }
+        }
+        return false;
     }
 
     /**

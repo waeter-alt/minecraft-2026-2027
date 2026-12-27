@@ -62,8 +62,16 @@ public final class HelpScreen extends ModuleScreen
         }
         y = paragraph(graphics, "À quoi ça sert", aide.role(), x, y, width);
         y = paragraph(graphics, "Ce qu'il lui faut", aide.besoin(), x, y, width);
-        // At its top level (or its only one) a building has no next level to speak of
-        return building.getBuildingLevel() < building.getBuildingMaxLevel() ? paragraph(graphics, "Au niveau suivant", aide.niveau(), x, y, width) : y;
+        return niveauSuivant(building.getBuildingLevel(), building.getBuildingMaxLevel()) ? paragraph(graphics, "Au niveau suivant", aide.niveau(), x, y, width) : y;
+    }
+
+    /**
+     * Whether « Au niveau suivant » has something to say: not at the top level, nor during the first building site, whose next
+     * level is the first one and not the gain the text describes.
+     */
+    static boolean niveauSuivant(final int niveau, final int max)
+    {
+        return niveau >= 1 && niveau < max;
     }
 
     private int paragraph(final GuiGraphics graphics, final String title, final String text, final int x, final int y, final int width)

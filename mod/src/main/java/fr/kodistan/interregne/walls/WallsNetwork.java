@@ -37,8 +37,42 @@ public final class WallsNetwork
         }
     }
 
+    /** Client to server: how many blocks this town's wall misses ({@link Walls#manque}). Asked when the planner loads it. */
+    public record EtatDemandePayload(int colony) implements CustomPacketPayload
+    {
+        public static final Type<EtatDemandePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "wall_etat_demande"));
+
+        public static final StreamCodec<ByteBuf, EtatDemandePayload> STREAM_CODEC =
+          ByteBufCodecs.VAR_INT.map(EtatDemandePayload::new, EtatDemandePayload::colony);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type()
+        {
+            return TYPE;
+        }
+    }
+
+    /** Server to client: the answer, by the town's key. */
+    public record EtatPayload(String colony, int manque) implements CustomPacketPayload
+    {
+        public static final Type<EtatPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "wall_etat"));
+
+        public static final StreamCodec<ByteBuf, EtatPayload> STREAM_CODEC = StreamCodec.composite(
+          ByteBufCodecs.STRING_UTF8, EtatPayload::colony,
+          ByteBufCodecs.VAR_INT, EtatPayload::manque,
+          EtatPayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type()
+        {
+            return TYPE;
+        }
+    }
+
     public static void register(final PayloadRegistrar r)
     {
+        r.playToServer(EtatDemandePayload.TYPE, EtatDemandePayload.STREAM_CODEC, Walls::onEtat);
+        Net.toClient(r, EtatPayload.TYPE, EtatPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.walls.ClientWalls.etat(p));
         r.playToServer(WallBuildPayload.TYPE, WallBuildPayload.STREAM_CODEC, Walls::onBuild);
         r.playToServer(WallDemolishPayload.TYPE, WallDemolishPayload.STREAM_CODEC, Walls::onDemolish);
         Net.toClient(r, DessinPayload.TYPE, DessinPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.walls.WallPlannerScreen.dessin(p));

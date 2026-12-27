@@ -472,6 +472,69 @@ public final class WallOfferTests
     }
 
     /**
+     * « Réparer » (the standing wall's own drawing sent again): on a whole wall nothing is taken and no site starts, even
+     * beside a building where a tower's rim was left out; a block knocked off, it costs the retouch price and comes back.
+     */
+    @GameTest(template = "empty", timeoutTicks = 2400)
+    public static void uneMurailleIntacteNeSeRepareNiNeSePaie(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        final MinecraftServer server = level.getServer();
+        final List<long[]> forced = new ArrayList<>();
+        final int x = 48_000;
+        final int z = 40_000;
+        ground(level, forced, x - 16, z - 16, x + 48, z + 16);
+        final IColony colony = town(level, 9875, new BlockPos(x + 10, Y, z));
+        final ServerPlayer player = player(helper, "muraille-9875");
+        Tutorial.entry(server, colony);
+        // One block off the first tower's rim: its margin takes a few cells of the rim, not the tower's centre
+        building(9875, new BlockPos(x - 10, Y + 1, z - 2), new BlockPos(x - 4, Y + 4, z + 3));
+
+        final List<WallTrace.Point> points = List.of(new WallTrace.Point(x, z), new WallTrace.Point(x + 30, z));
+        final List<WallTrace.Point> gates = gates(helper, points, false, new WallTrace.Point(x + 15, z));
+        Walls.build(player, colony, payload(colony, points, gates, false));
+        EcoTests.check(helper, Walls.building(colony), "le chantier démarre : " + Walls.dernierRefus());
+
+        final BlockPos bloc = new BlockPos(x + 7, Y + 3, z);
+        final long[] avant = {0};
+        final int[] step = {0};
+        helper.onEachTick(() -> {
+            if (Walls.building(colony) || step[0] > 1)
+            {
+                return;
+            }
+            switch (step[0]++)
+            {
+                case 0 ->
+                {
+                    RegionalTreasury.get(server).credit(colony, 500);
+                    avant[0] = balance(helper, colony);
+                    // Snow on the crest is no damage
+                    level.setBlock(new BlockPos(x + 7, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x + 7, z), z), Blocks.SNOW.defaultBlockState(), 2);
+                    Walls.build(player, colony, payload(colony, points, gates, false));
+                    EcoTests.expect(helper, avant[0], balance(helper, colony), "réparer une muraille intacte ne coûte rien");
+                    EcoTests.check(helper, !Walls.building(colony), "aucun chantier sur une muraille intacte");
+                    EcoTests.expect(helper, 0, registry(helper).of(colony).spent(), "rien ne s'ajoute à sa valeur");
+
+                    EcoTests.check(helper, !level.getBlockState(bloc).isAir(), "le mur est là où le test le casse");
+                    level.setBlock(bloc, Blocks.AIR.defaultBlockState(), 2);
+                    Walls.build(player, colony, payload(colony, points, gates, false));
+                    EcoTests.check(helper, Walls.building(colony), "un bloc manque : la réparation démarre");
+                    EcoTests.expect(helper, avant[0] - LEVEL.retouchPrice(), balance(helper, colony), "au prix d'une retouche");
+                }
+                default ->
+                {
+                    EcoTests.check(helper, !level.getBlockState(bloc).isAir(), "le bloc est reposé");
+                    Walls.build(player, colony, payload(colony, points, gates, false));
+                    EcoTests.check(helper, !Walls.building(colony), "réparée, elle est de nouveau intacte");
+                    release(helper, forced, colony);
+                    helper.succeed();
+                }
+            }
+        });
+    }
+
+    /**
      * An open wall is walked round: it needs no gate. Two towers and the stretch between them, nothing else.
      */
     @GameTest(template = "empty", timeoutTicks = 1200)

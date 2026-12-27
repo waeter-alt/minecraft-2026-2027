@@ -166,6 +166,14 @@ public final class Walls
         }
         if (payload.level() <= old.level())
         {
+            // The wall's own drawing sent again is a repair: with nothing to put back, there is nothing to pay for
+            if (trace.equals(old.trace()) && payload.closed() == old.closed() && new HashSet<>(userGates).equals(new HashSet<>(old.userGates()))
+                  && manque(player.serverLevel(), colony) == 0)
+            {
+                etat(player, colony);
+                refuse(player, RIEN_A_REPARER);
+                return;
+            }
             apply(player, colony, old, points, gates, trace, userGates, payload.closed(), old.level(), true, false);
             return;
         }
@@ -422,6 +430,88 @@ public final class Walls
             fr.kodistan.interregne.war.WarAssaults.onWallRepaired(level, colony);
         });
         fr.kodistan.interregne.tutorial.Tutorial.onMuraille(colony, player);
+    }
+
+    public static final String RIEN_A_REPARER = "Rien à réparer.";
+
+    /**
+     * How many blocks of the town's wall are gone: what « Réparer » would put back. 0 when it stands whole, or there is none.
+     * <p>
+     * The repair's plan is a little wider than what was built: it goes through a building's margin and past the town's limit,
+     * where a new wall's towers stopped. Those cells, and a column the wall already has, count only for the blocks it set.
+     * At least 1 while an assault's breach is on the books, or when a road drawn since still waits for its gate.
+     */
+    public static int manque(final ServerLevel level, final IColony colony)
+    {
+        final WallRegistry.Wall wall = WallRegistry.get(level.getServer()).of(colony);
+        if (wall == null)
+        {
+            return 0;
+        }
+        final WallLayout.Accommodement voulu = accommoder(level.getServer(), wall.trace(), wall.closed(), wall.userGates());
+        final boolean autre = !voulu.points().equals(wall.points()) || !new HashSet<>(voulu.gates()).equals(new HashSet<>(wall.gates()));
+        if (autre || fr.kodistan.interregne.war.WarRuinsData.marked(level.getServer(), RegionalTreasury.keyOf(colony)))
+        {
+            return 1;
+        }
+        final WallLayout.Ground reader = forgivingReader(level, new HashMap<>(wall.ground()));
+        final WallLayout layout = WallLayout.of(wall.points(), wall.closed(), wall.gates(), WallLevels.of(wall.level()), reader,
+          (x, z) -> colony.isCoordInColony(level, new BlockPos(x, 64, z)), huts(colony));
+        final Set<Long> placed = new HashSet<>();
+        final Set<Long> cells = new HashSet<>();
+        for (final long packed : wall.placed())
+        {
+            placed.add(packed);
+            cells.add(WallRegistry.cell(BlockPos.getX(packed), BlockPos.getZ(packed)));
+        }
+        // Two steps on one block: the last one set is the one that stands
+        final Map<BlockPos, WallBlocks.Step> last = new HashMap<>();
+        for (final WallBlocks.Step step : WallBlocks.of(level, layout, wall.level(), reader, colony.getCenter()))
+        {
+            last.put(step.pos(), step);
+        }
+        final fr.kodistan.interregne.terrain.SondeSol.Intouchable emprises = emprises(level, colony);
+        final java.util.function.LongPredicate roads = fr.kodistan.interregne.routes.RouteRegistry.get(level.getServer())::onRoad;
+        int manque = 0;
+        for (final WallBlocks.Step step : last.values())
+        {
+            // Snow on the crest, a plant, a player's block on top: in the way of nothing, not a missing block
+            if (step.state().isAir() || already(level, step))
+            {
+                continue;
+            }
+            final int x = step.pos().getX();
+            final int z = step.pos().getZ();
+            if (placed.contains(step.pos().asLong())
+                  || !cells.contains(WallRegistry.cell(x, z)) && !emprises.test(x, z) && !WallLayout.nearRoad(x, z, roads)
+                       && colony.isCoordInColony(level, new BlockPos(x, 64, z)))
+            {
+                manque++;
+            }
+        }
+        return manque;
+    }
+
+    /** The planner opens on a standing wall: is there anything to repair? */
+    public static void onEtat(final WallsNetwork.EtatDemandePayload payload, final IPayloadContext context)
+    {
+        if (!(context.player() instanceof ServerPlayer player))
+        {
+            return;
+        }
+        final IColony colony = IColonyManager.getInstance().getColonyByWorld(payload.colony(), player.serverLevel());
+        if (colony != null && colony.getPermissions().isColonyMember(player) && !building(colony))
+        {
+            etat(player, colony);
+        }
+    }
+
+    private static void etat(final ServerPlayer player, final IColony colony)
+    {
+        if (player.connection != null)
+        {
+            PacketDistributor.sendToPlayer(player, new WallsNetwork.EtatPayload(RegionalTreasury.keyOf(colony), manque(player.serverLevel(), colony)));
+        }
     }
 
     /** The flat price of fixing whatever a colony's wall is missing against its own saved trace — a pure repair

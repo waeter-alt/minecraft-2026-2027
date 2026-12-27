@@ -175,7 +175,7 @@ final class AuctionHouse implements Services.Service
         final ItemStack sold = shelve(player, vendor, slot, price);
         HdvLedger.get(player.server).bought(sold.getCount(), price);
         Wallet.give(new PlayerMainInvWrapper(inventory), price, coins -> player.drop(coins, false));
-        return new Services.Result("Vendu : " + sold.getCount() + " × " + sold.getHoverName().getString() + " pour " + Wallet.format(price) + " Couronnes.", true);
+        return new Services.Result("Vendu : " + sold.getCount() + " × " + sold.getHoverName().getString() + " pour " + Wallet.couronnes(price, null) + ".", true);
     }
 
     /** Moves a slot's stack onto the shelves and remembers the sale with its lot; returns what was sold. */

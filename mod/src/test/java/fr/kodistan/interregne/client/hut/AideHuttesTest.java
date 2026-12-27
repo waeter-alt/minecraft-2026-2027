@@ -9,15 +9,18 @@ import org.junit.jupiter.api.Test;
 
 import java.io.InputStreamReader;
 import java.io.Reader;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -121,15 +124,58 @@ class AideHuttesTest
         assertNull(CatalogueIndex.Aide.de(new JsonObject()));
     }
 
+    private static JsonObject lire(final URL url) throws Exception
+    {
+        try (Reader reader = new InputStreamReader(url.openStream(), StandardCharsets.UTF_8))
+        {
+            return JsonParser.parseReader(reader).getAsJsonObject();
+        }
+    }
+
+    /** Our French over MineColonies': of the two files of that name, the smaller. */
+    private static JsonObject langue() throws Exception
+    {
+        JsonObject notre = null;
+        for (final URL url : Collections.list(AideHuttesTest.class.getClassLoader().getResources("assets/minecolonies/lang/fr_fr.json")))
+        {
+            final JsonObject fichier = lire(url);
+            notre = notre == null || fichier.size() < notre.size() ? fichier : notre;
+        }
+        return notre;
+    }
+
     @Test
     void everyHutOfTheCatalogueIsExplainedOrDeclaredWithoutHelp() throws Exception
     {
-        final JsonObject infos;
-        try (Reader reader = new InputStreamReader(getClass().getResourceAsStream("/assets/interregne/building_info.json"), StandardCharsets.UTF_8))
-        {
-            infos = JsonParser.parseReader(reader).getAsJsonObject();
-        }
+        final JsonObject infos = lire(getClass().getResource("/assets/interregne/building_info.json"));
         final List<String> fautes = fautes(infos, BuildingUnlocks.rules().stream().map(BuildingUnlocks.Rule::id).toList());
         assertTrue(fautes.isEmpty(), String.join("\n", fautes));
+    }
+
+    /** « Au niveau suivant » describes the step from the level the building has: nothing during its first site, nor at the top. */
+    @Test
+    void theNextLevelIsOnlyToldOnceBuilt()
+    {
+        assertFalse(HelpScreen.niveauSuivant(0, 5));
+        assertFalse(HelpScreen.niveauSuivant(0, 1));
+        assertTrue(HelpScreen.niveauSuivant(1, 5));
+        assertTrue(HelpScreen.niveauSuivant(4, 5));
+        assertFalse(HelpScreen.niveauSuivant(5, 5));
+        assertFalse(HelpScreen.niveauSuivant(1, 1));
+    }
+
+    /** A help that sends the player to a recipes page names it as the left column does. */
+    @Test
+    void theRecipePagesAreCalledByTheirName() throws Exception
+    {
+        final JsonObject langue = langue();
+        final String page = "com.minecolonies.coremod.gui.workerhuts.recipe.";
+        final JsonObject infos = lire(getClass().getResource("/assets/interregne/building_info.json"));
+        for (final Map.Entry<String, String> attendu : Map.of("sawmill", "crafting", "kitchen", "crafting", "dyer", "crafting", "alchemist", "brewing").entrySet())
+        {
+            final String nom = langue.get(page + attendu.getValue()).getAsString();
+            final String besoin = CatalogueIndex.Aide.de(infos.getAsJsonObject(attendu.getKey())).besoin();
+            assertTrue(besoin.contains("dans " + nom), attendu.getKey() + " : « " + nom + " » absent de « " + besoin + " »");
+        }
     }
 }

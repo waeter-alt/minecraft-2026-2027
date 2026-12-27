@@ -229,7 +229,7 @@ public final class ShopService
             return new Result("Il t'en faut " + wanted + " (tu en as " + have + ").", false);
         }
         final long paid = sellUnits(player, vendor, line, wanted, lots);
-        return new Result("Vendu : " + wanted + " × " + line.item().getHoverName().getString() + " pour " + Wallet.format(paid) + " Couronnes.", true);
+        return new Result("Vendu : " + wanted + " × " + line.item().getHoverName().getString() + " pour " + Wallet.couronnes(paid, null) + ".", true);
     }
 
     /**
@@ -257,7 +257,7 @@ public final class ShopService
         {
             return new Result("Tu n'as rien que ce marchand rachète.", false);
         }
-        return new Result("Tout vendu : +" + Wallet.format(total) + " Couronnes.", true);
+        return new Result("Tout vendu : +" + Wallet.couronnes(total, null) + ".", true);
     }
 
     /** What « Tout vendre » would pay this player now, exactly what {@link #sellAll} pays. */
