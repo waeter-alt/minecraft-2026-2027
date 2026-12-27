@@ -388,7 +388,7 @@ public final class RelaisBody implements HutBody
         {
             return out;
         }
-        final int[] mini = java.util.Arrays.stream(NOMS).mapToInt(n -> Math.max(font.width(n) + 4, font.width("Aucune") + 2)).toArray();
+        final int[] mini = java.util.Arrays.stream(NOMS).mapToInt(n -> Math.max(font.width(n) + 4, font.width("Épuisé") + 4)).toArray();
         int reste = total - java.util.Arrays.stream(mini).sum();
         if (reste < 0)
         {
@@ -439,7 +439,7 @@ public final class RelaisBody implements HutBody
         final int haut = y + (court ? m.image + (serre ? 6 : 5) : m.tuile - 29 + (serre ? 8 : 0));
         graphics.drawString(font, nom, x + (width - font.width(nom) + 1) / 2, haut, ok ? Palette.INK : Palette.MUTED, false);
         final int stock = ClientCrateStock.get(Crate.values()[i]);
-        final String compte = empireBuy && !ok ? "Épuisé" : stock > 0 || empireBuy ? "Tu as " + stock : "Aucune";
+        final String compte = empireBuy && !ok ? "Épuisé" : stock > 0 || empireBuy || court ? "Tu as " + stock : "Aucune";
         final int couleur = empireBuy && !ok ? Palette.RED : Palette.MUTED;
         if (court && compte.startsWith("Tu as "))
         {
