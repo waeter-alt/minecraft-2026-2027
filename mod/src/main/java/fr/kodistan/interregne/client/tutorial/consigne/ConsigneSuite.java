@@ -115,6 +115,18 @@ public final class ConsigneSuite
         avantVisite = false;
     }
 
+    /**
+     * A banner or a window delays the pause waited for: its time starts over, or a « … est malade » used it up and the next
+     * task was announced before the pause.
+     */
+    public void retenir(final long maintenant)
+    {
+        if (visiteDepuis >= 0)
+        {
+            visiteDepuis = maintenant;
+        }
+    }
+
     public void oublier()
     {
         payees.clear();

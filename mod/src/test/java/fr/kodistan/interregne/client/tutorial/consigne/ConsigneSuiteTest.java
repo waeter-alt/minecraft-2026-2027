@@ -237,6 +237,23 @@ class ConsigneSuiteTest
         assertEquals(BINOME, autre.image(0, BINOME, true, java.util.Set.of("caisses", "ameliorer")).sequence().nouvelle());
     }
 
+    /** A « … est malade » banner longer than the wait: the pause still comes first. */
+    @Test
+    void unBandeauQuiRetardeLaPauseRetientAussiLaConsigne()
+    {
+        final ConsigneSuite s = posee(OUVRIR);
+        s.reussite("ameliorer", "Améliore une habitation", "+10 Couronnes");
+        final java.util.Set<String> pauses = java.util.Set.of("ameliorer");
+        final long fin = Changement.duree(s.image(0, BINOME, true, pauses).sequence());
+        assertNull(s.image(fin, BINOME, true, pauses).sequence());
+        final long bandeau = fin + ConsigneSuite.VISITE_MS + 2000;
+        s.retenir(bandeau);
+        assertNull(s.image(bandeau, BINOME, true, pauses).sequence());
+        assertNull(s.image(bandeau + 1000, BINOME, true, pauses).sequence());
+        // The pause read: the task is announced
+        assertEquals(BINOME, s.image(bandeau + 1100, BINOME, true, java.util.Set.of()).sequence().nouvelle());
+    }
+
     @Test
     void uneConsigneQuiChangePendantLAnnonceALaSienne()
     {

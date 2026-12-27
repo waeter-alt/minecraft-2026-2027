@@ -343,6 +343,7 @@ public final class CarteHud
         {
             // Never over a window (P6): the change of task waits for it to close
             SUITE.ecran();
+            SUITE.retenir(Util.getMillis());
             return;
         }
         Secours.monde(ClientTutorial.etat());
@@ -380,6 +381,10 @@ public final class CarteHud
               && InterregneHud.zone(InterregneHud.Compteur.OR) != null)
         {
             pauses.add(Parcours.OR);
+        }
+        if (Bandeaux.occupe() || Bandeaux.autreVisible())
+        {
+            SUITE.retenir(now);
         }
         final ConsigneSuite.Vue vue = figee != null ? new ConsigneSuite.Vue(null, figee, figeeA, List.of())
                                         : SUITE.image(now, consigne, libre, pauses);
