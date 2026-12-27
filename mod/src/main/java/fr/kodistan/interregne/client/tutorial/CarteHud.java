@@ -375,10 +375,14 @@ public final class CarteHud
         // One after the other: the change of task never plays over the town's sign nor the zone's
         final boolean libre = !Bandeaux.retient() && !fr.kodistan.interregne.client.hud.ColonyBanner.enCours() && !LimiteHud.message()
                                 && !fr.kodistan.interregne.client.zone.PanneauZone.enCours();
-        final boolean visite = !ClientTutorial.vu(Visite.ID) && !fr.kodistan.interregne.client.dev.TutoShots.enCours()
-                                 && InterregneHud.zone(InterregneHud.Compteur.OR) != null;
+        final java.util.Set<String> pauses = Explication.attendues();
+        if (!ClientTutorial.vu(Visite.ID) && !fr.kodistan.interregne.client.dev.TutoShots.enCours() && !Explication.tropTot(Visite.ID, now)
+              && InterregneHud.zone(InterregneHud.Compteur.OR) != null)
+        {
+            pauses.add(Parcours.OR);
+        }
         final ConsigneSuite.Vue vue = figee != null ? new ConsigneSuite.Vue(null, figee, figeeA, List.of())
-                                        : SUITE.image(now, consigne, libre, visite, Parcours.OR);
+                                        : SUITE.image(now, consigne, libre, pauses);
         vue.sons().forEach(CarteHud::son);
         dire(vue.carte() != null ? vue.carte() : vue.sequence() != null && vue.t() >= Changement.debutAnnonce(vue.sequence()) ? vue.sequence().nouvelle() : null, consigne);
         aFaire = vue.carte() != null && !vue.carte().attente() || vue.sequence() != null && vue.sequence().nouvelle() != null

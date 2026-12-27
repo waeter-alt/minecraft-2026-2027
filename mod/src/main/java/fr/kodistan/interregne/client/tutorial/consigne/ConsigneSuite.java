@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -23,7 +24,8 @@ import java.util.regex.Pattern;
  * if it was not read; a success not seen yet is kept and joins whatever is paid meanwhile (naif-1b: each closing of a
  * window played the success before last again, then the new one, about ten seconds before the task was written);</li>
  * <li>an objective paid while a task is announced: its success takes the plate at once;</li>
- * <li>the gold objective paid with the visit of the counters still to come: success, then the visit, then the task.</li>
+ * <li>an objective paid whose pause is still to come (the mine, the crates, upgrading, the counters): success, then the pause,
+ * then the task.</li>
  * </ul>
  */
 public final class ConsigneSuite
@@ -67,6 +69,9 @@ public final class ConsigneSuite
     private boolean annoncee;
     private boolean avantVisite;
     private long visiteDepuis = -1;
+    /** The objective whose pause is waited for. */
+    @Nullable
+    private String attendue;
 
     /** An objective was paid: its task as the card wrote it, and what it gave (« +10 Couronnes, … », may be empty). */
     public void reussite(final String id, final String texte, @Nullable final String recompense)
@@ -150,6 +155,14 @@ public final class ConsigneSuite
      */
     public Vue image(final long maintenant, @Nullable final Consigne c, final boolean libre, final boolean visite, final String or)
     {
+        return image(maintenant, c, libre, visite ? Set.of(or) : Set.of());
+    }
+
+    /**
+     * @param pauses ids of the objectives after which a pause of the tutorial is still to come: the new task waits for it
+     */
+    public Vue image(final long maintenant, @Nullable final Consigne c, final boolean libre, final Set<String> pauses)
+    {
         final List<Son> sons = new ArrayList<>();
         final String nouvelle = c == null ? null : cle(c);
         if (sequence != null && !payees.isEmpty() && libre && maintenant - debut >= Changement.debutAnnonce(sequence))
@@ -221,7 +234,7 @@ public final class ConsigneSuite
         }
         if (visiteDepuis >= 0)
         {
-            if (visite && maintenant - visiteDepuis < VISITE_MS)
+            if (attendue != null && pauses.contains(attendue) && maintenant - visiteDepuis < VISITE_MS)
             {
                 // The card at its place, quietly: its entry at the centre is kept for after the visit (naif-3, 092: five
                 // seconds with no task on screen)
@@ -248,7 +261,8 @@ public final class ConsigneSuite
             }
             if (!payees.isEmpty())
             {
-                avantVisite = visite && payees.stream().anyMatch(p -> p.id().equals(or));
+                attendue = payees.stream().map(Payee::id).filter(pauses::contains).findFirst().orElse(null);
+                avantVisite = attendue != null;
                 final String recompense = additionner(payees.stream().map(Payee::recompense).toList());
                 sequence = new Changement.Sequence(payees.get(payees.size() - 1).texte(), recompense.isEmpty() ? null : recompense, avantVisite ? null : aAnnoncer(c));
                 jouees = List.copyOf(payees);
