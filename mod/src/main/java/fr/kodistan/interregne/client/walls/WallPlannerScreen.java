@@ -219,7 +219,7 @@ public final class WallPlannerScreen extends Screen
      * A town's planner as it was left for the catalogue: the same screen, or a new one (« Murailles » in the catalogue, back
      * after placing a building), takes it up again with its view.
      */
-    private record Brouillon(Plan plan, boolean gateMode, boolean retouche, boolean upgrade, Historique<Plan> historique, List<Plan> crans,
+    private record Brouillon(Plan plan, boolean gateMode, boolean retouche, boolean retoucheVoulue, boolean upgrade, Historique<Plan> historique, List<Plan> crans,
       @Nullable fr.kodistan.interregne.network.WallSyncPayload muraille, double x, double z, float yaw, float pitch, double recul)
     {
     }
@@ -877,6 +877,8 @@ public final class WallPlannerScreen extends Screen
     private static WallTrace.Point maquetteCoin;
     /** Dev trials only: send the order as soon as the main button turns green. */
     private boolean batirDesQuePret;
+    /** What the main button does, for the shortcuts: « Bâtir », « Réparer », « Modifier »... */
+    private String verbe = "Bâtir";
 
     /**
      * Dev captures only: the corner of a square of free ground near the town hall (its sides and one diagonal clear),
@@ -1325,7 +1327,7 @@ public final class WallPlannerScreen extends Screen
             final net.minecraft.world.phys.Vec3 oeil = AerialCamera.position();
             final double yaw = Math.toRadians(AerialCamera.yaw());
             final double horizontal = Math.cos(Math.toRadians(AerialCamera.pitch())) * AerialCamera.distance();
-            BROUILLONS.put(cle(), new Brouillon(plan(), gateMode, retouche, upgrade, historique, List.copyOf(crans), existing, oeil.x - Math.sin(yaw) * horizontal,
+            BROUILLONS.put(cle(), new Brouillon(plan(), gateMode, retouche, retoucheVoulue, upgrade, historique, List.copyOf(crans), existing, oeil.x - Math.sin(yaw) * horizontal,
               oeil.z + Math.cos(yaw) * horizontal, AerialCamera.yaw(), AerialCamera.pitch(), AerialCamera.distance()));
         }
         auCatalogue = true;
@@ -1356,6 +1358,7 @@ public final class WallPlannerScreen extends Screen
         reprendre(brouillon.plan());
         gateMode = brouillon.gateMode();
         retouche = brouillon.retouche();
+        retoucheVoulue = brouillon.retoucheVoulue();
         crans.clear();
         crans.addAll(brouillon.crans());
         return brouillon;
@@ -2543,16 +2546,11 @@ public final class WallPlannerScreen extends Screen
 
     /**
      * The shortcuts that apply now, read in the views' one table ({@link GestesVue}); Enter only builds when the button is
-     * green.
+     * green, and is said in the button's own word.
      */
     private List<GestesVue.Ligne> raccourcis()
     {
-        final List<GestesVue.Ligne> lignes = GestesVue.lignes(etat(), 0, keys().trim());
-        if (!pretTuto)
-        {
-            lignes.removeIf(ligne -> ligne.touches().equals(GestesVue.ENTREE));
-        }
-        return lignes;
+        return GestesVue.valider(GestesVue.lignes(etat(), 0, keys().trim()), pretTuto ? verbe : null);
     }
 
     private GestesVue.Etat etat()
@@ -2796,6 +2794,7 @@ public final class WallPlannerScreen extends Screen
         } : ordre != null ? geste : () -> { }));
         Anchors.mark(Anchors.WALL_PLAN_BUILD, bx, y, buildW, buttonH);
         pretTuto = ready;
+        verbe = upgrade ? "Améliorer" : build;
         right = bx - 6;
 
         final String quit = "Quitter";
@@ -3353,6 +3352,27 @@ public final class WallPlannerScreen extends Screen
         BROUILLONS.remove(cle());
     }
 
+    /**
+     * The chosen tower goes where its ghost stands: the drawing and the price on the screen are what « Bâtir » sends. False when
+     * a gate lost its place on the way: the player sees it before anything leaves.
+     */
+    private boolean poserLaTour()
+    {
+        final List<WallTrace.Point> avant = List.copyOf(gates);
+        if (candidate != null)
+        {
+            noter();
+            trace.move(selected, candidate);
+        }
+        selected = -1;
+        if (trace.version() != reposeVersion)
+        {
+            reposeVersion = trace.version();
+            reposerPortes();
+        }
+        return gates.equals(avant) && !porteManque() && apercu(trace.points(), trace.closed()).blocked() == 0;
+    }
+
     private boolean overUi(final double mouseX, final double mouseY)
     {
         if (mouseX < panelX1 && mouseY < panelY1)
@@ -3670,10 +3690,7 @@ public final class WallPlannerScreen extends Screen
         {
             if (pretTuto && !building() && !gesteEnCours())
             {
-                // The tower in hand goes back to its place: what is sent is the drawing as it was set, not the ghost's
-                final boolean enMain = selected >= 0;
-                selected = -1;
-                if (!enMain || apercu(trace.points(), trace.closed()).blocked() == 0)
+                if (selected < 0 || poserLaTour())
                 {
                     build();
                 }

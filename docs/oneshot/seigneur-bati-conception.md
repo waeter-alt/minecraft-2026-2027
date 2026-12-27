@@ -42,10 +42,10 @@ Neuf tâches. Deux tâches qui peuvent tourner en même temps n'ont aucun fichie
 
 | Geste | Bâtiment | Chemin | Muraille | Terrain |
 |---|---|---|---|---|
-| Clic gauche | poser ; reprendre le fantôme posé | début, fin de segment | tour, fermer, porte | façonner, élever |
-| Clic droit | fantôme posé : le reprendre ; fantôme en main : le lâcher | retirer le dernier segment ; sinon rien | la tour ou la porte visée, sinon le dernier élément | creuser |
+| Clic gauche | poser ; reprendre le fantôme posé | début, fin de segment | tour, fermer, porte | façonner |
+| Clic droit (R31) | fantôme posé : le reprendre ; fantôme en main : le lâcher et ouvrir le catalogue ; sinon catalogue | retirer le dernier point ; sinon catalogue | la tour ou la porte visée, sinon la dernière étape ; sinon catalogue | catalogue |
 | Ctrl+Z / Ctrl+Y | position, rotation, variante, miroir, lâcher | segments | tours, fermeture, portes | geste (serveur) |
-| 1, 2, 3 | variante | sans objet, non listé | pas 1, 2, 3 (remplace G) | mode |
+| 1, 2, 3 | variante | sans objet, non listé | pas 1, 2, 3 (remplace G) | 1, 2 : Aplanir, Lisser (R30) |
 | R | tourner | sans objet | sans objet | sans objet |
 | Entrée | construire | valider | bâtir, si le bouton est vert | sans objet |
 | Tab | catalogue | catalogue | catalogue, brouillon gardé | catalogue (neuf : la touche n'y faisait rien) |

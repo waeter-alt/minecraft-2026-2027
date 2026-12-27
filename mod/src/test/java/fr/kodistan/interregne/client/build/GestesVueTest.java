@@ -331,4 +331,14 @@ class GestesVueTest
             return true;
         });
     }
+
+    @Test
+    void entreeDitLeMotDuBoutonEtSeTaitQuandIlEstGris()
+    {
+        final List<Ligne> lignes = GestesVue.lignes(Etat.RETOUCHE_BATIE, 0, "ZQSD");
+        assertTrue(GestesVue.valider(lignes, "Réparer").contains(new Ligne(GestesVue.ENTREE, "Réparer")));
+        assertEquals(lignes.size(), GestesVue.valider(lignes, "Réparer").size());
+        assertEquals(lignes.size() - 1, GestesVue.valider(lignes, null).size());
+        assertFalse(GestesVue.valider(lignes, null).stream().anyMatch(ligne -> ligne.touches().equals(GestesVue.ENTREE)));
+    }
 }

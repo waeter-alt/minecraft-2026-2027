@@ -1252,7 +1252,7 @@ public final class BuildModeScreen extends Screen
         {
             BuildMode.suivreSol(true);
         }
-        if (forBuilding && PlacementCheck.refus(BuildMode.checks(true)) != null || BuildMode.forPath() && !validable())
+        if ((forBuilding || BuildMode.forSupplies()) && PlacementCheck.refus(BuildMode.checks(true)) != null || BuildMode.forPath() && !validable())
         {
             // The grey button says why; Entrée does not send it either
             return;

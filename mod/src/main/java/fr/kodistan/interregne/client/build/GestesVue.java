@@ -234,6 +234,13 @@ public final class GestesVue
         return lignes;
     }
 
+    /** La ligne d'Entrée avec le mot du bouton ; sans elle ({@code mot} null) quand le bouton est gris, car la touche ne fait rien. */
+    public static List<Ligne> valider(final List<Ligne> lignes, @Nullable final String mot)
+    {
+        return lignes.stream().filter(ligne -> mot != null || !ligne.touches().equals(ENTREE))
+                 .map(ligne -> ligne.touches().equals(ENTREE) ? new Ligne(ENTREE, mot) : ligne).toList();
+    }
+
     /** Remplit la table pour un état ; un geste déclaré deux fois est une erreur d'écriture. */
     private static final class Declaration
     {
