@@ -780,14 +780,14 @@ public final class ColonyHubScreen extends ParchmentScreen
     }
 
     /**
-     * A 7 px red dot that pulses softly, rimmed in cream to stand out on the lit tab's leather too.
+     * A 7 px red dot that pulses softly, from dark to bright red. Never see-through: on the rail it lies over the gold ingot,
+     * where a faded red is lost.
      */
     private static void pastille(final GuiGraphics graphics, final int x, final int y)
     {
         final double wave = 0.5 + 0.5 * Math.sin(Util.getMillis() * 2 * Math.PI / PASTILLE_MS);
-        final int alpha = (int) (70 + 185 * wave) << 24;
-        final int rim = alpha | Palette.PAPER_LIGHT & 0xFFFFFF;
-        final int red = alpha | 0xE0352B;
+        final int rim = 0xFF000000 | Palette.PAPER_LIGHT & 0xFFFFFF;
+        final int red = 0xFF000000 | (int) (0x70 + (0xF0 - 0x70) * wave) << 16 | (int) (0x14 + (0x2E - 0x14) * wave) << 8 | (int) (0x10 + (0x24 - 0x10) * wave);
         graphics.pose().pushPose();
         // Above an item icon
         graphics.pose().translate(0, 0, 200);
