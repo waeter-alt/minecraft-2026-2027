@@ -476,7 +476,8 @@ public final class ImperialAchatTests
                 EcoTests.expect(helper, 5, filed, "the 5 crates in MineColonies' warehouse rack");
                 // The town's own income may trickle in over 400 ticks: only the price coming back would be a refund
                 EcoTests.check(helper, treasury.balance(buyer) < paid, "nothing given back for a delivered purchase: " + treasury.balance(buyer) + " of " + paid);
-                EcoTests.expect(helper, 35, market.stock(crate), "the Empire's stock stays lowered");
+                // The market moves one crate toward its base every few minutes, possibly during these 400 ticks
+                EcoTests.check(helper, Math.abs(market.stock(crate) - 35) <= 1, "the Empire's stock stays lowered: " + market.stock(crate));
                 helper.succeed();
             }
             finally
