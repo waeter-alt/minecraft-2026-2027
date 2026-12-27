@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.minecolonies.api.colony.IColonyView;
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import fr.kodistan.interregne.client.ClientTreasury;
+import fr.kodistan.interregne.client.build.BuildMode;
 import fr.kodistan.interregne.client.build.ClicDroit;
 import fr.kodistan.interregne.client.build.GestesVue;
 import fr.kodistan.interregne.client.build.Historique;
@@ -1168,6 +1169,11 @@ public final class WallPlannerScreen extends Screen
         touches.amorcer(this::enfoncee);
         if (!WallPlanner.active())
         {
+            // Come from the placing view through the catalogue: ended now, not on the next tick, when it would stop this view's camera
+            if (BuildMode.active())
+            {
+                BuildMode.end();
+            }
             // Where he was looking when he opened the catalogue, even if the wall went up a little since and his draft is stale
             final Brouillon quittee = auCatalogue ? BROUILLONS.get(cle()) : null;
             final Brouillon repris = reprendreBrouillon();
