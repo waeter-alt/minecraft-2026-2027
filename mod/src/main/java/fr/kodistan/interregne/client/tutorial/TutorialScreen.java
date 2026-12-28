@@ -91,8 +91,8 @@ public final class TutorialScreen extends ModuleScreen
         int by = ry + 16;
         for (final Explication each : Explication.values())
         {
-            // Only what has happened to him: nothing to see « again » before
-            if (!each.due())
+            // Only what has happened to him, whether its pause opened or the war overtook it
+            if (!each.lisible())
             {
                 continue;
             }
