@@ -10,10 +10,12 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockSetType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.EntityCollisionContext;
@@ -32,8 +34,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * redstone signal it never has).
  */
 @Mixin(value = AbstractBlockGate.class, remap = false)
-public abstract class HerseMixin
+public abstract class HerseMixin extends DoorBlock
 {
+    private HerseMixin(final BlockSetType type, final Properties properties)
+    {
+        super(type, properties);
+    }
+
+    /** An explosion drops what it breaks without the event the other ways go through. */
+    @Override
+    public boolean canDropFromExplosion(final BlockState state, final BlockGetter level, final BlockPos pos, final Explosion explosion)
+    {
+        return !(level instanceof ServerLevel serveur && Herses.de(serveur, pos) != null) && super.canDropFromExplosion(state, level, pos, explosion);
+    }
+
     @Inject(method = "useItemOn", at = @At("HEAD"), cancellable = true)
     private void interregne$clic(final ItemStack stack, final BlockState state, final Level level, final BlockPos pos, final Player player,
       final InteractionHand hand, final BlockHitResult hit, final CallbackInfoReturnable<ItemInteractionResult> cir)

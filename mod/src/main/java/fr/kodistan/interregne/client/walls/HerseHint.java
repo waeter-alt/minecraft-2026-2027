@@ -16,9 +16,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.neoforged.api.distmarker.Dist;
@@ -32,12 +34,13 @@ import java.util.List;
 
 /**
  * Under the crosshair, whenever a member aims at a gate of the town's wall within reach: a right click opens it, or shuts
- * it. Always, not only during the tutorial; it leaves the place to the tutorial's own gesture.
+ * it. A stranger shut in reads how to get out. Always, not only during the tutorial; it leaves the place to the tutorial's own gesture.
  */
 public final class HerseHint
 {
     static final String OUVRIR = "Ouvrir la porte";
     static final String FERMER = "Fermer la porte";
+    static final String SORTIR = "Sortir";
     private static final int FOND = 0xF2140E08;
     private static final int BORD = 0xFF915D1D;
     private static final int TEXTE = 0xFFF3E6C4;
@@ -54,8 +57,9 @@ public final class HerseHint
     static void render(final GuiGraphics g, final DeltaTracker delta)
     {
         final Minecraft minecraft = Minecraft.getInstance();
-        final String texte = minecraft.options.hideGui || minecraft.screen != null || !GesteHud.affiche().equals("aucun") ? null : texte(minecraft);
-        if (texte == null)
+        final String texte = minecraft.options.hideGui || minecraft.screen != null ? null : texte(minecraft);
+        // The way out is told under the tutorial's gesture rather than not at all
+        if (texte == null || !texte.equals(SORTIR) && !GesteHud.affiche().equals("aucun"))
         {
             montre = false;
             return;
@@ -97,12 +101,13 @@ public final class HerseHint
             return null;
         }
         final WallSyncPayload mur = ClientWalls.porte(minecraft.level, hit.getBlockPos());
-        if (mur == null || mur.building())
+        if (mur == null)
         {
             return null;
         }
         final IColonyView colony = IColonyManager.getInstance().getColonyView(Integer.parseInt(mur.colony().substring(mur.colony().indexOf('|') + 1)), minecraft.level.dimension());
-        if (colony == null || !colony.getPermissions().isColonyMember(player))
+        final boolean membre = colony != null && colony.getPermissions().isColonyMember(player);
+        if (colony == null || membre && mur.building())
         {
             return null;
         }
@@ -113,7 +118,20 @@ public final class HerseHint
             pied = pied.below();
         }
         final boolean ouverte = minecraft.level.getBlockState(pied).getValue(DoorBlock.OPEN) && !tombe(mur, pied);
-        return ouverte ? FERMER : OUVRIR;
+        if (membre)
+        {
+            return ouverte ? FERMER : OUVRIR;
+        }
+        return !ouverte && dedans(minecraft.level.getBlockState(pied), pied, colony.getCenter(), player) ? SORTIR : null;
+    }
+
+    /** Whether he stands on the town's side of the gate. */
+    private static boolean dedans(final BlockState porte, final BlockPos pied, final BlockPos centre, final LocalPlayer player)
+    {
+        final boolean selonX = porte.getValue(DoorBlock.FACING).getAxis() == Direction.Axis.Z;
+        final double lui = selonX ? player.getZ() - pied.getZ() - 0.5 : player.getX() - pied.getX() - 0.5;
+        final int ville = selonX ? centre.getZ() - pied.getZ() : centre.getX() - pied.getX();
+        return lui != 0 && lui < 0 == ville < 0;
     }
 
     /** The panel is known by its middle column; the one aimed at may be beside it. */

@@ -4,6 +4,7 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.hud.ColonyBanner;
 import fr.kodistan.interregne.client.hud.InterregneHud;
 import fr.kodistan.interregne.client.tutorial.Bandeaux;
+import fr.kodistan.interregne.client.tutorial.CarteHud;
 import fr.kodistan.interregne.client.tutorial.Dessin;
 import fr.kodistan.interregne.client.tutorial.ZonesReservees;
 import fr.kodistan.interregne.client.ui.Palette;
@@ -49,6 +50,8 @@ public final class HerseBandeau
     private static long recu;
     /** When it came on screen, 0 while it waits. */
     private static long debut;
+    /** Its top row. It only ever goes down: an arrow follows the player's look, and the banner would jump with it. */
+    private static int bas;
 
     private HerseBandeau()
     {
@@ -92,6 +95,7 @@ public final class HerseBandeau
                 return;
             }
             debut = now;
+            bas = 6;
             minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.BELL_BLOCK, 0.8f, 0.6f));
         }
         final long t = now - debut;
@@ -125,14 +129,21 @@ public final class HerseBandeau
         final int w = 6 + ICONE + 6 + texte + 10;
         final int h = 24 + lignes.size() * 11;
         final int x = (g.guiWidth() - w) / 2;
-        int y = 6;
-        for (final int[] each : ZonesReservees.occupees(minecraft, g.guiWidth(), g.guiHeight()))
+        final List<int[]> zones = ZonesReservees.occupees(minecraft, g.guiWidth(), g.guiHeight());
+        zones.addAll(CarteHud.fleches());
+        for (boolean libre = false; !libre;)
         {
-            if (x < each[2] + 4 && each[0] - 4 < x + w && y < each[3] + 4 && each[1] - 4 < y + h && each[3] < g.guiHeight() / 3)
+            libre = true;
+            for (final int[] each : zones)
             {
-                y = each[3] + 4;
+                if (x < each[2] + 4 && each[0] - 4 < x + w && bas < each[3] + 4 && each[1] - 4 < bas + h && each[3] + 4 + h < g.guiHeight() / 2)
+                {
+                    bas = each[3] + 4;
+                    libre = false;
+                }
             }
         }
+        final int y = bas;
         g.pose().pushPose();
         g.pose().translate(0, glisse, 0);
         g.fill(x + 2, y + h, x + w + 1, y + h + 2, Dessin.alpha(0x40000000, alpha));

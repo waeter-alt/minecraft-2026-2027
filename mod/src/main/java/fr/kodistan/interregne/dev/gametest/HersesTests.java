@@ -32,10 +32,13 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.animal.horse.Horse;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
@@ -133,10 +136,20 @@ public final class HersesTests
         /** A real right click, through every handler between the player and the block. */
         void clic(final ServerPlayer player)
         {
-            final Vec3 at = passage(0, 2);
-            player.teleportTo(level, at.x, at.y, at.z, 0, 0);
+            clic(player, 2, ItemStack.EMPTY);
+        }
+
+        /** The same, from there across the wall and with that in hand; mounted, he stays where he is. */
+        void clic(final ServerPlayer player, final double across, final ItemStack main)
+        {
+            final Vec3 at = passage(0, across);
+            if (!player.isPassenger())
+            {
+                player.teleportTo(level, at.x, at.y, at.z, 0, 0);
+            }
+            player.setItemInHand(InteractionHand.MAIN_HAND, main);
             final BlockPos vise = herse().pied().above();
-            player.gameMode.useItemOn(player, level, ItemStack.EMPTY, InteractionHand.MAIN_HAND, new BlockHitResult(vise.getCenter(), selonX ? Direction.SOUTH : Direction.EAST, vise, false));
+            player.gameMode.useItemOn(player, level, main, InteractionHand.MAIN_HAND, new BlockHitResult(vise.getCenter(), selonX ? Direction.SOUTH : Direction.EAST, vise, false));
         }
 
         void etat(final Boolean ouverte, final String quand)
@@ -191,14 +204,21 @@ public final class HersesTests
 
     private static void sol(final GameTestHelper helper, final boolean selonX, final boolean vide)
     {
+        sol(helper, BlockPos.ZERO, selonX, vide);
+    }
+
+    /** A strip of meadow one block over the test world's own ground; {@code vide} gives that ground back, not a hole for the next test. */
+    static void sol(final GameTestHelper helper, final BlockPos ici, final boolean selonX, final boolean vide)
+    {
         for (int along = -BOUT - 8; along <= BOUT + 8; along++)
         {
             for (int across = -LARGE; across <= LARGE; across++)
             {
                 for (int y = -4; y <= 26; y++)
                 {
-                    final BlockState state = vide || y > 0 ? Blocks.AIR.defaultBlockState() : y == 0 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.DIRT.defaultBlockState();
-                    helper.getLevel().setBlock(helper.absolutePos(selonX ? new BlockPos(along, y, across) : new BlockPos(across, y, along)), state,
+                    final int dessus = vide ? -1 : 0;
+                    final BlockState state = (y > dessus ? Blocks.AIR : y == dessus ? Blocks.GRASS_BLOCK : y == -4 ? Blocks.BEDROCK : Blocks.DIRT).defaultBlockState();
+                    helper.getLevel().setBlock(helper.absolutePos(ici.offset(selonX ? new BlockPos(along, y, across) : new BlockPos(across, y, along))), state,
                       Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
                 }
             }
@@ -383,6 +403,87 @@ public final class HersesTests
             s.clic(s.maire());
             s.etat(true, "porte entamée, clic d'un membre");
         }));
+    }
+
+    /** Somebody not of the town, shut inside: his click sets him outside and the gate stays shut, in peace and at war. */
+    @GameTest(template = "empty", batch = "herses_sortie", timeoutTicks = 300)
+    public static void unEtrangerEnfermeSortSansOuvrir(final GameTestHelper helper)
+    {
+        final Scene s = scene(helper, false);
+        final ServerLevel level = helper.getLevel();
+        derouler(s, Map.of(0, () -> {
+            s.batir(2);
+            s.etranger().setGameMode(GameType.SURVIVAL);
+            s.clic(s.maire());
+        }, FERME, () -> {
+            s.etat(false, "fermée par un membre");
+            s.clic(s.etranger(), -2, ItemStack.EMPTY);
+            sorti(s, s.etranger(), "en paix");
+            s.clic(s.etranger(), 2, ItemStack.EMPTY);
+            helper.assertTrue(Math.abs(s.dehors(s.etranger()) - 2) < 0.01, "du dehors, un clic déplace l'étranger : " + s.dehors(s.etranger()));
+            s.etat(false, "clic du dehors");
+            // MineColonies' rights shut every block to whoever holds food
+            s.clic(s.etranger(), -2, new ItemStack(Items.APPLE));
+            sorti(s, s.etranger(), "une pomme en main");
+            // Mounted, both go
+            final Horse cheval = s.poser(EntityType.HORSE.create(level), 0, -2.5);
+            cheval.setNoAi(true);
+            cheval.setTamed(true);
+            cheval.equipSaddle(new ItemStack(Items.SADDLE), null);
+            final Vec3 dedans = s.passage(0, -2.5);
+            s.etranger().teleportTo(level, dedans.x, dedans.y, dedans.z, 0, 0);
+            helper.assertTrue(s.etranger().startRiding(cheval, true), "l'étranger ne monte pas à cheval");
+            s.clic(s.etranger(), -2.5, ItemStack.EMPTY);
+            helper.assertTrue(s.etranger().getVehicle() == cheval, "l'étranger a perdu son cheval");
+            sorti(s, cheval, "à cheval");
+            helper.assertTrue(s.dehors(s.etranger()) > 0.2, "le cavalier est resté dedans");
+            s.etranger().stopRiding();
+            cheval.discard();
+            // Lava before the gate, then a wall: past them, on the ground
+            for (int along = -1; along <= 1; along++)
+            {
+                final BlockPos la = BlockPos.containing(s.passage(along, 1));
+                level.setBlock(la, Blocks.LAVA.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                for (int y = 0; y < 5; y++)
+                {
+                    level.setBlock(BlockPos.containing(s.passage(along, 2)).above(y), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
+            }
+            s.clic(s.etranger(), -2, ItemStack.EMPTY);
+            sorti(s, s.etranger(), "de la lave devant la porte");
+            for (int along = -1; along <= 1; along++)
+            {
+                level.setBlock(BlockPos.containing(s.passage(along, 1)), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                for (int y = 0; y < 5; y++)
+                {
+                    level.setBlock(BlockPos.containing(s.passage(along, 2)).above(y), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
+            }
+            Wars.get(level.getServer()).declare(9_000_001, s.ville().getID(), level.getServer().overworld().getGameTime());
+        }, FERME + GUERRE, () -> {
+            s.etat(false, "guerre");
+            s.clic(s.etranger(), -2, ItemStack.EMPTY);
+            sorti(s, s.etranger(), "en guerre");
+            s.clic(s.etranger(), 2, ItemStack.EMPTY);
+            s.etat(false, "en guerre, clic du dehors");
+            // A member, inside or out, opens it and stays where he is
+            s.clic(s.maire(), -2, ItemStack.EMPTY);
+            s.etat(true, "clic d'un membre du dedans");
+            helper.assertTrue(Math.abs(s.dehors(s.maire()) + 2) < 0.01, "le clic d'un membre le déplace : " + s.dehors(s.maire()));
+            // Open, a stranger just walks through
+            s.clic(s.etranger(), -2, ItemStack.EMPTY);
+            helper.assertTrue(Math.abs(s.dehors(s.etranger()) + 2) < 0.01, "porte ouverte, un clic déplace l'étranger : " + s.dehors(s.etranger()));
+            s.etat(true, "porte ouverte, clic d'un étranger");
+        }));
+    }
+
+    private static void sorti(final Scene s, final Entity entity, final String quand)
+    {
+        final ServerLevel level = s.level();
+        s.etat(false, quand + ", après la sortie");
+        s.helper().assertTrue(s.dehors(entity) > 0.2 && s.dehors(entity) < 6, quand + " : l'étranger n'est pas juste dehors, " + s.dehors(entity));
+        s.helper().assertTrue(level.noCollision(entity) && !level.containsAnyLiquid(entity.getBoundingBox()), quand + " : pris dans un bloc à " + s.dehors(entity));
+        s.helper().assertTrue(!level.noCollision(entity, entity.getBoundingBox().move(0, -0.1, 0)), quand + " : posé dans le vide");
     }
 
     // --- War and peace ---
@@ -620,6 +721,40 @@ public final class HersesTests
 
     // --- Broken, repaired ---
 
+    @GameTest(template = "empty", batch = "herses_explosion", timeoutTicks = 200)
+    public static void uneExplosionNeDonnePasLaHerse(final GameTestHelper helper)
+    {
+        final Scene s = scene(helper, true);
+        final ServerLevel level = helper.getLevel();
+        derouler(s, Map.of(0, () -> {
+            s.batir(1);
+            s.clic(s.maire());
+        }, FERME, () -> {
+            s.etat(false, "fermée");
+            final Herses.Herse herse = s.herse();
+            s.maire().teleportTo(level, s.passage(0, 14).x, s.passage(0, 14).y, s.passage(0, 14).z, 0, 0);
+            // MineColonies spares a town's blocks by default
+            final var reglage = com.minecolonies.core.MineColonies.getConfig().getServer().turnOffExplosionsInColonies;
+            final var avant = reglage.get();
+            try
+            {
+                reglage.set(com.minecolonies.api.colony.permissions.Explosions.DAMAGE_EVERYTHING);
+                final Vec3 at = s.passage(0, 1);
+                // TNT (4) is too weak: a wooden gate holds up to 8, an iron one up to 12
+                level.explode(null, at.x, at.y + 1, at.z, 12, Level.ExplosionInteraction.TNT);
+            }
+            finally
+            {
+                reglage.set(avant);
+            }
+            final long restes = herse.blocs().stream().filter(pos -> level.getBlockState(pos).getBlock() instanceof AbstractBlockGate).count();
+            helper.assertTrue(restes < herse.blocs().size(), "l'explosion n'a pas touché la herse");
+            final List<ItemStack> objets = level.getEntitiesOfClass(ItemEntity.class, new AABB(herse.pied()).inflate(16)).stream().map(ItemEntity::getItem).toList();
+            helper.assertTrue(!objets.isEmpty(), "l'explosion ne lâche rien du tout, le test ne prouve rien");
+            helper.assertTrue(objets.stream().noneMatch(each -> Block.byItem(each.getItem()) instanceof AbstractBlockGate), "l'explosion donne la herse : " + objets);
+        }));
+    }
+
     @GameTest(template = "empty", batch = "herses_reparation", timeoutTicks = 300)
     public static void casseeElleTombeEntiereEtLaReparationLaRemet(final GameTestHelper helper)
     {
@@ -630,7 +765,7 @@ public final class HersesTests
             s.clic(s.maire());
         }, FERME, () -> {
             s.maire().setGameMode(GameType.SURVIVAL);
-            s.maire().getInventory().setItem(s.maire().getInventory().selected, new ItemStack(net.minecraft.world.item.Items.DIAMOND_AXE));
+            s.maire().getInventory().setItem(s.maire().getInventory().selected, new ItemStack(Items.DIAMOND_AXE));
             final Herses.Herse herse = s.herse();
             helper.assertTrue(s.maire().gameMode.destroyBlock(herse.pied().above()), "le membre ne peut pas casser sa herse");
             helper.assertTrue(herse.blocs().stream().allMatch(pos -> level.getBlockState(pos).isAir()), "il reste des morceaux de herse");

@@ -7,12 +7,15 @@ import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.eventbus.events.colony.ColonyCreatedModEvent;
 import com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding;
+import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.ConstructionManager;
+import fr.kodistan.interregne.network.BandeauPayload;
 import fr.kodistan.interregne.network.WallBuildPayload;
 import fr.kodistan.interregne.politics.Wars;
 import fr.kodistan.interregne.tutorial.Tutorial;
+import fr.kodistan.interregne.tutorial.TutorialData;
 import fr.kodistan.interregne.walls.Herses;
 import fr.kodistan.interregne.walls.WallTrace;
 import fr.kodistan.interregne.walls.Walls;
@@ -29,14 +32,18 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Dev-only scene of {@code tools/herses_captures.sh}: on flat ground, the player's own town inside a square wall with a gate
  * south (its wall along x) and a gate east (along z), and a second town to be at war with.
- * {@code /herses_banc monter}, {@code niveau 1-5}, {@code guerre}, {@code paix}.
+ * {@code /herses_banc monter}, {@code niveau 1-5}, {@code guerre}, {@code paix}, {@code tuto}, {@code bandeau}, {@code etranger}.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class HersesBanc
@@ -62,7 +69,10 @@ public final class HersesBanc
           .then(Commands.literal("niveau").then(Commands.argument("n", IntegerArgumentType.integer(1, 5))
             .executes(context -> niveau(context.getSource(), IntegerArgumentType.getInteger(context, "n")))))
           .then(Commands.literal("guerre").executes(context -> guerre(context.getSource(), true)))
-          .then(Commands.literal("paix").executes(context -> guerre(context.getSource(), false))));
+          .then(Commands.literal("paix").executes(context -> guerre(context.getSource(), false)))
+          .then(Commands.literal("tuto").executes(context -> tuto(context.getSource())))
+          .then(Commands.literal("bandeau").executes(context -> bandeau(context.getSource())))
+          .then(Commands.literal("etranger").executes(context -> etranger(context.getSource()))));
     }
 
     private static int monter(final CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException
@@ -124,6 +134,30 @@ public final class HersesBanc
             wars.end(ennemi, ville);
         }
         return 1;
+    }
+
+    /** The tutorial runs in the town, its gesture, its card and its arrow are on screen. */
+    private static int tuto(final CommandSourceStack source)
+    {
+        final IColony ville = IColonyManager.getInstance().getColonyByPosFromWorld(source.getLevel(), HOTEL);
+        TutorialData.get(source.getServer()).setHorsTuto(Tutorial.entry(source.getServer(), ville), false);
+        Tutorial.syncColony(source.getServer(), ville);
+        return dire(source, "herses : tuto en cours");
+    }
+
+    /** A banner of the tutorial at the very moment the war shuts the gates. */
+    private static int bandeau(final CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException
+    {
+        PacketDistributor.sendToPlayer(source.getPlayerOrException(), new BandeauPayload("Aldric est malade", "", false));
+        return guerre(source, true);
+    }
+
+    /** The player is no longer of the town. */
+    private static int etranger(final CommandSourceStack source)
+    {
+        IColonyManager.getInstance().getColonyByPosFromWorld(source.getLevel(), HOTEL).getPermissions()
+          .setOwner(FakePlayerFactory.get(source.getLevel(), new GameProfile(UUID.nameUUIDFromBytes("herses_banc".getBytes(StandardCharsets.UTF_8)), "Aldric")));
+        return dire(source, "herses : tu n'es plus de la ville");
     }
 
     /** Over the hotbar, where it is gone by the next picture: the chat would cover the hint. */

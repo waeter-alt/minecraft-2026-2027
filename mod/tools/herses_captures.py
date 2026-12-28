@@ -75,4 +75,22 @@ for niveau in range(1, 6):
         aller("x", 10, -8)
         print("say /herses_banc guerre\nwait 45\nshot bandeau_1280x720_2\ntaille 1280 720 3\nwait 10\nshot bandeau_1280x720_3\ntaille 1280 720 2")
         print("wait 150\nsay /herses_banc paix\nwait 70\nshot paix")
+# Le tuto en cours : son geste, sa carte et sa flèche, puis un de ses bandeaux et la guerre au même instant
+aller("x", 3, 0)
+print("say /herses_banc tuto\nslot 1\nwait 80\ngeste\nshot tuto_geste\nslot 0\nwait 20\ngeste\nshot tuto_sceptre")
+print("say /herses_banc bandeau")
+for i in range(12):
+    print(f"wait 20\nshot tuto_bandeau_{i:02d}")
+print("taille 1280 720 3\nsay /herses_banc paix\nwait 60\nsay /herses_banc guerre")
+for i in range(6):
+    print(f"wait 20\nlook {180 + 30 * i} -10\nwait 2\nshot tuto_fleche_{i:02d}")
+print("taille 1280 720 2\nwait 120")
+# Un étranger enfermé en pleine guerre : la bulle, le clic, puis le dehors
+print("say /herses_banc etranger\nwait 40")
+aller("x", -3, 0)
+print("look 0 0\nwait 10\nshot etranger_dedans\nstate")
+clic("x")
+print("wait 20\nstate\nshot etranger_dehors\nlook 180 0\nwait 10\nshot etranger_dehors_face_a_la_porte")
+clic("x")
+print("wait 20\nstate")
 print("quit")

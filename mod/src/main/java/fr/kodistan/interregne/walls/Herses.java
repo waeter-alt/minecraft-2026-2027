@@ -18,6 +18,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundMoveVehiclePacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -25,10 +26,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.vehicle.DismountHelper;
 import net.minecraft.world.entity.vehicle.VehicleEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -40,9 +43,12 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDestroyBlockEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockDropsEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
@@ -74,6 +80,8 @@ public final class Herses
     private static final double ENNEMI_PORTEE = 10;
     /** A gate this close to where the assault meets the wall is what it breaks. */
     private static final double VISEE = 40;
+    /** How far out a stranger's way out is looked for. */
+    private static final int SORTIE = 8;
     private static final int POSE = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
     private static final ResourceLocation BOIS = ResourceLocation.fromNamespaceAndPath("minecolonies", AbstractBlockGate.WOODEN_GATE);
@@ -318,6 +326,87 @@ public final class Herses
             lever(level, herse);
         }
         data.setDirty();
+    }
+
+    /**
+     * A stranger shut in is never stuck: his click on a shut gate, from the town's side, sets him outside. Before
+     * MineColonies' rights and ours, which refuse the click of somebody holding food.
+     */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onClic(final PlayerInteractEvent.RightClickBlock event)
+    {
+        final Player player = event.getEntity();
+        // Sneaking with something in hand, the click is the item's
+        if (event.getLevel() instanceof ServerLevel level && !(player.isSecondaryUseActive() && !(player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty()))
+              && sortir(level, event.getPos(), player))
+        {
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.SUCCESS);
+        }
+    }
+
+    private static boolean sortir(final ServerLevel level, final BlockPos pos, final Player player)
+    {
+        final Herse herse = de(level, pos);
+        final IColony colony = herse == null ? null : IColonyManager.getInstance().getColonyByWorld(herse.colonie(), level);
+        if (colony == null || player.isSpectator() || colony.getPermissions().isColonyMember(player) || !Boolean.FALSE.equals(ouverte(level, herse))
+              || Math.signum(herse.lelong(player) - herse.plan()) != herse.interieur())
+        {
+            return false;
+        }
+        if (player.getRootVehicle().getSelfAndPassengers().anyMatch(each -> each instanceof Player membre && colony.getPermissions().isColonyMember(membre)))
+        {
+            // The member he rides along with stays inside
+            player.stopRiding();
+        }
+        final Entity entity = player.getRootVehicle();
+        final Vec3 place = dehors(level, herse, entity);
+        if (place == null)
+        {
+            player.displayClientMessage(Component.literal("Dehors, le passage est bouché."), true);
+            return true;
+        }
+        deplacer(entity, place);
+        return true;
+    }
+
+    /** The nearest spot in front of the gate, outside, where this one stands with all it carries; null if there is none. */
+    @Nullable
+    private static Vec3 dehors(final ServerLevel level, final Herse herse, final Entity entity)
+    {
+        for (int loin = 1; loin <= SORTIE; loin++)
+        {
+            for (final int cote : new int[] {0, 1, -1, 2, -2, 3, -3})
+            {
+                // Still between the gatehouse's walls
+                if (Math.abs(cote) > WallLayout.PASSAGE_HALF && loin <= 3)
+                {
+                    continue;
+                }
+                for (final int haut : new int[] {0, 1, -1, 2, -2, -3})
+                {
+                    final int vers = -herse.interieur() * loin;
+                    final BlockPos pos = herse.pied().offset(herse.selonX() ? cote : vers, haut, herse.selonX() ? vers : cote);
+                    final Vec3 place = level.isLoaded(pos) ? DismountHelper.findSafeDismountLocation(entity.getType(), level, pos, true) : null;
+                    if (place != null && entity.getSelfAndPassengers().map(each -> each.getBoundingBox().move(place.subtract(entity.position())))
+                          .allMatch(boite -> level.noCollision(entity, boite) && !level.containsAnyLiquid(boite)))
+                    {
+                        return place;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /** A mount is moved by its rider's own game, which must be told, or it brings it back. */
+    private static void deplacer(final Entity entity, final Vec3 la)
+    {
+        entity.teleportTo(la.x, la.y, la.z);
+        if (entity.getControllingPassenger() instanceof ServerPlayer cavalier)
+        {
+            cavalier.connection.send(new ClientboundMoveVehiclePacket(entity));
+        }
     }
 
     /** One of its blocks is broken by hand: the rest goes with it, and nothing of it can be picked up. */
@@ -650,7 +739,7 @@ public final class Herses
                                      && (entity instanceof Player seul && colony.getPermissions().isColonyMember(seul)
                                            || entity.getFirstPassenger() instanceof Player cavalier && colony.getPermissions().isColonyMember(cavalier));
             final double la = HerseRegles.pousse(herse.lelong(entity), demi, herse.plan(), herse.interieur(), membre);
-            entity.teleportTo(herse.selonX() ? entity.getX() : la, entity.getY(), herse.selonX() ? la : entity.getZ());
+            deplacer(entity, new Vec3(herse.selonX() ? entity.getX() : la, entity.getY(), herse.selonX() ? la : entity.getZ()));
         }
     }
 
