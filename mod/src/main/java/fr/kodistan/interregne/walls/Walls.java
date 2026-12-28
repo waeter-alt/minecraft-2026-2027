@@ -65,7 +65,12 @@ public final class Walls
      */
     public static boolean building(final IColony colony)
     {
-        return BUILDING.contains(RegionalTreasury.keyOf(colony));
+        return building(RegionalTreasury.keyOf(colony));
+    }
+
+    static boolean building(final String key)
+    {
+        return BUILDING.contains(key);
     }
 
     /**
@@ -420,11 +425,13 @@ public final class Walls
             syncOffers(registry);
         }
         BUILDING.add(key);
+        Herses.chantier(level, colony, layout, wallLevel);
         sync(player.server, key, wall, true);
         WallSite.launch(level, steps, seconds, wallLevel, bannerOf(colony), colony.getCenter(), player, () -> {
             BUILDING.remove(key);
             registry.put(colony, wall);
             registry.unfinished(colony, false);
+            Herses.batie(level, colony, layout, wallLevel);
             sync(player.server, key, wall, false);
             fr.kodistan.interregne.routes.RouteHooks.onWallBuilt(level, colony, layout);
             fr.kodistan.interregne.war.WarAssaults.onWallRepaired(level, colony);

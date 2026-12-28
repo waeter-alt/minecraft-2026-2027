@@ -37,6 +37,8 @@ public class InterregneMod
      */
     private static final List<String> MIXIN_TARGETS = List.of(
       "com.ldtteam.structurize.items.ItemBuildTool",
+      "com.minecolonies.api.blocks.decorative.AbstractBlockGate",
+      "com.minecolonies.core.entity.pathfinding.pathjobs.AbstractPathJob",
       "com.minecolonies.core.colony.buildings.modules.EnchanterStationsModule",
       "com.minecolonies.core.colony.requestsystem.resolvers.DeliverymenRequestResolver",
       "com.minecolonies.core.colony.workorders.AbstractWorkOrder",

@@ -154,6 +154,9 @@ public final class RivaleTests
         helper.runAfterDelay(970, () -> etape(helper, m, () -> {
             final IColony rival = rivale(m, e);
             helper.assertTrue(WarAssaults.hasAssault(rival), "le joueur est devant la rivale, et l'assaut ne part pas");
+            final var herses = fr.kodistan.interregne.walls.Herses.toutes(m.server, rival);
+            helper.assertTrue(!herses.isEmpty() && herses.stream().allMatch(herse -> Boolean.FALSE.equals(fr.kodistan.interregne.walls.Herses.ouverte(m.level, herse))),
+              "la guerre du tuto n'a pas fermé les " + herses.size() + " portes de la rivale");
             final int renforts = Rivale.RENFORTS_LEGION.size() + Rivale.RENFORTS_ARCHERES.size();
             helper.assertTrue(WarAssaults.troopsOf(rival).size() == renforts, WarAssaults.troopsOf(rival).size() + " renforts sur le terrain");
             // Somebody to fight: posted at the assault, and MineColonies' ban on blows between them and the player is lifted

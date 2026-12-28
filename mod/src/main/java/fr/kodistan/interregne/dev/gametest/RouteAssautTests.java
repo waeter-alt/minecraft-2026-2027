@@ -14,6 +14,7 @@ import fr.kodistan.interregne.routes.RouteRegistry;
 import fr.kodistan.interregne.routes.RouteStep;
 import fr.kodistan.interregne.routes.plan.RoutePlan;
 import fr.kodistan.interregne.tutorial.Rivale;
+import fr.kodistan.interregne.walls.Herses;
 import fr.kodistan.interregne.walls.WallRegistry;
 import fr.kodistan.interregne.walls.WallTrace;
 import fr.kodistan.interregne.walls.Walls;
@@ -199,6 +200,7 @@ public final class RouteAssautTests
         final Map<Integer, Vec3> avant = new HashMap<>();
         final double[] saut = {0};
         final long[] lance = {-1};
+        final Herses.Herse[] herse = {null};
         etape(nettoyer, () -> {
             d.getBuildingManager().getTownHall().setBuildingLevel(2);
             final List<WallTrace.Point> carre = List.of(new WallTrace.Point(hall.getX() - MUR, hall.getZ() - MUR), new WallTrace.Point(hall.getX() + MUR, hall.getZ() - MUR),
@@ -245,6 +247,9 @@ public final class RouteAssautTests
             final BlockPos rally = new BlockPos(hall.getX() + ecart(depart), hall.getY(), hall.getZ() + depart);
             final String refus = WarAssaults.launch(level, a, d, null, Collections.nCopies(6, 2), Collections.nCopies(3, 2), rally, false);
             helper.assertTrue(refus == null, "assaut refusé : " + refus);
+            // Declared more than a second ago: the war has shut the gate the troops now come to
+            herse[0] = Herses.toutes(server, d).getFirst();
+            helper.assertTrue(Boolean.FALSE.equals(Herses.ouverte(level, herse[0])), "la guerre n'a pas fermé la porte");
             lance[0] = level.getGameTime();
         }));
         // In front of the gate, up to the breach itself: the road under it must outlive the rampart
@@ -290,6 +295,7 @@ public final class RouteAssautTests
                 InterregneMod.LOGGER.info("RouteAssautTests {}", bilan);
                 helper.assertTrue(manque == 0, bilan);
                 helper.assertTrue(!breche || ouverte, "le rempart tient encore ; " + bilan);
+                helper.assertTrue(!breche || herse[0].blocs().stream().allMatch(pos -> level.getBlockState(pos).isAir()), "la herse n'est pas abattue ; " + bilan);
                 helper.assertTrue(coups != null && coups[1] >= 6, "la ville n'est pas attaquée ; " + bilan);
                 helper.assertTrue(saut[0] < 2, "une troupe a été téléportée ; " + bilan);
                 helper.assertTrue(PlayerWalls.pierced(level, d) == perces, "la route est dans les ruines ; " + bilan);

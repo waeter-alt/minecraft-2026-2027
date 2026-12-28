@@ -524,7 +524,7 @@ public final class WarAssaults
         {
             return;
         }
-        final WallBreach breach = pickWallBreach(level, wall, rallyPoint, assault.defender.getCenter());
+        final WallBreach breach = fr.kodistan.interregne.walls.Herses.viser(level, assault.defender, pickWallBreach(level, wall, rallyPoint, assault.defender.getCenter()), WallBreach::center, WallBreach::new);
         assault.wallBreach = breach;
         final int sp = SP_BASE + SP_LEVEL * wall.level();
         assault.targets.add(breach.center());

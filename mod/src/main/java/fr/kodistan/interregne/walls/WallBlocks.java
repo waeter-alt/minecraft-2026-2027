@@ -32,28 +32,28 @@ public final class WallBlocks
      * The blocks of one level's look.
      */
     private record Style(BlockState body, BlockState cap, BlockState spike, BlockState tower, BlockState towerTop, BlockState rail, BlockState pile,
-                         BlockState floor, BlockState portcullis, BlockState stair)
+                         BlockState floor, BlockState stair)
     {
     }
 
     private static final Style[] STYLES = {
       new Style(Blocks.SPRUCE_LOG.defaultBlockState(), Blocks.SPRUCE_LOG.defaultBlockState(), Blocks.SPRUCE_FENCE.defaultBlockState(),
         Blocks.SPRUCE_LOG.defaultBlockState(), Blocks.SPRUCE_PLANKS.defaultBlockState(), Blocks.SPRUCE_FENCE.defaultBlockState(), Blocks.SPRUCE_LOG.defaultBlockState(),
-        Blocks.SPRUCE_PLANKS.defaultBlockState(), Blocks.SPRUCE_FENCE.defaultBlockState(), Blocks.SPRUCE_STAIRS.defaultBlockState()),
+        Blocks.SPRUCE_PLANKS.defaultBlockState(), Blocks.SPRUCE_STAIRS.defaultBlockState()),
       new Style(Blocks.COBBLESTONE.defaultBlockState(), Blocks.MOSSY_COBBLESTONE.defaultBlockState(), Blocks.COBBLESTONE_WALL.defaultBlockState(),
         Blocks.COBBLESTONE.defaultBlockState(), Blocks.STONE.defaultBlockState(), Blocks.COBBLESTONE_WALL.defaultBlockState(), Blocks.COBBLESTONE.defaultBlockState(),
-        Blocks.ANDESITE.defaultBlockState(), Blocks.IRON_BARS.defaultBlockState(), Blocks.COBBLESTONE_STAIRS.defaultBlockState()),
+        Blocks.ANDESITE.defaultBlockState(), Blocks.COBBLESTONE_STAIRS.defaultBlockState()),
       new Style(Blocks.STONE_BRICKS.defaultBlockState(), Blocks.CHISELED_STONE_BRICKS.defaultBlockState(), Blocks.STONE_BRICK_WALL.defaultBlockState(),
         Blocks.STONE_BRICKS.defaultBlockState(), Blocks.SMOOTH_STONE.defaultBlockState(), Blocks.STONE_BRICK_WALL.defaultBlockState(), Blocks.STONE_BRICKS.defaultBlockState(),
-        Blocks.POLISHED_ANDESITE.defaultBlockState(), Blocks.IRON_BARS.defaultBlockState(), Blocks.STONE_BRICK_STAIRS.defaultBlockState()),
+        Blocks.POLISHED_ANDESITE.defaultBlockState(), Blocks.STONE_BRICK_STAIRS.defaultBlockState()),
       new Style(Blocks.DEEPSLATE_BRICKS.defaultBlockState(), Blocks.POLISHED_DEEPSLATE.defaultBlockState(), Blocks.DEEPSLATE_BRICK_WALL.defaultBlockState(),
         Blocks.DEEPSLATE_TILES.defaultBlockState(), Blocks.POLISHED_DEEPSLATE.defaultBlockState(), Blocks.DEEPSLATE_BRICK_WALL.defaultBlockState(),
-        Blocks.COBBLED_DEEPSLATE.defaultBlockState(), Blocks.POLISHED_DEEPSLATE.defaultBlockState(), Blocks.IRON_BARS.defaultBlockState(),
+        Blocks.COBBLED_DEEPSLATE.defaultBlockState(), Blocks.POLISHED_DEEPSLATE.defaultBlockState(),
         Blocks.DEEPSLATE_BRICK_STAIRS.defaultBlockState()),
       new Style(Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState(), Blocks.GILDED_BLACKSTONE.defaultBlockState(),
         Blocks.POLISHED_BLACKSTONE_BRICK_WALL.defaultBlockState(), Blocks.POLISHED_BLACKSTONE.defaultBlockState(), Blocks.GOLD_BLOCK.defaultBlockState(),
         Blocks.POLISHED_BLACKSTONE_BRICK_WALL.defaultBlockState(), Blocks.BLACKSTONE.defaultBlockState(),
-        Blocks.POLISHED_BLACKSTONE.defaultBlockState(), Blocks.CHAIN.defaultBlockState(), Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS.defaultBlockState()),
+        Blocks.POLISHED_BLACKSTONE.defaultBlockState(), Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS.defaultBlockState()),
     };
 
     private static final int CLEAR_ABOVE = 24;
@@ -65,14 +65,14 @@ public final class WallBlocks
     {
         if (state.is(Blocks.LANTERN) || state.is(Blocks.WHITE_WALL_BANNER) || state.is(Blocks.LADDER) || state.is(Blocks.GRAVEL) || state.is(Blocks.STONE_BRICK_STAIRS)
               || state.is(Blocks.DEEPSLATE_BRICK_STAIRS) || state.is(Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS) || state.is(Blocks.SPRUCE_STAIRS)
-              || state.is(Blocks.COBBLESTONE_STAIRS))
+              || state.is(Blocks.COBBLESTONE_STAIRS) || state.getBlock() instanceof com.minecolonies.api.blocks.decorative.AbstractBlockGate)
         {
             return true;
         }
         for (final Style style : STYLES)
         {
             for (final BlockState part : new BlockState[] {style.body(), style.cap(), style.spike(), style.tower(), style.towerTop(), style.rail(),
-              style.pile(), style.floor(), style.portcullis(), style.stair()})
+              style.pile(), style.floor(), style.stair()})
             {
                 if (state.is(part.getBlock()))
                 {
@@ -160,7 +160,7 @@ public final class WallBlocks
         final java.util.Map<Long, Step> overrides = new java.util.HashMap<>();
         for (final WallLayout.Gate gate : buildableGates)
         {
-            gate(level, steps, gate, style, ground);
+            gate(level, steps, gate, style, ground, Herses.bois(wallLevel));
             wayUp(overrides, gate, wallLevel, columns, faces, inside);
         }
         // The ways up are carved into the wall: they replace what was laid there — every step at that position, not
@@ -466,10 +466,11 @@ public final class WallBlocks
     }
 
     /**
-     * A gatehouse: a passage floored and cleared to the lintel, its portcullis raised under it, and a turret on each
+     * A gatehouse: a passage floored and cleared to the lintel, a portcullis across its middle, and a turret on each
      * side with the colony's banners on both faces and a lantern on top.
      */
-    private static void gate(final LevelReader level, final List<Step> steps, final WallLayout.Gate gate, final Style style, final WallLayout.Ground ground)
+    private static void gate(final LevelReader level, final List<Step> steps, final WallLayout.Gate gate, final Style style, final WallLayout.Ground ground,
+      final boolean bois)
     {
         final int order = gate.index() * 2;
         final int depth = gate.depth();
@@ -501,10 +502,15 @@ public final class WallBlocks
                             steps.add(new Step(pos, Blocks.AIR.defaultBlockState(), order));
                         }
                     }
-                    if (across == 0 && gate.crest() - gate.floor() >= 4)
+                    if (across == 0)
                     {
-                        // The portcullis, raised: only its teeth show under the lintel
-                        steps.add(new Step(new BlockPos(x, gate.crest() - 1, z), style.portcullis(), order));
+                        // The portcullis, raised: only its teeth show at the top; in a passage taller than it, wall above
+                        final int haut = gate.floor() + HerseRegles.hauteur(gate.floor(), gate.crest(), bois);
+                        final BlockState herse = Herses.bloc(bois, gate.ux() != 0 ? Direction.SOUTH : Direction.EAST);
+                        for (int y = gate.floor() + 1; y < gate.crest(); y++)
+                        {
+                            steps.add(new Step(new BlockPos(x, y, z), y > haut ? style.body() : Herses.ouverte(herse, y == haut), order));
+                        }
                     }
                     // The lintel is the walkway's floor over the passage, a parapet on both faces
                     steps.add(new Step(new BlockPos(x, gate.crest(), z), Math.abs(across) == depth ? style.cap() : style.floor(), order));

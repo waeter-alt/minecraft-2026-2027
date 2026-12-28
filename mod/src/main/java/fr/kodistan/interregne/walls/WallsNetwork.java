@@ -70,8 +70,25 @@ public final class WallsNetwork
         }
     }
 
+    /** Server to client, to the members of a town whose gates have just shut: the name of the town it is at war with. */
+    public record HerseGuerrePayload(String ennemi) implements CustomPacketPayload
+    {
+        public static final Type<HerseGuerrePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "herse_guerre"));
+
+        public static final StreamCodec<ByteBuf, HerseGuerrePayload> STREAM_CODEC =
+          StreamCodec.composite(ByteBufCodecs.STRING_UTF8, HerseGuerrePayload::ennemi, HerseGuerrePayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type()
+        {
+            return TYPE;
+        }
+    }
+
     public static void register(final PayloadRegistrar r)
     {
+        Net.toClient(r, HersePayload.TYPE, HersePayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.walls.HerseAnimation.recevoir(p));
+        Net.toClient(r, HerseGuerrePayload.TYPE, HerseGuerrePayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.walls.HerseBandeau.montrer(p.ennemi()));
         r.playToServer(EtatDemandePayload.TYPE, EtatDemandePayload.STREAM_CODEC, Walls::onEtat);
         Net.toClient(r, EtatPayload.TYPE, EtatPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.walls.ClientWalls.etat(p));
         r.playToServer(WallBuildPayload.TYPE, WallBuildPayload.STREAM_CODEC, Walls::onBuild);
