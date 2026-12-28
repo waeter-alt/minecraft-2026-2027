@@ -7,6 +7,7 @@ import fr.kodistan.interregne.routes.HandPaths;
 import fr.kodistan.interregne.routes.PosteCommercialBlock;
 import fr.kodistan.interregne.routes.RoadUpgrade;
 import fr.kodistan.interregne.routes.RoutePlanning;
+import fr.kodistan.interregne.routes.TerresVeille;
 import fr.kodistan.interregne.routes.WarRoad;
 import net.minecraft.server.MinecraftServer;
 
@@ -32,5 +33,6 @@ public final class RoutesEnCours
         PosteCommercialBlock.onServerStopping(null);
         RoadUpgrade.onServerStopping(null);
         HandPaths.onServerStopping(null);
+        TerresVeille.abandonner();
     }
 }

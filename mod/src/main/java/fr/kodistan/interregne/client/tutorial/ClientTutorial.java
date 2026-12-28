@@ -592,6 +592,7 @@ public final class ClientTutorial
             return sortie;
         }
         final String type = GesteHud.cibleType();
+        if (type == null && fr.kodistan.interregne.client.routes.RetourRoute.cible() != null) return fr.kodistan.interregne.client.routes.RetourRoute.cible();
         if (fr.kodistan.interregne.client.tutorial.conseils.Cartes.RIVALE.equals(type))
         {
             final RivaleSyncPayload rivale = RivaleSyncPayload.lastReceived;

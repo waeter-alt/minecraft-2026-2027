@@ -10,6 +10,7 @@ import fr.kodistan.interregne.network.WallBuildPayload;
 import fr.kodistan.interregne.politics.Diplomacy;
 import fr.kodistan.interregne.politics.Wars;
 import fr.kodistan.interregne.routes.RouteBuilder;
+import fr.kodistan.interregne.routes.RouteEnds;
 import fr.kodistan.interregne.routes.RouteRegistry;
 import fr.kodistan.interregne.routes.RouteStep;
 import fr.kodistan.interregne.routes.plan.RoutePlan;
@@ -151,6 +152,8 @@ public final class RouteAssautTests
         final ServerPlayer pa = joueur(helper, "ra_a_" + tag, new BlockPos(-20, SOL + 1, FIN));
         final ServerPlayer pd = joueur(helper, "ra_d_" + tag, new BlockPos(3, SOL + 1, 3));
         final IColony a = AdminTests.town(helper, pa, "Route assaillante " + tag + NEXT.incrementAndGet(), new BlockPos(0, SOL + 1, 140));
+        // Its land stays off the road, which would otherwise not be built there
+        BancRoutes.terres(level, a, 1);
         final IColony d = AdminTests.town(helper, pd, "Route visée " + tag + NEXT.incrementAndGet(), new BlockPos(0, SOL + 1, 0));
         final BlockPos hall = d.getCenter();
         final int ccx = hall.getX() >> 4;
@@ -209,7 +212,7 @@ public final class RouteAssautTests
             helper.assertTrue(site != null && ConstructionManager.finishNow(d, site.anchor()), "pas de muraille : " + Walls.dernierRefus());
 
             final RoutePlan plan = plan(hall);
-            final RouteBuilder chantier = new RouteBuilder(level, plan, true);
+            final RouteBuilder chantier = new RouteBuilder(level, plan, RouteEnds.of(level, d, hall, hall.south(FIN)), null, true);
             for (int i = 0; i < chantier.cells(); i++)
             {
                 for (final RouteStep pas : chantier.slice(i))

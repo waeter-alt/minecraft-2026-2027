@@ -25,7 +25,8 @@ import java.util.Set;
  * dressed for war (deepslate, blackstone, soul lanterns). The declarer pays for it (its treasury, then the coins of
  * whoever declares); if no road can be traced, the price goes back where it came from and the troops will have to come without one.
  * <p>
- * Once built it is an ordinary road of the registry: it stays after the war, like every road.
+ * Once built it is an ordinary road of the registry: it stays after the war, like every road, but for the one to the tutorial's
+ * rival ({@link RouteTuto}).
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class WarRoad
@@ -92,15 +93,21 @@ public final class WarRoad
             }
             PAID.remove(pair);
             final int seconds = Config.WAR_ROAD_SECONDS.get();
-            RouteSite.launch(level, new RouteBuilder(level, plan, true), seconds, Component.literal("⚔ Route de guerre"), () -> {
+            final RouteBuilder chantier = new RouteBuilder(level, plan, endA, endB, true);
+            RouteTuto.get(level.getServer()).ouvrir(level.getServer(), chantier.memoire(), declarer, target);
+            RouteSite.launch(level, chantier, seconds, Component.literal("⚔ Route de guerre"), () -> {
                 BUILDING.remove(pair);
                 if (!debout(level, declarer, target))
                 {
+                    // One of the towns went during the works: the ground goes back to what it was
+                    RouteMemoire.get(level.getServer()).effacer(chantier.memoire(), null, new long[0]);
+                    RouteTuto.get(level.getServer()).oublier(chantier.memoire());
                     return;
                 }
                 final RouteRegistry registry = RouteRegistry.get(level.getServer());
                 registry.linkColonies(a, b);
-                registry.record(plan, endA, endB, true);
+                registry.record(chantier, endA, endB, true);
+                RouteTuto.get(level.getServer()).batie(chantier.memoire(), registry.roadCount() - 1);
                 registry.broadcast();
                 tell(level, a, "⚔ La route de guerre est achevée : les troupes peuvent marcher.");
                 tell(level, b, "⚔ La route de guerre de l'ennemi atteint tes terres.");

@@ -119,6 +119,22 @@ public final class WarMarches
         }
     }
 
+    /** Whether troops on the march still have one of these cells ahead of them. */
+    public static boolean parcourt(final java.util.function.Predicate<BlockPos> cellule)
+    {
+        for (final March march : MARCHES)
+        {
+            for (int i = (int) march.progress; march.path != null && i < march.path.length; i++)
+            {
+                if (cellule.test(march.path[i]))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /** Whether troops march from or against this colony. */
     public static boolean involves(final int colony)
     {

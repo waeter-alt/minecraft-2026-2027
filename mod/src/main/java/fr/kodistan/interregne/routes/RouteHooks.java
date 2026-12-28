@@ -1,12 +1,9 @@
 package fr.kodistan.interregne.routes;
 
 import com.minecolonies.api.colony.IColony;
-import fr.kodistan.interregne.InterregneMod;
-import fr.kodistan.interregne.colony.RouteSite;
 import fr.kodistan.interregne.walls.WallLayout;
 import fr.kodistan.interregne.walls.WallRegistry;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 
 /**
@@ -25,8 +22,8 @@ public final class RouteHooks
     }
 
     /**
-     * Once a wall is built: a road the new trace crosses goes through the gate set there, and its stretch inside the
-     * wall stays as a street. A road whose end no longer meets a gate gets a short connector to the nearest one.
+     * Once a wall is built: a road the new trace crosses goes through the gate set there, and {@link TerresVeille} takes out
+     * its stretch inside the wall. A road whose end no longer meets a gate gets a short connector to the nearest one.
      */
     public static void onWallBuilt(final ServerLevel level, final IColony colony, final WallLayout layout)
     {
@@ -58,12 +55,10 @@ public final class RouteHooks
             }
             if (wall.closed() && wall.points().size() > 2 && RouteEnds.inside(wall.points(), hook.at().getX(), hook.at().getZ()))
             {
-                // The road stops inside the new ring without crossing it: nothing to hook it to from the outside
-                InterregneMod.LOGGER.warn("Route {} : son bout est dans la nouvelle muraille de la colonie {} sans la traverser", hook.road(), colony.getID());
+                // The road stops inside the new ring without crossing it: TerresVeille draws it back
                 continue;
             }
-            connect(level, registry, hook, target);
-            changed = true;
+            TerresVeille.versPorte(level, hook.road(), hook.first(), target);
         }
         if (changed)
         {
@@ -84,31 +79,5 @@ public final class RouteHooks
             }
         }
         return null;
-    }
-
-    /**
-     * Unhooks the old end and builds a short road from it to the gate: the new road carries the hook once done.
-     */
-    private static void connect(final ServerLevel level, final RouteRegistry registry, final RouteRegistry.Hook hook, final RouteEnds.End target)
-    {
-        registry.rehook(hook, 0, -1);
-        final RouteEnds.End from = new RouteEnds.End(hook.at(), null, 0, -1, false);
-        final boolean started = RoutePlanning.study(level, from, target, null, plan -> {
-            if (plan == null)
-            {
-                InterregneMod.LOGGER.warn("Route {} : aucun raccord possible jusqu'à la porte {} de la colonie {}", hook.road(), target.gate(), target.colony());
-                return;
-            }
-            final int seconds = Math.max(3, Math.min(10, 3 + plan.length() / 100));
-            RouteSite.launch(level, new RouteBuilder(level, plan), seconds, Component.literal("⚒ Raccord de route"), () -> {
-                final RouteRegistry now = RouteRegistry.get(level.getServer());
-                now.record(plan, null, target);
-                now.broadcast();
-            });
-        });
-        if (!started)
-        {
-            InterregneMod.LOGGER.warn("Route {} : porte trop loin pour un raccord", hook.road());
-        }
     }
 }

@@ -39,6 +39,17 @@ public final class RoadUpgrade
         return UNDER_WAY.contains(road);
     }
 
+    /** Works of another kind on this whole road, until {@link #liberer}. */
+    static void occuper(final int road)
+    {
+        UNDER_WAY.add(road);
+    }
+
+    static void liberer(final int road)
+    {
+        UNDER_WAY.remove(road);
+    }
+
     /**
      * Starts the works raising this road one level; its stored level goes up once every cell is done.
      *
@@ -47,7 +58,7 @@ public final class RoadUpgrade
     public static boolean start(final ServerLevel level, final int road)
     {
         final RouteRegistry registry = RouteRegistry.get(level.getServer());
-        if (!registry.standing(road) || registry.war(road) || UNDER_WAY.contains(road) || registry.level(road) >= RoadLevels.MAX)
+        if (!registry.standing(road) || registry.war(road) || UNDER_WAY.contains(road) || TerresVeille.coud(road) || registry.level(road) >= RoadLevels.MAX)
         {
             return false;
         }

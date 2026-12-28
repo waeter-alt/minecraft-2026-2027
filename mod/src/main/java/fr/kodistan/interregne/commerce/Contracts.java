@@ -106,6 +106,27 @@ public final class Contracts extends SavedData
     /**
      * Every contract a colony is part of, as seller or as buyer.
      */
+    /** Whether a caravan on the road still has one of these cells ahead of it, on the way back included. */
+    public boolean parcourt(final java.util.function.Predicate<BlockPos> cellule)
+    {
+        for (final Contract contract : contracts)
+        {
+            if (contract.state != Contract.TRANSIT)
+            {
+                continue;
+            }
+            final boolean revient = (contract.imperial() || contract.achatImperial()) && contract.phase == Contract.ALLER;
+            for (int i = revient ? 0 : (int) contract.progress; i < contract.path.length; i++)
+            {
+                if (cellule.test(contract.cell(i)))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     public List<Contract> of(final int colony)
     {
         final List<Contract> list = new ArrayList<>();
@@ -559,7 +580,8 @@ public final class Contracts extends SavedData
                 }
                 continue;
             }
-            if (check && !mayTrade(server, contract.seller, contract.buyer))
+            // On its way already: a road closed under it is still there until it is past
+            if (check && !Alliances.get(server).areAllied(contract.seller, contract.buyer))
             {
                 contracts.abort(server, level, contract);
                 it.remove();
