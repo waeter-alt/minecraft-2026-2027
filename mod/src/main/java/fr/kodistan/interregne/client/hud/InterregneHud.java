@@ -519,7 +519,8 @@ public final class InterregneHud
         }
         final String texte = AlertesTextes.pastille(nombre);
         final int w = font.width(texte) + 5;
-        final int x = ongletG[0] - w / 2 - 1;
+        // Grows to the left: « 9+ » would hide the key otherwise
+        final int x = ongletG[0] + 5 - w;
         final int y = ongletG[1] - 5;
         graphics.pose().pushPose();
         gonfler(graphics, zoom, (ongletG[0] + ongletG[2]) / 2F, (ongletG[1] + ongletG[3]) / 2F);

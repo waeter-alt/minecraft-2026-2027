@@ -561,6 +561,12 @@ public final class ClientTutorial
         return pos.getY() + 1;
     }
 
+    /** UiShot: see {@link TerrainLibre#forcerArrive}. */
+    public static void forcerTerrainAtteint()
+    {
+        TerrainLibre.forcerArrive();
+    }
+
     /** The clear ground the arrow leads to while the player looks for where to found (G3), or null. */
     @Nullable
     static BlockPos terrain()

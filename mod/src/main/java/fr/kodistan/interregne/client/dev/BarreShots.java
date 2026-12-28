@@ -94,6 +94,10 @@ final class BarreShots
             Bandeaux.vider();
             ClientTutorial.setSuspended(false);
             ClientTutorial.apply(new TutorialSyncPayload("", "", true, false, false, Map.of(), Set.of(), Set.of(), Set.of(), Set.of(), Parcours.FONDER, 0));
+            if (!cite)
+            {
+                ClientTutorial.forcerTerrainAtteint();
+            }
             mc.setScreen(null);
         }, Objects::isNull));
     }
