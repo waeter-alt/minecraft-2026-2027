@@ -433,6 +433,8 @@ public final class UiScenarios
                 case "admin" -> AdminShots.add(targets, arg);
                 case "tuto" -> TutoShots.add(targets, colony);
                 case "maq" -> MaquetteCarte.add(targets, colony);
+                case "barre" -> BarreShots.add(targets, colony);
+                case "camps" -> CampsShots.add(targets, colony);
                 case "terra" -> TerraShots.add(targets, colony);
                 case "chemin" -> CheminShots.add(targets, colony);
                 case "pnj-editeur", "pnj-editeur-hud", "pnj-editeur-liste" -> {
