@@ -378,6 +378,10 @@ public final class HersesTests
         }, 3 * FERME, () -> {
             s.level().setBlock(s.herse().pied().north(), Blocks.REDSTONE_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
             s.etat(false, "signal de redstone sur une porte fermée");
+            // Its foot blown away: what is left still answers its members
+            s.level().setBlock(s.herse().pied(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            s.clic(s.maire());
+            s.etat(true, "porte entamée, clic d'un membre");
         }));
     }
 
@@ -609,7 +613,8 @@ public final class HersesTests
         }, 22, () -> {
             s.etat(false, "retombée");
             final Entity bateau = dessous.getLast();
-            helper.assertTrue(bateau.isAlive() && s.dehors(bateau) >= 0.2 + bateau.getBbWidth() / 2, "le bateau est pris dans la herse : " + s.dehors(bateau));
+            // It may lean on it: the tests stand millions of blocks out, where a position is only good to a billionth
+            helper.assertTrue(bateau.isAlive() && s.dehors(bateau) > 0.2 + bateau.getBbWidth() / 2 - 1.0E-4, "le bateau est pris dans la herse : " + s.dehors(bateau));
         }));
     }
 

@@ -564,12 +564,20 @@ public final class Herses
         return false;
     }
 
-    /** Up or down now; null when it is no longer there (broken by an assault). */
+    /** Up or down now, told by any block still standing under the top row (an explosion may take some); null when it is no longer there. */
     @Nullable
     public static Boolean ouverte(final Level level, final Herse herse)
     {
-        final BlockState pied = level.getBlockState(herse.pied());
-        return pied.getBlock() instanceof AbstractBlockGate ? pied.getValue(DoorBlock.OPEN) : null;
+        final int haut = herse.pied().getY() + herse.hauteur() - 1;
+        for (final BlockPos pos : herse.blocs())
+        {
+            final BlockState state = level.getBlockState(pos);
+            if (pos.getY() < haut && state.getBlock() instanceof AbstractBlockGate)
+            {
+                return state.getValue(DoorBlock.OPEN);
+            }
+        }
+        return null;
     }
 
     private static void poser(final ServerLevel level, final Herse herse, final boolean ouverte)
