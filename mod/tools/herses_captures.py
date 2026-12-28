@@ -51,15 +51,12 @@ for niveau in range(1, 6):
         print(f"shot niveau{niveau}_{porte}_fermee")
         aller(porte, 3, 0)
         if niveau == 3 and porte == "x":
-            for l, h, e in ((1280, 720, 2), (1280, 720, 3)):
-                print(f"taille {l} {h} {e}\nwait 20\nshot bulle_ouvrir_{l}x{h}_{e}")
-            print("taille 1280 720 2")
+            # Pas de « taille » à la taille déjà en place : avec Solas, Distant Horizons laisse alors une ligne jaune à l'horizon
+            print("wait 20\nshot bulle_ouvrir_1280x720_2\ntaille 1280 720 3\nwait 20\nshot bulle_ouvrir_1280x720_3\ntaille 1280 720 2")
         clic(porte)
         print("wait 40")
         if niveau == 3 and porte == "x":
-            for l, h, e in ((1280, 720, 2), (1280, 720, 3)):
-                print(f"taille {l} {h} {e}\nwait 20\nshot bulle_fermer_{l}x{h}_{e}")
-            print("taille 1280 720 2")
+            print("wait 20\nshot bulle_fermer_1280x720_2\ntaille 1280 720 3\nwait 20\nshot bulle_fermer_1280x720_3\ntaille 1280 720 2")
     if niveau == 3:
         # Quatre ticks par seconde : chaque tick de la chute (7) et de la remontée (26) a son image
         aller("x", 4, -10)
