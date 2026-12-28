@@ -1,7 +1,9 @@
 package fr.kodistan.interregne.client.war;
 
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.tutorial.CarteHud;
 import fr.kodistan.interregne.client.tutorial.ZonesReservees;
@@ -13,6 +15,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -63,6 +66,17 @@ public final class SiegeBannerFx
     /** Ground heights around each ring, refreshed every second (only loaded chunks know their ground). */
     private static final Map<BlockPos, float[]> GROUND = new HashMap<>();
     private static long groundAt;
+
+    /**
+     * The lightning's shader, laid over the sky instead of added to it: red light added to a blue sky comes out white, and
+     * the enemy's beam must read red. The others keep the added light: a blue beam laid over the sky would vanish in it.
+     */
+    private static final RenderType RAYON = RenderType.create("interregne_siege_beam", DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1536,
+      false, true, RenderType.CompositeState.builder()
+        .setShaderState(RenderStateShard.RENDERTYPE_LIGHTNING_SHADER)
+        .setWriteMaskState(RenderStateShard.COLOR_WRITE)
+        .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
+        .createCompositeState(false));
 
     /** How often the marker looks for a better shape, in milliseconds (see {@link PlaceEtendard}). */
     private static final long REVOIR_MS = 500;
@@ -117,7 +131,6 @@ public final class SiegeBannerFx
         final PoseStack pose = event.getPoseStack();
         final Matrix4f m = pose.last().pose();
         final MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        final VertexConsumer out = buffers.getBuffer(RenderType.lightning());
         final float far = mc.options.getEffectiveRenderDistance() * 16F * 3F;
         for (final ClientSiegeBanners.Shown shown : ClientSiegeBanners.all())
         {
@@ -133,14 +146,16 @@ public final class SiegeBannerFx
             final double dist = Math.sqrt(dx * dx + dz * dz);
             if (dist < 160)
             {
-                ring(out, m, level, shown, rgb, (float) (e.pos().getX() + 0.5 - cam.x), (float) (e.pos().getY() - cam.y),
+                ring(buffers.getBuffer(RenderType.lightning()), m, level, shown, rgb, (float) (e.pos().getX() + 0.5 - cam.x), (float) (e.pos().getY() - cam.y),
                   (float) (e.pos().getZ() + 0.5 - cam.z), t, fade);
             }
             // Beyond the far plane the beam is drawn closer along the same line, scaled, so it looks the same
             final float scale = dist > far ? (float) (far / dist) : 1F;
-            beam(out, m, rgb, (float) (dx * scale), (float) ((e.pos().getY() + MAST_TOP - cam.y) * scale), (float) (dz * scale), scale, shown, t, fade);
+            final boolean ennemi = CampsVus.etendard(e.defender()) == Camps.Etendard.ENNEMI;
+            beam(buffers.getBuffer(ennemi ? RAYON : RenderType.lightning()), m, rgb, ennemi ? 0.35F : 0.55F, (float) (dx * scale), (float) ((e.pos().getY() + MAST_TOP - cam.y) * scale), (float) (dz * scale), scale, shown, t, fade);
         }
         buffers.endBatch(RenderType.lightning());
+        buffers.endBatch(RAYON);
     }
 
     private static float fade(final ClientSiegeBanners.Shown shown, final long nowMs)
@@ -248,8 +263,8 @@ public final class SiegeBannerFx
 
     // --- Beam ---
 
-    private static void beam(final VertexConsumer out, final Matrix4f m, final float[] rgb, final float x, final float y, final float z,
-      final float scale, final ClientSiegeBanners.Shown shown, final float t, final float fade)
+    private static void beam(final VertexConsumer out, final Matrix4f m, final float[] rgb, final float blanc, final float x, final float y,
+      final float z, final float scale, final ClientSiegeBanners.Shown shown, final float t, final float fade)
     {
         final float len = (float) Math.sqrt(x * x + z * z);
         // Facing the camera around the vertical axis
@@ -266,7 +281,7 @@ public final class SiegeBannerFx
         {
             return;
         }
-        final float[] core = mix(rgb, new float[] {1F, 1F, 1F}, 0.55F);
+        final float[] core = mix(rgb, new float[] {1F, 1F, 1F}, blanc);
         final float coreW = 0.22F * scale;
         final float haloW = 1.25F * scale;
         final float h = BEAM_HEIGHT * scale;

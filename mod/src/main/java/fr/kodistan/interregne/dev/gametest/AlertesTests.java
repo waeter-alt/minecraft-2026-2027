@@ -4,8 +4,10 @@ import com.minecolonies.api.colony.ICitizenData;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.buildings.IBuilding;
+import com.minecolonies.api.colony.requestsystem.manager.IRequestManager;
 import com.minecolonies.api.colony.requestsystem.requestable.Tool;
 import com.minecolonies.api.equipment.ModEquipmentTypes;
+import com.minecolonies.api.equipment.registry.EquipmentTypeEntry;
 import com.minecolonies.core.datalistener.DiseasesListener;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
@@ -22,6 +24,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.List;
 
 /** The server finds the town's problems by itself, the automatic purchases off as they are by default ({@link Alertes}). */
 @GameTestHolder(InterregneMod.MODID)
@@ -74,7 +78,7 @@ public final class AlertesTests
     }
 
     /** A pickaxe nobody can bring is told after a while; a guard's sword only counts on the badge. */
-    @GameTest(template = "empty", batch = "alertes", timeoutTicks = 400)
+    @GameTest(template = "empty", batch = "alertes_outil", timeoutTicks = 400)
     public static void unOutilQuiManqueEstAnnonce(final GameTestHelper helper)
     {
         final ServerPlayer player = ArenaSessionTests.player(helper);
@@ -85,8 +89,12 @@ public final class AlertesTests
         };
         essai(fin, () -> {
             final IBuilding hutte = town.getBuildingManager().getTownHall();
-            hutte.createRequest(new Tool(ModEquipmentTypes.pickaxe.get(), 0, 1), false);
-            hutte.createRequest(new Tool(ModEquipmentTypes.sword.get(), 0, 1), false);
+            // MineColonies looks for it in the town for three minutes before it asks the players: straight to them here
+            final IRequestManager demandes = town.getRequestManager();
+            for (final EquipmentTypeEntry outil : List.of(ModEquipmentTypes.pickaxe.get(), ModEquipmentTypes.sword.get()))
+            {
+                demandes.reassignRequest(hutte.createRequest(new Tool(outil, 0, 1), false), List.of(demandes.getRetryingRequestResolver().getId()));
+            }
         });
         helper.runAfterDelay(60, () -> essai(fin, () ->
           EcoTests.expect(helper, 0, Alertes.annonces(town.getID(), AlerteGenre.OUTIL), "outils annoncés trop tôt : l'entrepôt peut encore servir")));
