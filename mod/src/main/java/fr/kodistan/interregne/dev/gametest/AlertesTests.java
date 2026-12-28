@@ -3,11 +3,15 @@ package fr.kodistan.interregne.dev.gametest;
 import com.minecolonies.api.colony.ICitizenData;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
+import com.minecolonies.api.colony.buildings.IBuilding;
+import com.minecolonies.api.colony.requestsystem.requestable.Tool;
+import com.minecolonies.api.equipment.ModEquipmentTypes;
 import com.minecolonies.core.datalistener.DiseasesListener;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.AlerteGenre;
 import fr.kodistan.interregne.colony.Alertes;
+import fr.kodistan.interregne.colony.Intendance;
 import fr.kodistan.interregne.colony.IntendanceDesk;
 import fr.kodistan.interregne.mixin.CitizenDiseaseAccessor;
 import fr.kodistan.interregne.network.AlertesPayload;
@@ -64,6 +68,40 @@ public final class AlertesTests
                 final AlertesPayload dit = Alertes.dit(player.getUUID(), town.getID());
                 EcoTests.check(helper, dit != null && dit.malades() == 0 && dit.affames() == 0, "tout est réglé, la pastille suit : " + dit);
             });
+            fin.run();
+            helper.succeed();
+        });
+    }
+
+    /** A pickaxe nobody can bring is told after a while; a guard's sword only counts on the badge. */
+    @GameTest(template = "empty", batch = "alertes", timeoutTicks = 400)
+    public static void unOutilQuiManqueEstAnnonce(final GameTestHelper helper)
+    {
+        final ServerPlayer player = ArenaSessionTests.player(helper);
+        final IColony town = AdminTests.town(helper, player, "Outil", new BlockPos(2, 2, 2));
+        final Runnable fin = () -> {
+            IColonyManager.getInstance().deleteColonyByWorld(town.getID(), false, helper.getLevel());
+            ArenaSessionTests.leave(player);
+        };
+        essai(fin, () -> {
+            final IBuilding hutte = town.getBuildingManager().getTownHall();
+            hutte.createRequest(new Tool(ModEquipmentTypes.pickaxe.get(), 0, 1), false);
+            hutte.createRequest(new Tool(ModEquipmentTypes.sword.get(), 0, 1), false);
+        });
+        helper.runAfterDelay(60, () -> essai(fin, () ->
+          EcoTests.expect(helper, 0, Alertes.annonces(town.getID(), AlerteGenre.OUTIL), "outils annoncés trop tôt : l'entrepôt peut encore servir")));
+        helper.runAfterDelay(220, () -> essai(fin, () -> {
+            final AlertesPayload dit = Alertes.dit(player.getUUID(), town.getID());
+            final IntendanceQuotePayload page = IntendanceDesk.quote(town);
+            EcoTests.check(helper, dit != null, "le membre connecté est prévenu, hôtel de ville fermé");
+            EcoTests.expect(helper, 1, Alertes.annonces(town.getID(), AlerteGenre.OUTIL), "outils annoncés, sans l'épée");
+            EcoTests.expect(helper, 2, page.supplies().size(), "demandes à la page de l'Intendance");
+            EcoTests.expect(helper, page.care().size() + page.supplies().size(), dit.total(), "la pastille et la page");
+            Intendance.supplies(town).buyable().forEach(achat -> EcoTests.check(helper, Intendance.deliver(town, achat), "livré : " + achat.stack()));
+        }));
+        helper.runAfterDelay(310, () -> {
+            essai(fin, () -> EcoTests.expect(helper, IntendanceDesk.quote(town).care().size(), Alertes.dit(player.getUUID(), town.getID()).total(),
+              "outils livrés, la pastille suit"));
             fin.run();
             helper.succeed();
         });

@@ -55,6 +55,8 @@ public final class SiegeBanners
     private static final int STEP = 10;
     private static final int FALLEN_SHOWN = 60;
     private static final int CAP = 3;
+    private static final int BACK_STEP = 16;
+    private static final int BACK_MAX = 128;
 
     private static final class Banner
     {
@@ -186,6 +188,24 @@ public final class SiegeBanners
         final double side = Math.max(1, Math.sqrt(sideX * sideX + sideZ * sideZ));
         final int cx = base.getX() + (int) Math.round(sideX / side * 11);
         final int cz = base.getZ() + (int) Math.round(sideZ / side * 11);
+        final double outX = cx - defender.getCenter().getX();
+        final double outZ = cz - defender.getCenter().getZ();
+        final double out = Math.max(1, Math.sqrt(outX * outX + outZ * outZ));
+        // A town that grew owns land well past its first radius: back away from it until the ground is free
+        for (int back = 0; back <= BACK_MAX; back += BACK_STEP)
+        {
+            final BlockPos found = flatSpotAround(level, cx + (int) Math.round(outX / out * back), cz + (int) Math.round(outZ / out * back));
+            if (found != null)
+            {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static BlockPos flatSpotAround(final ServerLevel level, final int cx, final int cz)
+    {
         for (int r = 0; r <= 12; r++)
         {
             for (int dx = -r; dx <= r; dx++)

@@ -1,9 +1,13 @@
 package fr.kodistan.interregne.war;
 
+import fr.kodistan.interregne.network.CampsPayload;
 import fr.kodistan.interregne.war.Camps.Camp;
 import fr.kodistan.interregne.war.Camps.Etendard;
 import fr.kodistan.interregne.war.Camps.Vue;
+import it.unimi.dsi.fastutil.ints.IntSet;
 import org.junit.jupiter.api.Test;
+
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -50,5 +54,27 @@ class CampsTest
         assertEquals("Étendard ennemi", Etendard.ENNEMI.nom);
         assertEquals(Camps.ENNEMI, Etendard.ENNEMI.couleur);
         assertNull(Camps.etendard(Camp.AUCUN, false), "un neutre garde la couleur de l'attaquant");
+    }
+
+    @Test
+    void celuiQuiTombeGardeSaCouleur()
+    {
+        try
+        {
+            CampsVus.recevoir(new CampsPayload(IntSet.of(1, 2), IntSet.of(3), Map.of()));
+            CampsVus.recevoir(new CampsPayload(IntSet.of(2), IntSet.of(), Map.of()));
+            assertEquals(Vue.ALLIE, CampsVus.vue(1, true), "un allié abattu ne prend pas la couleur de sa ville en tombant");
+            assertEquals(Vue.ENNEMI, CampsVus.vue(3, true));
+            assertEquals(Vue.RIEN, CampsVus.vue(1, false), "sorti de l'assaut vivant : plus de couleur");
+            CampsVus.recevoir(CampsPayload.VIDE);
+            assertEquals(Vue.ALLIE, CampsVus.vue(2, true), "le dernier soldat, dont la mort finit l'assaut");
+            assertEquals(Vue.RIEN, CampsVus.vue(2, false));
+            CampsVus.recevoir(new CampsPayload(IntSet.of(4), IntSet.of(), Map.of()));
+            assertEquals(Vue.RIEN, CampsVus.vue(1, true), "un nouvel assaut repart de zéro");
+        }
+        finally
+        {
+            CampsVus.vider();
+        }
     }
 }

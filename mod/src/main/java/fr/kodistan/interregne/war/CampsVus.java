@@ -1,9 +1,12 @@
 package fr.kodistan.interregne.war;
 
 import fr.kodistan.interregne.network.CampsPayload;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.Nullable;
 
@@ -17,6 +20,8 @@ public final class CampsVus
     private static CampsPayload recu = CampsPayload.VIDE;
     /** Enemy players in plain sight, refreshed every few ticks (client.war.CampsClient). */
     private static IntSet joueursEnVue = new IntOpenHashSet();
+    /** The side of everyone named since the assaults began: the lists drop the dead at once, and the body still has to fall. */
+    private static final Int2ObjectMap<Camps.Vue> CONNUS = new Int2ObjectOpenHashMap<>();
 
     private CampsVus()
     {
@@ -24,13 +29,26 @@ public final class CampsVus
 
     public static void recevoir(final CampsPayload payload)
     {
+        if (recu.vide() && !payload.vide())
+        {
+            CONNUS.clear();
+        }
         recu = payload.vide() ? CampsPayload.VIDE : payload;
+        for (final int id : recu.allies())
+        {
+            CONNUS.put(id, Camps.Vue.ALLIE);
+        }
+        for (final int id : recu.ennemis())
+        {
+            CONNUS.put(id, Camps.Vue.ENNEMI);
+        }
     }
 
     public static void vider()
     {
         recu = CampsPayload.VIDE;
         joueursEnVue = new IntOpenHashSet();
+        CONNUS.clear();
     }
 
     public static boolean vide()
@@ -45,11 +63,25 @@ public final class CampsVus
 
     public static Camps.Vue de(final Entity entity)
     {
-        if (recu == CampsPayload.VIDE || !entity.level().isClientSide)
+        if (CONNUS.isEmpty() || !entity.level().isClientSide)
         {
             return Camps.Vue.RIEN;
         }
-        return recu.ennemis().contains(entity.getId()) ? Camps.Vue.ENNEMI : recu.allies().contains(entity.getId()) ? Camps.Vue.ALLIE : Camps.Vue.RIEN;
+        return vue(entity.getId(), entity instanceof LivingEntity living && living.isDeadOrDying());
+    }
+
+    /** The side of this entity; one that is falling keeps its last one, even when its death ended the assault. */
+    static Camps.Vue vue(final int id, final boolean tombe)
+    {
+        if (recu.ennemis().contains(id))
+        {
+            return Camps.Vue.ENNEMI;
+        }
+        if (recu.allies().contains(id))
+        {
+            return Camps.Vue.ALLIE;
+        }
+        return tombe ? CONNUS.getOrDefault(id, Camps.Vue.RIEN) : Camps.Vue.RIEN;
     }
 
     /** The outline's colour, or null when the entity is on neither side. */
