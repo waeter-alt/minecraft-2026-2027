@@ -13,6 +13,7 @@ import fr.kodistan.interregne.routes.RouteRegistry;
 import fr.kodistan.interregne.routes.TerresRoutes;
 import fr.kodistan.interregne.routes.plan.RoutePlan;
 import fr.kodistan.interregne.terrain.TerritoireLisse;
+import fr.kodistan.interregne.walls.Walls;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -43,7 +44,9 @@ final class RouteVilles implements ScenarioRunner.WithoutColony
 {
     private static final String PACK = "Medieval Spruce";
     private static final String[] CAS = {"recul", "detour", "tunnel"};
-    private static final int LONG = 400;
+    private static final int LONG = 640;
+    /** Every town is widened to this when a world starts: smaller here, the client would open on other lands than the server left. */
+    private static final int RAYON = Walls.COLONY_RADIUS;
     private static final int TIMEOUT = 9000;
 
     private final List<String> lines = new ArrayList<>();
@@ -77,30 +80,27 @@ final class RouteVilles implements ScenarioRunner.WithoutColony
         final var hasard = level.getChunkSource().randomState();
         for (int i = 0; i < 3; i++)
         {
-            // The gentlest and driest strip of this band, dry where the three towns stand
+            // The gentlest dry strip of this band
             double meilleur = Double.MAX_VALUE;
-            for (int essai = 0; essai < 240 || essai < 1200 && origines[i] == null; essai++)
+            for (int essai = 0; essai < 240 || essai < 6000 && origines[i] == null; essai++)
             {
                 final int x = 600 + essai % 12 * 450;
                 final int z = i * 5000 + essai % 240 / 12 * 200 + essai / 240 * 15000;
                 int min = 999;
                 int max = -999;
-                int eau = 0;
-                boolean villes = true;
-                for (int dx = -64; dx <= LONG + 64 && villes; dx += 32)
+                boolean sec = true;
+                for (int dx = -64; dx <= LONG + 64 && sec; dx += 32)
                 {
                     for (int dz = -32; dz <= 32; dz += 32)
                     {
                         final int h = generateur.getBaseHeight(x + dx, z + dz, Heightmap.Types.WORLD_SURFACE_WG, level, hasard);
                         min = Math.min(min, h);
                         max = Math.max(max, h);
-                        final boolean mouille = h <= level.getSeaLevel();
-                        eau += mouille ? 1 : 0;
-                        villes &= !mouille || dx > 32 && dx < LONG / 2 - 48 || dx > LONG / 2 + 48 && dx < LONG - 80;
+                        sec &= h > level.getSeaLevel();
                     }
                 }
-                final double note = max - min + eau;
-                if (villes && note < meilleur)
+                final double note = max - min;
+                if (sec && note < meilleur)
                 {
                     meilleur = note;
                     origines[i] = new BlockPos(x, 0, z);
@@ -198,8 +198,8 @@ final class RouteVilles implements ScenarioRunner.WithoutColony
     {
         final BlockPos o = origines[cas];
         forcer(level, o, 64);
-        villes[cas][0] = fonder(level, CAS[cas] + " A", o, 1);
-        villes[cas][1] = fonder(level, CAS[cas] + " B", o.offset(LONG, 0, 0), 1);
+        villes[cas][0] = fonder(level, CAS[cas] + " A", o, RAYON);
+        villes[cas][1] = fonder(level, CAS[cas] + " B", o.offset(LONG, 0, 0), RAYON);
         AllianceRoad.start(level.getServer(), villes[cas][0], villes[cas][1]);
     }
 
@@ -208,7 +208,7 @@ final class RouteVilles implements ScenarioRunner.WithoutColony
         final BlockPos o = origines[cas];
         if (cas == 0)
         {
-            terres(level, villes[0][1], 5);
+            terres(level, villes[0][1], RAYON + 4);
             maisons(level, plans[0], plans[0].length() - 32);
             return;
         }
@@ -216,16 +216,16 @@ final class RouteVilles implements ScenarioRunner.WithoutColony
         if (cas == 2)
         {
             // Neighbours side by side north and south: no way round
-            forcer(level, o.offset(LONG / 2, 0, 0), 420);
+            forcer(level, m, 480);
             for (int k = -2; k <= 2; k++)
             {
                 if (k != 0)
                 {
-                    voisines.add(fonder(level, "Voisine " + (k + 3), m.offset(0, 0, 24 + k * 144), 4));
+                    voisines.add(fonder(level, "Voisine " + (k + 3), m.offset(0, 0, 24 + k * (2 * RAYON + 1) * 16), RAYON));
                 }
             }
         }
-        villes[cas][2] = fonder(level, CAS[cas] + " C", m.offset(0, 0, 24), cas == 2 ? 4 : 2);
+        villes[cas][2] = fonder(level, CAS[cas] + " C", m.offset(0, 0, 24), RAYON);
         maisons(level, plans[cas], plans[cas].length() / 2);
     }
 

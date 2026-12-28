@@ -472,7 +472,7 @@ public final class RouteVeilleTests
         final Map<Long, BlockState> avant = new java.util.HashMap<>();
         final int[] route = {-1};
         final int[][] memoires = new int[1][];
-        final BlockPos[] pose = new BlockPos[1];
+        final BlockPos[] pose = new BlockPos[2];
         final long[] tick = {0};
         banc.etape(() -> {
             villes[0] = banc.ville("Guerre A", 40, 40, 1);
@@ -522,7 +522,13 @@ public final class RouteVeilleTests
             final int changes = BancRoutes.ecarts(avant, banc.releve(7)).size();
             helper.assertTrue(changes > 1500, "la route n'a changé que " + changes + " blocs");
             pose[0] = cells[cells.length / 2].above();
-            banc.level.setBlock(pose[0], Blocks.GOLD_BLOCK.defaultBlockState(), 3);
+            // And one in the place of a slab of the road, which the road's memory knows
+            final java.util.Set<BlockPos> changees = new java.util.HashSet<>(BancRoutes.ecarts(avant, banc.releve(7)));
+            pose[1] = java.util.Arrays.stream(cells).filter(cell -> changees.contains(cell) && !changees.contains(cell.above()) && cell.distManhattan(pose[0]) > 8).findFirst().orElseThrow();
+            for (final BlockPos pos : pose)
+            {
+                banc.level.setBlock(pos, Blocks.GOLD_BLOCK.defaultBlockState(), 3);
+            }
             banc.placer(combattant, 300, 40);
             tick[0] = helper.getTick();
         }), quand("le combattant est vu devant la rivale", () -> helper.getTick() > tick[0] + 60, () -> {
@@ -545,8 +551,11 @@ public final class RouteVeilleTests
             {
                 return;
             }
-            helper.assertTrue(banc.level.getBlockState(pose[0]).is(Blocks.GOLD_BLOCK), "le bloc du joueur a disparu");
-            vide(banc, traces(banc, avant, null, List.of(pose[0])), "le terrain n'est pas revenu");
+            for (final BlockPos pos : pose)
+            {
+                helper.assertTrue(banc.level.getBlockState(pos).is(Blocks.GOLD_BLOCK), "le bloc du joueur a disparu en " + pos.toShortString());
+            }
+            vide(banc, traces(banc, avant, null, List.of(pose)), "le terrain n'est pas revenu");
         }));
     }
 
