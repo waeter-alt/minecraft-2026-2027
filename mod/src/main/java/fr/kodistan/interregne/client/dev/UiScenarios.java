@@ -12,6 +12,7 @@ import fr.kodistan.interregne.client.blocks.BoardScreen;
 import fr.kodistan.interregne.client.blocks.ThroneScreen;
 import fr.kodistan.interregne.network.OpenBoardPayload;
 import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
+import fr.kodistan.interregne.client.hud.AlertesHud;
 import fr.kodistan.interregne.client.hut.AppearanceScreen;
 import fr.kodistan.interregne.client.hut.CitizenScreen;
 import fr.kodistan.interregne.client.hut.ClipboardScreen;
@@ -38,6 +39,7 @@ import fr.kodistan.interregne.network.OpenThronePayload;
 import fr.kodistan.interregne.region.Crate;
 import fr.kodistan.interregne.client.build.BuildModeScreen;
 import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
+import fr.kodistan.interregne.colony.AlerteGenre;
 import fr.kodistan.interregne.colony.BuildingUnlocks;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import org.jetbrains.annotations.Nullable;
@@ -73,6 +75,7 @@ import java.util.function.Supplier;
  * <li>{@code citizen:<n>}: the n-th citizen's sheet (0 by default).</li>
  * <li>{@code hud}: no screen, the in-game HUD alone.</li>
  * <li>{@code hud-war}: the HUD with the war indicator forced on.</li>
+ * <li>{@code alertes}: the Intendance's banners and the G tab's badge, over the HUD.</li>
  * <li>{@code tir-abandon}: the HUD of a shooter at the archery range holding Shift, above a fake action bar.</li>
  * <li>{@code block:<name>|all}: our blocks' screens with fake data (bank, regionalbank, comptoir-*, depot-recolte-*, mine-*, market,
  * throne, relais-*, garnison-*, crops...). They
@@ -197,6 +200,29 @@ public final class UiScenarios
         }));
     }
 
+    /** The Intendance's banners at rest, one opening and one flying to the G tab, then the badge at 1, 2 and 12. */
+    private static void alertes(final List<Target> targets)
+    {
+        alerte(targets, "alerte-malade", () -> AlertesHud.figer(AlerteGenre.MALADE, 1, 2000));
+        alerte(targets, "alerte-faim", () -> AlertesHud.figer(AlerteGenre.FAIM, 2, 2000));
+        alerte(targets, "alerte-outil", () -> AlertesHud.figer(AlerteGenre.OUTIL, 1, 2000));
+        alerte(targets, "alerte-entree", () -> AlertesHud.figer(AlerteGenre.MALADE, 1, 700));
+        alerte(targets, "alerte-vol", () -> AlertesHud.figer(AlerteGenre.MALADE, 1, 4750));
+        for (final int n : new int[] {1, 2, 12})
+        {
+            alerte(targets, "alerte-pastille-" + n, () -> AlertesHud.figerPastille(n));
+        }
+    }
+
+    private static void alerte(final List<Target> targets, final String nom, final Runnable figer)
+    {
+        targets.add(new Target(nom, 5, () -> {
+            Minecraft.getInstance().setScreen(null);
+            figer.run();
+            apresCapture(AlertesHud::defiger);
+        }, java.util.Objects::isNull));
+    }
+
     public static List<Target> targets(final String specs, final IColonyView colony)
     {
         final List<Target> targets = new ArrayList<>();
@@ -312,6 +338,7 @@ public final class UiScenarios
                     Minecraft.getInstance().setScreen(null);
                     DevOverrides.war = true;
                 }, java.util.Objects::isNull));
+                case "alertes" -> alertes(targets);
                 case "tir-abandon" -> targets.add(new Target("tir-abandon", 0, UiScenarios::archeryQuitBar, java.util.Objects::isNull));
                 case "block" -> blocks(targets, arg, colony);
                 case "ecurie" -> {

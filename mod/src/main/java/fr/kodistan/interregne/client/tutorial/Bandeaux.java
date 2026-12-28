@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.client.tutorial;
 
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.hud.AlertesHud;
 import fr.kodistan.interregne.client.hud.InterregneHud;
 import fr.kodistan.interregne.client.tutorial.conseils.Cartes;
 import fr.kodistan.interregne.client.ui.Palette;
@@ -111,6 +112,11 @@ public final class Bandeaux
             CarteHud.reussite(paye == null ? "" : paye.id(), paye == null ? sansCoche : Cartes.reussite(paye), sousTitre == null ? "" : sousTitre);
             return;
         }
+        if (!grand && sansCoche.endsWith(" est malade"))
+        {
+            // The tutorial's grievance: the Intendance's banner says it already, with the key that opens its page
+            return;
+        }
         FILE.add(new Bandeau(sansCoche, sousTitre == null ? "" : sousTitre, grand, titre.startsWith("✓") || titre.equals("Tutoriel terminé")));
     }
 
@@ -129,7 +135,7 @@ public final class Bandeaux
     {
         // A change of task, playing or waiting, holds the top of the screen as a banner does (the visit of the counters and
         // the town's sign wait for it)
-        return courant != null || prochain() != null || CarteHud.annonce();
+        return courant != null || prochain() != null || CarteHud.annonce() || AlertesHud.visible();
     }
 
     /**
@@ -139,7 +145,7 @@ public final class Bandeaux
      */
     static boolean retient()
     {
-        return courant != null || prochainGrand() != null;
+        return courant != null || prochainGrand() != null || AlertesHud.visible();
     }
 
     /** The next banner: a big one first; the network's panel waits for a pause, never over a task to do (G8). */
@@ -191,11 +197,18 @@ public final class Bandeaux
     }
 
     /**
-     * Whether a banner is on screen now (UiShot, tests).
+     * Whether a banner is on screen now, the Intendance's included.
      */
     public static boolean visible()
     {
-        return courant != null;
+        return courant != null || AlertesHud.visible();
+    }
+
+    /** Nothing holds the top of the screen nor is about to: the Intendance's banner may start. */
+    public static boolean hautLibre()
+    {
+        return !occupe() && !LimiteHud.message() && !fr.kodistan.interregne.client.hud.ColonyBanner.enCours()
+                 && !fr.kodistan.interregne.client.zone.PanneauZone.enCours();
     }
 
     /**
@@ -206,12 +219,12 @@ public final class Bandeaux
     private static int[] boite;
 
     /**
-     * The small banner on screen now, {x0, y0, x1, y1}, or null: the card steps aside when they would overlap.
+     * The small banner on screen now, or the Intendance's, {x0, y0, x1, y1}, or null: the arrows and markers keep off it.
      */
     @Nullable
     public static int[] boitePetit()
     {
-        return courant != null && !courant.grand() ? boite : null;
+        return courant == null ? AlertesHud.boite() : courant.grand() ? null : boite;
     }
 
     /** The big banner's box, or null: the world arrow never passes under it (tour 2, 017). */
@@ -253,7 +266,7 @@ public final class Bandeaux
     private static boolean libre(final Minecraft minecraft, final boolean grand)
     {
         // A big title before the change of task; the rest after it, the new task once written
-        if (minecraft.screen != null || minecraft.player == null || LimiteHud.message() || fr.kodistan.interregne.client.hud.ColonyBanner.enCours()
+        if (minecraft.screen != null || minecraft.player == null || AlertesHud.visible() || LimiteHud.message() || fr.kodistan.interregne.client.hud.ColonyBanner.enCours()
               || fr.kodistan.interregne.client.zone.PanneauZone.enCours() || (grand ? CarteHud.enSequence() : CarteHud.annonce()))
         {
             return false;
@@ -268,11 +281,6 @@ public final class Bandeaux
         return true;
     }
 
-    private static boolean maladie(final Bandeau b)
-    {
-        return b.titre().endsWith(" est malade");
-    }
-
     static void render(final GuiGraphics g, final DeltaTracker delta)
     {
         final Minecraft minecraft = Minecraft.getInstance();
@@ -281,12 +289,6 @@ public final class Bandeaux
             return;
         }
         final long now = Util.getMillis();
-        if (ClientTutorial.actif() && ClientTutorial.etat().actions().contains(Parcours.SOIN))
-        {
-            // Cured before the banner had its turn (the Intendance's screen was open): it is no longer true
-            FILE.removeIf(Bandeaux::maladie);
-            courant = courant != null && maladie(courant) ? null : courant;
-        }
         if (courant == null)
         {
             if (FILE.isEmpty())
@@ -348,7 +350,7 @@ public final class Bandeaux
     /**
      * Below the boss bars (a site's bar is there while it builds).
      */
-    static int haut(final Minecraft minecraft)
+    public static int haut(final Minecraft minecraft)
     {
         int bars = 0;
         try

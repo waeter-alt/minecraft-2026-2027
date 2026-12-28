@@ -5,6 +5,8 @@ import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.IColonyView;
 import com.mojang.blaze3d.platform.InputConstants;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.colony.VilleJoueur;
+import fr.kodistan.interregne.client.hud.AlertesHud;
 import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -32,7 +34,7 @@ public final class DiplomacyKey
 
     /**
      * The colony the key opens, also the one the war indicator watches: the owned colony first, else the one the
-     * player stands in when they belong to it.
+     * player stands in when they belong to it, else the town they are a member of, wherever they are.
      */
     @Nullable
     public static IColony playerColony(final Minecraft minecraft)
@@ -47,7 +49,7 @@ public final class DiplomacyKey
             return owned;
         }
         final IColonyView here = IColonyManager.getInstance().getColonyView(minecraft.level, minecraft.player.blockPosition());
-        return here != null && here.getPermissions().isColonyMember(minecraft.player) ? here : null;
+        return here != null && here.getPermissions().isColonyMember(minecraft.player) ? here : VilleJoueur.ville();
     }
 
     @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
@@ -90,10 +92,14 @@ public final class DiplomacyKey
             {
                 final boolean tuto = ClientTutorial.actif();
                 switch (PageTouche.de(tuto ? ClientTutorial.suivi() : null, tuto ? ClientTutorial.tache() : null, tuto ? ClientTutorial.aOuvrir() : null,
-                  attendu(view), ClientTutorial.autreVille(view)))
+                  attendu(view), AlertesHud.demande(view), ClientTutorial.autreVille(view)))
                 {
                     case MEMBRES -> fr.kodistan.interregne.client.hut.membres.MembresScreen.open(view.getTownHall(), null);
-                    case INTENDANCE -> ColonyHubScreen.openOn(view.getTownHall(), ColonyHubScreen.Page.INTENDANCE);
+                    case INTENDANCE ->
+                    {
+                        AlertesHud.vue();
+                        ColonyHubScreen.openOn(view.getTownHall(), ColonyHubScreen.Page.INTENDANCE);
+                    }
                     case DIPLOMATIE -> ColonyHubScreen.openOn(view.getTownHall(), ColonyHubScreen.Page.DIPLOMACY);
                     case BATIMENT ->
                     {

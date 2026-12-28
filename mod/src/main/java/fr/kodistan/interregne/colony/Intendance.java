@@ -45,8 +45,8 @@ import java.util.Set;
  * The Intendance: when nobody in a colony can fill a request, it buys common items with the colony treasury
  * (kept at the colony's Banque régionale, where its members deposit)
  * after a grace period. The colony is never stuck for want of seeds or coal, but neglect costs gold.
- * Strategic items (rare, modded, or tagged interregne:intendance_excluded) are never bought: players get a clear
- * alert instead. A single bar per colony shows the next purchase's countdown and the total cost pending.
+ * Strategic items (rare, modded, or tagged interregne:intendance_excluded) are never bought: the players bring them.
+ * {@link Alertes} tells what waits, purchases on or off. A single bar per colony shows the next purchase's countdown and the total cost pending.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class Intendance
@@ -67,11 +67,6 @@ public final class Intendance
      * Server tick when each unfilled request was first seen.
      */
     private static final Map<IToken<?>, Long> FIRST_SEEN = new HashMap<>();
-
-    /**
-     * Strategic requests already reported, so each alert is sent once.
-     */
-    private static final Set<IToken<?>> ALERTED = new HashSet<>();
 
     /**
      * The Intendance bar of each colony, by colony id; present only while purchases are pending.
@@ -226,7 +221,6 @@ public final class Intendance
             }
         }
         FIRST_SEEN.keySet().retainAll(stillOpen);
-        ALERTED.retainAll(stillOpen);
     }
 
     @SubscribeEvent
@@ -235,14 +229,12 @@ public final class Intendance
         BARS.values().forEach(ServerBossEvent::removeAllPlayers);
         BARS.clear();
         FIRST_SEEN.clear();
-        ALERTED.clear();
     }
 
     private static void tickColony(final IColony colony, final Set<IToken<?>> stillOpen)
     {
         final IRequestManager manager = colony.getRequestManager();
         final long graceTicks = Config.GRACE_SECONDS.get() * 20L;
-        final long alertTicks = Config.ALERT_SECONDS.get() * 20L;
         final List<Purchase> pending = new ArrayList<>();
 
         for (final IToken<?> token : manager.getPlayerResolver().getAllAssignedRequests())
@@ -263,10 +255,6 @@ public final class Intendance
             final ItemStack wanted = request.getDisplayStacks().getFirst().copyWithCount(Math.max(1, deliverable.getCount()));
             if (!isBuyable(wanted))
             {
-                if (now - seen >= alertTicks && ALERTED.add(token))
-                {
-                    alert(colony, manager, request, wanted);
-                }
                 continue;
             }
             pending.add(new Purchase(token, building, wanted, costOf(wanted), seen + graceTicks));
@@ -400,18 +388,6 @@ public final class Intendance
             }
         }
         viewers.forEach(bar::addPlayer);
-    }
-
-    private static void alert(final IColony colony, final IRequestManager manager, final IRequest<?> request, final ItemStack wanted)
-    {
-        final Component who = request.getRequester().getRequesterDisplayName(manager, request);
-        colony.getMessagePlayerEntities().forEach(player -> player.sendSystemMessage(
-          Component.literal("⚠ " + colony.getName() + " : ")
-            .append(who)
-            .append(" attend " + wanted.getCount() + " × ")
-            .append(wanted.getHoverName())
-            .append(" — l'Intendance ne fournit pas cet objet.")
-            .withStyle(ChatFormatting.RED)));
     }
 
     @Nullable
