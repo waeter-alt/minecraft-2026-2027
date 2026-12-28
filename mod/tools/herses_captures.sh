@@ -25,10 +25,13 @@ cleanup() {
     if [ -f "$SAUVE/iris" ]; then cp "$SAUVE/iris" "$IRIS"; else rm -f "$IRIS"; fi
   fi
   [ -f "$SAUVE/ss" ] && cp "$SAUVE/ss" "$SS"
-  rm -rf "$SAUVE" "$FLAG"
+  # Un autre agent peut tester en même temps : son drapeau reste
+  grep -qF "$MOI" "$FLAG" 2>/dev/null && rm -f "$FLAG"
+  rm -rf "$SAUVE"
 }
+MOI="Client PlayDriver, herses (herses_captures.sh)"
 trap cleanup EXIT
-echo "Client PlayDriver, herses (herses_captures.sh)" > "$FLAG"
+[ -e "$FLAG" ] || echo "$MOI" > "$FLAG"
 if [ "${SOLAS:-0}" = 1 ]; then
   mkdir -p "$(dirname "$IRIS")"; touch "$IRIS"
   sed -i '/^\(enableShaders\|shaderPack\)=/d' "$IRIS"

@@ -210,6 +210,15 @@ public final class Herses
         ville.fermees.retainAll(pieds);
         data.setDirty();
         reindexer(data);
+        for (final Herse herse : ville.herses)
+        {
+            final Boolean ouverte = chargee(level, herse) ? ouverte(level, herse) : null;
+            if (ouverte != null)
+            {
+                // A wall raised a level keeps the blocks already there: the old top row's teeth are now half way up
+                poser(level, herse, ouverte);
+            }
+        }
     }
 
     private static List<Herse> herses(final String key, final IColony colony, final WallLayout layout, final int wallLevel)

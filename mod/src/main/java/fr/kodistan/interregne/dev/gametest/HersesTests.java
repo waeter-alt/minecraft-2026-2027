@@ -5,6 +5,7 @@ import com.minecolonies.api.colony.ICitizenData;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.entity.citizen.AbstractEntityCitizen;
+import com.minecolonies.core.entity.pathfinding.navigation.AbstractAdvancedPathNavigate;
 import com.minecolonies.core.entity.pathfinding.pathjobs.PathJobMoveToLocation;
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
@@ -101,7 +102,17 @@ public final class HersesTests
             return toutes.getFirst();
         }
 
+        /** The first wall is always of level 1, then one level at a time. */
         void batir(final int niveau)
+        {
+            final WallRegistry.Wall mur = WallRegistry.get(level.getServer()).of(ville);
+            for (int n = mur == null ? 1 : mur.level() + 1; n <= niveau; n++)
+            {
+                chantier(n);
+            }
+        }
+
+        private void chantier(final int niveau)
         {
             final BlockPos a = en(-BOUT, 0, 0);
             final BlockPos b = en(BOUT, 0, 0);
@@ -447,7 +458,10 @@ public final class HersesTests
         final Vec3 depart = s.passage(0, 6);
         mob.setPos(depart.x, depart.y, depart.z);
         mob.setOnGround(true);
-        return new PathJobMoveToLocation(s.level(), BlockPos.containing(depart), BlockPos.containing(s.passage(0, -7)), 100, mob).call();
+        final PathJobMoveToLocation job = new PathJobMoveToLocation(s.level(), BlockPos.containing(depart), BlockPos.containing(s.passage(0, -7)), 100, mob);
+        // Its own: whether it opens doors is one of them
+        job.setPathingOptions(((AbstractAdvancedPathNavigate) mob.getNavigation()).getPathingOptions());
+        return job.call();
     }
 
     private static boolean passeParLaPorte(final Scene s, final Path path)
@@ -560,7 +574,6 @@ public final class HersesTests
             mouton.setNoAi(true);
             dessous.add(s.poser(vache, -1, 0.3));
             dessous.add(s.poser(mouton, 1, -0.2));
-            dessous.add(s.poser(EntityType.BOAT.create(level), 1, 0.4));
             for (final ServerPlayer player : List.of(s.maire(), s.etranger()))
             {
                 final Vec3 at = s.passage(0, 0);
@@ -581,9 +594,22 @@ public final class HersesTests
                 helper.assertTrue(s.herse().blocs().stream().noneMatch(pos -> s.level().getBlockState(pos).getCollisionShape(level, pos).toAabbs().stream()
                   .anyMatch(box -> box.move(pos).intersects(entity.getBoundingBox()))), qui + " : pris dans la herse");
             }
-            helper.assertTrue(s.dehors(dessous.get(0)) > 0 && s.dehors(dessous.get(1)) < 0 && s.dehors(dessous.get(2)) > 0, "un animal a changé de côté");
+            helper.assertTrue(s.dehors(dessous.get(0)) > 0 && s.dehors(dessous.get(1)) < 0, "un animal a changé de côté");
             helper.assertTrue(s.dehors(s.maire()) < 0, "le membre au milieu doit finir dedans");
             helper.assertTrue(s.dehors(s.etranger()) > 0, "l'étranger au milieu doit finir dehors");
+            s.entites().forEach(Entity::discard);
+            final Vec3 loin = s.passage(0, 5);
+            s.etranger().teleportTo(level, loin.x, loin.y, loin.z, 0, 0);
+            s.clic(s.maire());
+            s.etat(true, "rouverte");
+        }, 12, () -> {
+            // A boat would have taken the sheep aboard: on its own, wider than the column it stands in
+            s.clic(s.maire());
+            dessous.add(s.poser(EntityType.BOAT.create(level), 0, 0.4));
+        }, 22, () -> {
+            s.etat(false, "retombée");
+            final Entity bateau = dessous.getLast();
+            helper.assertTrue(bateau.isAlive() && s.dehors(bateau) >= 0.2 + bateau.getBbWidth() / 2, "le bateau est pris dans la herse : " + s.dehors(bateau));
         }));
     }
 

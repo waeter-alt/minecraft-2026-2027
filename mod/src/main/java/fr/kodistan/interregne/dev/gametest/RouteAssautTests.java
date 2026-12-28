@@ -270,7 +270,8 @@ public final class RouteAssautTests
             }
             final double[] coups = WarAssaults.strikeDistances(d);
             final long duree = level.getGameTime() - lance[0];
-            final boolean ouverte = level.getHeight(Heightmap.Types.MOTION_BLOCKING, hall.getX(), hall.getZ() + MUR) < rempart - 2;
+            final boolean ouverte = level.getHeight(Heightmap.Types.MOTION_BLOCKING, hall.getX(), hall.getZ() + MUR) < rempart - 2
+                                      && herse[0].blocs().stream().allMatch(pos -> level.getBlockState(pos).isAir());
             if ((coups == null || coups[1] < 6 || breche && !ouverte) && duree < (mur == null && !breche ? 500 : 2200))
             {
                 return;
@@ -294,8 +295,7 @@ public final class RouteAssautTests
                                        + ", plus grand pas " + String.format(java.util.Locale.ROOT, "%.2f", saut[0]) + ", troupes" + ou;
                 InterregneMod.LOGGER.info("RouteAssautTests {}", bilan);
                 helper.assertTrue(manque == 0, bilan);
-                helper.assertTrue(!breche || ouverte, "le rempart tient encore ; " + bilan);
-                helper.assertTrue(!breche || herse[0].blocs().stream().allMatch(pos -> level.getBlockState(pos).isAir()), "la herse n'est pas abattue ; " + bilan);
+                helper.assertTrue(!breche || ouverte, "le rempart ou sa herse tient encore ; " + bilan);
                 helper.assertTrue(coups != null && coups[1] >= 6, "la ville n'est pas attaquée ; " + bilan);
                 helper.assertTrue(saut[0] < 2, "une troupe a été téléportée ; " + bilan);
                 helper.assertTrue(PlayerWalls.pierced(level, d) == perces, "la route est dans les ruines ; " + bilan);
