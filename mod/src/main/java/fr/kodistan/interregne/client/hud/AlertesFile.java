@@ -134,6 +134,12 @@ final class AlertesFile
         arriveeA = Long.MAX_VALUE;
     }
 
+    /** Nothing shows nor waits. */
+    boolean rien()
+    {
+        return courante == null && file.isEmpty();
+    }
+
     void vider()
     {
         vue();

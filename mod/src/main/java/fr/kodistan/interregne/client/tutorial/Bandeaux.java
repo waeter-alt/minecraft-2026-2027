@@ -112,11 +112,6 @@ public final class Bandeaux
             CarteHud.reussite(paye == null ? "" : paye.id(), paye == null ? sansCoche : Cartes.reussite(paye), sousTitre == null ? "" : sousTitre);
             return;
         }
-        if (!grand && sansCoche.endsWith(" est malade"))
-        {
-            // The tutorial's grievance: the Intendance's banner says it already, with the key that opens its page
-            return;
-        }
         FILE.add(new Bandeau(sansCoche, sousTitre == null ? "" : sousTitre, grand, titre.startsWith("✓") || titre.equals("Tutoriel terminé")));
     }
 
@@ -395,7 +390,7 @@ public final class Bandeaux
     {
         final int max = Math.min(260, width - 16);
         final Component title = Component.literal(b.titre()).withStyle(ChatFormatting.BOLD);
-        // Only what is done is ticked: « ⟨X⟩ est malade » or « +5 Couronnes » say something else
+        // Only what is done is ticked: « Récompense » says something else
         final boolean fait = b.coche();
         final int tick = fait ? 12 : 0;
         final List<FormattedCharSequence> titleLines = font.split(title, max - 16 - tick);

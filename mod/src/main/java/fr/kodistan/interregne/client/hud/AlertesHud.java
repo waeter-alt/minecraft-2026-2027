@@ -150,6 +150,10 @@ public final class AlertesHud
             FILE.interrompre(now);
             return;
         }
+        if (FILE.rien())
+        {
+            return;
+        }
         final IColony ville = DiplomacyKey.playerColony(mc);
         final int id = ville != null && ville.getDimension() == Level.OVERWORLD ? ville.getID() : -1;
         if (FILE.avancer(now, id, libre(mc)))
@@ -173,7 +177,7 @@ public final class AlertesHud
     {
         final Font font = mc.font;
         final Component titre = Component.literal(AlertesTextes.titre(genre, nombre)).withStyle(ChatFormatting.BOLD);
-        final boolean touche = !DiplomacyKey.MAPPING.isUnbound();
+        final boolean touche = !DiplomacyKey.MAPPING.isUnbound() && (fige != null || DiplomacyKey.ouvreIntendance(mc));
         final String avant = touche ? AlertesTextes.AVANT_TOUCHE : AlertesTextes.SANS_TOUCHE;
         final String apres = AlertesTextes.apresTouche(genre, nombre);
         final String label = touche ? InterregneHud.keyLabel(font, DiplomacyKey.MAPPING) : "";

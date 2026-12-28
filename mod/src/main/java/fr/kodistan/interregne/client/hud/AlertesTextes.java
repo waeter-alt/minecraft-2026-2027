@@ -6,7 +6,7 @@ import fr.kodistan.interregne.colony.AlerteGenre;
 final class AlertesTextes
 {
     static final String AVANT_TOUCHE = "Appuie sur";
-    /** Without a key, the page is reached from the town hall. */
+    /** Without a key, or while it opens another page (a war, a proposal), the page is reached from the town hall. */
     static final String SANS_TOUCHE = "Va à l'hôtel de ville";
 
     private static final String[] NOMBRES = {"Un", "Deux", "Trois", "Quatre", "Cinq", "Six", "Sept", "Huit", "Neuf", "Dix"};

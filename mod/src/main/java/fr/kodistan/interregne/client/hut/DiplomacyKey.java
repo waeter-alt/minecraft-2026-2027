@@ -52,6 +52,29 @@ public final class DiplomacyKey
         return here != null && here.getPermissions().isColonyMember(minecraft.player) ? here : VilleJoueur.ville();
     }
 
+    /**
+     * Whether the key opens the Intendance now. During a war or before a proposal to answer it opens the diplomacy instead: the
+     * Intendance's banner then names no key.
+     */
+    public static boolean ouvreIntendance(final Minecraft minecraft)
+    {
+        return playerColony(minecraft) instanceof IColonyView view && view.getTownHall() != null && page(view) == PageTouche.INTENDANCE;
+    }
+
+    private static PageTouche page(final IColonyView view)
+    {
+        final boolean tuto = ClientTutorial.actif();
+        return PageTouche.de(tuto ? ClientTutorial.suivi() : null, tuto ? ClientTutorial.tache() : null, tuto ? ClientTutorial.aOuvrir() : null,
+          attendu(view), AlertesHud.demande(view), ClientTutorial.autreVille(view));
+    }
+
+    private static boolean attendu(final IColonyView view)
+    {
+        final fr.kodistan.interregne.network.DiplomacySyncPayload sync = ClientDiplomacy.of(view.getID());
+        return sync != null && sync.entries().stream().anyMatch(e -> e.status() >= fr.kodistan.interregne.politics.Alliances.WAR_OUT_NOTICE
+          || e.status() == fr.kodistan.interregne.politics.Alliances.RECEIVED);
+    }
+
     @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
     public static final class Register
     {
@@ -78,21 +101,12 @@ public final class DiplomacyKey
             }
         }
 
-        private static boolean attendu(final IColonyView view)
-        {
-            final fr.kodistan.interregne.network.DiplomacySyncPayload sync = ClientDiplomacy.of(view.getID());
-            return sync != null && sync.entries().stream().anyMatch(e -> e.status() >= fr.kodistan.interregne.politics.Alliances.WAR_OUT_NOTICE
-              || e.status() == fr.kodistan.interregne.politics.Alliances.RECEIVED);
-        }
-
         private static void open(final Minecraft minecraft)
         {
             final IColony colony = playerColony(minecraft);
             if (colony instanceof IColonyView view && view.getTownHall() != null)
             {
-                final boolean tuto = ClientTutorial.actif();
-                switch (PageTouche.de(tuto ? ClientTutorial.suivi() : null, tuto ? ClientTutorial.tache() : null, tuto ? ClientTutorial.aOuvrir() : null,
-                  attendu(view), AlertesHud.demande(view), ClientTutorial.autreVille(view)))
+                switch (page(view))
                 {
                     case MEMBRES -> fr.kodistan.interregne.client.hut.membres.MembresScreen.open(view.getTownHall(), null);
                     case INTENDANCE ->

@@ -562,6 +562,7 @@ public final class CarteHud
             {
                 plus.put("horsEmpire", "oui");
             }
+            plus.putAll(ClientTutorial.faitsFondation());
         }
         if (fr.kodistan.interregne.client.rpg.classes.ClientClasses.connu())
         {

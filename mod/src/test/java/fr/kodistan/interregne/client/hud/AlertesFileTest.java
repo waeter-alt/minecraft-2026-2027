@@ -89,7 +89,9 @@ class AlertesFileTest
         file.recevoir(etat(true, 1, 1).annoncer(AlerteGenre.MALADE, 1), 0);
         file.recevoir(etat(true, 1, 1).annoncer(AlerteGenre.FAIM, 1), 0);
         file.avancer(0, VILLE, true);
+        assertFalse(file.rien());
         file.vue();
+        assertTrue(file.rien());
         assertFalse(file.avancer(1000, VILLE, true));
         assertEquals(2, file.pastille(VILLE, 1000));
     }

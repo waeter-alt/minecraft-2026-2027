@@ -640,8 +640,8 @@ public final class Cartes
         final String sceptre = ctx.oui(TERRAIN) ? null : ctx.fait(SCEPTRE, null);
         if (sceptre != null)
         {
-            // No chapter: it has the same name
-            return new Consigne(FONDER_ICI, EN_MAIN.equals(sceptre) ? OUVRE_LE_CATALOGUE : PRENDS_LE_SCEPTRE, null, baguette, null, List.of(), null, null, null, "",
+            // As the mock-up draws it: no icon, the arrow shows the wand itself; no chapter, it has the same name
+            return new Consigne(FONDER_ICI, EN_MAIN.equals(sceptre) ? OUVRE_LE_CATALOGUE : PRENDS_LE_SCEPTRE, null, null, null, List.of(), null, null, null, "",
               0, 0, false, false);
         }
         return new Consigne("Trouve où fonder ta ville", ctx.oui(TERRAIN) ? "Suis la flèche ou choisis ailleurs, puis utilise le sceptre." : "Puis utilise le sceptre de bâtisseur de ton inventaire.",

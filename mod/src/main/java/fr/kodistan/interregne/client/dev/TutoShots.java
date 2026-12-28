@@ -397,7 +397,7 @@ public final class TutoShots
         // A banner the server still sends while the card shows: it goes under the card, never over it
         carte(targets, "tuto-carte-bandeau", () -> {
             apres(key, Set.of(), Parcours.DOLEANCES);
-            carteApres = () -> Bandeaux.montrer("Aldric est malade", "", false);
+            carteApres = () -> Bandeaux.montrer("Récompense", "+15 Couronnes", false);
         });
         // The card with a site's bar at the top
         carte(targets, "tuto-carte-barre", () -> {
