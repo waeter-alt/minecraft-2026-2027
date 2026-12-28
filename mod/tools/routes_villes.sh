@@ -64,7 +64,7 @@ PROPS
     DEST="${2:?dossier des images}"
     [ -f "$SAVES/Routes_apres/level.dat" ] || bash "$0" monde
     for etat in avant apres; do
-      TAILLE="${TAILLE:-1280x720}" INTERREGNE_ARRIERE_PLAN=1 bash tools/routeshot_copie.sh "$SAVES/Routes_$etat" "$SAVES/Routes_$etat/poses.txt" "$DEST" rv
+      TAILLE="${TAILLE:-1280x720}" SETTLE="${SETTLE:-200}" INTERREGNE_ARRIERE_PLAN=1 bash tools/routeshot_copie.sh "$SAVES/Routes_$etat" "$SAVES/Routes_$etat/poses.txt" "$DEST" rv
     done
     ;;
   *)

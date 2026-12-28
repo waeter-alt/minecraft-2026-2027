@@ -209,7 +209,7 @@ final class RouteVilles implements ScenarioRunner.WithoutColony
         if (cas == 0)
         {
             terres(level, villes[0][1], 5);
-            maisons(level, o.offset(LONG - 40, 0, 0));
+            maisons(level, plans[0], plans[0].length() - 32);
             return;
         }
         final BlockPos m = o.offset(LONG / 2, 0, 0);
@@ -226,15 +226,16 @@ final class RouteVilles implements ScenarioRunner.WithoutColony
             }
         }
         villes[cas][2] = fonder(level, CAS[cas] + " C", m.offset(0, 0, 24), cas == 2 ? 4 : 2);
-        maisons(level, m);
+        maisons(level, plans[cas], plans[cas].length() / 2);
     }
 
     /** Some houses either side of where the road ran, so the pictures show a town. */
-    private static void maisons(final ServerLevel level, final BlockPos m)
+    private static void maisons(final ServerLevel level, final RoutePlan route, final int cellule)
     {
+        final BlockPos m = new BlockPos(route.x[cellule], 0, route.z[cellule]);
         final MinecraftServer server = level.getServer();
         int n = 1;
-        for (final int[] d : new int[][] {{-20, -22}, {0, -24}, {18, -20}, {-22, 14}, {18, 14}})
+        for (final int[] d : new int[][] {{-20, -26}, {0, -28}, {18, -24}, {-22, 18}, {18, 18}})
         {
             final BlockPos p = sol(level, m.getX() + d[0], m.getZ() + d[1]);
             server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withPermission(4).withSuppressedOutput(),

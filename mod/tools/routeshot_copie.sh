@@ -21,7 +21,15 @@ RS=run/client/routeshot
 if [ -f run/client/uishot/request.properties ]; then echo "ARRÊT : une requête UiShot d'un autre agent attend dans run/client/uishot" >&2; exit 3; fi
 mkdir -p "$(dirname "$FLAG")" "$RS/out" "$DEST"
 echo "routeshot_copie : client caché RouteShot ($(date -Iseconds))" > "$FLAG"
-trap 'rm -f "$FLAG" "$RS/request.properties"; rm -rf "${COPIE:?}"' EXIT
+DH=run/client/config/DistantHorizons.toml
+DH_SAUVE=""
+trap 'rm -f "$FLAG" "$RS/request.properties"; rm -rf "${COPIE:?}"; [ -z "$DH_SAUVE" ] || mv -f "$DH_SAUVE" "$DH"' EXIT
+# Distant Horizons dessine le relief tel que la graine le donne (sans routes ni maisons) tant que les vrais chunks ne sont pas
+# affichés, et RouteShot photographiait ce relief-là : coupé le temps des captures
+if [ -f "$DH" ]; then
+  DH_SAUVE="$(mktemp "$DH.sauve.XXXXXX")"; cp "$DH" "$DH_SAUVE"
+  sed -i -E 's/^(\s*rendererMode = )"[A-Z_]+"/\1"DISABLED"/' "$DH"
+fi
 rm -rf "${COPIE:?}"; cp -r "$MONDE" "$COPIE"; rm -f "$COPIE/session.lock"
 # Client muet (règle des chantiers) : le son maître à 0 avant le lancement
 OPTS=run/client/options.txt
@@ -32,7 +40,7 @@ else
 fi
 rm -f "$RS"/out/"$PREFIXE"*.png "$RS/done.txt"
 grep -v '^#' "$POSES" > "$RS/shots.txt"
-printf 'world=RouteShot_copie\nshots=routeshot/shots.txt\nsize=%s\nsettle=80\nquit=true\n' "${TAILLE:-1280x720}" > "$RS/request.properties"
+printf 'world=RouteShot_copie\nshots=routeshot/shots.txt\nsize=%s\nsettle=%s\nquit=true\n' "${TAILLE:-1280x720}" "${SETTLE:-80}" > "$RS/request.properties"
 ./gradlew runClient --console=plain > run/routeshot_copie.log 2>&1 || true
 [ -f "$RS/done.txt" ] || { echo "ÉCHEC : $RS/done.txt absent, voir run/routeshot_copie.log" >&2; exit 1; }
 cat "$RS/done.txt"
