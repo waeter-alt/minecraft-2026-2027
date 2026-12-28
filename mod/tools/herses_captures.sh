@@ -43,7 +43,7 @@ rm -rf "$P/saves/Herses_banc" "$P/playdriver" "$P/uishot"
 mkdir -p "$P/saves" "$P/playdriver"
 cp -r "$SRC" "$P/saves/Herses_banc"
 rm -f "$P/saves/Herses_banc/session.lock"
-python tools/herses_captures.py > "$P/playdriver/inbox.txt"
+PYTHONIOENCODING=utf-8 python tools/herses_captures.py > "$P/playdriver/inbox.txt"
 ./gradlew runPilote1 --console=plain > "$LOG" 2>&1
 code=$?
 grep -a "ERREUR\|ÉCHEC" "$P/playdriver/outbox.txt"

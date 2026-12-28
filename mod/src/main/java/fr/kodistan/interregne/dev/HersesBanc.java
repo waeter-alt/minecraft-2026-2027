@@ -106,7 +106,8 @@ public final class HersesBanc
         {
             return dire(source, "herses : ÉCHEC niveau " + niveau + " : " + Walls.dernierRefus());
         }
-        return dire(source, "herses : muraille niveau " + niveau + ", " + Herses.toutes(source.getServer(), ville));
+        InterregneMod.LOGGER.info("[herses_banc] niveau {} : {}", niveau, Herses.toutes(source.getServer(), ville));
+        return dire(source, "herses : muraille niveau " + niveau);
     }
 
     private static int guerre(final CommandSourceStack source, final boolean guerre)
@@ -122,12 +123,16 @@ public final class HersesBanc
         {
             wars.end(ennemi, ville);
         }
-        return dire(source, "herses : " + (guerre ? "guerre" : "paix"));
+        return 1;
     }
 
+    /** Over the hotbar, where it is gone by the next picture: the chat would cover the hint. */
     private static int dire(final CommandSourceStack source, final String texte)
     {
-        source.sendSuccess(() -> Component.literal(texte), false);
+        if (source.getPlayer() != null)
+        {
+            source.getPlayer().displayClientMessage(Component.literal(texte), true);
+        }
         return 1;
     }
 }

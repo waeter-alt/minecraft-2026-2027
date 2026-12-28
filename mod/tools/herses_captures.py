@@ -25,6 +25,7 @@ print("""waitscreen 6000 TitleScreen
 wait 60
 monde Herses_banc
 wait 200
+say /gamerule sendCommandFeedback false
 say /gamemode creative
 say /difficulty peaceful
 say /time set 3000
@@ -33,13 +34,13 @@ say /weather clear
 say /tp @s 3000 -30 3010
 wait 200
 say /herses_banc monter
-waitchat 600 villes fondées
+waitbar 600 villes fondées
 wait 60
 taille 1280 720 2""")
 for niveau in range(1, 6):
     print(f"say /herses_banc niveau {niveau}")
-    print(f"waitchat 1200 muraille niveau {niveau}")
-    print("wait 80")
+    print(f"waitbar 1200 muraille niveau {niveau}")
+    print("wait 220")
     for porte in PORTES:
         aller(porte, 10, -8)
         print(f"shot niveau{niveau}_{porte}_ouverte")
