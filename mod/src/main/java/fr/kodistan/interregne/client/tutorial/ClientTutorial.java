@@ -892,6 +892,18 @@ public final class ClientTutorial
         send(TutorialActionPayload.of(TutorialActionPayload.Kind.REPLAY));
     }
 
+    /** When this player last clicked to send a caravan ({@code Util.getMillis}), 0 for never. */
+    static long caravaneEnvoyeeA;
+
+    /**
+     * This player just sent a caravan from the Relais: the town's action comes back to every member without saying who sent
+     * it, and « Les caravanes » opens over the window of the sender only.
+     */
+    public static void caravaneEnvoyee()
+    {
+        caravaneEnvoyeeA = net.minecraft.Util.getMillis();
+    }
+
     private static void sendOnce(final String key, final TutorialActionPayload payload)
     {
         final long now = net.minecraft.Util.getMillis();
@@ -1048,6 +1060,7 @@ public final class ClientTutorial
         {
             state = null;
             fonderDepuis = 0;
+            caravaneEnvoyeeA = 0;
             TutorialSyncPayload.lastReceived = null;
             RivaleSyncPayload.lastReceived = RivaleSyncPayload.VIDE;
             PremierChevalClient.receive(null);

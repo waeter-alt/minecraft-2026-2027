@@ -64,6 +64,12 @@ class ParcoursTest
             return this;
         }
 
+        /** The road to the Empire and the three trades of the Relais. */
+        Ville commercer()
+        {
+            return agir(Parcours.ROUTE).agir(Parcours.ACHAT_CAISSE).agir(Parcours.VENTE_CAISSE).agir(Parcours.VENTE_OBJET);
+        }
+
         Parcours.Etat etat()
         {
             return new Parcours.Etat(batiments, actions, ouverts, payes, Set.of(), false, false);
@@ -107,7 +113,7 @@ class ParcoursTest
     {
         assertEquals(List.of("fonder", "diriger", "stock", "binome", "loger", "terraformation", "chemins", "or", "nourrir", "niveau2", "ameliorer", "doleances", "garnison", "murailles", "caisses",
           "decoration", "defense", "vengeance", "fin",
-          "relais", "route_imperiale", "ferme", "bucheron", "tour_de_garde", "taverne"), ids(Parcours.objectifs()));
+          "relais", "route_imperiale", "achat_caisse", "vente_caisse", "vente_objet", "ferme", "bucheron", "tour_de_garde", "taverne"), ids(Parcours.objectifs()));
         for (final Parcours.Objectif objectif : Parcours.objectifs())
         {
             assertFalse(objectif.taches().isEmpty(), objectif.id());
@@ -118,7 +124,7 @@ class ParcoursTest
         }
         assertEquals(Set.of("townhall", "warehouse"), Parcours.fenetres());
         assertEquals(Set.of("binome", "filons", "chemin", "terrassement", "soin", "recrutement", "muraille", "route", "recolte", "decoration", "repousse", "guerre", "assaut",
-          "conquete", "fin"), Parcours.actionsConnues());
+          "conquete", "fin", "achat_caisse", "vente_caisse", "vente_objet"), Parcours.actionsConnues());
         assertEquals(List.of("ameliorer", "doleances", "garnison", "murailles", "caisses", "decoration"), o("defense").apres());
         assertEquals(List.of("defense"), o("vengeance").apres());
         assertEquals(List.of("vengeance"), o("fin").apres());
@@ -302,6 +308,12 @@ class ParcoursTest
         ville.batir("relais_commercial", 1).payer();
         assertEquals("route_imperiale", Parcours.suivi(ville.etat(), null).id());
         assertEquals(List.of("route_imperiale"), ville.agir(Parcours.ROUTE).payer());
+        assertEquals("achat_caisse", Parcours.suivi(ville.etat(), null).id());
+        assertEquals(List.of("achat_caisse"), ville.agir(Parcours.ACHAT_CAISSE).payer());
+        assertEquals("vente_caisse", Parcours.suivi(ville.etat(), null).id());
+        assertEquals(List.of("vente_caisse"), ville.agir(Parcours.VENTE_CAISSE).payer());
+        assertEquals("vente_objet", Parcours.suivi(ville.etat(), null).id());
+        assertEquals(List.of("vente_objet"), ville.agir(Parcours.VENTE_OBJET).payer());
         assertEquals("ferme", Parcours.suivi(ville.etat(), null).id());
         ville.batir("farmer", 1).batir("lumberjack", 1).batir("guardtower", 1).batir("tavern", 1).payer();
         assertNull(Parcours.suivi(ville.etat(), null));
@@ -424,7 +436,7 @@ class ParcoursTest
         assertEquals("relais", Parcours.suivi(ville.etat(), null).id());
         ville.agir(Parcours.INVITATION).payer();
         assertEquals("relais", Parcours.suivi(ville.etat(), null).id());
-        ville.batir("farmer", 1).batir("lumberjack", 1).batir("guardtower", 1).batir("tavern", 1).batir("relais_commercial", 1).agir(Parcours.ROUTE).payer();
+        ville.batir("farmer", 1).batir("lumberjack", 1).batir("guardtower", 1).batir("tavern", 1).batir("relais_commercial", 1).commercer().payer();
         assertNull(Parcours.suivi(ville.etat(), null));
     }
 
@@ -480,6 +492,151 @@ class ParcoursTest
         assertFalse(Parcours.ouvert(o("route_imperiale"), ville.etat()));
         ville.batir("relais_commercial", 1).payer();
         assertTrue(Parcours.ouvert(o("route_imperiale"), ville.etat()));
+    }
+
+    /** The end card read, the Relais built, the other optional ones left: the road to the Empire is followed. */
+    private static Ville auRelais()
+    {
+        final Ville ville = new Ville().fondee().acte2().ameliorer("townhall", 2).batir("residence", 2).agir(Parcours.SOIN).batir("barracks", 1)
+          .batir("combatacademy", 1).agir(Parcours.RECRUTEMENT).agir(Parcours.MURAILLE).batir("depot_regional", 1).agir(Parcours.RECOLTE).agir(Parcours.DECORE)
+          .agir(Parcours.REPOUSSE).agir(Parcours.GUERRE).agir(Parcours.ASSAUT).agir(Parcours.CONQUETE).agir(Parcours.LUE).batir("relais_commercial", 1);
+        ville.payer();
+        assertEquals("route_imperiale", Parcours.suivi(ville.etat(), null).id());
+        return ville;
+    }
+
+    /** Whatever makes the followed objective's next task done, as the player would. */
+    private static void faire(final Ville ville, final Parcours.Tache tache)
+    {
+        switch (tache.type())
+        {
+            case OUVRIR -> ville.ouvrir(tache.cle());
+            case ACTION -> ville.agir(tache.cle());
+            case BATIR ->
+            {
+                if (tache.niveau() > 1)
+                {
+                    ville.batiments.get(tache.cle()).set(0, tache.niveau());
+                }
+                else
+                {
+                    ville.batir(tache.cle(), 1);
+                }
+            }
+        }
+    }
+
+    /** Does what the card asks until it asks nothing; the objectives followed, in order. */
+    private static List<String> derouler(final Ville ville)
+    {
+        final List<String> suivis = new ArrayList<>();
+        for (int i = 0; i < 100; i++)
+        {
+            final Parcours.Objectif suivi = Parcours.suivi(ville.etat(), suivis.isEmpty() ? null : suivis.get(suivis.size() - 1));
+            if (suivi == null)
+            {
+                return suivis;
+            }
+            if (!suivis.contains(suivi.id()))
+            {
+                suivis.add(suivi.id());
+            }
+            final Parcours.Tache tache = Parcours.tache(suivi, ville.etat());
+            assertNotNull(tache, suivi.id() + " suivi sans rien à faire");
+            faire(ville, tache);
+            ville.payer();
+        }
+        throw new AssertionError("le parcours ne finit pas : " + suivis);
+    }
+
+    @Test
+    void theWholeCourseTradeIncluded()
+    {
+        final Ville ville = new Ville();
+        assertEquals(ids(Parcours.objectifs()), derouler(ville));
+        assertTrue(Parcours.objectifs().stream().allMatch(x -> Parcours.fait(x, ville.etat())));
+    }
+
+    @Test
+    void theWholeCourseWithoutAPossibleRoad()
+    {
+        final Ville ville = new Ville().agir(Parcours.ROUTE_IMPOSSIBLE);
+        final List<String> attendus = new ArrayList<>(ids(Parcours.objectifs()));
+        attendus.removeAll(List.of("route_imperiale", "achat_caisse", "vente_caisse", "vente_objet"));
+        assertEquals(attendus, derouler(ville));
+        assertTrue(Parcours.ouverts(ville.etat()).isEmpty(), "aucun objectif bloqué");
+    }
+
+    /** Buying, selling a crate, selling an item: each opens after the one before, one done early counts. */
+    @Test
+    void tradeStepsOneAfterTheOther()
+    {
+        assertEquals(List.of("route_imperiale"), o("achat_caisse").apres());
+        assertEquals(List.of("achat_caisse"), o("vente_caisse").apres());
+        assertEquals(List.of("vente_caisse"), o("vente_objet").apres());
+        for (final String id : List.of("achat_caisse", "vente_caisse", "vente_objet"))
+        {
+            assertTrue(o(id).facultatif(), id);
+            assertEquals(Parcours.Acte.DECOUVRIR, o(id).acte(), id);
+            assertEquals(o(id).titre(), o(id).taches().get(0).texte(), id);
+        }
+        assertEquals("Achète une caisse", o("achat_caisse").titre());
+        assertEquals("L'Empire t'offre la première.", o("achat_caisse").raison());
+        assertEquals("Vends une caisse", o("vente_caisse").titre());
+        assertEquals("", o("vente_caisse").raison());
+        assertEquals("Vends un objet", o("vente_objet").titre());
+        assertEquals("Choisis dans ton entrepôt.", o("vente_objet").raison());
+        assertEquals("Relais commercial › Empire", Parcours.ou("achat_caisse"));
+        assertEquals("Relais commercial › Empire", Parcours.ou("vente_caisse"));
+        assertEquals("Relais commercial › Ventes", Parcours.ou("vente_objet"));
+        assertNull(Parcours.ou("ferme"));
+
+        final Ville ville = auRelais();
+        assertFalse(Parcours.ouvert(o("achat_caisse"), ville.etat()));
+        final Ville achete = auRelais();
+        achete.agir(Parcours.ROUTE).payer();
+        assertTrue(Parcours.ouvert(o("achat_caisse"), achete.etat()));
+        assertFalse(Parcours.ouvert(o("vente_caisse"), achete.etat()));
+        assertFalse(Parcours.ouvert(o("vente_objet"), achete.etat()));
+        // Sold before the first purchase: paid, and never asked
+        assertEquals(List.of("route_imperiale", "vente_caisse"), ville.agir(Parcours.ROUTE).agir(Parcours.VENTE_CAISSE).payer());
+        assertEquals("achat_caisse", Parcours.suivi(ville.etat(), null).id());
+        ville.agir(Parcours.ACHAT_CAISSE).payer();
+        assertEquals("vente_objet", Parcours.suivi(ville.etat(), null).id());
+        // The Relais demolished: what is done stays done, the step left stays open
+        ville.batiments.remove("relais_commercial");
+        assertTrue(Parcours.fait(o("achat_caisse"), ville.etat()));
+        assertEquals("vente_objet", Parcours.suivi(ville.etat(), null).id());
+    }
+
+    /** No road possible: the step is skipped even when it moved last, saved with the town, and open again on a new attempt. */
+    @Test
+    void anImpossibleRoadIsSkippedThenOpenedAgain()
+    {
+        final Ville ville = auRelais();
+        final TutorialData data = new TutorialData();
+        final TutorialData.Colony entry = data.colony("ville", "0,64,0");
+        ville.actions.forEach(a -> data.act(entry, a));
+        assertTrue(data.act(entry, Parcours.ROUTE_IMPOSSIBLE));
+
+        final TutorialData relu = TutorialData.load(data.save(new net.minecraft.nbt.CompoundTag(), null), null);
+        final TutorialData.Colony town = relu.colony("ville", "0,64,0");
+        assertTrue(town.actions().contains(Parcours.ROUTE_IMPOSSIBLE), "gardée après un redémarrage");
+        ville.actions.clear();
+        ville.actions.addAll(town.actions());
+        assertFalse(Parcours.ouvert(o("route_imperiale"), ville.etat()));
+        assertFalse(Parcours.fait(o("route_imperiale"), ville.etat()));
+        assertFalse(Parcours.ouvert(o("achat_caisse"), ville.etat()));
+        assertEquals("ferme", Parcours.suivi(ville.etat(), Parcours.ROUTE_IMPERIALE).id());
+        assertTrue(ville.payer().isEmpty(), "sauter n'est pas réussir");
+
+        assertTrue(relu.desact(town, List.of(Parcours.ROUTE_IMPOSSIBLE)));
+        ville.actions.clear();
+        ville.actions.addAll(town.actions());
+        assertTrue(Parcours.ouvert(o("route_imperiale"), ville.etat()));
+        assertEquals("route_imperiale", Parcours.suivi(ville.etat(), null).id());
+        assertEquals(List.of("route_imperiale"), ville.agir(Parcours.ROUTE).payer());
+        assertEquals("achat_caisse", Parcours.suivi(ville.etat(), null).id());
     }
 
     /** The path comes right after the terraforming, before level 2; left undone, it no longer blocks the war nor holds the end. */
@@ -569,7 +726,7 @@ class ParcoursTest
         ville.agir(Parcours.REPOUSSE).payer();
         ville.agir(Parcours.GUERRE).agir(Parcours.ASSAUT).agir(Parcours.CONQUETE).payer();
         ville.agir(Parcours.LUE).payer();
-        ville.batir("farmer", 1).batir("lumberjack", 1).batir("guardtower", 1).batir("tavern", 1).batir("relais_commercial", 1).agir(Parcours.ROUTE).payer();
+        ville.batir("farmer", 1).batir("lumberjack", 1).batir("guardtower", 1).batir("tavern", 1).batir("relais_commercial", 1).commercer().payer();
         assertEquals("terraformation", Parcours.suivi(ville.etat(), null).id());
         ville.agir(Parcours.TERRASSEMENT).batir("banque_regionale", 1).batir("mine_couronnes", 1).agir(Parcours.FILONS).payer();
         // Nothing else left: the binôme

@@ -151,6 +151,10 @@ public final class Parcours
     public static final String TAVERNE   = "taverne";
     public static final String RELAIS    = "relais";
     public static final String ROUTE_IMPERIALE = "route_imperiale";
+    /** The three trades of the Relais, each both an objective and its action: met when the caravan leaves, never undone after. */
+    public static final String ACHAT_CAISSE = "achat_caisse";
+    public static final String VENTE_CAISSE = "vente_caisse";
+    public static final String VENTE_OBJET  = "vente_objet";
 
     /** Action ids. */
     public static final String RECOLTE     = "recolte";
@@ -166,6 +170,15 @@ public final class Parcours
     public static final String MURAILLE    = "muraille";
     /** The road to the Empire opened from the Relais commercial. */
     public static final String ROUTE       = "route";
+    /**
+     * No road to the Empire can be opened from this town (too far, or no way found): {@link #ROUTE_IMPERIALE} is closed, and
+     * the trades after it, until a new attempt starts. Not a task: outside the objectives, like {@link #AMELIORATION_LACHEE}.
+     */
+    public static final String ROUTE_IMPOSSIBLE = "route.impossible";
+    /** A first caravan of the town left, whatever it carries (the page « Les caravanes »). Not a task. */
+    public static final String CARAVANE    = "caravane";
+    /** A first dish lit in the kitchen (the arrow after its page). Not a task. */
+    public static final String PLAT        = "plat";
     public static final String DECORE      = "decoration";
     /** The rival town's assault repelled (objective {@link #DEFENSE}). */
     public static final String REPOUSSE    = "repousse";
@@ -252,6 +265,12 @@ public final class Parcours
         add(new Objectif(ROUTE_IMPERIALE, Acte.DECOUVRIR, "Ouvre la route impériale",
           "Depuis ton Relais commercial : tes caravanes vendent et achètent des caisses à l'Empire.",
           List.of(action(ROUTE, "Ouvre la route impériale")), List.of(RELAIS), true));
+        add(new Objectif(ACHAT_CAISSE, Acte.DECOUVRIR, "Achète une caisse", "L'Empire t'offre la première.",
+          List.of(action(ACHAT_CAISSE, "Achète une caisse")), List.of(ROUTE_IMPERIALE), true));
+        add(new Objectif(VENTE_CAISSE, Acte.DECOUVRIR, "Vends une caisse", "",
+          List.of(action(VENTE_CAISSE, "Vends une caisse")), List.of(ACHAT_CAISSE), true));
+        add(new Objectif(VENTE_OBJET, Acte.DECOUVRIR, "Vends un objet", "Choisis dans ton entrepôt.",
+          List.of(action(VENTE_OBJET, "Vends un objet")), List.of(VENTE_CAISSE), true));
         add(new Objectif(FERME, Acte.DECOUVRIR, "Construis une ferme", "",
           List.of(batir("farmer", 1, 1, "Construis une ferme")), List.of(STOCK), true));
         add(new Objectif(BUCHERON, Acte.DECOUVRIR, "Construis un bûcheron", "",
@@ -304,6 +323,20 @@ public final class Parcours
     public static Objectif byId(@Nullable final String id)
     {
         return id == null ? null : BY_ID.get(id);
+    }
+
+    /**
+     * The page of the Relais where one of its objectives is done (the card's « où » line), or null for any other objective.
+     */
+    @Nullable
+    public static String ou(final String objectifId)
+    {
+        return switch (objectifId)
+        {
+            case ROUTE_IMPERIALE, ACHAT_CAISSE, VENTE_CAISSE -> "Relais commercial › Empire";
+            case VENTE_OBJET -> "Relais commercial › Ventes";
+            default -> null;
+        };
     }
 
     /**
@@ -479,11 +512,12 @@ public final class Parcours
     }
 
     /**
-     * Whether an objective is open: not done, and those it comes after done (by this player, or paid for his town).
+     * Whether an objective is open: not done, and those it comes after done (by this player, or paid for his town). The road
+     * to the Empire is not while none is possible: the card would hold the player on a step he cannot do.
      */
     public static boolean ouvert(final Objectif objectif, final Etat etat)
     {
-        if (fait(objectif, etat))
+        if (fait(objectif, etat) || ROUTE_IMPERIALE.equals(objectif.id()) && etat.actions().contains(ROUTE_IMPOSSIBLE))
         {
             return false;
         }

@@ -801,6 +801,74 @@ public final class TutorielTests
         helper.succeed();
     }
 
+    /**
+     * The Relais' three trades: each pays its objective when its caravan leaves, for the whole town, and stays done after a
+     * reload; a trade between towns only notes that a caravan left.
+     */
+    @GameTest(template = "empty")
+    public static void caravanes(final GameTestHelper helper)
+    {
+        final Col col = town(helper, 9790);
+        final ServerPlayer player = player(helper, "tuto-9790");
+        final ServerPlayer second = player(helper, "tuto-9790-b");
+        fondee(col, player);
+        built(col, "relais_commercial", 1);
+        final long before = balance(helper, col);
+        Tutorial.onCaravane(col.colony(), null, null);
+        check(helper, entry(helper, col).actions().contains(Parcours.CARAVANE), "la caravane d'un échange est notée");
+        check(helper, !paid(helper, col, Parcours.VENTE_CAISSE), "un échange n'est pas une étape");
+        Tutorial.onRoute(col.colony(), null);
+        for (final String id : List.of(Parcours.ACHAT_CAISSE, Parcours.VENTE_CAISSE, Parcours.VENTE_OBJET))
+        {
+            check(helper, Parcours.ouvert(Parcours.byId(id), etat(helper, col, second)), id + " ouverte");
+            Tutorial.onCaravane(col.colony(), player, id);
+            check(helper, paid(helper, col, id), id + " réussie au départ");
+            check(helper, done(helper, col, second, id), id + " faite pour l'autre membre");
+        }
+        expect(helper, before, balance(helper, col), "aucune récompense");
+        Tutorial.onPlat(col.colony(), player);
+        final TutorialData.Colony relu = TutorialData.load(data(helper).save(new CompoundTag(), helper.getLevel().registryAccess()), helper.getLevel().registryAccess())
+          .colonyIfPresent(RegionalTreasury.keyOf(col.colony()));
+        check(helper, relu != null && relu.actions().containsAll(Set.of(Parcours.CARAVANE, Parcours.PLAT, Parcours.VENTE_OBJET)), "actions relues");
+        cleanUp(helper, col);
+        helper.succeed();
+    }
+
+    /**
+     * No road to the Empire possible: the card goes past the step, a new attempt opens it again, the road built clears it
+     * for good. A town out of the tutorial notes nothing.
+     */
+    @GameTest(template = "empty")
+    public static void routeImpossible(final GameTestHelper helper)
+    {
+        final Col col = town(helper, 9791);
+        final ServerPlayer player = player(helper, "tuto-9791");
+        fondee(col, player);
+        Tutorial.onMuraille(col.colony(), player);
+        built(col, "relais_commercial", 1);
+        final Parcours.Objectif route = Parcours.byId(Parcours.ROUTE_IMPERIALE);
+        check(helper, Parcours.ouvert(route, etat(helper, col, player)), "la route est à ouvrir");
+        Tutorial.onRouteImpossible(col.colony(), true);
+        check(helper, Tutorial.payload(server(helper), player, col.colony()).actions().contains(Parcours.ROUTE_IMPOSSIBLE), "envoyée au client");
+        check(helper, !Parcours.ouvert(route, etat(helper, col, player)), "l'étape est sautée");
+        Tutorial.onRouteImpossible(col.colony(), false);
+        check(helper, Parcours.ouvert(route, etat(helper, col, player)), "un nouvel essai la rouvre");
+        Tutorial.onRouteImpossible(col.colony(), true);
+        Tutorial.onRoute(col.colony(), null);
+        check(helper, paid(helper, col, Parcours.ROUTE_IMPERIALE), "la route construite réussit l'étape");
+        check(helper, !entry(helper, col).actions().contains(Parcours.ROUTE_IMPOSSIBLE), "et n'est plus impossible");
+        Tutorial.onRouteImpossible(col.colony(), true);
+        check(helper, !entry(helper, col).actions().contains(Parcours.ROUTE_IMPOSSIBLE), "une ville qui a sa route ne la perd pas");
+        final Col exempt = colony(helper, 9792);
+        Tutorial.exempt(exempt.colony());
+        Tutorial.onRouteImpossible(exempt.colony(), true);
+        Tutorial.onCaravane(exempt.colony(), player, Parcours.ACHAT_CAISSE);
+        check(helper, entry(helper, exempt).actions().isEmpty(), "rien pour une ville hors tuto");
+        cleanUp(helper, col);
+        cleanUp(helper, exempt);
+        helper.succeed();
+    }
+
     private static void ameliore(final Col col, final IBuilding building)
     {
         building.setBuildingLevel(2);

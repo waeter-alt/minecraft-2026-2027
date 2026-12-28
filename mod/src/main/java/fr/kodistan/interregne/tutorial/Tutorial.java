@@ -480,7 +480,55 @@ public final class Tutorial
      */
     public static void onRoute(final IColony colony, @Nullable final ServerPlayer player)
     {
+        onRouteImpossible(colony, false);
         action(colony, player, Parcours.ROUTE);
+    }
+
+    /**
+     * Hook of {@code commerce}: no road to the Empire is possible from this town (no way found, or every destination too
+     * far), or a new attempt was paid and its study starts. Saved with the town: a restart does not open the step again.
+     */
+    public static void onRouteImpossible(final IColony colony, final boolean impossible)
+    {
+        final MinecraftServer server = serverOf(colony);
+        if (server == null || !enabled())
+        {
+            return;
+        }
+        final TutorialData data = TutorialData.get(server);
+        final TutorialData.Colony entry = entry(server, colony);
+        if (entry.horsTuto() || impossible && entry.actions().contains(Parcours.ROUTE))
+        {
+            return;
+        }
+        if (impossible ? data.act(entry, Parcours.ROUTE_IMPOSSIBLE) : data.desact(entry, List.of(Parcours.ROUTE_IMPOSSIBLE)))
+        {
+            syncColony(server, colony);
+        }
+    }
+
+    /**
+     * Hook of {@code commerce.Contracts}, once the contract exists: a caravan of this town left.
+     *
+     * @param player   who sent it, if anyone
+     * @param actionId {@link Parcours#ACHAT_CAISSE}, {@link Parcours#VENTE_CAISSE} or {@link Parcours#VENTE_OBJET}; null for a
+     *                 trade between towns, which is no step (called for the seller's town: the caravan is his)
+     */
+    public static void onCaravane(final IColony colony, @Nullable final ServerPlayer player, @Nullable final String actionId)
+    {
+        action(colony, player, Parcours.CARAVANE);
+        if (actionId != null)
+        {
+            action(colony, player, actionId);
+        }
+    }
+
+    /**
+     * Hook of the kitchen: a player lit a dish.
+     */
+    public static void onPlat(final IColony colony, @Nullable final ServerPlayer player)
+    {
+        action(colony, player, Parcours.PLAT);
     }
 
     /**

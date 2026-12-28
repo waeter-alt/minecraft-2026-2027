@@ -146,6 +146,7 @@ public final class Anchors
     public static final String PREFIX_CASERNE     = "caserne.";
     public static final String PREFIX_TOUR        = "tour.";
     public static final String PREFIX_TAVERNE     = "taverne.";
+    public static final String PREFIX_CUISINE     = "cuisine.";
     /** The bank's hero card: the town's treasury against the bank's cap. */
     public static final String BANQUE_TRESOR      = PREFIX_BANQUE + "tresor";
     /** The bank's « Verser mes … au trésor » button. */
@@ -156,6 +157,23 @@ public final class Anchors
     public static final String RELAIS_ROUTE       = PREFIX_RELAIS + "route";
     /** The Relais' « Carte du royaume » button. */
     public static final String RELAIS_CARTE       = PREFIX_RELAIS + "carte";
+    /** The Relais' Empire and Ventes tabs, in the window's left column. */
+    public static final String RELAIS_ONGLET_EMPIRE = PREFIX_RELAIS + "onglet.empire";
+    public static final String RELAIS_ONGLET_VENTES = PREFIX_RELAIS + "onglet.ventes";
+    /** The Empire tab's « Acheter » and « Vendre » panes. */
+    public static final String RELAIS_VOLET_ACHETER = PREFIX_RELAIS + "volet.acheter";
+    public static final String RELAIS_VOLET_VENDRE  = PREFIX_RELAIS + "volet.vendre";
+    /** The crate to pick in the open pane. */
+    public static final String RELAIS_CAISSE      = PREFIX_RELAIS + "caisse";
+    /** The button that sends the caravan (« Acheter · Offerte », a sale's), only while it can be pressed. */
+    public static final String RELAIS_ENVOYER     = PREFIX_RELAIS + "envoyer";
+    /** An item to pick on the Ventes tab. */
+    public static final String RELAIS_OBJET       = PREFIX_RELAIS + "objet";
+    /** « Vendre la cargaison », only while it can be pressed. */
+    public static final String RELAIS_CARGAISON   = PREFIX_RELAIS + "cargaison";
+    /** The dish the kitchen's recipes page proposes, then its « Activer » button. */
+    public static final String CUISINE_PLAT       = PREFIX_CUISINE + "plat";
+    public static final String CUISINE_ACTIVER    = PREFIX_CUISINE + "activer";
     // --- Style gallery and the town's name (founding) ---
     /** The style gallery's pictures, as one zone. */
     public static final String STYLE_CARDS        = "style.cartes";
@@ -178,7 +196,7 @@ public final class Anchors
     /** The counters top right, during their visit ({@code InterregneHud.Compteur} name follows). */
     public static final String PREFIX_COMPTEUR = "compteur.";
     private static final Set<String> PREFIXES = Set.of(PREFIX_COMPTEUR, CATALOGUE_CATEGORY, CATALOGUE_CARD, HUB_PAGE, PREFIX_BANQUE, PREFIX_RELAIS, PREFIX_CASERNE,
-      PREFIX_TOUR, PREFIX_TAVERNE);
+      PREFIX_TOUR, PREFIX_TAVERNE, PREFIX_CUISINE);
     /** Targets that are text fields: keys reach the screen while one of them is the target of an action. */
     private static final Set<String> TYPING = Set.of(WAREHOUSE_SEARCH, TOWN_NAME_FIELD);
 

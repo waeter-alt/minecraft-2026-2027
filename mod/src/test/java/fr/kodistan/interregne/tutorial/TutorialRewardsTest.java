@@ -28,12 +28,26 @@ class TutorialRewardsTest
         Defaults.load();
     }
 
+    /** The Relais' steps: the prices are the game's, the tutorial adds nothing (the first crate is the Empire's gift). */
+    private static final List<String> SANS_RECOMPENSE = List.of(Parcours.ROUTE_IMPERIALE, Parcours.ACHAT_CAISSE, Parcours.VENTE_CAISSE, Parcours.VENTE_OBJET);
+
+    @Test
+    void theRelaisStepsPayNothing()
+    {
+        for (final String id : SANS_RECOMPENSE)
+        {
+            assertNotNull(Parcours.byId(id), id);
+            assertEquals(0, TutorialRewards.of(id).couronnes(), id);
+            assertEquals("", TutorialRewards.ligne(id), id);
+        }
+    }
+
     @Test
     void aRewardForEveryObjective()
     {
         for (final Parcours.Objectif objectif : Parcours.objectifs())
         {
-            if (!Parcours.BINOME.equals(objectif.id()) && !Parcours.DOLEANCES.equals(objectif.id()) && !Parcours.AMELIORER.equals(objectif.id()) && !Parcours.ROUTE_IMPERIALE.equals(objectif.id()))
+            if (!Parcours.BINOME.equals(objectif.id()) && !Parcours.DOLEANCES.equals(objectif.id()) && !Parcours.AMELIORER.equals(objectif.id()) && !SANS_RECOMPENSE.contains(objectif.id()))
             {
                 assertTrue(TutorialRewards.of(objectif.id()).couronnes() > 0, objectif.id() + " sans récompense");
             }
@@ -86,7 +100,7 @@ class TutorialRewardsTest
         for (final Parcours.Objectif objectif : Parcours.objectifs())
         {
             // The imperial road adds no reward (routes-citadelle, 1.7): opening it is paid from the treasury
-            if (objectif.facultatif() && !Parcours.ROUTE_IMPERIALE.equals(objectif.id()))
+            if (objectif.facultatif() && !SANS_RECOMPENSE.contains(objectif.id()))
             {
                 assertEquals(5, TutorialRewards.of(objectif.id()).couronnes(), objectif.id());
             }
