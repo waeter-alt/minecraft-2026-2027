@@ -53,6 +53,8 @@ for niveau in range(1, 6):
         if niveau == 3 and porte == "x":
             # Pas de « taille » à la taille déjà en place : avec Solas, Distant Horizons laisse alors une ligne jaune à l'horizon
             print("wait 20\nshot bulle_ouvrir_1280x720_2\ntaille 1280 720 3\nwait 20\nshot bulle_ouvrir_1280x720_3\ntaille 1280 720 2")
+            # Avec Solas, « taille » fait refaire tous les blocs à l'écran : un clic trop tôt montre la porte d'avant
+            print("wait 300")
         clic(porte)
         print("wait 40")
         if niveau == 3 and porte == "x":
