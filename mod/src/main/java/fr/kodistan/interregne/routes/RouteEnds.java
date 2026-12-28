@@ -422,15 +422,17 @@ public final class RouteEnds
         int minZ = end.lead().outZ();
         int maxX = minX;
         int maxZ = minZ;
-        for (final Map.Entry<ChunkPos, IChunkClaimData> entry : claims.entrySet())
+        final IColony colony = IColonyManager.getInstance().getColonyByWorld(end.colony(), level);
+        final int[] emprise = Couloir.emprise((cx, cz) -> {
+            final IChunkClaimData claim = claims.get(new ChunkPos(cx, cz));
+            return claim != null && claim.getOwningColony() == end.colony();
+        }, minX >> 4, minZ >> 4, colony.getCenter().getX() >> 4, colony.getCenter().getZ() >> 4);
+        if (emprise != null)
         {
-            if (entry.getValue().getOwningColony() == end.colony())
-            {
-                minX = Math.min(minX, entry.getKey().getMinBlockX());
-                minZ = Math.min(minZ, entry.getKey().getMinBlockZ());
-                maxX = Math.max(maxX, entry.getKey().getMaxBlockX());
-                maxZ = Math.max(maxZ, entry.getKey().getMaxBlockZ());
-            }
+            minX = Math.min(minX, emprise[0] << 4);
+            minZ = Math.min(minZ, emprise[1] << 4);
+            maxX = Math.max(maxX, (emprise[2] << 4) + 15);
+            maxZ = Math.max(maxZ, (emprise[3] << 4) + 15);
         }
         final int x0 = minX - 8;
         final int z0 = minZ - 8;
@@ -453,7 +455,6 @@ public final class RouteEnds
             }
         };
         fence(wall, fermer);
-        final IColony colony = IColonyManager.getInstance().getColonyByWorld(end.colony(), level);
         for (final IBuilding building : colony.getBuildingManager().getBuildings().values())
         {
             final int[] box = box(building.getCorners());

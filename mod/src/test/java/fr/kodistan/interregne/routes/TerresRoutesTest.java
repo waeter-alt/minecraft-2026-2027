@@ -141,4 +141,13 @@ final class TerresRoutesTest
         Arrays.fill(attendu, 80, N, 2);
         assertArrayEquals(attendu, TerresRoutes.permis(X, Z, TERRES, porte(1), porte(2)));
     }
+
+    /** Land left by a deleted town whose number was given again: the server ran out of memory on the rectangle holding both. */
+    @Test
+    void lesRestesDUneAncienneVilleNElargissentPasLEmprise()
+    {
+        final Couloir.Chunks siens = (cx, cz) -> Math.abs(cx - 8400) <= 5 && Math.abs(cz - 1250) <= 5 || cx == -290000 && cz == -350000;
+        assertArrayEquals(new int[] {8395, 1245, 8405, 1255}, Couloir.emprise(siens, 8406, 1250, 8400, 1250));
+        assertNull(Couloir.emprise(siens, 0, 0));
+    }
 }

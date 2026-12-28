@@ -1,6 +1,9 @@
 package fr.kodistan.interregne.routes;
 
+import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * The way out of a walled town, from its gate to the border: the shortest one between its buildings, leaning toward the
@@ -15,6 +18,46 @@ final class Couloir
 
     private Couloir()
     {
+    }
+
+    /** Whether a chunk is the town's. */
+    @FunctionalInterface
+    interface Chunks
+    {
+        boolean contient(int cx, int cz);
+    }
+
+    /**
+     * The chunks the town holds in one piece around {@code departs}. MineColonies gives a deleted colony's number again: what
+     * is left of the old one, thousands of blocks away under the same number, would make a rectangle the size of the world.
+     *
+     * @param departs chunk coordinates, x then z
+     * @return minX, minZ, maxX, maxZ in chunks; null when none of {@code departs} is the town's
+     */
+    static int[] emprise(final Chunks siens, final int... departs)
+    {
+        final Set<Long> vus = new HashSet<>();
+        final ArrayDeque<int[]> file = new ArrayDeque<>();
+        for (int i = 0; i < departs.length; i += 2)
+        {
+            file.add(new int[] {departs[i], departs[i + 1]});
+        }
+        int[] box = null;
+        while (!file.isEmpty())
+        {
+            final int[] at = file.poll();
+            if (!siens.contient(at[0], at[1]) || !vus.add((long) at[0] << 32 | at[1] & 0xFFFFFFFFL))
+            {
+                continue;
+            }
+            box = box == null ? new int[] {at[0], at[1], at[0], at[1]}
+                              : new int[] {Math.min(box[0], at[0]), Math.min(box[1], at[1]), Math.max(box[2], at[0]), Math.max(box[3], at[1])};
+            for (final int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
+            {
+                file.add(new int[] {at[0] + d[0], at[1] + d[1]});
+            }
+        }
+        return box;
     }
 
     /**
