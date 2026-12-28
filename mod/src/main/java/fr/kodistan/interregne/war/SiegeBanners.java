@@ -21,6 +21,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -243,7 +244,8 @@ public final class SiegeBanners
 
     // --- Taking ---
 
-    @SubscribeEvent
+    /** After {@link WarAssaults}, with {@link CampsSync}. */
+    @SubscribeEvent(priority = EventPriority.LOW)
     public static void onServerTick(final ServerTickEvent.Post event)
     {
         final MinecraftServer server = event.getServer();
@@ -396,11 +398,11 @@ public final class SiegeBanners
             created.moveTo(banner.pos.getX() + 0.5, banner.pos.getY(), banner.pos.getZ() + 0.5, banner.yaw, 0F);
             created.setYRot(banner.yaw);
             banner.entity = created.getUUID();
-            created.show(banner.progress, banner.color);
+            created.show(banner.progress, banner.color, banner.defender);
             level.addFreshEntity(created);
             entity = created;
         }
-        ((SiegeBannerEntity) entity).show(banner.progress, banner.color);
+        ((SiegeBannerEntity) entity).show(banner.progress, banner.color, banner.defender);
     }
 
     private static void removeEntity(final ServerLevel level, final Banner banner)

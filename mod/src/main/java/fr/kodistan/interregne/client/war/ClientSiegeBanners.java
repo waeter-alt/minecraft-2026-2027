@@ -17,6 +17,9 @@ public final class ClientSiegeBanners
         public SiegeBannerSyncPayload.Entry entry;
         public float progress;
         public long fellAt = -1;
+        /** The marker's shape on the screen, kept from one frame to the next, and when a better one was last looked for. */
+        PlaceEtendard.Forme forme;
+        long formeVue;
 
         Shown(final SiegeBannerSyncPayload.Entry entry)
         {

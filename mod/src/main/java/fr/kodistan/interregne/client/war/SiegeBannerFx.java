@@ -6,6 +6,8 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.tutorial.CarteHud;
 import fr.kodistan.interregne.client.tutorial.ZonesReservees;
 import fr.kodistan.interregne.network.SiegeBannerSyncPayload;
+import fr.kodistan.interregne.war.Camps;
+import fr.kodistan.interregne.war.CampsVus;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -25,17 +27,19 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
- * What makes a siege banner impossible to miss: a light beam in the attacker's colour rising from its mast, a glowing
- * ring on the ground marking its capture zone (it fills like a gauge as the defenders take it, blinks while they do,
- * holds still when an attacker contests it, fades out when the banner falls), and a marker on the screen's edge with
- * the distance.
+ * What makes a siege banner impossible to miss: a light beam rising from its mast (blue for the attacker and his allies, red
+ * for the defenders, the attacker's own colour for anyone else: {@link CampsVus}), a glowing ring on the ground marking its
+ * capture zone (it fills like a gauge as the defenders take it, blinks while they do, holds still when an attacker contests
+ * it, fades out when the banner falls), and a marker on the screen's edge with the distance and whose banner it is.
  * <p>
  * Drawn with the vanilla additive "lightning" render type, positions and colours only: no shader of ours, no
  * post-processing pass, so a player's shader pack (Iris) handles it like lightning and is never overridden.
@@ -59,6 +63,9 @@ public final class SiegeBannerFx
     /** Ground heights around each ring, refreshed every second (only loaded chunks know their ground). */
     private static final Map<BlockPos, float[]> GROUND = new HashMap<>();
     private static long groundAt;
+
+    /** How often the marker looks for a better shape, in milliseconds (see {@link PlaceEtendard}). */
+    private static final long REVOIR_MS = 500;
 
     private SiegeBannerFx()
     {
@@ -120,7 +127,7 @@ public final class SiegeBannerFx
                 continue;
             }
             final SiegeBannerSyncPayload.Entry e = shown.entry;
-            final float[] rgb = rgb(e.color());
+            final float[] rgb = rgb(couleur(e));
             final double dx = e.pos().getX() + 0.5 - cam.x;
             final double dz = e.pos().getZ() + 0.5 - cam.z;
             final double dist = Math.sqrt(dx * dx + dz * dz);
@@ -143,6 +150,13 @@ public final class SiegeBannerFx
             return 1F;
         }
         return 1F - Mth.clamp((nowMs - shown.fellAt) / (float) FADE_MS, 0F, 1F);
+    }
+
+    /** Blue or red for who has a side in the assault, else the attacker's colour. */
+    private static int couleur(final SiegeBannerSyncPayload.Entry e)
+    {
+        final Camps.Etendard etendard = CampsVus.etendard(e.defender());
+        return etendard == null ? e.color() : etendard.couleur;
     }
 
     private static float[] rgb(final int color)
@@ -320,6 +334,7 @@ public final class SiegeBannerFx
         final int h = g.guiHeight();
         final int margin = 14;
         final long nowMs = net.minecraft.Util.getMillis();
+        List<int[]> zones = null;
         for (final ClientSiegeBanners.Shown shown : ClientSiegeBanners.all())
         {
             final float fade = fade(shown, nowMs);
@@ -362,35 +377,60 @@ public final class SiegeBannerFx
             }
             final int px = Mth.clamp(Math.round((sx + 1F) / 2F * w), margin, w - margin);
             final int py = Mth.clamp(Math.round((1F - sy) / 2F * h), margin, h - margin - 10);
-            final int demi = Math.max(5, mc.font.width((int) Math.round(dist) + " m") / 2 + 1);
-            final java.util.List<int[]> zones = ZonesReservees.toutes(mc, w, h);
-            zones.addAll(CarteHud.fleches());
-            final int[] libre = ZonesReservees.place(Mth.clamp(px, demi, w - demi), py, new int[] {demi, 10, demi, 20}, w, h, zones);
-            drawMarker(g, mc, libre[0], libre[1], e, shown.progress, (int) Math.round(dist), fade);
+            if (zones == null)
+            {
+                zones = ZonesReservees.toutes(mc, w, h);
+                zones.addAll(CarteHud.fleches());
+            }
+            final Camps.Etendard etendard = CampsVus.etendard(e.defender());
+            final String nom = etendard == null ? null : etendard.nom;
+            final String metres = (int) Math.round(dist) + " m";
+            final boolean revoir = nowMs - shown.formeVue > REVOIR_MS;
+            final PlaceEtendard.Place place = PlaceEtendard.choisir(px, py, nom == null ? 0 : mc.font.width(nom), mc.font.width(metres),
+              jauge(e, shown.progress), w, h, zones, shown.forme, revoir);
+            if (revoir)
+            {
+                shown.formeVue = nowMs;
+            }
+            shown.forme = nom == null ? null : place.forme();
+            zones.add(place.boite());
+            drawMarker(g, mc, place, e, shown.progress, metres, etendard, fade);
         }
     }
 
-    private static void drawMarker(final GuiGraphics g, final Minecraft mc, final int x, final int y, final SiegeBannerSyncPayload.Entry e,
-      final float progress, final int dist, final float fade)
+    /** Whether the taking's gauge shows under the marker. */
+    private static boolean jauge(final SiegeBannerSyncPayload.Entry e, final float progress)
     {
+        return e.state() == SiegeBannerSyncPayload.CAPTURING || e.state() == SiegeBannerSyncPayload.CONTESTED || progress > 0.01F;
+    }
+
+    private static void drawMarker(final GuiGraphics g, final Minecraft mc, final PlaceEtendard.Place place, final SiegeBannerSyncPayload.Entry e,
+      final float progress, final String metres, @Nullable final Camps.Etendard etendard, final float fade)
+    {
+        final int x = place.x();
+        final int y = place.y();
         final int a = Math.round(255 * fade) << 24;
-        final int color = a | (e.color() & 0xFFFFFF);
+        final int color = a | (couleur(e) & 0xFFFFFF);
         final int dark = a | 0x1A1A1A;
-        // A little gonfanon: dark outline, mast, pointed cloth in the attacker's colour, gold band
+        // A little gonfanon: dark outline, mast, pointed cloth in the banner's colour, gold band
         g.fill(x - 4, y - 9, x + 5, y + 4, a | 0x101010);
         g.fill(x - 1, y - 10, x, y + 6, dark);
         g.fill(x - 3, y - 8, x + 4, y + 1, color);
         g.fill(x - 2, y + 1, x + 3, y + 2, color);
         g.fill(x - 1, y + 2, x + 2, y + 3, color);
         g.fill(x, y - 8, x + 1, y + 3, a | 0xE8BE46);
-        final String text = dist + " m";
-        final int tw = mc.font.width(text);
-        g.drawString(mc.font, text, x - tw / 2, y + 7, a | 0xFFFFFF, true);
-        if (e.state() == SiegeBannerSyncPayload.CAPTURING || e.state() == SiegeBannerSyncPayload.CONTESTED || progress > 0.01F)
+        g.drawString(mc.font, metres, x - mc.font.width(metres) / 2, y + 7, a | 0xFFFFFF, true);
+        final boolean sous = place.forme() == PlaceEtendard.Forme.SOUS;
+        if (etendard != null && etendard.nom != null && place.forme() != PlaceEtendard.Forme.SANS_NOM)
+        {
+            g.drawString(mc.font, etendard.nom, place.nomX(), sous ? y + 17 : y - 5, a | etendard.couleurNom, true);
+        }
+        if (jauge(e, progress))
         {
             final int bw = 18;
-            g.fill(x - bw / 2 - 1, y + 17, x + bw / 2 + 1, y + 20, a | 0x101010);
-            g.fill(x - bw / 2, y + 18, x - bw / 2 + Math.round(bw * progress), y + 19,
+            final int by = sous ? y + 28 : y + 17;
+            g.fill(x - bw / 2 - 1, by, x + bw / 2 + 1, by + 3, a | 0x101010);
+            g.fill(x - bw / 2, by + 1, x - bw / 2 + Math.round(bw * progress), by + 2,
               e.state() == SiegeBannerSyncPayload.CONTESTED ? a | 0xBFD0E0 : a | 0xFFF2C0);
         }
     }

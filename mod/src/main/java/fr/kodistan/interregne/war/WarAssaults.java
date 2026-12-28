@@ -347,6 +347,7 @@ public final class WarAssaults
             return "Les troupes n'ont pas pu apparaître.";
         }
 
+        CampsSync.presser();
         assault.rallyPoint = spawnPos;
         planTargets(assault, level, spawnPos);
         assault.deadline = level.getGameTime() + CLOCK_START;
@@ -408,7 +409,8 @@ public final class WarAssaults
             level.addFreshEntity(troop);
             // Glowing outline, trackable from afar through walls: setGlowingTag alone doesn't stick, since
             // LivingEntity re-syncs that flag every tick from the real GLOWING effect (absent here, it
-            // snapped back off within a tick). The effect itself is what has to be applied.
+            // snapped back off within a tick). The effect itself is what has to be applied. Everyone sees it, neutrals
+            // in the attacker's colour, the two sides in blue or red (see CampsSync).
             troop.addEffect(new MobEffectInstance(MobEffects.GLOWING, Integer.MAX_VALUE, 0, true, false));
             RaiderMobUtils.setMobAttributes(troop, defender);
             assault.troopIds.add(troop.getId());
@@ -2643,6 +2645,14 @@ public final class WarAssaults
             }
         }
         return pairs;
+    }
+
+    /** Who launched the running assault on this colony by hand, member of a town or not; null for a march or without one. */
+    @Nullable
+    static UUID commandant(final IColony defender)
+    {
+        final Assault assault = BY_DEFENDER.get(defender.getID());
+        return assault == null ? null : assault.commander;
     }
 
     /** True while this attacker has an assault running on this defender. */
