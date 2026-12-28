@@ -75,15 +75,23 @@ for niveau in range(1, 6):
         aller("x", 10, -8)
         print("say /herses_banc guerre\nwait 45\nshot bandeau_1280x720_2\ntaille 1280 720 3\nwait 10\nshot bandeau_1280x720_3\ntaille 1280 720 2")
         print("wait 150\nsay /herses_banc paix\nwait 70\nshot paix")
-# Le tuto en cours : son geste, sa carte et sa flèche, puis un de ses bandeaux et la guerre au même instant
+# Le tuto en cours, que PlayDriver cache sinon. Ses bandeaux de rattrapage passent d'abord (une quarantaine de secondes) et retiennent sa carte
 aller("x", 3, 0)
-print("say /herses_banc tuto\nslot 1\nwait 80\ngeste\nshot tuto_geste\nslot 0\nwait 20\ngeste\nshot tuto_sceptre")
+print("say /herses_banc tuto\ntuto on\nslot 1\nwait 1100\ngeste\nshot tuto_geste\nslot 0\nwait 20\ngeste\nshot tuto_sceptre")
+# Un de ses bandeaux et la guerre au même instant
 print("say /herses_banc bandeau")
-for i in range(12):
-    print(f"wait 20\nshot tuto_bandeau_{i:02d}")
-print("taille 1280 720 3\nsay /herses_banc paix\nwait 60\nsay /herses_banc guerre")
-for i in range(6):
-    print(f"wait 20\nlook {180 + 30 * i} -10\nwait 2\nshot tuto_fleche_{i:02d}")
+for i in range(16):
+    print(f"wait 15\nshot tuto_bandeau_{i:02d}")
+# Sa carte et sa flèche, puis la guerre : à 14 blocs de la porte (plus près, la flèche s'efface), le regard baissé jusqu'à
+# ce que la flèche vienne en haut de l'écran, à la place du bandeau, puis de côté
+REGARDS = ((180, 25), (180, 40), (180, 70), (150, 25), (90, 0), (0, 0))
+print("taille 1280 720 3\nsay /herses_banc paix\nwait 200")
+aller("x", 14, 0)
+for i, (lacet, inclinaison) in enumerate(REGARDS):
+    print(f"look {lacet} {inclinaison}\nwait 6\nshot tuto_fleche_avant_{i}")
+print("look 180 40\nsay /herses_banc guerre\nwait 20")
+for i, (lacet, inclinaison) in enumerate(REGARDS):
+    print(f"look {lacet} {inclinaison}\nwait 8\nshot tuto_fleche_{i}")
 print("taille 1280 720 2\nwait 120")
 # Un étranger enfermé en pleine guerre : la bulle, le clic, puis le dehors
 print("say /herses_banc etranger\nwait 40")

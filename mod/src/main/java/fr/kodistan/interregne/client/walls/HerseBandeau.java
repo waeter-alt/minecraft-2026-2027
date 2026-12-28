@@ -44,6 +44,8 @@ public final class HerseBandeau
     private static final long PERIME_MS = 30_000;
     private static final int LISERE = 0xFFC03A2A;
     private static final int ICONE = 24;
+    /** Lower than this part of the screen it would sit on the crosshair: over a big arrow, whose tip still shows, it stays up. */
+    private static final float LIMITE = 0.45f;
 
     @Nullable
     private static String ennemi;
@@ -130,13 +132,15 @@ public final class HerseBandeau
         final int h = 24 + lignes.size() * 11;
         final int x = (g.guiWidth() - w) / 2;
         final List<int[]> zones = ZonesReservees.occupees(minecraft, g.guiWidth(), g.guiHeight());
+        // Its card gives way to the banner, and would leave it hanging in the middle of the screen
+        zones.removeAll(CarteHud.boites());
         zones.addAll(CarteHud.fleches());
         for (boolean libre = false; !libre;)
         {
             libre = true;
             for (final int[] each : zones)
             {
-                if (x < each[2] + 4 && each[0] - 4 < x + w && bas < each[3] + 4 && each[1] - 4 < bas + h && each[3] + 4 + h < g.guiHeight() / 2)
+                if (x < each[2] + 4 && each[0] - 4 < x + w && bas < each[3] + 4 && each[1] - 4 < bas + h && each[3] + 4 + h < g.guiHeight() * LIMITE)
                 {
                     bas = each[3] + 4;
                     libre = false;
