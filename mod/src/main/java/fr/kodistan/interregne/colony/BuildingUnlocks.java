@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * What the town hall's level unlocks: the single table (building to level, building to catalogue category) that the build
@@ -64,6 +65,10 @@ public final class BuildingUnlocks
 
     public static final String FARM_FIELD_REFUSAL =
       "Chaque ferme a déjà son propre champ, qui grandit avec elle.";
+
+    /** Huts gone from the game, never in the catalogue nor placed, in creative neither: the University, with research. */
+    public static final Set<String> RETIRES = Set.of("university");
+    public static final String RETIRE_REFUSAL = "Ce bâtiment ne se construit pas.";
 
     /**
      * One hut: where it sits in the catalogue and the town hall level that unlocks it (0: always, the town hall itself).
@@ -245,6 +250,10 @@ public final class BuildingUnlocks
     @Nullable
     public static String hutRefusal(final String buildingId, final int townHallLevel)
     {
+        if (RETIRES.contains(buildingId))
+        {
+            return RETIRE_REFUSAL;
+        }
         final int needed = levelOf(buildingId);
         return townHallLevel >= needed ? null : "Ce bâtiment se débloque au niveau " + needed + " de l'hôtel de ville (il est au niveau " + townHallLevel + ").";
     }
@@ -270,6 +279,12 @@ public final class BuildingUnlocks
 
     // --- Server side ---
 
+    /** Whether this block is the hut of a building gone from the game ({@link #RETIRES}). */
+    public static boolean retire(final Block block)
+    {
+        return block instanceof AbstractBlockHut<?> hut && hut.getBuildingEntry() != null && RETIRES.contains(hut.getBuildingEntry().getRegistryName().getPath());
+    }
+
     public static int townHallLevel(@Nullable final IColony colony)
     {
         if (colony == null)
@@ -282,7 +297,8 @@ public final class BuildingUnlocks
 
     /**
      * Why this blueprint cannot be placed in the colony, or null when it can. A plan holding a scarecrow is refused everywhere,
-     * hut or not; outside any colony nothing else is refused here: what may be founded there is not the table's business.
+     * hut or not, and so is a building gone from the game; outside any colony nothing else is refused here: what may be founded
+     * there is not the table's business.
      *
      * @param anchor    the block the blueprint is anchored on (its hut, for a building)
      * @param path      the blueprint's path inside its pack, folder and file name
@@ -295,6 +311,10 @@ public final class BuildingUnlocks
         if (scarecrow)
         {
             return FARM_FIELD_REFUSAL;
+        }
+        if (retire(anchor))
+        {
+            return RETIRE_REFUSAL;
         }
         if (colony == null)
         {

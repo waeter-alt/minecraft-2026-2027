@@ -123,6 +123,18 @@ class BuildingUnlocksTest
         assertNull(BuildingUnlocks.hutRefusal("brand_new_hut", 1));
     }
 
+    /** R52: at any level; it is in no category either. */
+    @Test
+    void theUniversityIsRefusedAtEveryLevel()
+    {
+        assertEquals(Set.of("university"), BuildingUnlocks.RETIRES);
+        assertFalse(BuildingUnlocks.known("university"));
+        for (int level = 0; level <= BuildingUnlocks.MAX_LEVEL; level++)
+        {
+            assertEquals(BuildingUnlocks.RETIRE_REFUSAL, BuildingUnlocks.hutRefusal("university", level));
+        }
+    }
+
     @Test
     void theUniqueHutsAreInTheTable()
     {
@@ -142,7 +154,7 @@ class BuildingUnlocksTest
         try (InputStreamReader reader = new InputStreamReader(getClass().getResourceAsStream("/assets/interregne/building_info.json"), StandardCharsets.UTF_8))
         {
             JsonParser.parseReader(reader).getAsJsonObject().keySet().forEach(id -> {
-                if (!id.startsWith("_") && !id.equals("university") && !BuildingUnlocks.known(id))
+                if (!id.startsWith("_") && !BuildingUnlocks.RETIRES.contains(id) && !BuildingUnlocks.known(id))
                 {
                     missing.add(id);
                 }
