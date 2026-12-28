@@ -32,7 +32,7 @@ else
 fi
 rm -f "$RS"/out/"$PREFIXE"*.png "$RS/done.txt"
 grep -v '^#' "$POSES" > "$RS/shots.txt"
-printf 'world=RouteShot_copie\nshots=routeshot/shots.txt\nsize=1280x720\nsettle=80\nquit=true\n' > "$RS/request.properties"
+printf 'world=RouteShot_copie\nshots=routeshot/shots.txt\nsize=%s\nsettle=80\nquit=true\n' "${TAILLE:-1280x720}" > "$RS/request.properties"
 ./gradlew runClient --console=plain > run/routeshot_copie.log 2>&1 || true
 [ -f "$RS/done.txt" ] || { echo "ÉCHEC : $RS/done.txt absent, voir run/routeshot_copie.log" >&2; exit 1; }
 cat "$RS/done.txt"

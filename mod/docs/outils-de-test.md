@@ -361,6 +361,16 @@ Le sol automatique, le lissage du territoire et l'aperçu de pose se jugent sur 
 
 **Refaire les mêmes images après un changement** : les poses RouteShot du monde « avant » sont écrites par le scénario (`terrain-avant-shots.txt`) ; pour comparer à cadrage identique, garder ce fichier et le repasser tel quel (`shots=` de RouteShot). Les ordres de `captures-pose` sont écrits par la fonction `ordres_pose` du script (repères en tête de la fonction) ; `ORDRES=<fichier>` en passe d'autres, `ORDRES=main` n'en envoie aucun, pour chercher un cadrage à la main dans `run/client1/playdriver/inbox.txt`. Le champ de vision du client de test est large (96° en hauteur) : une caméra à plus de 10 blocs d'un mur rend le bâtiment minuscule.
 
+## 4 quater. Routes et territoires des villes
+
+Une route n'entre dans une ville que de sa frontière à sa porte. `routes/TerresRoutes` porte la règle, `routes/TerresVeille` la fait respecter quand une ville grandit (recul, détour, tunnel sous la ville, fermeture) et `routes/RouteMemoire` rend le terrain.
+
+- JUnit : `./gradlew test --tests "*routes*"` (`TerresRoutesTest`, `TunnelVilleTest`).
+- GameTests : `RouteTerresTests` (une route de chaque sorte, avec et sans murailles) et `RouteVeilleTests` (villes qui grandissent, caravane en route, redémarrage, embranchement, route de guerre du tuto). Ils se jouent sur `BancRoutes` : une plaine à eux, relue bloc par bloc avant et après.
+- Images : `bash tools/routes_villes.sh captures <dossier>` crée le monde (terrain naturel, graine fixe), fait grandir une ville sur trois routes et photographie avant et après aux mêmes endroits, à hauteur de joueur. `bash tools/routes_villes.sh monde` s'arrête aux mondes `Routes_avant` et `Routes_apres`.
+
+Une route enregistrée à la main par un test, sans chantier, n'a pas de mémoire du terrain : la veille l'ignore. Passer le `RouteBuilder` à `RouteRegistry.record` pour qu'elle la suive.
+
 ## 5. Outils de routes (à venir)
 
 RouteBench (tracé de route testé hors du jeu en ~2 s), TerrainDump (copie d'un vrai terrain) et RouteShot (captures des routes en jeu) sont sur la branche `feature/route-commerciale-test`, pas encore sur `main`. Leur mode d'emploi sera ajouté ici avec la PR des routes.
