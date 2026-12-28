@@ -128,6 +128,7 @@ public final class GesteHud
         faits.put("caleMonde", Secours.caleMonde(aBatir, Secours.depuisMonde()) ? "oui" : "non");
         faits.put("loin", ClientTutorial.loinDeChezSoi() ? "oui" : "non");
         faits.putAll(PremierChevalClient.faits());
+        faits.putAll(ClientTutorial.faitsFondation());
         final int sortie = ClientTutorial.sortieCite();
         if (sortie > 0)
         {
@@ -145,15 +146,13 @@ public final class GesteHud
         {
             return "main";
         }
-        for (int i = 0; i < Inventory.getSelectionSize(); i++)
+        final int place = caseDuSceptre(minecraft);
+        if (place >= 0)
         {
-            if (wand(inv.getItem(i)))
-            {
-                // The digit row by its digit: on an AZERTY keyboard the 7 is « È », read as the inventory's E on a key cap
-                final com.mojang.blaze3d.platform.InputConstants.Key touche = minecraft.options.keyHotbarSlots[i].getKey();
-                return touche.getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM && touche.getValue() == org.lwjgl.glfw.GLFW.GLFW_KEY_1 + i
-                         ? Integer.toString(i + 1) : touche.getDisplayName().getString();
-            }
+            // The digit row by its digit: on an AZERTY keyboard the 7 is « È », read as the inventory's E on a key cap
+            final com.mojang.blaze3d.platform.InputConstants.Key touche = minecraft.options.keyHotbarSlots[place].getKey();
+            return touche.getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM && touche.getValue() == org.lwjgl.glfw.GLFW.GLFW_KEY_1 + place
+                     ? Integer.toString(place + 1) : touche.getDisplayName().getString();
         }
         for (int i = Inventory.getSelectionSize(); i < inv.items.size(); i++)
         {
@@ -163,6 +162,24 @@ public final class GesteHud
             }
         }
         return wand(minecraft.player.getOffhandItem()) ? minecraft.options.keySwapOffhand.getTranslatedKeyMessage().getString() : null;
+    }
+
+    /** The slot of the hotbar that holds the wand, the one in hand first, or -1. */
+    static int caseDuSceptre(final Minecraft minecraft)
+    {
+        final Inventory inv = minecraft.player.getInventory();
+        if (wand(inv.getSelected()))
+        {
+            return inv.selected;
+        }
+        for (int i = 0; i < Inventory.getSelectionSize(); i++)
+        {
+            if (wand(inv.getItem(i)))
+            {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private static boolean wand(final ItemStack stack)

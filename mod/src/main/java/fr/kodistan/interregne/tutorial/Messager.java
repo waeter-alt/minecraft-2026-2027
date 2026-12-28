@@ -5,6 +5,7 @@ import com.minecolonies.api.colony.IColonyManager;
 import fr.kodistan.interregne.cite.shop.ShopBehaviour;
 import fr.kodistan.interregne.cite.shop.ShopEntities;
 import fr.kodistan.interregne.cite.shop.ShopkeeperEntity;
+import fr.kodistan.interregne.colony.Rangement;
 import fr.kodistan.interregne.network.MessagerPayload;
 import fr.kodistan.interregne.politics.Membership;
 import net.minecraft.core.BlockPos;
@@ -79,7 +80,7 @@ public final class Messager implements ShopBehaviour
             }
             else
             {
-                ranger(player, stack);
+                Rangement.ranger(player, stack);
             }
         }
         return true;
@@ -97,14 +98,14 @@ public final class Messager implements ShopBehaviour
         final int place = PlaceDansLaBarre.pour(rangs);
         if (place < 0)
         {
-            ranger(player, epee);
+            Rangement.ranger(player, epee);
             return;
         }
         final ItemStack avant = sac.getItem(place);
         sac.setItem(place, epee);
         if (!avant.isEmpty())
         {
-            ranger(player, avant);
+            Rangement.ranger(player, avant);
         }
     }
 
@@ -124,14 +125,6 @@ public final class Messager implements ShopBehaviour
             return PlaceDansLaBarre.INTOUCHABLE;
         }
         return stack.isDamageableItem() || stack.has(DataComponents.FOOD) ? PlaceDansLaBarre.UTILE : PlaceDansLaBarre.DIVERS;
-    }
-
-    private static void ranger(final ServerPlayer player, final ItemStack stack)
-    {
-        if (!player.getInventory().add(stack))
-        {
-            player.drop(stack, false);
-        }
     }
 
     @Nullable

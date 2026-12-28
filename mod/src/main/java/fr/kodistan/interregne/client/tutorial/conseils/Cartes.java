@@ -23,6 +23,17 @@ public final class Cartes
     public static final String SORTIE = "sortieCite";
     /** Fact: « oui » when the arrow leads to a clear, free ground to found on ({@code TerrainLibre}). */
     public static final String TERRAIN = "terrain";
+    /**
+     * Fact: where the wand is, {@link #EN_MAIN} or {@link #DANS_LA_BARRE}, once the player may found where he stands
+     * ({@code ClientTutorial.faitsFondation}); absent before that, and when the wand is elsewhere: the card then says so.
+     */
+    public static final String SCEPTRE = "sceptre";
+    public static final String EN_MAIN = "main";
+    public static final String DANS_LA_BARRE = "barre";
+    /** The card once he may found here, the wand within reach (mock-up {@code barre.html}). */
+    public static final String FONDER_ICI = "Fonde ta ville";
+    public static final String PRENDS_LE_SCEPTRE = "Prends ton sceptre.";
+    public static final String OUVRE_LE_CATALOGUE = "Clic droit : le catalogue";
     /** Blocks still to walk away from another town before founding is allowed (absent when it is). */
     public static final String VOISINE = "villeVoisine";
     /** How long he still waits after leaving his town, written out; absent when he may found. */
@@ -179,7 +190,7 @@ public final class Cartes
     /**
      * The task the card writes for this state, or null when nothing is followed. Facts read: {@code cheval}, {@code sifflet},
      * {@code sortieCite}, {@code dansLesMurs}, {@code horsEmpire}, {@code vise} (« nom » on the town hall's block not named
-     * yet), {@code peutAmeliorer}, {@code chantierNiveau2}, {@code cible}, {@code distanceCible}, {@code classe}.
+     * yet), {@code sceptre}, {@code peutAmeliorer}, {@code chantierNiveau2}, {@code cible}, {@code distanceCible}, {@code classe}.
      *
      * @param categorie the catalogue category of a building type, or null when unknown
      * @param icone     the icon of a building type, of « baguette » or of « selle », or null
@@ -625,6 +636,13 @@ public final class Cartes
             final int reste = ctx.nombre(VOISINE);
             return new Consigne("Éloigne-toi de la ville", null, "Toutes les directions conviennent, sauf vers elle.", baguette,
               new Consigne.Compteur(reste, 0, reste > 1 ? "blocs" : "bloc"), List.of(), null, null, AMI, ch.nom(), ch.faites(), ch.total(), false, false);
+        }
+        final String sceptre = ctx.oui(TERRAIN) ? null : ctx.fait(SCEPTRE, null);
+        if (sceptre != null)
+        {
+            // No chapter: it has the same name
+            return new Consigne(FONDER_ICI, EN_MAIN.equals(sceptre) ? OUVRE_LE_CATALOGUE : PRENDS_LE_SCEPTRE, null, baguette, null, List.of(), null, null, null, "",
+              0, 0, false, false);
         }
         return new Consigne("Trouve où fonder ta ville", ctx.oui(TERRAIN) ? "Suis la flèche ou choisis ailleurs, puis utilise le sceptre." : "Puis utilise le sceptre de bâtisseur de ton inventaire.",
           ctx.oui(TERRAIN) ? "Suis la flèche, ou fonde ici : sceptre en main, clic droit." : "L'endroit te plaît ? Sceptre en main, clic droit.", baguette,
