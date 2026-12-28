@@ -118,4 +118,18 @@ class RelaisPayloadTest
         assertFalse(avec.complet());
         assertTrue(state(List.of(row(1, ItemStack.EMPTY, 0, false), row(2, ItemStack.EMPTY, 0, false)), 2, false).complet());
     }
+
+    /** A player whose only caravan is the offered one still sees it in the list; a cart walking home empty is not listed. */
+    @Test
+    void theOfferedCrateIsListed()
+    {
+        final RelaisStatePayload seule = state(List.of(row(1, ItemStack.EMPTY, 0, true)), 2, false);
+        assertEquals(0, seule.enCours().size());
+        assertEquals(List.of(1L), seule.affichees().stream().map(RelaisStatePayload.Row::id).toList());
+
+        final RelaisStatePayload.Row vide = new RelaisStatePayload.Row(3, 11, "Vendeur", Contract.IMPERIAL, "Empire", 3, 14, 15, 1, 16, 2, 17, ItemStack.EMPTY, 18,
+          Contract.RETOUR, 19.5, 20, false);
+        assertEquals(List.of(1L, 2L), state(List.of(row(1, ItemStack.EMPTY, 0, true), row(2, ItemStack.EMPTY, 0, false), vide), 2, false).affichees().stream()
+          .map(RelaisStatePayload.Row::id).toList());
+    }
 }

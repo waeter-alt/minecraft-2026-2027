@@ -76,7 +76,13 @@ public record RelaisStatePayload(int colony, String colonyName, int level, int c
         }
     }
 
-    /** The contracts that take a place at the Relais. */
+    /** The caravans to list in the window: the offered crate is among them, though {@link #enCours()} does not count it. */
+    public List<Row> affichees()
+    {
+        return contracts.stream().filter(row -> !row.retourAVide()).toList();
+    }
+
+    /** The contracts that take a place at the Relais: for the count, never for the list ({@link #affichees()}). */
     public List<Row> enCours()
     {
         return contracts.stream().filter(row -> !row.retourAVide() && !row.offerte()).toList();
