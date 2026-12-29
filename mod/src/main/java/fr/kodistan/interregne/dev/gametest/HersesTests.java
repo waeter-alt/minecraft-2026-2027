@@ -111,11 +111,12 @@ public final class HersesTests
             final WallRegistry.Wall mur = WallRegistry.get(level.getServer()).of(ville);
             for (int n = mur == null ? 1 : mur.level() + 1; n <= niveau; n++)
             {
-                chantier(n);
+                lancer(n);
+                finir();
             }
         }
 
-        private void chantier(final int niveau)
+        void lancer(final int niveau)
         {
             final BlockPos a = en(-BOUT, 0, 0);
             final BlockPos b = en(BOUT, 0, 0);
@@ -123,7 +124,6 @@ public final class HersesTests
             Walls.build(maire, new WallBuildPayload(ville.getID(),
               WallTrace.flat(List.of(new WallTrace.Point(a.getX(), a.getZ()), new WallTrace.Point(b.getX(), b.getZ()))),
               WallTrace.flat(List.of(new WallTrace.Point(porte.getX(), porte.getZ()))), false, niveau));
-            finir();
         }
 
         void finir()
@@ -373,6 +373,33 @@ public final class HersesTests
             s.clic(s.maire());
             s.etat(true, "second clic d'un membre");
         }, 5 * FERME, () -> s.etat(true, "un peu après")));
+    }
+
+    /** The wall is being raised a level, its gate shut: its member is not locked in for the length of the works. */
+    @GameTest(template = "empty", batch = "herses_chantier", timeoutTicks = 300)
+    public static void unMembreOuvrePendantLeChantier(final GameTestHelper helper)
+    {
+        final Scene s = scene(helper, true);
+        derouler(s, Map.of(0, () -> {
+            s.batir(2);
+            s.clic(s.maire());
+        }, FERME, () -> {
+            s.etat(false, "fermée par un membre");
+            s.lancer(3);
+        }, FERME + 2, () -> {
+            helper.assertTrue(Walls.building(s.ville()), "mise en place : le chantier est déjà fini");
+            s.clic(s.etranger());
+            s.etat(false, "clic d'un étranger pendant le chantier");
+            s.clic(s.maire());
+            s.etat(true, "clic d'un membre pendant le chantier");
+        }, 2 * FERME, () -> s.clic(s.maire()), 3 * FERME + 2, () -> {
+            helper.assertTrue(Walls.building(s.ville()), "mise en place : le chantier est déjà fini");
+            s.etat(false, "second clic pendant le chantier");
+            s.finir();
+        }, 3 * FERME + GUERRE, () -> {
+            s.etat(false, "chantier fini, la porte garde l'état choisi");
+            blocs(s, 3, false);
+        }));
     }
 
     @GameTest(template = "empty", batch = "herses_voisin", timeoutTicks = 200)

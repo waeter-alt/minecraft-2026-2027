@@ -301,7 +301,7 @@ public final class Herses
         final HersesData data = HersesData.get(level.getServer());
         final HersesData.Ville ville = herse == null ? null : data.villes().get(herse.ville());
         final IColony colony = herse == null ? null : IColonyManager.getInstance().getColonyByWorld(herse.colonie(), level);
-        if (ville == null || colony == null || Walls.building(colony) || CHUTES.containsKey(herse))
+        if (ville == null || colony == null || CHUTES.containsKey(herse))
         {
             return;
         }

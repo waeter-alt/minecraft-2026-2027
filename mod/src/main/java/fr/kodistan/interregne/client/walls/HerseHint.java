@@ -107,7 +107,7 @@ public final class HerseHint
         }
         final IColonyView colony = IColonyManager.getInstance().getColonyView(Integer.parseInt(mur.colony().substring(mur.colony().indexOf('|') + 1)), minecraft.level.dimension());
         final boolean membre = colony != null && colony.getPermissions().isColonyMember(player);
-        if (colony == null || membre && mur.building())
+        if (colony == null)
         {
             return null;
         }
