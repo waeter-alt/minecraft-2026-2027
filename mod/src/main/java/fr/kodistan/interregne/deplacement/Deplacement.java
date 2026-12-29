@@ -81,6 +81,11 @@ public final class Deplacement
     private static final int MARGE = 16;
     private static final long ATTENTE_MS = 10_000;
     private static final long ARRET_MS = 30_000;
+    /** Une hauteur où il n'y a jamais rien. */
+    private static final int NULLE_PART = 1900;
+    /** Répétitions avant le premier déplacement d'une session : le code pas encore compilé par Java est trois fois plus lent. */
+    private static final int RODAGE = 6;
+    private static boolean rodee;
     /** Des terres jamais vues doivent être créées ; sans elles, la bascule les attendrait en arrêtant tout le monde. */
     private static final long TERRES_MS = 60_000;
     private static final long BUDGET_NS = 5_000_000;
@@ -978,25 +983,49 @@ public final class Deplacement
         {
             RemappageColonie.parcourirABlanc(colony, t);
             RemappageMod.parcourirABlanc(level, colony, t);
-            Occupants.relever(level, t, sousSol);
-            Tranches.souffler();
-            CaptureBatiment.compter(level, List.of(), parTerre());
-            vivants();
-            final Map<BlockPos, BlockState> lot = new LinkedHashMap<>();
-            for (final BlockPos p : List.copyOf(ombre.cases().keySet()))
+            final BlockPos nullePart = t.ancienneAncre().atY(NULLE_PART);
+            final Transformation rien = new Transformation(nullePart, nullePart, Rotation.NONE, new BoundingBox(nullePart));
+            for (int i = 0; i < (rodee ? 1 : RODAGE); i++)
             {
-                final BlockState s = level.getBlockState(p);
-                if (!s.hasBlockEntity() && !(s.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock))
+                Tranches.souffler();
+                RemappageColonie.appliquer(colony, rien);
+                Tranches.souffler();
+                Occupants.relever(level, t, sousSol);
+                capture.releverFixes(level);
+                Tranches.souffler();
+                CaptureBatiment.compter(level, cases.keySet(), parTerre());
+                vivants();
+                Tranches.souffler();
+                compterNeuves(neuves());
+                final Map<BlockPos, BlockState> lot = new LinkedHashMap<>();
+                for (final Map.Entry<BlockPos, BlockState> c : ombre.cases().entrySet())
                 {
-                    lot.put(p, s);
-                }
-                if (lot.size() == LOT)
-                {
-                    Bascule.ecrire(level, lot, Map.of());
-                    lot.clear();
-                    Tranches.souffler();
+                    if (!c.getValue().hasBlockEntity())
+                    {
+                        lot.put(c.getKey(), c.getValue());
+                    }
+                    if (lot.size() == LOT)
+                    {
+                        Tranches.souffler();
+                        Bascule.essayer(level, lot);
+                        lot.clear();
+                    }
                 }
             }
+            rodee = true;
+        }
+
+        private Map<BlockPos, BlockEntity> neuves()
+        {
+            final Map<BlockPos, BlockEntity> neuves = new LinkedHashMap<>();
+            ombre.cases().forEach((p, etat) -> {
+                final BlockEntity be = etat.hasBlockEntity() ? ombre.neuve(p) : null;
+                if (be != null)
+                {
+                    neuves.put(p, be);
+                }
+            });
+            return neuves;
         }
 
         private Journal.Contenu journal()
@@ -1126,14 +1155,7 @@ public final class Deplacement
             fermerMenus(level, colony, t);
             reveiller(level, t);
             final Map<BlockPos, BlockState> etats = new LinkedHashMap<>(ombre.cases());
-            final Map<BlockPos, BlockEntity> neuves = new LinkedHashMap<>();
-            etats.forEach((p, etat) -> {
-                final BlockEntity be = etat.hasBlockEntity() ? ombre.neuve(p) : null;
-                if (be != null)
-                {
-                    neuves.put(p, be);
-                }
-            });
+            final Map<BlockPos, BlockEntity> neuves = neuves();
             final Map<CaptureBatiment.Objet, Long> contenu = CaptureBatiment.compter(level, cases.keySet(), List.of());
             final Set<BlockPos> changees = new HashSet<>(suivi.blocs());
             changees.addAll(suivi.contenus());

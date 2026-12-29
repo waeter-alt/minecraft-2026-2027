@@ -1,5 +1,8 @@
 package fr.kodistan.interregne.deplacement;
 
+import net.minecraft.world.level.ChunkPos;
+import java.util.function.Function;
+import java.util.HashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
@@ -28,17 +31,31 @@ final class Bascule
     /** @param neuves les entités de bloc, déjà remplies, des cases qui en ont une */
     static List<Enregistrement.Case> ecrire(final ServerLevel level, final Map<BlockPos, BlockState> cases, final Map<BlockPos, BlockEntity> neuves)
     {
+        return ecrire(level, cases, neuves, level::getChunkAt);
+    }
+
+    /** Les mêmes écritures dans des chunks jetables, que le monde ne connaît pas. */
+    static void essayer(final ServerLevel level, final Map<BlockPos, BlockState> cases)
+    {
+        final Map<ChunkPos, LevelChunk> jetables = new HashMap<>();
+        ecrire(level, cases, Map.of(), p -> jetables.computeIfAbsent(new ChunkPos(p), c -> new LevelChunk(level, c)));
+    }
+
+    private static List<Enregistrement.Case> ecrire(final ServerLevel level, final Map<BlockPos, BlockState> cases, final Map<BlockPos, BlockEntity> neuves,
+      final Function<BlockPos, LevelChunk> chunks)
+    {
+        final boolean vrai = !cases.isEmpty() && chunks.apply(cases.keySet().iterator().next()) == level.getChunkAt(cases.keySet().iterator().next());
         // Toutes d'abord : tourné sur place, un coffre arrive là où un autre était
         for (final BlockPos p : cases.keySet())
         {
-            if (level.getBlockState(p).hasBlockEntity())
+            if (vrai && level.getBlockState(p).hasBlockEntity())
             {
                 level.getChunkAt(p).removeBlockEntity(p);
             }
         }
         final List<Enregistrement.Case> changees = new ArrayList<>();
         cases.forEach((p, etat) -> {
-            final LevelChunk chunk = level.getChunkAt(p);
+            final LevelChunk chunk = chunks.apply(p);
             final LevelChunkSection section = chunk.getSection(chunk.getSectionIndex(p.getY()));
             final int x = SectionPos.sectionRelative(p.getX());
             final int z = SectionPos.sectionRelative(p.getZ());
@@ -50,12 +67,12 @@ final class Bascule
                 {
                     chunk.getOrCreateHeightmapUnprimed(type).update(x, p.getY(), z, etat);
                 }
-                if (vide != section.hasOnlyAir())
+                if (vrai && vide != section.hasOnlyAir())
                 {
                     level.getChunkSource().getLightEngine().updateSectionStatus(p, section.hasOnlyAir());
                 }
                 chunk.setUnsaved(true);
-                if (etat.getBlock() instanceof LiquidBlock)
+                if (vrai && etat.getBlock() instanceof LiquidBlock)
                 {
                     level.scheduleTick(p, etat.getFluidState().getType(), etat.getFluidState().getType().getTickDelay(level));
                 }

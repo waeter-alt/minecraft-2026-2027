@@ -11,6 +11,8 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.lang.management.GarbageCollectorMXBean;
+import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -45,6 +47,8 @@ public final class ReleveTicks
     @Nullable
     private static List<Tick> releve;
     private static long debut;
+    private static long memoire;
+    private static long calcul;
 
     private ReleveTicks()
     {
@@ -88,7 +92,15 @@ public final class ReleveTicks
             {
                 PILES.clear();
             }
+            memoire = memoire();
+            calcul = ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime();
         }
+    }
+
+    /** Temps passé depuis le démarrage à nettoyer la mémoire, tout le programme étant arrêté ou presque. */
+    private static long memoire()
+    {
+        return ManagementFactory.getGarbageCollectorMXBeans().stream().mapToLong(GarbageCollectorMXBean::getCollectionTime).sum();
     }
 
     /** Ce que fait le serveur, toutes les deux millisecondes : un tick long dit ainsi pourquoi. */
@@ -138,7 +150,8 @@ public final class ReleveTicks
             ecrire(event.getServer().getTickCount(), t);
             if (t.total() > LONG_MS)
             {
-                InterregneMod.LOGGER.info("[ticks] {} : {} ms dont {} de déplacement ({}), {}", event.getServer().getTickCount(), Math.round(t.total()), Math.round(t.deplacement()), t.etape(), pourquoi());
+                InterregneMod.LOGGER.info("[ticks] {} : {} ms dont {} de déplacement ({}), {} de mémoire, {} de calcul du fil principal, {}", event.getServer().getTickCount(), Math.round(t.total()), Math.round(t.deplacement()), t.etape(),
+                  memoire() - memoire, (ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime() - calcul) / 1_000_000, pourquoi());
             }
         }
     }
