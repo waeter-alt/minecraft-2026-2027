@@ -1084,6 +1084,82 @@ public final class DeplacementDerouleTests
         });
     }
 
+    /** Un moulin de Create du joueur : refusé s'il tourne hors des murs, emporté et relancé s'il tourne dedans, même quand l'étude dure. */
+    @GameTest(template = "empty", batch = "depl_deroule_machine", timeoutTicks = 400_000)
+    public static void leMoulinDuJoueurSuit(final GameTestHelper helper)
+    {
+        final Banc banc = new Banc(helper);
+        final IBuilding[] maison = new IBuilding[1];
+        final BlockPos[] avant = new BlockPos[1];
+        final BoundingBox[] e = new BoundingBox[1];
+        final BlockPos[] dehors = new BlockPos[1];
+        banc.apres(0, () -> {
+            banc.ouvrir();
+            maison[0] = banc.batir(ModBlocks.blockHutHome, PACK, MAISON, 1);
+            avant[0] = maison[0].getPosition();
+            e[0] = CaptureBatiment.emprise(banc.level, List.of(maison[0]));
+            banc.sansDisque();
+            dehors[0] = new BlockPos(e[0].maxX(), e[0].minY() + 3, e[0].getCenter().getZ());
+            moulin(banc.level, dehors[0], net.minecraft.core.Direction.EAST);
+        });
+        banc.quand(1, 400, "le moulin de façade tourne", () -> mobiles(banc, e[0]) == 1, () -> {
+            final Deplacement.Resultat r = Deplacement.executer(banc.level, banc.maire, banc.ville, maison[0], avant[0].east(40), Rotation.NONE, true);
+            check(r.raison().getString().contains("machine en marche"), "moulin de façade : " + r.issue() + " " + r.raison().getString());
+            check(maison[0].getPosition().equals(avant[0]) && mobiles(banc, e[0]) == 1, "le refus a touché au moulin");
+            CaptureBatiment.sansButin(() -> {
+                banc.level.setBlock(dehors[0], net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                BlockPos.betweenClosed(dehors[0].offset(1, -3, -3), dehors[0].offset(1, 3, 3)).forEach(p -> banc.level.setBlock(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL));
+                final BlockPos c = new BlockPos(e[0].getCenter().getX(), e[0].minY() + 3, e[0].getCenter().getZ());
+                BlockPos.betweenClosed(c.offset(-2, 0, -2), c.offset(2, 2, 2)).forEach(p -> {
+                    if (!p.equals(avant[0]))
+                    {
+                        banc.level.setBlock(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                    }
+                });
+                moulin(banc.level, c, net.minecraft.core.Direction.UP);
+            });
+            banc.guetter(400, () -> "le moulin intérieur ne tourne pas", () -> mobiles(banc, e[0]) == 1, () -> {
+                DeplacementNetwork.recevoir(banc.maire, new DeplacementDemandePayload(banc.ville.getID(), avant[0], avant[0].east(40), Rotation.CLOCKWISE_90, true, false));
+                banc.guetter(200_000, () -> "la réponse", () -> !Deplacement.enAttente(), () -> {
+                    check(maison[0].getPosition().equals(avant[0].east(40)), "la maison n'a pas bougé");
+                    check(mobiles(banc, e[0]) == 0, "les ailes tournent encore à l'ancienne place");
+                    final BoundingBox la = CaptureBatiment.emprise(banc.level, List.of(maison[0]));
+                    banc.guetter(400, () -> "le moulin ne repart pas à l'arrivée", () -> mobiles(banc, la) == 1, () -> {
+                        banc.fermer();
+                        helper.succeed();
+                    });
+                });
+            });
+        });
+    }
+
+    private static long mobiles(final Banc banc, final BoundingBox ici)
+    {
+        return banc.level.getEntities((Entity) null, AABB.of(ici).inflate(3), e -> net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getNamespace().equals("create")).size();
+    }
+
+    /** Un palier et neuf ailes, assemblés au tick suivant. */
+    private static void moulin(final ServerLevel level, final BlockPos palier, final net.minecraft.core.Direction vers)
+    {
+        final java.util.function.Function<String, BlockState> bloc = nom -> net.minecraft.core.registries.BuiltInRegistries.BLOCK
+          .get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("create", nom)).defaultBlockState()
+          .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING, vers);
+        final BlockPos moyeu = palier.relative(vers);
+        for (final BlockPos p : BlockPos.betweenClosed(moyeu.offset(-1, -1, -1), moyeu.offset(1, 1, 1)))
+        {
+            if (vers.getAxis().choose(p.getX() - moyeu.getX(), p.getY() - moyeu.getY(), p.getZ() - moyeu.getZ()) == 0)
+            {
+                level.setBlock(p, bloc.apply("white_sail"), Block.UPDATE_ALL);
+            }
+        }
+        level.setBlock(palier, bloc.apply("windmill_bearing"), Block.UPDATE_ALL);
+        final net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(palier);
+        final net.minecraft.nbt.CompoundTag tag = be.saveWithFullMetadata(level.registryAccess());
+        tag.putBoolean("QueueAssembly", true);
+        be.loadWithComponents(tag, level.registryAccess());
+        be.setChanged();
+    }
+
     /** Ce qu'on écrit dans l'ombre n'atteint pas le vrai monde, même quand une section y reçoit bien plus de sortes de blocs. */
     @GameTest(template = "empty", batch = "depl_deroule_ombre", timeoutTicks = 400)
     public static void lOmbreNeTouchePasLeVraiMonde(final GameTestHelper helper)

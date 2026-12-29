@@ -341,14 +341,25 @@ public final class Deplacement
             }
             if (!ecrit)
             {
-                // Le disque refuse : les joueurs gardent au moins ce qu'ils ont sur eux, et le reste est à l'état du dernier enregistrement
-                server.getPlayerList().saveAll();
+                // Joueurs et coffres ensemble : sinon ce qu'on vient de prendre dans un coffre serait en double
+                Enregistrement.enregistrerLeReste(server, ARRET_MS);
                 arret.couper("le disque ne prend pas la fin du déplacement", cause);
             }
         }
     }
 
     private static void abandonner()
+    {
+        abandonnerChantier();
+        if (calculDuControle != null)
+        {
+            calculDuControle.abandonner();
+            calculDuControle = null;
+        }
+        controle = null;
+    }
+
+    private static void abandonnerChantier()
     {
         if (chantier != null)
         {
@@ -363,12 +374,6 @@ public final class Deplacement
             }
             chantier = null;
         }
-        if (calculDuControle != null)
-        {
-            calculDuControle.abandonner();
-            calculDuControle = null;
-        }
-        controle = null;
         Suivi.fermer();
     }
 
@@ -495,8 +500,8 @@ public final class Deplacement
         final Sujet s = Sujet.de(server, c.attente);
         if (s == null)
         {
-            // Déconnecté avant la bascule : rien n'a bougé
-            abandonner();
+            // Déconnecté avant la bascule : rien n'a bougé. Le contrôle d'un autre joueur continue
+            abandonnerChantier();
             return true;
         }
         final DeplacementDemandePayload demande = c.attente.demande;
@@ -707,6 +712,10 @@ public final class Deplacement
         {
             return Preparation.refus(famille, Component.literal("Un autre bâtiment est à l'intérieur."));
         }
+        if (CaptureBatiment.machineDepasse(level, famille, emprise))
+        {
+            return Preparation.refus(famille, Component.literal("Une machine en marche dépasse du bâtiment. Arrête-la d'abord."));
+        }
         if (rotation == Rotation.NONE && t.ancienneAncre().equals(t.nouvelleAncre()))
         {
             return new Preparation(famille, t, new DeplacementRegles.Verdict(DeplacementRegles.Issue.SUR_PLACE, Component.empty()), List.of());
@@ -868,6 +877,8 @@ public final class Deplacement
         /** Moulins et autres machines de Create, démontés pour la lecture. */
         private List<BlockPos> arretees = List.of();
         private long attendDepuis = -1;
+        /** Le vrai monde a commencé à changer : plus de retour en arrière. */
+        private boolean engagee;
         /** Anciennes cases et leur arrivée, bâtiment et sous-sol. */
         final Map<BlockPos, BlockPos> cases = new HashMap<>();
         int numero;
@@ -1063,7 +1074,8 @@ public final class Deplacement
         {
             if (!famille.contains(batiment) || !CaptureBatiment.ensemble(batiment).equals(famille)
                   || !famille.stream().map(IBuilding::getBuildingLevel).toList().equals(niveaux)
-                  || DeplacementRegles.refusDepart(level, joueur, ville, famille) != null)
+                  || DeplacementRegles.refusDepart(level, joueur, ville, famille) != null
+                  || !CaptureBatiment.structuresMobiles(level, t.emprise()).isEmpty())
             {
                 return false;
             }
@@ -1090,6 +1102,23 @@ public final class Deplacement
          * @return ce qu'il reste à montrer et à écrire
          */
         Enregistrement basculer()
+        {
+            try
+            {
+                return relireEtBasculer();
+            }
+            catch (final RuntimeException | Error e)
+            {
+                if (!engagee)
+                {
+                    oublierIntention();
+                    remonter();
+                }
+                throw e;
+            }
+        }
+
+        private Enregistrement relireEtBasculer()
         {
             fin(6);
             chrono = System.nanoTime();
@@ -1121,12 +1150,11 @@ public final class Deplacement
             }
             if (!ecarts.isEmpty())
             {
-                oublierIntention();
-                remonter();
                 throw new IllegalStateException("contenu illisible, rien n'a bougé : " + ecarts.subList(0, Math.min(8, ecarts.size())));
             }
 
             morceau("relire");
+            engagee = true;
             try
             {
                 return basculer(etats, neuves, contenu);

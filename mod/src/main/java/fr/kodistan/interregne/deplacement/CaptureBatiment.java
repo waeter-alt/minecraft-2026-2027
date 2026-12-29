@@ -116,6 +116,9 @@ public final class CaptureBatiment
     {
     }
 
+    /** Aussi loin qu'une structure mobile peut s'écarter de sa machine. */
+    private static final int PORTEE_MACHINE = 64;
+
     private record Fixe(UUID id, Entity entite, CompoundTag nbt)
     {
     }
@@ -572,6 +575,11 @@ public final class CaptureBatiment
         }
         final List<BlockPos> tournaient = pieces.stream().filter(be -> Boolean.TRUE.equals(champ(be, "running", null))).map(be -> be.getBlockPos().immutable()).toList();
         sansButin(() -> pieces.stream().filter(be -> !be.isRemoved()).forEach(CaptureBatiment::demonter));
+        // Un moulin démonté se remonterait de lui-même deux ticks plus tard, en pleine étude
+        pieces.stream().filter(be -> !be.isRemoved()).forEach(be -> {
+            champ(be, "queuedReassembly", false);
+            champ(be, "assembleNextTick", false);
+        });
         return tournaient;
     }
 
@@ -586,7 +594,7 @@ public final class CaptureBatiment
 
     /** Lit un champ de Create, ou l'écrit si une valeur est donnée ; null s'il n'existe pas. */
     @Nullable
-    private static Object champ(final BlockEntity be, final String nom, @Nullable final Object valeur)
+    private static Object champ(final Object be, final String nom, @Nullable final Object valeur)
     {
         for (Class<?> c = be.getClass(); c != null; c = c.getSuperclass())
         {
@@ -610,6 +618,36 @@ public final class CaptureBatiment
             }
         }
         return null;
+    }
+
+    /** Les structures mobiles de Create (ailes, pistons, poulies) dont la machine est dans l'emprise. */
+    static List<Entity> structuresMobiles(final ServerLevel level, final BoundingBox emprise)
+    {
+        final List<Entity> mobiles = new ArrayList<>();
+        for (final Entity e : level.getEntities((Entity) null, AABB.of(emprise).inflate(PORTEE_MACHINE), Entity::isAlive))
+        {
+            if (BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getNamespace().equals("create")
+                  && champ(e, "controllerPos", null) instanceof BlockPos machine && emprise.isInside(machine))
+            {
+                mobiles.add(e);
+            }
+        }
+        return mobiles;
+    }
+
+    /** Une machine du joueur tourne hors des murs : démontée, elle laisserait ses pièces sur place. Le moulin du Dépôt suit à part. */
+    static boolean machineDepasse(final ServerLevel level, final List<IBuilding> ensemble, final BoundingBox emprise)
+    {
+        final Set<BlockPos> decor = new HashSet<>();
+        ensemble.forEach(b -> {
+            if (b instanceof BuildingDepotRegional depot)
+            {
+                decor.addAll(DepotDecor.positions(level, depot));
+            }
+        });
+        final AABB dedans = AABB.of(emprise).inflate(0.01);
+        return structuresMobiles(level, emprise).stream().filter(e -> !decor.contains((BlockPos) champ(e, "controllerPos", null)))
+                 .map(Entity::getBoundingBox).anyMatch(b -> !dedans.intersect(b).equals(b));
     }
 
     /** Create n'est pas une dépendance du mod : ses paliers sont démontés par leur méthode publique, si elle existe. */

@@ -1,5 +1,7 @@
 package fr.kodistan.interregne.deplacement;
 
+import java.util.concurrent.TimeUnit;
+import net.minecraft.server.MinecraftServer;
 import fr.kodistan.interregne.InterregneMod;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
@@ -270,7 +272,13 @@ final class Enregistrement
             case COURT ->
             {
                 // Pas avant : jusque-là une coupure recopie les images, et un chunk vidé entre-temps retrouverait ses entités
+                final List<ChunkPos> tenus = List.copyOf(retenue.chunks());
+                final boolean enRetard = retenue.entitesSautees();
                 retenue.relacher();
+                if (enRetard)
+                {
+                    tenus.forEach(this::enregistrerEntites);
+                }
                 RetraitJournal.attendre(intention.devenu(Journal.Etat.COURT, List.of()));
                 phase = Phase.FINI;
             }
@@ -346,14 +354,46 @@ final class Enregistrement
         return CompletableFuture.allOf(ecrits.toArray(CompletableFuture[]::new));
     }
 
+    /** Avant de couper un serveur dont le disque refuse la fin d'un déplacement : tout le reste du monde, si le disque le prend. */
+    static void enregistrerLeReste(final MinecraftServer server, final long limiteMs)
+    {
+        try
+        {
+            server.getPlayerList().saveAll();
+            server.saveAllChunks(true, false, true);
+            final List<CompletableFuture<?>> ecrits = new ArrayList<>();
+            for (final ServerLevel l : server.getAllLevels())
+            {
+                ecrits.add(((IOWorker) l.getChunkSource().chunkMap.chunkScanner()).synchronize(true));
+                final SimpleRegionStorage entites = ObfuscationReflectionHelper.getPrivateValue(EntityStorage.class, disqueEntites(l), "simpleRegionStorage");
+                ecrits.add(entites.synchronize(true));
+            }
+            CompletableFuture.allOf(ecrits.toArray(CompletableFuture[]::new)).get(limiteMs, TimeUnit.MILLISECONDS);
+        }
+        catch (final Exception e)
+        {
+            InterregneMod.LOGGER.error("Le reste du monde n'a pas pu être enregistré avant l'arrêt", e);
+        }
+    }
+
     private PersistentEntitySectionManager<Entity> gestion()
+    {
+        return gestion(level);
+    }
+
+    private static PersistentEntitySectionManager<Entity> gestion(final ServerLevel level)
     {
         return ObfuscationReflectionHelper.getPrivateValue(ServerLevel.class, level, "entityManager");
     }
 
     private EntityStorage disqueEntites()
     {
-        return ObfuscationReflectionHelper.getPrivateValue(PersistentEntitySectionManager.class, gestion(), "permanentStorage");
+        return disqueEntites(level);
+    }
+
+    private static EntityStorage disqueEntites(final ServerLevel level)
+    {
+        return ObfuscationReflectionHelper.getPrivateValue(PersistentEntitySectionManager.class, gestion(level), "permanentStorage");
     }
 
     private void enregistrerEntites(final ChunkPos chunk)

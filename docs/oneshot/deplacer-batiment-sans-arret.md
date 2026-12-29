@@ -102,3 +102,6 @@ Tests existants rejoués ; ombre : vrai monde, entités et ville inchangés apr�
 8. **Attente des entités bornée** à 10 s, chunks tenus par un ticket.
 9. **`DechargementMixin`** : Minecraft réessayait sans fin, dans le même tick, un chunk qu'on lui interdit d'enregistrer (jusqu'à 64 ms). Un seul essai par tick.
 10. Seuls les habitants que le déplacement concerne reprennent leur tâche à zéro.
+11. **Machines de Create du joueur** : démontées, elles restent arrêtées pendant toute l'étude et repartent à l'arrivée. Une machine en marche qui dépasse des murs refuse le déplacement, avec un message.
+12. **L'enregistrement automatique est repoussé** tant que des chunks sont retenus (2 min au plus) ; si un enregistrement passe quand même, les entités de ces chunks sont écrites dès la fin.
+13. **Avant de couper un serveur dont le disque refuse**, joueurs et chunks sont enregistrés ensemble.

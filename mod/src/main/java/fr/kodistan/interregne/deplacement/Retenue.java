@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.deplacement;
 
+import net.minecraft.Util;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
@@ -43,6 +44,8 @@ public final class Retenue
     {
     }
 
+    /** Au-delà, le disque refuse : les autres joueurs ne perdent pas leur enregistrement pour autant. */
+    private static final long REPORT_MS = 120_000;
     private static final Deque<Sautee> SAUTEES = new ArrayDeque<>();
 
     @Nullable
@@ -52,6 +55,8 @@ public final class Retenue
     private final Set<ChunkPos> chunks = new LinkedHashSet<>();
     private boolean donnees = true;
     private boolean donneesSautees;
+    private boolean entitesSautees;
+    private final long depuis = Util.getMillis();
     /** Pendant la photo, ce que Minecraft croit écrire arrive ici. */
     @Nullable
     private Map<ChunkPos, CompoundTag> photo;
@@ -109,6 +114,12 @@ public final class Retenue
         active = null;
     }
 
+    /** Un enregistrement complet est passé sans les entités de ces chunks : ses voisins sont plus récents qu'eux. */
+    boolean entitesSautees()
+    {
+        return entitesSautees;
+    }
+
     /** Pour les tests, et quand un serveur s'arrête sans pouvoir finir. */
     static void oublier()
     {
@@ -140,6 +151,15 @@ public final class Retenue
     @SubscribeEvent
     public static void onTick(final ServerTickEvent.Post event)
     {
+        if (active != null && Util.getMillis() - active.depuis < REPORT_MS)
+        {
+            // L'enregistrement automatique attend la fin : il n'écrirait qu'une partie du monde
+            final Integer reste = ObfuscationReflectionHelper.getPrivateValue(MinecraftServer.class, event.getServer(), "ticksUntilAutosave");
+            if (reste != null && reste < 3)
+            {
+                ObfuscationReflectionHelper.setPrivateValue(MinecraftServer.class, event.getServer(), 3, "ticksUntilAutosave");
+            }
+        }
         if (SAUTEES.isEmpty() || active != null && active.donnees)
         {
             return;
@@ -169,7 +189,12 @@ public final class Retenue
     /** @return vrai si ces entités ne doivent pas être enregistrées */
     public static boolean entitesRetenues(final Level level, final ChunkPos pos)
     {
-        return chunkRetenu(level, pos) && active.photo == null;
+        if (!chunkRetenu(level, pos) || active.photo != null)
+        {
+            return false;
+        }
+        active.entitesSautees = true;
+        return true;
     }
 
     /** @return vrai si la photo l'a pris : rien ne doit partir vers le disque */
