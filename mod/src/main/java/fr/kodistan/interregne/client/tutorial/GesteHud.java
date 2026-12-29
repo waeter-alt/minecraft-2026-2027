@@ -255,6 +255,7 @@ public final class GesteHud
                 case Parcours.FILONS -> "mine_couronnes";
                 case Parcours.RECRUTEMENT -> "combatacademy";
                 case Parcours.ROUTE, Parcours.ACHAT_CAISSE, Parcours.VENTE_CAISSE, Parcours.VENTE_OBJET -> "relais_commercial";
+                case Parcours.PLAT -> "kitchen";
                 // The binôme is invited from the town hall's Membres page
                 case Parcours.INVITATION, Parcours.SOIN -> "townhall";
                 // Done with the wand, which opens in the town only

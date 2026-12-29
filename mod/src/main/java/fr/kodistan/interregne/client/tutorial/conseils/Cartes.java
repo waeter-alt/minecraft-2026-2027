@@ -66,8 +66,10 @@ public final class Cartes
     // Short, he read it in passing (naif-4); from this card on the build mode draws the neighbours' maximum level again
     // (ClientTutorial.guide), without a line to say it: nobody found them by it
     public static final List<String> FIN = List.of(
-      "Vise le niveau 3.",
+      "Vise le niveau 3 : la cuisine.",
       "Cité impériale : boutiques, arène.");
+    /** One more idea, until the trade with the Empire has been tried. */
+    public static final String COMMERCE = "Relais : vends à l'Empire.";
     /** One more idea, when there is a town to ally with (fact {@link #AUTRE_VILLE}); the tutorial's rival is none. */
     public static final String ALLIES = "Trouve des alliés : touche G.";
     public static final String AUTRE_VILLE = "autreVille";
@@ -133,6 +135,10 @@ public final class Cartes
     @Nullable
     public static Parcours.Tache tacheAffichee(@Nullable final Parcours.Tache tache, final Parcours.Etat etat, final boolean sansCaisse)
     {
+        if (tache != null && tache.cle().equals(Parcours.PLAT))
+        {
+            return etat.niveau("kitchen") < 1 ? Parcours.byId(Parcours.CUISINE).taches().get(0) : tache;
+        }
         if (tache == null || tache.type() != Parcours.Tache.Type.ACTION || Parcours.ou(tache.cle().equals(Parcours.ROUTE) ? Parcours.ROUTE_IMPERIALE : tache.cle()) == null)
         {
             return tache;
@@ -247,6 +253,10 @@ public final class Cartes
             if (ctx.oui(AUTRE_VILLE))
             {
                 idees.add(1, new Consigne.Pas(ALLIES, Consigne.Etat.IDEE));
+            }
+            if (!Parcours.fait(Parcours.byId(Parcours.VENTE_OBJET), etat) && !etat.actions().contains(Parcours.ROUTE_IMPOSSIBLE))
+            {
+                idees.add(0, new Consigne.Pas(COMMERCE, Consigne.Etat.IDEE));
             }
             if ("non".equals(ctx.fait("classe", null)))
             {
@@ -387,6 +397,13 @@ public final class Cartes
                         ou = new Consigne.Ou(Parcours.ou(suivi.id()), null);
                         relance = loin;
                     }
+                    case Parcours.PLAT ->
+                    {
+                        raison = "Il rejoint le menu du restaurant.";
+                        image = icone.apply("kitchen");
+                        ou = new Consigne.Ou("Cuisine › Recettes", null);
+                        relance = loin;
+                    }
                     case Parcours.DECORE ->
                     {
                         texte = "Construis une décoration";
@@ -471,6 +488,7 @@ public final class Cartes
                         texte = "Construis une tour";
                     }
                     case "tavern" -> texte = "Construis une taverne";
+                    case "kitchen" -> texte = "Construis une cuisine";
                     case "relais_commercial" ->
                     {
                         texte = "Construis un relais";

@@ -106,4 +106,20 @@ class PageRouteTest
         assertEquals(3, a.blocs(1_000));
         assertEquals(60, a.secondes());
     }
+
+    /** Every second of the works lays blocks one can see, the last quarter included; never back, all of them at the end. */
+    @Test
+    void thePictureMovesToTheEnd()
+    {
+        double avant = PageRoute.poses(0);
+        assertEquals(0, avant, 1.0E-6);
+        for (int i = 1; i <= 100; i++)
+        {
+            final double poses = PageRoute.poses(i / 100.0);
+            assertTrue(poses > avant, "arrêt à " + i + " %");
+            avant = poses;
+        }
+        assertEquals(9 * 14, avant, 1.0E-6);
+        assertTrue(PageRoute.poses(1) - PageRoute.poses(0.75) > 9 * 14 * 0.4, "les blocs du fond, tout petits, vont plus vite");
+    }
 }

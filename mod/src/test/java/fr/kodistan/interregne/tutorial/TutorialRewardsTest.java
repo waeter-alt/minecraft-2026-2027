@@ -29,7 +29,8 @@ class TutorialRewardsTest
     }
 
     /** The Relais' steps: the prices are the game's, the tutorial adds nothing (the first crate is the Empire's gift). */
-    private static final List<String> SANS_RECOMPENSE = List.of(Parcours.ROUTE_IMPERIALE, Parcours.ACHAT_CAISSE, Parcours.VENTE_CAISSE, Parcours.VENTE_OBJET);
+    private static final List<String> SANS_RECOMPENSE = List.of(Parcours.ROUTE_IMPERIALE, Parcours.ACHAT_CAISSE, Parcours.VENTE_CAISSE, Parcours.VENTE_OBJET,
+      Parcours.CUISINE);
 
     @Test
     void theRelaisStepsPayNothing()

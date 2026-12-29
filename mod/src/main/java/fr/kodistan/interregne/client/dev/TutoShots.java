@@ -730,6 +730,20 @@ public final class TutoShots
         carte(targets, "tuto-carte-achat-caisse", () -> commerce(key, Parcours.ACHAT_CAISSE, true, true));
         carte(targets, "tuto-carte-vente-caisse", () -> commerce(key, Parcours.VENTE_CAISSE, true, true));
         carte(targets, "tuto-carte-vente-objet", () -> commerce(key, Parcours.VENTE_OBJET, true, true));
+        carte(targets, "tuto-carte-cuisine", () -> {
+            commerce(key, Parcours.VENTE_OBJET, true, true);
+            final Map<String, List<Integer>> batiments = new HashMap<>(force.batiments());
+            batiments.put("townhall", List.of(3));
+            batiments.put("kitchen", List.of());
+            etat(key, batiments, force.actions(), force.ouverts(), force.payes(), Parcours.CUISINE);
+        });
+        carte(targets, "tuto-carte-plat", () -> {
+            commerce(key, Parcours.VENTE_OBJET, true, true);
+            final Map<String, List<Integer>> batiments = new HashMap<>(force.batiments());
+            batiments.put("townhall", List.of(3));
+            batiments.put("kitchen", List.of(1));
+            etat(key, batiments, force.actions(), force.ouverts(), force.payes(), Parcours.CUISINE);
+        });
         carte(targets, "tuto-carte-sans-entrepot", () -> commerce(key, Parcours.ACHAT_CAISSE, false, true));
         carte(targets, "tuto-carte-sans-caisse", () -> {
             commerce(key, Parcours.VENTE_CAISSE, true, true);
@@ -757,17 +771,13 @@ public final class TutoShots
         relais(targets, colony, key, "tuto-achat-1-onglet", Parcours.ACHAT_CAISSE, Anchors.RELAIS_ONGLET_EMPIRE, null, () -> UiScenarios.relaisTuto(colony, null, ouverte, true, true, false, 0));
         relais(targets, colony, key, "tuto-achat-2-ouverte", Parcours.ACHAT_CAISSE, "relais.ouverte", null, () -> UiScenarios.relaisTuto(colony, "empire", ouverte, true, true, true, 0));
         relais(targets, colony, key, "tuto-achat-3-volet", Parcours.ACHAT_CAISSE, Anchors.RELAIS_VOLET_ACHETER, null, () -> UiScenarios.relaisTuto(colony, "empire", ouverte, false, true, false, 0));
-        relais(targets, colony, key, "tuto-achat-4-caisse", Parcours.ACHAT_CAISSE, Anchors.RELAIS_CAISSE, null, () -> UiScenarios.relaisTuto(colony, "empire", ouverte, true, true, false, 0));
-        relais(targets, colony, key, "tuto-achat-5-envoyer", Parcours.ACHAT_CAISSE, Anchors.RELAIS_ENVOYER, Anchors.RELAIS_CAISSE,
-          () -> UiScenarios.relaisTuto(colony, "empire", ouverte, true, true, false, 0));
+        relais(targets, colony, key, "tuto-achat-4-envoyer", Parcours.ACHAT_CAISSE, Anchors.RELAIS_ENVOYER, null, () -> UiScenarios.relaisTuto(colony, "empire", ouverte, true, true, false, 0));
 
         relais(targets, colony, key, "tuto-vente-caisse-1-onglet", Parcours.VENTE_CAISSE, Anchors.RELAIS_ONGLET_EMPIRE, null, () -> UiScenarios.relaisTuto(colony, null, ouverte, true, false, false, 0));
         relais(targets, colony, key, "tuto-vente-caisse-2-volet", Parcours.VENTE_CAISSE, Anchors.RELAIS_VOLET_VENDRE, null, () -> UiScenarios.relaisTuto(colony, "empire", ouverte, true, false, false, 0));
-        relais(targets, colony, key, "tuto-vente-caisse-3-caisse", Parcours.VENTE_CAISSE, Anchors.RELAIS_CAISSE, null, () -> UiScenarios.relaisTuto(colony, "empire", ouverte, false, false, false, 0));
-        relais(targets, colony, key, "tuto-vente-caisse-4-envoyer", Parcours.VENTE_CAISSE, Anchors.RELAIS_ENVOYER, Anchors.RELAIS_CAISSE,
-          () -> UiScenarios.relaisTuto(colony, "empire", ouverte, false, false, false, 0));
-        // The page kept a crate the town has none of (opened empty, then another kind harvested): the frame goes to the crate it has
-        relais(targets, colony, key, "tuto-vente-caisse-5-autre", Parcours.VENTE_CAISSE, Anchors.RELAIS_CAISSE, null, () -> {
+        relais(targets, colony, key, "tuto-vente-caisse-3-envoyer", Parcours.VENTE_CAISSE, Anchors.RELAIS_ENVOYER, null, () -> UiScenarios.relaisTuto(colony, "empire", ouverte, false, false, false, 0));
+        // The page kept a crate the town has none of (opened empty, then another kind harvested): it takes the crate it has
+        relais(targets, colony, key, "tuto-vente-caisse-5-autre", Parcours.VENTE_CAISSE, Anchors.RELAIS_ENVOYER, null, () -> {
             caissesForce = List.of(4, 0, 0, 0, 0);
             fr.kodistan.interregne.client.ClientCrateStock.set(caissesForce);
             UiScenarios.relaisTuto(colony, "empire", ouverte, false, false, false, 0);

@@ -206,7 +206,8 @@ public final class ArtisanNetwork
 
     /**
      * What the recipes page shows. {@code vise} is the recipe the tutorial's arrow points at in a kitchen (empty for none), and
-     * {@code a} marks a dish lit that waits for room on the menu.
+     * {@code a} marks a dish lit that waits for room on the menu, {@code r} one kept from the last place, {@code p} a dish
+     * among the kitchen's recipes and {@code m} what the warehouse lacks for it.
      */
     public static CompoundTag state(final ServerLevel level, final IBuilding building, final AbstractCraftingBuildingModule module, final HolderLookup.Provider registries)
     {
@@ -216,13 +217,29 @@ public final class ArtisanNetwork
         tag.putString("module", module.getId());
         tag.putInt("level", building.getBuildingLevel());
         final ListTag entries = new ListTag();
-        final Set<String> waiting = MenuCuisine.enAttente(building.getColony());
         final boolean kitchen = Huts.id(building).equals(ArtisanRecipes.KITCHEN);
+        final Set<String> waiting = kitchen ? MenuCuisine.enAttente(building.getColony(), true) : Set.of();
+        final Set<String> held = kitchen ? MenuCuisine.enAttente(building.getColony(), false) : Set.of();
+        final var stock = kitchen ? MenuCuisine.stock(building.getColony()) : null;
+        final var dish = kitchen ? MenuCuisine.mangeable() : null;
+        tag.putBoolean("cuisine", kitchen);
         for (final ArtisanRecipes.Entry entry : ArtisanRecipes.catalogue(level, module))
         {
             final RecipeLevels.State state = ArtisanRecipes.state(building, module, entry);
             final CompoundTag one = entry(entry, state, registries);
-            one.putBoolean("a", kitchen && state == RecipeLevels.State.ON && waiting.contains(MenuCuisine.nom(entry.shown().getPrimaryOutput())));
+            if (kitchen)
+            {
+                final String name = MenuCuisine.nom(entry.shown().getPrimaryOutput());
+                one.putBoolean("a", state == RecipeLevels.State.ON && waiting.contains(name));
+                one.putBoolean("r", state == RecipeLevels.State.ON && held.contains(name));
+                one.putBoolean("p", dish.test(name));
+                if (state != RecipeLevels.State.LOCKED)
+                {
+                    final ListTag missing = new ListTag();
+                    MenuCuisine.manque(entry, stock).forEach(stack -> missing.add(stack.save(registries)));
+                    one.put("m", missing);
+                }
+            }
             entries.add(one);
         }
         tag.put("entries", entries);
@@ -249,6 +266,7 @@ public final class ArtisanNetwork
                       && !(module instanceof AbstractCraftingBuildingModule.Domum))
                 {
                     tag.putString("module", module.getId());
+                    tag.putBoolean("cuisine", hutType.equals(ArtisanRecipes.KITCHEN));
                     int i = 0;
                     for (final ArtisanRecipes.Entry recipe : ArtisanRecipes.catalogue(level, module))
                     {
@@ -259,6 +277,13 @@ public final class ArtisanNetwork
                         if (hutType.equals(ArtisanRecipes.KITCHEN))
                         {
                             one.putBoolean("a", state == RecipeLevels.State.ON && recipe.custom());
+                            one.putBoolean("p", MenuCuisine.mangeable().test(MenuCuisine.nom(recipe.shown().getPrimaryOutput())));
+                            if (state == RecipeLevels.State.OFF)
+                            {
+                                final ListTag missing = new ListTag();
+                                MenuCuisine.manque(recipe, java.util.Map.of()).forEach(stack -> missing.add(stack.save(level.registryAccess())));
+                                one.put("m", missing);
+                            }
                             if (state == RecipeLevels.State.OFF && !tag.contains("vise") && MenuCuisine.servable(recipe))
                             {
                                 tag.putString("vise", recipe.key());

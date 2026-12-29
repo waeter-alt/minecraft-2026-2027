@@ -113,7 +113,7 @@ class ParcoursTest
     {
         assertEquals(List.of("fonder", "diriger", "stock", "binome", "loger", "terraformation", "chemins", "or", "nourrir", "niveau2", "ameliorer", "doleances", "garnison", "murailles", "caisses",
           "decoration", "defense", "vengeance", "fin",
-          "relais", "route_imperiale", "achat_caisse", "vente_caisse", "vente_objet", "ferme", "bucheron", "tour_de_garde", "taverne"), ids(Parcours.objectifs()));
+          "relais", "route_imperiale", "achat_caisse", "vente_caisse", "vente_objet", "ferme", "bucheron", "tour_de_garde", "taverne", "cuisine"), ids(Parcours.objectifs()));
         for (final Parcours.Objectif objectif : Parcours.objectifs())
         {
             assertFalse(objectif.taches().isEmpty(), objectif.id());
@@ -124,7 +124,7 @@ class ParcoursTest
         }
         assertEquals(Set.of("townhall", "warehouse"), Parcours.fenetres());
         assertEquals(Set.of("binome", "filons", "chemin", "terrassement", "soin", "recrutement", "muraille", "route", "recolte", "decoration", "repousse", "guerre", "assaut",
-          "conquete", "fin", "achat_caisse", "vente_caisse", "vente_objet"), Parcours.actionsConnues());
+          "conquete", "fin", "achat_caisse", "vente_caisse", "vente_objet", "plat"), Parcours.actionsConnues());
         assertEquals(List.of("ameliorer", "doleances", "garnison", "murailles", "caisses", "decoration"), o("defense").apres());
         assertEquals(List.of("defense"), o("vengeance").apres());
         assertEquals(List.of("vengeance"), o("fin").apres());
@@ -494,6 +494,41 @@ class ParcoursTest
         assertTrue(Parcours.ouvert(o("route_imperiale"), ville.etat()));
     }
 
+    /** A Relais built early: the card stays on the trade once it has moved, save for a road the town cannot pay. */
+    @Test
+    void relaisTotLaCarteSuitLeCommerce()
+    {
+        final Ville ville = new Ville().fondee().ameliorer("townhall", 2).agir(Parcours.MURAILLE);
+        ville.payer();
+        assertNull(Parcours.suiteCommerce(o("relais"), ville.etat(), true), "pas encore bâti");
+        ville.batir("relais_commercial", 1).payer();
+        assertEquals("route_imperiale", Parcours.suiteCommerce(o("relais"), ville.etat(), true).id());
+        assertNull(Parcours.suiteCommerce(o("relais"), ville.etat(), false), "le trésor ne peut pas payer la route");
+        ville.agir(Parcours.ROUTE).payer();
+        assertEquals("achat_caisse", Parcours.suiteCommerce(o("route_imperiale"), ville.etat(), false).id());
+        ville.agir(Parcours.ACHAT_CAISSE).agir(Parcours.VENTE_CAISSE).payer();
+        assertEquals("vente_objet", Parcours.suiteCommerce(o("vente_caisse"), ville.etat(), false).id());
+        ville.agir(Parcours.VENTE_OBJET).payer();
+        assertNull(Parcours.suiteCommerce(o("vente_objet"), ville.etat(), true));
+        assertNull(Parcours.suiteCommerce(o("stock"), ville.etat(), true), "le reste du parcours garde ses règles");
+    }
+
+    @Test
+    void laCuisineAttendLeNiveauQuiLaDebloque()
+    {
+        assertEquals(Parcours.NIVEAU_CUISINE, fr.kodistan.interregne.colony.BuildingUnlocks.levelOf("kitchen"));
+        final Ville ville = new Ville().fondee().ameliorer("townhall", 2);
+        ville.payer();
+        assertFalse(Parcours.ouvert(o("cuisine"), ville.etat()));
+        ville.ameliorer("townhall", 3);
+        assertTrue(Parcours.ouvert(o("cuisine"), ville.etat()));
+        assertEquals("kitchen", Parcours.tache(o("cuisine"), ville.etat()).cle());
+        ville.batir("kitchen", 1).payer();
+        assertEquals(Parcours.PLAT, Parcours.tache(o("cuisine"), ville.etat()).cle());
+        ville.agir(Parcours.PLAT);
+        assertTrue(Parcours.fait(o("cuisine"), ville.etat()));
+    }
+
     /** The end card read, the Relais built, the other optional ones left: the road to the Empire is followed. */
     private static Ville auRelais()
     {
@@ -553,7 +588,11 @@ class ParcoursTest
     void theWholeCourseTradeIncluded()
     {
         final Ville ville = new Ville();
-        assertEquals(ids(Parcours.objectifs()), derouler(ville));
+        final List<String> attendus = new ArrayList<>(ids(Parcours.objectifs()));
+        attendus.remove("cuisine");
+        assertEquals(attendus, derouler(ville), "la cuisine est encore verrouillée");
+        ville.ameliorer("townhall", 3);
+        assertEquals(List.of("cuisine"), derouler(ville));
         assertTrue(Parcours.objectifs().stream().allMatch(x -> Parcours.fait(x, ville.etat())));
     }
 
@@ -562,7 +601,7 @@ class ParcoursTest
     {
         final Ville ville = new Ville().agir(Parcours.ROUTE_IMPOSSIBLE);
         final List<String> attendus = new ArrayList<>(ids(Parcours.objectifs()));
-        attendus.removeAll(List.of("route_imperiale", "achat_caisse", "vente_caisse", "vente_objet"));
+        attendus.removeAll(List.of("route_imperiale", "achat_caisse", "vente_caisse", "vente_objet", "cuisine"));
         assertEquals(attendus, derouler(ville));
         assertTrue(Parcours.ouverts(ville.etat()).isEmpty(), "aucun objectif bloqué");
     }

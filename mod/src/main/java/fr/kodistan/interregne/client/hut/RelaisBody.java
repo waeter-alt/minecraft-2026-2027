@@ -60,15 +60,22 @@ public final class RelaisBody implements HutBody
     private static int empireQuantity = 5;
     /** The side was just opened: if there is none of the crate chosen, take the first there is. */
     private static boolean empireNeuf = true;
-    /** A crate was clicked since the window opened or the side changed: the tutorial's frame moves on to the button. */
+    /** A crate was clicked since the window opened or the side changed: the page no longer picks one for the player. */
     private static boolean caisseChoisie;
     private static final SuiviCaravane SUIVI = new SuiviCaravane();
     /** The server's last refusal, kept on screen: the state asked again twice a second carries none. */
     private static String refus = "";
     private static long refusA;
     private static final long REFUS_MS = 6_000;
-    /** The goods chosen for the next caravan to the Hôtel des Ventes, one of each (the whole warehouse stock of it goes). */
+    /** The goods chosen for the next caravan to the Hôtel des Ventes, with how many of each. */
     private static final List<ItemStack> chosen = new ArrayList<>();
+    /** The good clicked last: the one the quantity row counts. */
+    private static ItemStack compte = ItemStack.EMPTY;
+    /** « Vendre la cargaison » was clicked: the first caravan of goods not listed at {@link #connues} is the one that leaves. */
+    private static boolean attendDepart;
+    private static java.util.Set<Long> connues = java.util.Set.of();
+    private static String partie = "";
+    private static long partieA;
 
     static void receive(final RelaisStatePayload payload)
     {
@@ -83,9 +90,16 @@ public final class RelaisBody implements HutBody
         {
             refus = payload.notice();
             refusA = now;
+            attendDepart = false;
         }
         for (final RelaisStatePayload.Row row : payload.contracts())
         {
+            if (attendDepart && row.hotelVentes() && !connues.contains(row.id()))
+            {
+                attendDepart = false;
+                partie = row.quantity() + (row.quantity() > 1 ? " objets" : " objet") + ", " + BodyKit.couronnes(row.total()) + " à l'arrivée";
+                partieA = now;
+            }
             if (imperiale(row))
             {
                 final boolean arrete = row.engaged() || row.state() == Contract.WAITING;
@@ -137,6 +151,8 @@ public final class RelaisBody implements HutBody
         empireNeuf = true;
         caisseChoisie = false;
         refus = "";
+        partie = "";
+        attendDepart = false;
         chosen.clear();
         PageRoute.live();
     }
@@ -158,7 +174,8 @@ public final class RelaisBody implements HutBody
     static void previewChosen(final List<ItemStack> goods)
     {
         chosen.clear();
-        goods.forEach(g -> chosen.add(g.copyWithCount(1)));
+        goods.forEach(g -> chosen.add(g.copy()));
+        compte = chosen.isEmpty() ? ItemStack.EMPTY : chosen.getLast();
     }
 
     @Override
@@ -243,6 +260,11 @@ public final class RelaisBody implements HutBody
         }
         if (HDV.equals(tab))
         {
+            if (refus.isEmpty() && !partie.isEmpty() && (!live || net.minecraft.Util.getMillis() - partieA < REFUS_MS))
+            {
+                y += Ui.banner(graphics, kit.font(), x, y, width, Ui.State.OK, "Caravane partie", partie);
+                y += 25;
+            }
             return hotelVentes(kit, graphics, mouseX, mouseY, relais, x, y, width);
         }
         if (IMPERIAL.equals(tab))
@@ -397,10 +419,6 @@ public final class RelaisBody implements HutBody
         for (int i = 0, gauche = x; i < crates.length; gauche += tuiles[i] + 1, i++)
         {
             caisse(kit, graphics, mouseX, mouseY, gauche, y + m.tuiles, tuiles[i], i, dispo[i], m, court);
-            if (!caisseChoisie && i == empireCrate && dispo[i] > 0)
-            {
-                kit.anchor(Anchors.RELAIS_CAISSE, gauche, y + m.tuiles, tuiles[i], m.tuile);
-            }
         }
 
         final int max = offre ? 1 : Math.max(1, Math.min(imperial.maxCrates(), dispo[empireCrate]));
@@ -443,6 +461,7 @@ public final class RelaisBody implements HutBody
           offre ? "" : (empireBuy ? "" : "environ ") + Wallet.format(prix), ok, pauvre, () -> {
               ClientTutorial.caravaneEnvoyee();
               refus = "";
+              caisseChoisie = false;
               PacketDistributor.sendToServer(new RelaisActionPayload(empireBuy ? RelaisActionPayload.BUY_IMPERIAL : RelaisActionPayload.SELL_IMPERIAL,
                 relais.colony(), 0, target.pos(), achat, nombreEnvoye, empireBuy ? prix : 0, 0, offre));
           });
@@ -691,7 +710,7 @@ public final class RelaisBody implements HutBody
 
     /**
      * Selling warehouse goods to the Hôtel des Ventes: a grid of what the warehouse holds that the Empire buys, its fixed
-     * price under each tile; a click puts the whole stock of a good on the caravan (or takes it off). The price is the
+     * price under each tile; a click puts one of a good on the caravan, the row under the grid says how many. The price is the
      * Empire's, fixed now, paid to the town's treasury when the caravan arrives.
      */
     private static int hotelVentes(final BodyKit kit, final GuiGraphics graphics, final int mouseX, final int mouseY, final RelaisStatePayload relais, final int x, int y,
@@ -724,13 +743,15 @@ public final class RelaisBody implements HutBody
             final RelaisStatePayload.Good good = goods.get(i);
             final int tx = x + (i % columns) * (TILE + 2);
             final int ty = y + (i / columns) * (TILE + 12);
-            final boolean on = isChosen(good.item());
-            if (on)
+            final ItemStack pris = choisi(good.item());
+            if (pris != null)
             {
-                total += good.unit() * good.count();
-                stacks += (good.count() + good.item().getMaxStackSize() - 1) / Math.max(1, good.item().getMaxStackSize());
+                // The stock may have gone down since
+                pris.setCount(Math.clamp(pris.getCount(), 1, good.count()));
+                total += good.unit() * pris.getCount();
+                stacks += (pris.getCount() + good.item().getMaxStackSize() - 1) / Math.max(1, good.item().getMaxStackSize());
             }
-            tile(kit, graphics, mouseX, mouseY, tx, ty, good, on);
+            tile(kit, graphics, mouseX, mouseY, tx, ty, good, pris);
             if (i == 0 && chosen.isEmpty())
             {
                 kit.anchor(Anchors.RELAIS_OBJET, tx, ty, TILE, TILE + 10);
@@ -740,16 +761,17 @@ public final class RelaisBody implements HutBody
         final int max = Math.max(1, imperial.maxCrates());
         if (!chosen.isEmpty())
         {
-            y = kit.note(graphics, x + 2, y, width - 4, stacks + " / " + max + " piles", stacks > max ? Palette.RED : Palette.MUTED) + 5;
+            y = combien(kit, graphics, mouseX, mouseY, goods, x, y, width);
         }
         final String why = chosen.isEmpty() ? "Choisis ce que la caravane emporte." : stacks > max ? "Une caravane porte " + max + " piles au plus."
           : relais.complet() ? "Trop de contrats : améliore le Relais." : null;
         final List<ItemStack> load = new ArrayList<>();
         for (final RelaisStatePayload.Good good : goods)
         {
-            if (isChosen(good.item()))
+            final ItemStack pris = choisi(good.item());
+            if (pris != null)
             {
-                load.add(good.item().copyWithCount(good.count()));
+                load.add(good.item().copyWithCount(pris.getCount()));
             }
         }
         final long quote = total;
@@ -764,6 +786,10 @@ public final class RelaisBody implements HutBody
         }
         y = kit.priceButton(graphics, mouseX, mouseY, x, y, width, "Vendre la cargaison", quote, quote, why, () -> {
             ClientTutorial.caravaneEnvoyee();
+            refus = "";
+            partie = "";
+            attendDepart = true;
+            connues = relais.contracts().stream().map(RelaisStatePayload.Row::id).collect(java.util.stream.Collectors.toSet());
             PacketDistributor.sendToServer(new RelaisShipPayload(relais.colony(), target.pos(), load, quote));
             chosen.clear();
         });
@@ -774,9 +800,42 @@ public final class RelaisBody implements HutBody
         return y + 4;
     }
 
-    private static boolean isChosen(final ItemStack item)
+    @Nullable
+    private static ItemStack choisi(final ItemStack item)
     {
-        return chosen.stream().anyMatch(c -> ItemStack.isSameItemSameComponents(c, item));
+        return chosen.stream().filter(c -> ItemStack.isSameItemSameComponents(c, item)).findFirst().orElse(null);
+    }
+
+    /** How many of the good clicked last go: « -10 -1 [picture] 3 +1 +10 Tout ». */
+    private static int combien(final BodyKit kit, final GuiGraphics graphics, final int mouseX, final int mouseY, final List<RelaisStatePayload.Good> goods, final int x,
+      final int y, final int width)
+    {
+        final ItemStack pris = choisi(compte) == null ? chosen.getLast() : choisi(compte);
+        final int stock = goods.stream().filter(g -> ItemStack.isSameItemSameComponents(g.item(), pris)).mapToInt(RelaisStatePayload.Good::count).findFirst().orElse(1);
+        final boolean moins = pris.getCount() > 1;
+        final boolean plus = pris.getCount() < stock;
+        final String nombre = String.valueOf(pris.getCount());
+        final String[] noms = {"-10", "-1", "+1", "+10", "Tout"};
+        final int milieu = 16 + 3 + Math.max(24, kit.font().width(nombre)) + 4;
+        int large = milieu + 3 * noms.length;
+        for (final String nom : noms)
+        {
+            large += kit.buttonWidth(nom);
+        }
+        int bx = x + Math.max(0, (width - large) / 2);
+        for (int i = 0; i < noms.length; i++)
+        {
+            if (i == 2)
+            {
+                graphics.renderItem(pris, bx, y - 1);
+                graphics.drawString(kit.font(), nombre, bx + 19, y + 3, Palette.INK, false);
+                bx += milieu;
+            }
+            final int de = new int[] {-10, -1, 1, 10, stock}[i];
+            bx += kit.button(graphics, mouseX, mouseY, bx, y, noms[i], Ui.ButtonStyle.SECONDARY, i < 2 ? moins : plus, null,
+              () -> pris.setCount((int) Math.clamp((long) pris.getCount() + de, 1, stock))) + 3;
+        }
+        return y + 20;
     }
 
     /**
@@ -784,8 +843,9 @@ public final class RelaisBody implements HutBody
      * under it; green and ticked when it is on the caravan.
      */
     private static void tile(final BodyKit kit, final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y,
-      final RelaisStatePayload.Good good, final boolean on)
+      final RelaisStatePayload.Good good, @Nullable final ItemStack pris)
     {
+        final boolean on = pris != null;
         final var font = kit.font();
         final boolean over = Ui.inside(mouseX, mouseY, x, y, TILE, TILE + 10);
         final Rarete rarete = Raretes.of(good.item());
@@ -811,9 +871,19 @@ public final class RelaisBody implements HutBody
         Ui.coin(graphics, px, y + TILE + 1, ColonyHubScreen.PRICE_ICON);
         graphics.drawString(font, price, px + ColonyHubScreen.PRICE_ICON + 2, y + TILE + 1, Palette.INK, false);
         kit.hit(x, y, TILE, TILE + 10, () -> {
-            if (!chosen.removeIf(c -> ItemStack.isSameItemSameComponents(c, good.item())))
+            if (pris == null)
             {
-                chosen.add(good.item().copyWithCount(1));
+                compte = good.item().copyWithCount(1);
+                chosen.add(compte);
+            }
+            else if (pris != compte && chosen.size() > 1)
+            {
+                compte = pris;
+            }
+            else
+            {
+                chosen.remove(pris);
+                compte = ItemStack.EMPTY;
             }
         });
     }
@@ -840,7 +910,8 @@ public final class RelaisBody implements HutBody
       final int width)
     {
         final int heroTop = y;
-        y = kit.hero(graphics, x, y, width, Crate.values()[0].stack(1), "CONTRATS EN COURS", relais.enCours().size() + " / " + relais.capacity(), "");
+        y = kit.hero(graphics, x, y, width, Crate.values()[0].stack(1), "CONTRATS EN COURS",
+          relais.enCours().size() + " / " + relais.capacity() + (relais.contracts().stream().anyMatch(RelaisStatePayload.Row::offerte) ? " + 1 offerte" : ""), "");
         kit.anchor(Anchors.RELAIS_CONTRATS, x, heroTop, width, y - 6 - heroTop);
         Ui.label(graphics, kit.font(), "CONTRATS", x, y);
         final String map = "Carte du royaume";

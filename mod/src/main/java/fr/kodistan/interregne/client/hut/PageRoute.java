@@ -312,7 +312,11 @@ public final class PageRoute
         }
         else
         {
-            centre(graphics, kit.font(), Component.literal("La route impériale est en chantier."), c.milieu(), c.bas() + 8, 1, Palette.MUTED);
+            // Where the counter comes, its bar empty: nothing moves when the first count arrives
+            centre(graphics, kit.font(), Component.literal("Étude du tracé…"), c.milieu(), c.bas() + 8, 5 / 3F, Palette.INK);
+            final int by = c.bas() + 27;
+            graphics.fill(c.x, by, c.x + c.largeur, by + 7, Palette.EDGE);
+            graphics.fill(c.x + 1, by + 1, c.x + c.largeur - 1, by + 6, Palette.RULE);
         }
         return c.bas() + BAS;
     }
@@ -433,6 +437,41 @@ public final class PageRoute
     }
 
     private static final List<Bloc> BLOCS = blocs();
+    /** The part of the works done once each block is laid: a near block, big on the picture, takes longer than a far one, so that the last blocks still show. */
+    private static final double[] PARTS = parts();
+
+    private static double[] parts()
+    {
+        final double[] parts = new double[BLOCS.size()];
+        double total = 0;
+        for (int i = 0; i < parts.length; i++)
+        {
+            // Cut out of the picture, it takes no time
+            total += BLOCS.get(i).coins.length < 6 ? 1.0E-9 : Math.pow(Math.max(1.2, Z0 + BLOCS.get(i).ordre), -1.5);
+            parts[i] = total;
+        }
+        for (int i = 0; i < parts.length; i++)
+        {
+            parts[i] /= total;
+        }
+        return parts;
+    }
+
+    /** How many blocks of the picture are laid for this part of the works; never back, all of them at the end. */
+    static double poses(final double part)
+    {
+        if (part >= 1)
+        {
+            return BLOCS.size();
+        }
+        int i = 0;
+        while (PARTS[i] < part)
+        {
+            i++;
+        }
+        final double avant = i == 0 ? 0 : PARTS[i - 1];
+        return i + Math.max(0, part - avant) / (PARTS[i] - avant);
+    }
 
     private static List<Bloc> blocs()
     {
@@ -503,10 +542,11 @@ public final class PageRoute
         pose.scale(c.k, c.hauteur / (float) H, 1);
         RenderSystem.enableBlend();
         graphics.blit(SOL, 0, 0, L, H, 0, 0, 1074, 450, 1074, 450);
-        route(graphics, part * BLOCS.size());
+        final double poses = poses(part);
+        route(graphics, poses);
         if (ouvriers)
         {
-            final double z = Math.clamp(Z0 + part * 8.2 - 0.2, 3.3, 7.6);
+            final double z = Math.clamp(Z0 + BLOCS.get(Math.min(BLOCS.size() - 1, (int) poses)).ordre, 3.3, 7.6);
             final float[] a = ouvrier(graphics, STEVE, PELLE, -1.35, z + 0.25, t, 0, false);
             final float[] b = ouvrier(graphics, ALEX, PIOCHE, 1.5, z - 0.1, t, 1.7, true);
             poussiere(graphics, a, b);

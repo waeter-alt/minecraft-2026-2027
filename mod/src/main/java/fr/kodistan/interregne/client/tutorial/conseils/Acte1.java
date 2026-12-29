@@ -384,9 +384,8 @@ public final class Acte1
     @Nullable
     private static String comptoir(final Contexte ctx, final String volet)
     {
-        final String avant = premier(ctx, Anchors.RELAIS_ONGLET_EMPIRE, RELAIS_OUVERTE, volet);
-        // The caravan cannot leave (contracts full, no purse): the reason is written under the button, choosing a crate leads nowhere
-        return avant != null || !ctx.visible(Anchors.RELAIS_ENVOYER) ? avant : premier(ctx, Anchors.RELAIS_CAISSE, Anchors.RELAIS_ENVOYER);
+        // The page has already taken a crate that can go: straight to the button (none when greyed, its reason is written under it)
+        return premier(ctx, Anchors.RELAIS_ONGLET_EMPIRE, RELAIS_OUVERTE, volet, Anchors.RELAIS_ENVOYER);
     }
 
     @Nullable

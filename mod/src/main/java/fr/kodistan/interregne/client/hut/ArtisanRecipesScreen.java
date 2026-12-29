@@ -35,10 +35,15 @@ public final class ArtisanRecipesScreen extends ModuleScreen
     private static final int PLATE = 22;
 
     private static final String MENU_FULL = "Menu du restaurant complet : retire un plat d'abord.";
+    private static final String MENU_KEPT = "Le menu garde sa dernière place à ce que cuit le restaurant : ajoute ce plat depuis le restaurant.";
 
-    /** A recipe as the server sent it; {@code waiting}: a dish that is on but finds no room on the restaurant's menu. */
+    /**
+     * A recipe as the server sent it; {@code waiting}: a dish that is on but finds no room on the restaurant's menu,
+     * {@code held}: one the menu keeps its last place from. {@code other}: a kitchen's recipe that is no dish;
+     * {@code missing}: what the warehouse lacks for it.
+     */
     private record Entry(String key, int level, RecipeLevels.State state, boolean custom, List<ItemStack> outputs, List<List<ItemStack>> variants,
-                         String needs, boolean waiting)
+                         String needs, boolean waiting, boolean held, boolean other, List<ItemStack> missing)
     {
         ItemStack icon()
         {
@@ -129,6 +134,7 @@ public final class ArtisanRecipesScreen extends ModuleScreen
             return;
         }
         level = state.getInt("level");
+        final boolean kitchen = state.getBoolean("cuisine");
         final List<Entry> parsed = new ArrayList<>();
         for (final Tag raw : state.getList("entries", Tag.TAG_COMPOUND))
         {
@@ -140,10 +146,11 @@ public final class ArtisanRecipesScreen extends ModuleScreen
             }
             final RecipeLevels.State[] states = RecipeLevels.State.values();
             parsed.add(new Entry(tag.getString("k"), tag.getInt("l"), states[Math.max(0, Math.min(states.length - 1, tag.getInt("s")))], tag.getBoolean("c"),
-              stacks(tag.getList("o", Tag.TAG_COMPOUND), registries), variants, tag.getString("n"), tag.getBoolean("a")));
+              stacks(tag.getList("o", Tag.TAG_COMPOUND), registries), variants, tag.getString("n"), tag.getBoolean("a"), tag.getBoolean("r"),
+              kitchen && !tag.getBoolean("p"), stacks(tag.getList("m", Tag.TAG_COMPOUND), registries)));
         }
         // The server sorts by English names: by the player's language here
-        parsed.sort(java.util.Comparator.comparingInt(Entry::level).thenComparing(Entry::name, String.CASE_INSENSITIVE_ORDER));
+        parsed.sort(java.util.Comparator.comparing(Entry::other).thenComparingInt(Entry::level).thenComparing(Entry::name, String.CASE_INSENSITIVE_ORDER));
         entries = parsed;
         target = state.getString("vise");
         if (previewing)
@@ -355,6 +362,15 @@ public final class ArtisanRecipesScreen extends ModuleScreen
         {
             notes.add(MENU_FULL);
         }
+        if (entry.held())
+        {
+            notes.add(MENU_KEPT);
+        }
+        if (!entry.missing().isEmpty())
+        {
+            notes.add("Il manque à l'entrepôt : " + entry.missing().stream().map(s -> s.getCount() + " " + s.getHoverName().getString())
+              .collect(java.util.stream.Collectors.joining(", ")) + ".");
+        }
         if (!entry.needs().isEmpty())
         {
             notes.add("Il lui faut : " + Component.translatable(entry.needs()).getString());
@@ -439,7 +455,7 @@ public final class ArtisanRecipesScreen extends ModuleScreen
             final List<Entry> in = new ArrayList<>();
             for (final Entry entry : entries)
             {
-                if (Math.max(1, Math.min(RecipeLevels.MAX, entry.level())) == tier)
+                if (!entry.other() && Math.max(1, Math.min(RecipeLevels.MAX, entry.level())) == tier)
                 {
                     in.add(entry);
                 }
@@ -460,6 +476,17 @@ public final class ArtisanRecipesScreen extends ModuleScreen
                 tile(graphics, mouseX, mouseY, x + (i % cols) * CELL, y + (i / cols) * CELL, in.get(i));
             }
             y += (in.size() + cols - 1) / cols * CELL + 4;
+        }
+        final List<Entry> others = entries.stream().filter(Entry::other).toList();
+        if (!others.isEmpty())
+        {
+            Ui.label(graphics, font, "AUTRES RECETTES", x + 1, y + 2);
+            y += 15;
+            for (int i = 0; i < others.size(); i++)
+            {
+                tile(graphics, mouseX, mouseY, x + (i % cols) * CELL, y + (i / cols) * CELL, others.get(i));
+            }
+            y += (others.size() + cols - 1) / cols * CELL + 4;
         }
         return y;
     }
@@ -487,11 +514,13 @@ public final class ArtisanRecipesScreen extends ModuleScreen
             {
                 Ui.lock(graphics, x + PLATE - Ui.LOCK_W - 1, y + PLATE - Ui.LOCK_H - 1, Palette.INK);
             }
-            else
-            {
-                // Switched off: a small red bar in the corner
-                graphics.fill(x + PLATE - 7, y + PLATE - 4, x + PLATE - 2, y + PLATE - 2, Palette.RED);
-            }
+            graphics.pose().popPose();
+        }
+        else
+        {
+            graphics.pose().pushPose();
+            graphics.pose().translate(0, 0, 250);
+            graphics.drawString(font, "✔", x + PLATE - 8, y + PLATE - 9, Palette.GREEN, false);
             graphics.pose().popPose();
         }
         if (over)

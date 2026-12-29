@@ -388,6 +388,76 @@ public final class MenuCuisineTests
         helper.succeed();
     }
 
+    /** Cut, a dish takes its order with it: MineColonies left it open, and the restaurant got 16 of a dish it no longer serves. */
+    @GameTest(template = "empty", batch = "menuCuisine3b")
+    public static void platCoupeCommandeAnnulee(final GameTestHelper helper)
+    {
+        try (Scene s = new Scene(helper, "PlatCoupe"))
+        {
+            final IBuilding restaurant = s.restaurant();
+            final IBuilding cuisine = s.cuisine();
+            final Set<Item> pris = new HashSet<>();
+            final List<ArtisanRecipes.Entry> deux = s.plats(cuisine).stream().filter(r -> pris.add(plat(r))).limit(2).toList();
+            deux.forEach(r -> s.clic(s.player, cuisine, r, true));
+            // The game orders the dish or its raw form, at random: until both are there
+            for (int i = 0; i < 40 && !(commande(restaurant, plat(deux.get(0))) && commande(restaurant, plat(deux.get(1)))); i++)
+            {
+                carte(restaurant).onColonyTick(s.town);
+            }
+            ok(commande(restaurant, plat(deux.get(0))) && commande(restaurant, plat(deux.get(1))), "le restaurant commande ses plats");
+            s.clic(s.player, cuisine, deux.get(0), false);
+            ok(!commande(restaurant, plat(deux.get(0))), "la commande du plat coupé est annulée");
+            ok(commande(restaurant, plat(deux.get(1))), "celle de l'autre plat reste");
+            s.menu(s.player, restaurant, plat(deux.get(1)), false);
+            ok(!commande(restaurant, plat(deux.get(1))), "retiré depuis le restaurant, pareil");
+            carte(restaurant).onColonyTick(s.town);
+            ok(!commande(restaurant, plat(deux.get(0))) && !commande(restaurant, plat(deux.get(1))), "et rien ne revient");
+        }
+        helper.succeed();
+    }
+
+    private static boolean commande(final IBuilding restaurant, final Item plat)
+    {
+        return restaurant.getOpenRequestsByRequestableType().values().stream().flatMap(java.util.Collection::stream)
+          .map(jeton -> restaurant.getColony().getRequestManager().getRequestForToken(jeton))
+          .anyMatch(r -> r != null && r.getRequest() instanceof com.minecolonies.api.colony.requestsystem.requestable.MinimumStack voulu && voulu.getStack().is(plat));
+    }
+
+    /** What the page says of a recipe: a dish or not, and what the warehouse lacks for it. */
+    @GameTest(template = "empty", batch = "menuCuisine3c")
+    public static void laPageDitCeQuiManque(final GameTestHelper helper)
+    {
+        try (Scene s = new Scene(helper, "CeQuiManque"))
+        {
+            final IBuilding cuisine = s.cuisine();
+            final IItemHandler racks = s.entrepot();
+            final ArtisanRecipes.Entry recette = s.plats(cuisine).getFirst();
+            final CompoundTag vide = ligne(s.page(cuisine), recette);
+            ok(vide.getBoolean("p") && !vide.getList("m", Tag.TAG_COMPOUND).isEmpty(), "un plat, sans ses ingrédients");
+            recette.shown().getCleanedInput().forEach(i -> ItemHandlerHelper.insertItemStacked(racks, i.getItemStack().copyWithCount(i.getAmount()), false));
+            ok(ligne(s.page(cuisine), recette).getList("m", Tag.TAG_COMPOUND).isEmpty(), "plus rien ne manque");
+            int autres = 0;
+            for (final Tag tag : s.page(cuisine).getList("entries", Tag.TAG_COMPOUND))
+            {
+                autres += ((CompoundTag) tag).getBoolean("p") ? 0 : 1;
+            }
+            ok(autres > 0, "les meubles et le lait sont à part");
+        }
+        helper.succeed();
+    }
+
+    private static CompoundTag ligne(final CompoundTag page, final ArtisanRecipes.Entry recette)
+    {
+        for (final Tag tag : page.getList("entries", Tag.TAG_COMPOUND))
+        {
+            if (((CompoundTag) tag).getString("k").equals(recette.key()))
+            {
+                return (CompoundTag) tag;
+            }
+        }
+        throw new GameTestAssertException(recette.key() + " absent de la page");
+    }
+
     /** The last place is kept for what the game cooks: the dish that does not get it must not say the menu is full. */
     @GameTest(template = "empty", batch = "menuCuisine3")
     public static void placeReserveeNestPasUnMenuPlein(final GameTestHelper helper)
@@ -402,6 +472,12 @@ public final class MenuCuisineTests
             cinq.forEach(r -> s.clic(s.player, cuisine, r, true));
             ok(servis(restaurant).size() == 4, "une place reste au jeu : " + servis(restaurant));
             ok(cinq.stream().noneMatch(r -> attend(s.page(cuisine), r)), "le menu n'est pas plein, la page ne dit pas le contraire");
+            int retenus = 0;
+            for (final Tag tag : s.page(cuisine).getList("entries", Tag.TAG_COMPOUND))
+            {
+                retenus += ((CompoundTag) tag).getBoolean("r") ? 1 : 0;
+            }
+            ok(retenus >= 1, "la page dit que la place est gardée");
         }
         helper.succeed();
     }

@@ -435,8 +435,32 @@ public final class MenuCuisine extends SavedData
             {
                 if (nom(servi.getItemStack()).equals(plat))
                 {
-                    module.removeMenuItem(servi.getItemStack());
+                    enlever(restaurant, module, servi.getItemStack());
                 }
+            }
+        }
+    }
+
+    /**
+     * Takes a dish off a menu, with what the restaurant had ordered for it. MineColonies means to cancel that order but looks
+     * for it among the {@code Stack} ones, while the menu orders {@code MinimumStack}: it would be cooked and delivered all the
+     * same. The raw form it may have ordered instead goes too; an order another dish or a minimum stock still wants is made
+     * again by the next colony tick.
+     */
+    private static void enlever(final IBuilding building, final RestaurantMenuModule module, final ItemStack plat)
+    {
+        module.removeMenuItem(plat);
+        final var four = com.minecolonies.api.MinecoloniesAPIProxy.getInstance().getFurnaceRecipes().getFirstSmeltingRecipeByResult(new ItemStorage(plat));
+        final ItemStack cru = four == null || four.getInput().isEmpty() ? ItemStack.EMPTY : four.getInput().get(0).getItemStack();
+        final var requetes = building.getColony().getRequestManager();
+        for (final var jeton : List.copyOf(building.getOpenRequestsByRequestableType().getOrDefault(
+          com.google.common.reflect.TypeToken.of(com.minecolonies.api.colony.requestsystem.requestable.MinimumStack.class), List.of())))
+        {
+            final var requete = requetes.getRequestForToken(jeton);
+            if (requete != null && requete.getRequest() instanceof com.minecolonies.api.colony.requestsystem.requestable.MinimumStack voulu
+                  && (ItemStack.isSameItem(voulu.getStack(), plat) || !cru.isEmpty() && ItemStack.isSameItem(voulu.getStack(), cru)))
+            {
+                requetes.updateRequestState(jeton, com.minecolonies.api.colony.requestsystem.request.RequestState.CANCELLED);
             }
         }
     }
@@ -669,7 +693,7 @@ public final class MenuCuisine extends SavedData
         }
         else
         {
-            module.removeMenuItem(plat);
+            enlever(building, module, plat);
         }
         // The nether mine has the same page, with no kitchen behind it
         if (restaurant)
@@ -708,8 +732,12 @@ public final class MenuCuisine extends SavedData
 
     // --- What the kitchen's page shows ---
 
-    /** The dishes lit that no restaurant serves for want of room, by name: the page says how to make some. */
-    static Set<String> enAttente(final IColony colony)
+    /**
+     * The dishes lit that no restaurant serves, by name: the page says what to do.
+     *
+     * @param plein for want of room; else those a restaurant with a place left keeps it from, for what the game cooks
+     */
+    static Set<String> enAttente(final IColony colony, final boolean plein)
     {
         final Set<String> attente = new HashSet<>();
         if (!(colony.getWorld() instanceof ServerLevel level))
@@ -729,9 +757,8 @@ public final class MenuCuisine extends SavedData
         for (final Carte restaurant : restaurants)
         {
             servis.addAll(restaurant.plats());
-            if (restaurant.plats().size() < restaurant.places())
+            if (restaurant.plats().size() < restaurant.places() == plein)
             {
-                // A place kept for what the game cooks: the page must not ask to take a dish off
                 continue;
             }
             final Etat etat = etat(restaurant.restaurant());
@@ -760,13 +787,7 @@ public final class MenuCuisine extends SavedData
             return "";
         }
         final Predicate<String> accepte = accepte(cuisine.getColony());
-        final Map<Item, Integer> stock = new HashMap<>();
-        final IItemHandler racks = CrateStores.warehouseRacks(cuisine.getColony());
-        for (int slot = 0; racks != null && slot < racks.getSlots(); slot++)
-        {
-            final ItemStack stack = racks.getStackInSlot(slot);
-            stock.merge(stack.getItem(), stack.getCount(), Integer::sum);
-        }
+        final Map<Item, Integer> stock = stock(cuisine.getColony());
         String vise = "";
         int mieux = -1;
         for (final ArtisanRecipes.Entry recette : ArtisanRecipes.catalogue(level, module))
@@ -775,7 +796,7 @@ public final class MenuCuisine extends SavedData
             {
                 continue;
             }
-            final int note = nutrition(recette) + (faisable(recette, stock) ? 1_000 : 0);
+            final int note = nutrition(recette) + (manque(recette, stock).isEmpty() ? 1_000 : 0);
             if (note > mieux)
             {
                 mieux = note;
@@ -785,22 +806,49 @@ public final class MenuCuisine extends SavedData
         return vise;
     }
 
+    /** What the town's warehouse holds, by item. */
+    static Map<Item, Integer> stock(final IColony colony)
+    {
+        final Map<Item, Integer> stock = new HashMap<>();
+        final IItemHandler racks = CrateStores.warehouseRacks(colony);
+        for (int slot = 0; racks != null && slot < racks.getSlots(); slot++)
+        {
+            final ItemStack stack = racks.getStackInSlot(slot);
+            stock.merge(stack.getItem(), stack.getCount(), Integer::sum);
+        }
+        return stock;
+    }
+
+    /** What the warehouse lacks to make this recipe once, by the variant that lacks the least; empty when it can. */
+    static List<ItemStack> manque(final ArtisanRecipes.Entry recette, final Map<Item, Integer> stock)
+    {
+        List<ItemStack> mieux = null;
+        for (final IRecipeStorage variante : recette.variants())
+        {
+            final List<ItemStack> manque = new ArrayList<>();
+            for (final ItemStorage un : variante.getCleanedInput())
+            {
+                final int reste = un.getAmount() - stock.getOrDefault(un.getItem(), 0);
+                if (reste > 0)
+                {
+                    manque.add(un.getItemStack().copyWithCount(reste));
+                }
+            }
+            mieux = mieux == null || manque.size() < mieux.size() ? manque : mieux;
+        }
+        return mieux == null ? List.of() : mieux;
+    }
+
+    /** Whether a restaurant of the highest level would serve it: a dish, not one of the kitchen's other recipes. */
+    static Predicate<String> mangeable()
+    {
+        return accepte(RecipeLevels.MAX);
+    }
+
     private static int nutrition(final ArtisanRecipes.Entry recette)
     {
         final var repas = recette.shown().getPrimaryOutput().get(net.minecraft.core.component.DataComponents.FOOD);
         return repas == null ? 0 : repas.nutrition();
-    }
-
-    private static boolean faisable(final ArtisanRecipes.Entry recette, final Map<Item, Integer> stock)
-    {
-        for (final IRecipeStorage variante : recette.variants())
-        {
-            if (variante.getCleanedInput().stream().allMatch(i -> stock.getOrDefault(i.getItem(), 0) >= i.getAmount()))
-            {
-                return true;
-            }
-        }
-        return false;
     }
 
     /** {@link #vise} for a kitchen that is not built (UiShot): the first meal off that a first restaurant would take. */

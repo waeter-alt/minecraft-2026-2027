@@ -605,9 +605,9 @@ class ConseilsChoixTest
         assertEquals(Anchors.RELAIS_ONGLET_EMPIRE, relais(tot, Anchors.RELAIS_ONGLET_EMPIRE, Anchors.RELAIS_ONGLET_VENTES));
         assertEquals(Anchors.RELAIS_ROUTE, relais(tot, Anchors.RELAIS_ROUTE, Anchors.RELAIS_ONGLET_VENTES));
         final Contexte route = niveau2().bati("relais_commercial", 1).action(Parcours.ROUTE).ctx(true);
-        assertEquals(Anchors.RELAIS_CAISSE, relais(route, Anchors.RELAIS_VOLET_VENDRE, Anchors.RELAIS_CAISSE, Anchors.RELAIS_ENVOYER));
+        assertEquals(Anchors.RELAIS_ENVOYER, relais(route, Anchors.RELAIS_VOLET_VENDRE, Anchors.RELAIS_ENVOYER));
         final Contexte achat = niveau2().bati("relais_commercial", 1).action(Parcours.ROUTE).action(Parcours.ACHAT_CAISSE).ctx(true);
-        assertEquals(Anchors.RELAIS_VOLET_VENDRE, relais(achat, Anchors.RELAIS_VOLET_VENDRE, Anchors.RELAIS_CAISSE));
+        assertEquals(Anchors.RELAIS_VOLET_VENDRE, relais(achat, Anchors.RELAIS_VOLET_VENDRE, Anchors.RELAIS_ENVOYER));
     }
 
     private static final String OUVERTE = "relais.ouverte";
@@ -642,12 +642,10 @@ class ConseilsChoixTest
         // From the Ventes page, its own targets are not this step's
         assertEquals(Anchors.RELAIS_ONGLET_EMPIRE, relais(ctx, Anchors.RELAIS_ONGLET_EMPIRE, Anchors.RELAIS_OBJET));
         assertEquals(OUVERTE, relais(ctx, OUVERTE, Anchors.RELAIS_ONGLET_VENTES));
-        assertEquals(Anchors.RELAIS_VOLET_ACHETER, relais(ctx, Anchors.RELAIS_VOLET_ACHETER, Anchors.RELAIS_CAISSE, Anchors.RELAIS_ENVOYER));
-        assertEquals(Anchors.RELAIS_CAISSE, relais(ctx, Anchors.RELAIS_VOLET_VENDRE, Anchors.RELAIS_CAISSE, Anchors.RELAIS_ENVOYER));
+        assertEquals(Anchors.RELAIS_VOLET_ACHETER, relais(ctx, Anchors.RELAIS_VOLET_ACHETER, Anchors.RELAIS_ENVOYER));
         assertEquals(Anchors.RELAIS_ENVOYER, relais(ctx, Anchors.RELAIS_VOLET_VENDRE, Anchors.RELAIS_ENVOYER));
         // Greyed: its reason is written, no frame
         assertNull(relais(ctx, Anchors.RELAIS_VOLET_VENDRE));
-        assertNull(relais(ctx, Anchors.RELAIS_VOLET_VENDRE, Anchors.RELAIS_CAISSE));
     }
 
     @Test
@@ -658,11 +656,9 @@ class ConseilsChoixTest
         assertEquals(Anchors.RELAIS_ONGLET_EMPIRE, relais(ctx, Anchors.RELAIS_ONGLET_EMPIRE, Anchors.RELAIS_ONGLET_VENTES));
         // A second member who has not seen the road open yet
         assertEquals(OUVERTE, relais(ctx, OUVERTE));
-        assertEquals(Anchors.RELAIS_VOLET_VENDRE, relais(ctx, Anchors.RELAIS_VOLET_VENDRE, Anchors.RELAIS_CAISSE, Anchors.RELAIS_ENVOYER));
-        assertEquals(Anchors.RELAIS_CAISSE, relais(ctx, Anchors.RELAIS_VOLET_ACHETER, Anchors.RELAIS_CAISSE, Anchors.RELAIS_ENVOYER));
+        assertEquals(Anchors.RELAIS_VOLET_VENDRE, relais(ctx, Anchors.RELAIS_VOLET_VENDRE, Anchors.RELAIS_ENVOYER));
         assertEquals(Anchors.RELAIS_ENVOYER, relais(ctx, Anchors.RELAIS_VOLET_ACHETER, Anchors.RELAIS_ENVOYER));
         // Contracts full, or not a crate in stock
-        assertNull(relais(ctx, Anchors.RELAIS_VOLET_ACHETER, Anchors.RELAIS_CAISSE));
         assertNull(relais(ctx, Anchors.RELAIS_VOLET_ACHETER));
     }
 
@@ -671,7 +667,7 @@ class ConseilsChoixTest
     {
         final Contexte ctx = commerce(Parcours.ACHAT_CAISSE, Parcours.VENTE_CAISSE).ctx(true);
         assertEquals(Parcours.VENTE_OBJET, ctx.suivi().id());
-        assertEquals(Anchors.RELAIS_ONGLET_VENTES, relais(ctx, Anchors.RELAIS_ONGLET_VENTES, Anchors.RELAIS_CAISSE, Anchors.RELAIS_ENVOYER));
+        assertEquals(Anchors.RELAIS_ONGLET_VENTES, relais(ctx, Anchors.RELAIS_ONGLET_VENTES, Anchors.RELAIS_ENVOYER));
         assertEquals(Anchors.RELAIS_OBJET, relais(ctx, Anchors.RELAIS_ONGLET_EMPIRE, Anchors.RELAIS_OBJET));
         assertEquals(Anchors.RELAIS_CARGAISON, relais(ctx, Anchors.RELAIS_ONGLET_EMPIRE, Anchors.RELAIS_CARGAISON));
         // An empty warehouse, or a load too heavy: the page says it

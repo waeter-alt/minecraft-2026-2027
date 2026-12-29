@@ -85,7 +85,10 @@ public final class MenuScreen extends ModuleScreen
         }
         if (pointed != null)
         {
+            // Over the list on purpose, as a tooltip: no overlap to report
+            fr.kodistan.interregne.client.dev.LayoutProbe.layer(1);
             DishPanel.draw(graphics, font, width, height, px, py, pointed, recipes.card(pointed), pointedFooter);
+            fr.kodistan.interregne.client.dev.LayoutProbe.layer(0);
         }
     }
 
@@ -170,7 +173,7 @@ public final class MenuScreen extends ModuleScreen
         for (final ItemStorage dish : menu)
         {
             final ItemStack stack = dish.getItemStack();
-            final String name = fit(stack.getHoverName().getString(), 110);
+            final String name = fit(stack.getHoverName().getString(), width - 2 * (font.width("AU MENU") + 8) - 26);
             final int cw = 16 + font.width(name) + font.width(" ✕") + 10;
             if (cx + cw > x + width)
             {
@@ -240,7 +243,14 @@ public final class MenuScreen extends ModuleScreen
             final String badge = "Niv. " + level;
             right -= font.width(badge) + 12;
             Ui.levelBadge(graphics, font, right, cy + 4, badge, level);
-            graphics.drawString(font, fit(stack.getHoverName().getString(), right - cx - 26), cx + 22, cy + 6, Palette.INK, false);
+            final String name = stack.getHoverName().getString();
+            final int room = right - cx - 26;
+            final String first = font.width(name) <= room ? name : font.getSplitter().splitLines(name, room, net.minecraft.network.chat.Style.EMPTY).get(0).getString().strip();
+            graphics.drawString(font, first, cx + 22, first.equals(name) ? cy + 6 : cy + 2, Palette.INK, false);
+            if (!first.equals(name))
+            {
+                graphics.drawString(font, fit(name.substring(first.length()).strip(), room), cx + 22, cy + 11, Palette.INK, false);
+            }
 
             if (served)
             {

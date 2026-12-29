@@ -414,12 +414,14 @@ public final class CaisseOfferteTests
             ok(vente == null, "la vente de caisses part : " + vente);
             ok(s.actions(town).contains(Parcours.VENTE_CAISSE) && !s.actions(town).contains(Parcours.VENTE_OBJET), "vente de caisse : " + s.actions(town));
 
-            final ItemStack fer = new ItemStack(Items.IRON_INGOT, 8);
+            // Eight in stock, three sold: the player says how many
+            final ItemStack fer = new ItemStack(Items.IRON_INGOT, 3);
             ok(Appraisal.unit(fer) > 0, "l'Empire rachète le fer");
-            ok(net.neoforged.neoforge.items.ItemHandlerHelper.insertItemStacked(CrateStores.warehouseRacks(town), fer.copy(), false).isEmpty(), "fer rangé");
+            ok(net.neoforged.neoforge.items.ItemHandlerHelper.insertItemStacked(CrateStores.warehouseRacks(town), fer.copyWithCount(8), false).isEmpty(), "fer rangé");
             final String objets = s.contracts.sellHotelVentes(a, s.server, town, s.porte, List.of(fer), Contracts.priceOf(List.of(fer)));
             ok(objets == null, "la vente d'objets part : " + objets);
             ok(s.actions(town).contains(Parcours.VENTE_OBJET), "vente d'objet : " + s.actions(town));
+            egal(5, Contracts.warehouseGoods(town).stream().filter(g -> g.is(Items.IRON_INGOT)).mapToInt(ItemStack::getCount).sum(), "le reste ne part pas");
         }
         helper.succeed();
     }

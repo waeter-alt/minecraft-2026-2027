@@ -149,6 +149,9 @@ public final class Parcours
     public static final String BUCHERON  = "bucheron";
     public static final String TOUR      = "tour_de_garde";
     public static final String TAVERNE   = "taverne";
+    /** Open from the town hall's level that unlocks the kitchen ({@code colony.BuildingUnlocks}). */
+    public static final String CUISINE   = "cuisine";
+    public static final int NIVEAU_CUISINE = 3;
     public static final String RELAIS    = "relais";
     public static final String ROUTE_IMPERIALE = "route_imperiale";
     /** The three trades of the Relais, each both an objective and its action: met when the caravan leaves, never undone after. */
@@ -177,7 +180,7 @@ public final class Parcours
     public static final String ROUTE_IMPOSSIBLE = "route.impossible";
     /** A first caravan of the town left, whatever it carries (the page « Les caravanes »). Not a task. */
     public static final String CARAVANE    = "caravane";
-    /** A first dish lit in the kitchen (the arrow after its page). Not a task. */
+    /** A first dish lit in the kitchen (the arrow after its page). */
     public static final String PLAT        = "plat";
     public static final String DECORE      = "decoration";
     /** The rival town's assault repelled (objective {@link #DEFENSE}). */
@@ -279,6 +282,8 @@ public final class Parcours
           List.of(batir("guardtower", 1, 1, "Construis une tour")), List.of(NIVEAU2), true));
         add(new Objectif(TAVERNE, Acte.DECOUVRIR, "Construis une taverne", "",
           List.of(batir("tavern", 1, 1, "Construis une taverne")), List.of(NIVEAU2), true));
+        add(new Objectif(CUISINE, Acte.DECOUVRIR, "Cuisine un plat", "",
+          List.of(batir("kitchen", 1, 1, "Construis une cuisine"), action(PLAT, "Active un plat")), List.of(NIVEAU2), true));
     }
 
     private Parcours()
@@ -513,11 +518,13 @@ public final class Parcours
 
     /**
      * Whether an objective is open: not done, and those it comes after done (by this player, or paid for his town). The road
-     * to the Empire is not while none is possible: the card would hold the player on a step he cannot do.
+     * to the Empire is not while none is possible, nor the kitchen while it is locked: the card would hold the player on a
+     * step he cannot do.
      */
     public static boolean ouvert(final Objectif objectif, final Etat etat)
     {
-        if (fait(objectif, etat) || ROUTE_IMPERIALE.equals(objectif.id()) && etat.actions().contains(ROUTE_IMPOSSIBLE))
+        if (fait(objectif, etat) || ROUTE_IMPERIALE.equals(objectif.id()) && etat.actions().contains(ROUTE_IMPOSSIBLE)
+              || CUISINE.equals(objectif.id()) && etat.niveau("townhall") < NIVEAU_CUISINE)
         {
             return false;
         }
@@ -607,6 +614,31 @@ public final class Parcours
             }
         }
         return ouverts.isEmpty() ? null : ouverts.get(0);
+    }
+
+    /** The trade with the Empire, step by step. */
+    private static final List<String> COMMERCE = List.of(RELAIS, ROUTE_IMPERIALE, ACHAT_CAISSE, VENTE_CAISSE, VENTE_OBJET);
+
+    /**
+     * What the card follows once this step of the trade with the Empire is done: the next one, even while the main course is
+     * unfinished (a Relais built early). Null out of the trade, at its end, or while the town cannot pay the road.
+     */
+    @Nullable
+    public static Objectif suiteCommerce(@Nullable final Objectif fini, final Etat etat, final boolean routePayable)
+    {
+        if (fini == null || !COMMERCE.contains(fini.id()) || !fait(fini, etat))
+        {
+            return null;
+        }
+        for (final String id : COMMERCE)
+        {
+            final Objectif suite = BY_ID.get(id);
+            if (ouvert(suite, etat))
+            {
+                return id.equals(ROUTE_IMPERIALE) && !routePayable ? null : suite;
+            }
+        }
+        return null;
     }
 
     /**

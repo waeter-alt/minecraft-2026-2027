@@ -163,8 +163,6 @@ public final class Anchors
     /** The Empire tab's « Acheter » and « Vendre » panes. */
     public static final String RELAIS_VOLET_ACHETER = PREFIX_RELAIS + "volet.acheter";
     public static final String RELAIS_VOLET_VENDRE  = PREFIX_RELAIS + "volet.vendre";
-    /** The crate to pick in the open pane. */
-    public static final String RELAIS_CAISSE      = PREFIX_RELAIS + "caisse";
     /** The button that sends the caravan (« Acheter · Offerte », a sale's), only while it can be pressed. */
     public static final String RELAIS_ENVOYER     = PREFIX_RELAIS + "envoyer";
     /** An item to pick on the Ventes tab. */
