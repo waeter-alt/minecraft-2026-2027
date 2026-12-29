@@ -7,6 +7,7 @@ import com.minecolonies.api.entity.citizen.AbstractEntityCitizen;
 import com.minecolonies.api.entity.citizen.Skill;
 import fr.kodistan.interregne.InterregneMod;
 import net.minecraft.core.Holder;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -43,12 +44,24 @@ public final class GarrisonStats
         {
             for (final ICitizenData citizen : colony.getCitizenManager().getCitizens())
             {
-                final GarrisonRoster.Guard guard = roster.of(colony, citizen);
-                if (guard != null)
-                {
-                    citizen.getEntity().ifPresent(entity -> apply(roster, colony, citizen, entity, guard));
-                }
+                apply(roster, colony, citizen);
             }
+        }
+    }
+
+    /** A soldier who has to fight right away: his stats now, not at the next check, and all of his health. */
+    public static void pretAuCombat(final MinecraftServer server, final IColony colony, final ICitizenData citizen)
+    {
+        apply(GarrisonRoster.get(server), colony, citizen);
+        citizen.getEntity().ifPresent(entity -> entity.setHealth(entity.getMaxHealth()));
+    }
+
+    private static void apply(final GarrisonRoster roster, final IColony colony, final ICitizenData citizen)
+    {
+        final GarrisonRoster.Guard guard = roster.of(colony, citizen);
+        if (guard != null)
+        {
+            citizen.getEntity().ifPresent(entity -> apply(roster, colony, citizen, entity, guard));
         }
     }
 
@@ -57,9 +70,9 @@ public final class GarrisonStats
     {
         // An ally's contingent keeps the level it was bought at, whatever this colony's schools
         final int level = fr.kodistan.interregne.politics.AllyAid.isGuest(citizen) ? guard.level() : Garrison.levelOf(colony, guard.kind());
-        set(entity, Attributes.MAX_HEALTH, HEALTH, Garrison.health(guard.kind(), level));
         // The tutorial's rival arms its guards badly (Rivale.DEFENSEURS)
         final boolean rivale = entity.getServer() != null && fr.kodistan.interregne.tutorial.Rivale.estRivale(entity.getServer(), colony.getID());
+        set(entity, Attributes.MAX_HEALTH, HEALTH, rivale ? fr.kodistan.interregne.tutorial.Rivale.VIE_DEFENSEUR : Garrison.health(guard.kind(), level));
         set(entity, Attributes.ARMOR, ARMOR, rivale ? 0 : Garrison.armor(guard.kind(), level));
         if (entity.getHealth() > entity.getMaxHealth())
         {

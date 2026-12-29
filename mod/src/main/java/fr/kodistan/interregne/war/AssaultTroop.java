@@ -269,6 +269,17 @@ public abstract class AssaultTroop extends AbstractEntityMinecoloniesRaider impl
         }
     }
 
+    /** Its first tick gives it MineColonies' raider stats, over whatever was set at its birth. */
+    @Override
+    public void registerWithColony()
+    {
+        super.registerWithColony();
+        if (getColony() != null && level().getServer() != null && fr.kodistan.interregne.tutorial.Rivale.estRivale(level().getServer(), getColony().getID()))
+        {
+            fr.kodistan.interregne.tutorial.Rivale.equiper(this);
+        }
+    }
+
     /** The troop's own voice when hurt / dying: MineColonies' generic barbarian lines are never used (see WarSounds). */
     protected abstract SoundEvent troopHurtSound();
 

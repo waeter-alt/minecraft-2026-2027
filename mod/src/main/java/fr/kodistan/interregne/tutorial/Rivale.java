@@ -118,11 +118,12 @@ public final class Rivale
     public static final List<Integer> RENFORTS_LEGION = Collections.nCopies(6, 2);
     public static final List<Integer> RENFORTS_ARCHERES = Collections.nCopies(3, 2);
     /**
-     * Legionnaires waiting for the player's assault, between its gate and its town hall: guards of the first level without
-     * armour (GarrisonStats). Measured on 60 simulated fights (2026-12-25): the nine offered troops lose alone and win with a
-     * player who fights; with weaker guards they won without him, with an armour and a turret they lost with him.
+     * Legionnaires waiting for the player's assault, between its gate and its town hall, without armour (GarrisonStats). The
+     * nine offered troops beat them alone, at the cost of one to six of theirs (2026-12-29, VengeanceTests).
      */
     public static final int DEFENSEURS = 4;
+    /** Their health, against troops as sturdy as a garrison's ({@link #equiper}): at 24 they fell in fifteen seconds. */
+    public static final double VIE_DEFENSEUR = 40;
     /** How far in front of its town hall they stand. */
     private static final int DEFENSEURS_DEVANT = 20;
     /** Chunk radius forced around the rival while it is built and while the player's troops may fight there. */
@@ -1045,6 +1046,7 @@ public final class Rivale
             }
             if (garde.getWorkBuilding() instanceof com.minecolonies.core.colony.buildings.AbstractBuildingGuards tour)
             {
+                fr.kodistan.interregne.garrison.GarrisonStats.pretAuCombat(level.getServer(), rival, garde);
                 tour.setGuardPos(poste);
                 tour.getSetting(com.minecolonies.core.colony.buildings.AbstractBuildingGuards.GUARD_TASK)
                   .set(com.minecolonies.core.colony.buildings.modules.settings.GuardTaskSetting.GUARD);
@@ -1061,6 +1063,19 @@ public final class Rivale
                 garde.getEntity().ifPresent(e -> e.teleportTo(place.getX() + 0.5D, place.getY(), place.getZ() + 0.5D));
             }
         }
+    }
+
+    /**
+     * A troop storming the rival gets the health and the armour of a garrison soldier of its level. MineColonies gives its
+     * raiders 10 of health in normal and 5 in easy, where every blow of a guard killed: nine troops dead for no guard
+     * (2026-12-29).
+     */
+    public static void equiper(final AssaultTroop troupe)
+    {
+        final int arme = troupe instanceof fr.kodistan.interregne.war.EntArcher ? Garrison.ARCHERE : Garrison.LEGIONNAIRE;
+        troupe.getAttribute(Attributes.MAX_HEALTH).setBaseValue(Garrison.health(arme, troupe.getTroopLevel()));
+        troupe.getAttribute(Attributes.ARMOR).setBaseValue(Garrison.armor(arme, troupe.getTroopLevel()));
+        troupe.setHealth(troupe.getMaxHealth());
     }
 
     private static boolean surUnToit(final IColony rival, final BlockPos pos)
