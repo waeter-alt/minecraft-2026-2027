@@ -11,7 +11,7 @@ import java.util.Iterator;
 import java.util.Map;
 
 /**
- * The Intendance's banners, one at a time, and the badge's figure. A banner waits as long as {@link #avancer} is not told the
+ * The Intendance's banners, one at a time, and the badge's figure ({@link AlertesPayload#pastille}). A banner waits as long as {@link #avancer} is not told the
  * way is free, and what was settled meanwhile is dropped. {@link #visible} is true only while a banner really shows: the other
  * banners wait on that alone, never on this queue, or each would wait for the other. Pure: {@code AlertesFileTest}.
  */
@@ -173,7 +173,8 @@ final class AlertesFile
     int pastille(final int ville, final long now)
     {
         final boolean enRoute = courante != null && directe && courante.ville() == ville && now - debut < ARRIVEE_MS;
-        return Math.max(0, total(ville) - (enRoute ? courante.nombre() : 0));
+        final AlertesPayload etat = etats.get(ville);
+        return Math.max(0, (etat == null ? 0 : etat.pastille()) - (enRoute ? courante.nombre() : 0));
     }
 
     /** Milliseconds since the last banner landed on the tab, negative before. */

@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.client.tutorial;
 
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
+import fr.kodistan.interregne.client.hut.DiplomacyKey;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.CrateRows;
 import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
@@ -546,6 +547,10 @@ public final class CarteHud
         // Out of the town the wand stays closed: the card does not offer it
         plus.put("horsDeSaVille", GesteHud.horsDeSaVille() ? "oui" : "non");
         plus.put("chantierNiveau2", chantierNiveau2() ? "oui" : "non");
+        if (!DiplomacyKey.MAPPING.isUnbound() && DiplomacyKey.ouvreIntendance(minecraft))
+        {
+            plus.put(Cartes.TOUCHE_INTENDANCE, DiplomacyKey.MAPPING.getTranslatedKeyMessage().getString().toUpperCase(java.util.Locale.ROOT));
+        }
         if (!ClientTutorial.villeFondee() && minecraft.player != null && minecraft.level != null)
         {
             final long attente = fr.kodistan.interregne.client.hut.membres.ClientMembres.attente();

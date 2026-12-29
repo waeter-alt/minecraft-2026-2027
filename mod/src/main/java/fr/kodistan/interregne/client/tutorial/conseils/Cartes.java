@@ -55,6 +55,8 @@ public final class Cartes
     public static final String ONGLET_EMPIRE = "Relais commercial › Empire";
     /** Where the grievances are settled. */
     public static final String INTENDANCE = "Hôtel de ville › Intendance";
+    /** The fact naming the G key while it opens the Intendance: absent (a war, a proposal, no key), the town hall is said. */
+    public static final String TOUCHE_INTENDANCE = "toucheIntendance";
     /** The end card's line while the player has no class yet (fact {@code classe} « non »): the K key, nothing opens by itself. */
     public static final String CLASSE = "Choisis ta classe : touche K.";
     /** The actions done from a catalogue category, and that category (label, {@code CatalogueIndex.Need} name). */
@@ -325,7 +327,8 @@ public final class Cartes
                         texte = "Règle une doléance";
                         raison = "Un habitant est malade.";
                         image = icone.apply("townhall");
-                        ou = new Consigne.Ou(INTENDANCE, null);
+                        final String touche = ctx.fait(TOUCHE_INTENDANCE, null);
+                        ou = new Consigne.Ou(touche == null ? INTENDANCE : "Appuie sur " + touche, null);
                     }
                     case Parcours.RECRUTEMENT ->
                     {

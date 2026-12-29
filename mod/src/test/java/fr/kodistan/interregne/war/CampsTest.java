@@ -48,7 +48,7 @@ class CampsTest
         assertEquals("Ton étendard", Etendard.TIEN.nom);
         assertEquals(Camps.ALLIE, Etendard.TIEN.couleur);
         assertEquals(Etendard.ALLIE, Camps.etendard(Camp.ATTAQUE, false));
-        assertNull(Etendard.ALLIE.nom, "un allié ne revient pas à cet étendard");
+        assertEquals("Étendard allié", Etendard.ALLIE.nom);
         assertEquals(Camps.ALLIE, Etendard.ALLIE.couleur);
         assertEquals(Etendard.ENNEMI, Camps.etendard(Camp.DEFENSE, false));
         assertEquals("Étendard ennemi", Etendard.ENNEMI.nom);

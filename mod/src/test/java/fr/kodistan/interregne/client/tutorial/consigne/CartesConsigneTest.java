@@ -450,6 +450,7 @@ class CartesConsigneTest
         assertEquals("Règle une doléance", doleance.texte());
         assertEquals("Un habitant est malade.", doleance.raison());
         assertEquals(Cartes.INTENDANCE, ou(doleance));
+        assertEquals("Appuie sur G", ou(niveau2().fait(Cartes.TOUCHE_INTENDANCE, "G").consigne()));
         assertEquals(Cartes.GRANDIR, doleance.chapitre());
         assertEquals(6, doleance.total());
 

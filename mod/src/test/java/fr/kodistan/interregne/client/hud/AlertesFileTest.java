@@ -37,6 +37,26 @@ class AlertesFileTest
     }
 
     @Test
+    void uneFournitureNAllumePasLaPastille()
+    {
+        // The page has rows, none of them sick, hungry or a tool
+        file.recevoir(new AlertesPayload(VILLE, true, 0, 0, 0, 2, null, 0), 0);
+        assertEquals(0, file.pastille(VILLE, 0));
+        assertEquals(2, file.total(VILLE), "G still opens the Intendance");
+    }
+
+    @Test
+    void maladeFaimEtOutilAllumentLaPastille()
+    {
+        file.recevoir(new AlertesPayload(VILLE, true, 1, 0, 0, 1, null, 0), 0);
+        assertEquals(1, file.pastille(VILLE, 0));
+        file.recevoir(new AlertesPayload(VILLE, true, 0, 1, 0, 1, null, 0), 0);
+        assertEquals(1, file.pastille(VILLE, 0));
+        file.recevoir(new AlertesPayload(VILLE, true, 0, 0, 1, 3, null, 0), 0);
+        assertEquals(1, file.pastille(VILLE, 0));
+    }
+
+    @Test
     void regleEntreTempsRienNeSort()
     {
         file.recevoir(etat(true, 1, 0).annoncer(AlerteGenre.MALADE, 1), 0);
