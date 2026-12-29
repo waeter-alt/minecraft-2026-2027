@@ -20,6 +20,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Map;
 import java.util.function.Function;
 
 /**
@@ -78,6 +79,8 @@ public final class RouteProbe
         }
     }
 
+    private static final int RAPPORTE = 2;
+
     private RouteProbe()
     {
     }
@@ -88,7 +91,7 @@ public final class RouteProbe
     public static Column of(final ServerLevel level, final int x, final int z)
     {
         final ChunkAccess chunk = level.getChunk(x >> 4, z >> 4);
-        return scan(level::getBlockState, chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15), level.getMinBuildHeight(), x, z);
+        return scan(level::getBlockState, BlocsPoses.de(chunk), chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15), level.getMinBuildHeight(), x, z);
     }
 
     /**
@@ -102,7 +105,7 @@ public final class RouteProbe
         return scan(pos -> {
             final BlockState state = level.getBlockState(pos);
             return ignore.test(state) ? air : state;
-        }, chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15), level.getMinBuildHeight(), x, z);
+        }, BlocsPoses.de(chunk), chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15), level.getMinBuildHeight(), x, z);
     }
 
     /**
@@ -122,10 +125,11 @@ public final class RouteProbe
             return other == null ? null : other.getBlockState(pos);
         };
         final Columns columns = new Columns(new short[256], new short[256], new byte[256]);
+        final Map<Integer, Block> poses = BlocsPoses.de(chunk);
         final int min = level.getMinBuildHeight();
         for (int i = 0; i < 256; i++)
         {
-            store(columns, i, scan(blocks, chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, i & 15, i >> 4), min, (cx << 4) + (i & 15), (cz << 4) + (i >> 4)));
+            store(columns, i, scan(blocks, poses, chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, i & 15, i >> 4), min, (cx << 4) + (i & 15), (cz << 4) + (i >> 4)));
         }
         return columns;
     }
@@ -202,6 +206,7 @@ public final class RouteProbe
             return id < palette.length ? palette[id] : air;
         };
         final Columns columns = new Columns(new short[256], new short[256], new byte[256]);
+        final Map<Integer, Block> poses = BlocsPoses.de(tag);
         final int top = highest < 0 ? minY : minY + (highest << 4) + 15;
         final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int i = 0; i < 256; i++)
@@ -214,7 +219,7 @@ public final class RouteProbe
             {
                 y--;
             }
-            store(columns, i, scan(reader, y, minY, x, z));
+            store(columns, i, scan(reader, poses, y, minY, x, z));
         }
         return columns;
     }
@@ -224,6 +229,22 @@ public final class RouteProbe
         columns.ground()[i] = (short) column.ground();
         columns.bed()[i] = (short) column.bed();
         columns.flags()[i] = (byte) column.flags();
+    }
+
+    /** What a player piled up two blocks high or more is a build like any other, even in earth or stone. */
+    private static Column scan(final Function<BlockPos, BlockState> blocks, final Map<Integer, Block> poses, final int top, final int min, final int x, final int z)
+    {
+        final Column column = scan(blocks, top, min, x, z);
+        if (poses.isEmpty() || column.flags() != 0 || !BlocsPoses.tient(poses, x, column.ground(), z, blocks.apply(new BlockPos(x, column.ground(), z))))
+        {
+            return column;
+        }
+        final BlockState air = Blocks.AIR.defaultBlockState();
+        final Column dessous = scan(pos -> {
+            final BlockState state = blocks.apply(pos);
+            return BlocsPoses.tient(poses, pos.getX(), pos.getY(), pos.getZ(), state) ? air : state;
+        }, column.ground(), min, x, z);
+        return column.ground() - dessous.ground() >= RAPPORTE ? new Column(column.ground(), column.bed(), HeightField.BLOCKED) : column;
     }
 
     private static Column scan(final Function<BlockPos, BlockState> blocks, final int top, final int min, final int x, final int z)

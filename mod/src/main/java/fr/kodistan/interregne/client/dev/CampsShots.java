@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * UiShot, le repère de l'étendard aux couleurs des camps : {@code camps-ton-etendard} et {@code camps-etendard-ennemi} (au bord
+ * UiShot, le repère de l'étendard aux couleurs des camps : {@code camps-ton-etendard}, {@code camps-etendard-allie} et {@code camps-etendard-ennemi} (au bord
  * de l'écran, comme sur les maquettes), {@code camps-etendard-jauge} (droit devant, en train d'être pris), {@code camps-neutre}
  * (couleur de l'attaquant, sans nom). Étendard inventé à 90 blocs, aucun assaut : les contours des troupes n'y sont pas.
  */
@@ -33,6 +33,7 @@ final class CampsShots
     static void add(final List<UiScenarios.Target> targets, final IColonyView colony)
     {
         cible(targets, "camps-ton-etendard", Camps.Etendard.TIEN, -80, 0);
+        cible(targets, "camps-etendard-allie", Camps.Etendard.ALLIE, -80, 0);
         cible(targets, "camps-etendard-ennemi", Camps.Etendard.ENNEMI, -80, 0);
         cible(targets, "camps-etendard-jauge", Camps.Etendard.ENNEMI, 0, 0.6F);
         cible(targets, "camps-neutre", null, 80, 0);

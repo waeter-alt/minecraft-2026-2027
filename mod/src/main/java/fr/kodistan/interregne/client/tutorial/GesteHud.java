@@ -37,6 +37,8 @@ public final class GesteHud
     private static final ResourceLocation WAND = ResourceLocation.fromNamespaceAndPath("structurize", "sceptergold");
     private static final ResourceLocation TOWN_HALL_BLOCK = ResourceLocation.fromNamespaceAndPath("minecolonies", "blockhuttownhall");
     private static final long ENTREE_MS = 220;
+    /** Under this height, the icon of the weapon's spell (spell_engine/hud_config.json) comes up to where the gesture is. */
+    private static final int PLACE_SOUS_LE_VISEUR = 290;
 
     @Nullable
     private static Geste dernier;
@@ -120,7 +122,10 @@ public final class GesteHud
             dernier = null;
             return;
         }
-        final Geste geste = Monde.geste(contexte(minecraft));
+        final boolean dessus = g.guiHeight() < PLACE_SOUS_LE_VISEUR && !net.spell_engine.client.input.SpellHotbar.INSTANCE.slots.isEmpty();
+        // Over the crosshair is the gate's hint: with no room left for both, the one for what he aims at stays
+        final Geste geste = dessus && fr.kodistan.interregne.client.walls.HerseHint.visible() ? null
+          : fr.kodistan.interregne.client.walls.HerseHint.sansConflit(Monde.geste(contexte(minecraft)));
         final long now = Util.getMillis();
         if (geste == null)
         {
@@ -132,7 +137,7 @@ public final class GesteHud
             dernier = geste;
             depuis = now;
         }
-        dessiner(g, minecraft.font, g.guiWidth(), g.guiHeight(), geste, Dessin.doux((now - depuis) / (float) ENTREE_MS), now);
+        dessiner(g, minecraft.font, g.guiWidth(), g.guiHeight(), geste, Dessin.doux((now - depuis) / (float) ENTREE_MS), now, dessus);
     }
 
     /**
@@ -307,14 +312,21 @@ public final class GesteHud
 
     static void dessiner(final GuiGraphics g, final Font font, final int width, final int height, final Geste geste, final float entree, final long now)
     {
+        dessiner(g, font, width, height, geste, entree, now, false);
+    }
+
+    private static void dessiner(final GuiGraphics g, final Font font, final int width, final int height, final Geste geste, final float entree, final long now,
+      final boolean dessus)
+    {
         if (geste.discret())
         {
             // Another building than the task's: a small pale line under the crosshair, no pill, no mouse
             final String ligne = "Clic droit : " + Character.toLowerCase(geste.texte().charAt(0)) + geste.texte().substring(1);
             final int lx = (width - font.width(ligne)) / 2;
-            g.drawString(font, ligne, lx, height / 2 + 16, Dessin.alpha(0xFFF3E6C4, 0.6f * entree), true);
+            final int ly = dessus ? height / 2 - 20 : height / 2 + 16;
+            g.drawString(font, ligne, lx, ly, Dessin.alpha(0xFFF3E6C4, 0.6f * entree), true);
             // The edge arrow's label keeps clear of it too (« Pont-levis · 320 blocs » ran over it, finitions)
-            boite = new int[] {lx, height / 2 + 15, lx + font.width(ligne), height / 2 + 26};
+            boite = new int[] {lx, ly - 1, lx + font.width(ligne), ly + 10};
             return;
         }
         final float pulse = 0.5f + 0.5f * Mth.sin(now / 220f);
@@ -324,7 +336,7 @@ public final class GesteHud
         final int w = 6 + iconW + 6 + textW + 7;
         final int h = Math.max(iconH, 9) + 8;
         final int x = (width - w) / 2;
-        int y = height / 2 + 14 + Math.round((1 - entree) * 6);
+        int y = (dessus ? height / 2 - 12 - h : height / 2 + 14) + Math.round((1 - entree) * 6);
         // Never over the quest card nor the plate of a change of task (P9): just under them
         for (final int[] each : CarteHud.boites())
         {

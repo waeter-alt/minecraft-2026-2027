@@ -70,8 +70,46 @@ public final class WallsNetwork
         }
     }
 
+    /** Server to client, to the members of a town whose gates have just shut: the name of the town it is at war with. */
+    public record HerseGuerrePayload(String ennemi) implements CustomPacketPayload
+    {
+        public static final Type<HerseGuerrePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "herse_guerre"));
+
+        public static final StreamCodec<ByteBuf, HerseGuerrePayload> STREAM_CODEC =
+          StreamCodec.composite(ByteBufCodecs.STRING_UTF8, HerseGuerrePayload::ennemi, HerseGuerrePayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type()
+        {
+            return TYPE;
+        }
+    }
+
+    /** Client to server: a member's right click on a gate past the hand's reach. */
+    public record HerseClicPayload(net.minecraft.world.phys.BlockHitResult vise) implements CustomPacketPayload
+    {
+        public static final Type<HerseClicPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "herse_clic"));
+
+        public static final StreamCodec<net.minecraft.network.FriendlyByteBuf, HerseClicPayload> STREAM_CODEC =
+          StreamCodec.of((buf, payload) -> buf.writeBlockHitResult(payload.vise()), buf -> new HerseClicPayload(buf.readBlockHitResult()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type()
+        {
+            return TYPE;
+        }
+    }
+
     public static void register(final PayloadRegistrar r)
     {
+        r.playToServer(HerseClicPayload.TYPE, HerseClicPayload.STREAM_CODEC, (p, context) -> {
+            if (context.player() instanceof net.minecraft.server.level.ServerPlayer player)
+            {
+                Herses.deLoin(player, p.vise());
+            }
+        });
+        Net.toClient(r, HersePayload.TYPE, HersePayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.walls.HerseAnimation.recevoir(p));
+        Net.toClient(r, HerseGuerrePayload.TYPE, HerseGuerrePayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.walls.HerseBandeau.montrer(p.ennemi()));
         r.playToServer(EtatDemandePayload.TYPE, EtatDemandePayload.STREAM_CODEC, Walls::onEtat);
         Net.toClient(r, EtatPayload.TYPE, EtatPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.walls.ClientWalls.etat(p));
         r.playToServer(WallBuildPayload.TYPE, WallBuildPayload.STREAM_CODEC, Walls::onBuild);

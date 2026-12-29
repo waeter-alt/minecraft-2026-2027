@@ -14,6 +14,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.phys.Vec3;
@@ -102,6 +104,15 @@ public final class WarMarches
         return MARCHES.stream().anyMatch(m -> m.attacker == attacker && m.defender == defender);
     }
 
+    /** The soldiers of one march shown on the road now, for the blue and red of {@link CampsSync}. */
+    record Visibles(int attaquant, int defenseur, List<UUID> soldats) {}
+
+    static List<Visibles> visibles()
+    {
+        return MARCHES.stream().filter(march -> !march.puppets.isEmpty())
+          .map(march -> new Visibles(march.attacker, march.defender, List.copyOf(march.puppets))).toList();
+    }
+
     /** Marches under way, for /admin. */
     public static int count()
     {
@@ -117,6 +128,22 @@ public final class WarMarches
             MARCHES.remove(march);
             sendHome(server.overworld(), march, attacker, "⚔ Les troupes en marche sont rappelées : le jeu est en pause.");
         }
+    }
+
+    /** Whether troops on the march still have one of these cells ahead of them. */
+    public static boolean parcourt(final java.util.function.Predicate<BlockPos> cellule)
+    {
+        for (final March march : MARCHES)
+        {
+            for (int i = (int) march.progress; march.path != null && i < march.path.length; i++)
+            {
+                if (cellule.test(march.path[i]))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Whether troops march from or against this colony. */
@@ -178,6 +205,12 @@ public final class WarMarches
               + (bows.size() > 1 ? " archères" : " archère") + " quittent la ville pour marcher sur " + defender.getName() + ".");
         }
         return null;
+    }
+
+    /** Troops out of nowhere on the road, for the GameTests and the pictures: no garrison, no message. */
+    public static void lancerEssai(final IColony attacker, final IColony defender, final List<Integer> legion, final List<Integer> archers)
+    {
+        MARCHES.add(new March(attacker.getID(), defender.getID(), legion, archers));
     }
 
     @SubscribeEvent
@@ -382,6 +415,8 @@ public final class WarMarches
                 troop.setCustomName(Component.literal("⚔ Troupes de " + attacker.getName()).withColor(fr.kodistan.interregne.colony.ColonyColors.rgb(attacker)));
                 troop.setCustomNameVisible(true);
             }
+            // Outlined like the troops of an assault: the effect is what has to be applied (WarAssaults.spawnTroops)
+            troop.addEffect(new MobEffectInstance(MobEffects.GLOWING, Integer.MAX_VALUE, 0, true, false));
             place(troop, march, slot);
             // Listed before it joins: the join check lets in only the puppets of a march
             march.puppets.add(troop.getUUID());
@@ -390,6 +425,7 @@ public final class WarMarches
                 march.puppets.remove(troop.getUUID());
                 break;
             }
+            CampsSync.presser();
         }
         movePuppets(level, march);
     }

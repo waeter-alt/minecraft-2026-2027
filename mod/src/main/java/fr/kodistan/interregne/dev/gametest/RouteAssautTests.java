@@ -10,10 +10,12 @@ import fr.kodistan.interregne.network.WallBuildPayload;
 import fr.kodistan.interregne.politics.Diplomacy;
 import fr.kodistan.interregne.politics.Wars;
 import fr.kodistan.interregne.routes.RouteBuilder;
+import fr.kodistan.interregne.routes.RouteEnds;
 import fr.kodistan.interregne.routes.RouteRegistry;
 import fr.kodistan.interregne.routes.RouteStep;
 import fr.kodistan.interregne.routes.plan.RoutePlan;
 import fr.kodistan.interregne.tutorial.Rivale;
+import fr.kodistan.interregne.walls.Herses;
 import fr.kodistan.interregne.walls.WallRegistry;
 import fr.kodistan.interregne.walls.WallTrace;
 import fr.kodistan.interregne.walls.Walls;
@@ -151,6 +153,8 @@ public final class RouteAssautTests
         final ServerPlayer pa = joueur(helper, "ra_a_" + tag, new BlockPos(-20, SOL + 1, FIN));
         final ServerPlayer pd = joueur(helper, "ra_d_" + tag, new BlockPos(3, SOL + 1, 3));
         final IColony a = AdminTests.town(helper, pa, "Route assaillante " + tag + NEXT.incrementAndGet(), new BlockPos(0, SOL + 1, 140));
+        // Its land stays off the road, which would otherwise not be built there
+        BancRoutes.terres(level, a, 1);
         final IColony d = AdminTests.town(helper, pd, "Route visée " + tag + NEXT.incrementAndGet(), new BlockPos(0, SOL + 1, 0));
         final BlockPos hall = d.getCenter();
         final int ccx = hall.getX() >> 4;
@@ -199,6 +203,7 @@ public final class RouteAssautTests
         final Map<Integer, Vec3> avant = new HashMap<>();
         final double[] saut = {0};
         final long[] lance = {-1};
+        final Herses.Herse[] herse = {null};
         etape(nettoyer, () -> {
             d.getBuildingManager().getTownHall().setBuildingLevel(2);
             final List<WallTrace.Point> carre = List.of(new WallTrace.Point(hall.getX() - MUR, hall.getZ() - MUR), new WallTrace.Point(hall.getX() + MUR, hall.getZ() - MUR),
@@ -209,7 +214,7 @@ public final class RouteAssautTests
             helper.assertTrue(site != null && ConstructionManager.finishNow(d, site.anchor()), "pas de muraille : " + Walls.dernierRefus());
 
             final RoutePlan plan = plan(hall);
-            final RouteBuilder chantier = new RouteBuilder(level, plan, true);
+            final RouteBuilder chantier = new RouteBuilder(level, plan, RouteEnds.of(level, d, hall, hall.south(FIN)), null, true);
             for (int i = 0; i < chantier.cells(); i++)
             {
                 for (final RouteStep pas : chantier.slice(i))
@@ -245,6 +250,9 @@ public final class RouteAssautTests
             final BlockPos rally = new BlockPos(hall.getX() + ecart(depart), hall.getY(), hall.getZ() + depart);
             final String refus = WarAssaults.launch(level, a, d, null, Collections.nCopies(6, 2), Collections.nCopies(3, 2), rally, false);
             helper.assertTrue(refus == null, "assaut refusé : " + refus);
+            // Declared more than a second ago: the war has shut the gate the troops now come to
+            herse[0] = Herses.toutes(server, d).getFirst();
+            helper.assertTrue(Boolean.FALSE.equals(Herses.ouverte(level, herse[0])), "la guerre n'a pas fermé la porte");
             lance[0] = level.getGameTime();
         }));
         // In front of the gate, up to the breach itself: the road under it must outlive the rampart
@@ -265,7 +273,8 @@ public final class RouteAssautTests
             }
             final double[] coups = WarAssaults.strikeDistances(d);
             final long duree = level.getGameTime() - lance[0];
-            final boolean ouverte = level.getHeight(Heightmap.Types.MOTION_BLOCKING, hall.getX(), hall.getZ() + MUR) < rempart - 2;
+            final boolean ouverte = level.getHeight(Heightmap.Types.MOTION_BLOCKING, hall.getX(), hall.getZ() + MUR) < rempart - 2
+                                      && herse[0].blocs().stream().allMatch(pos -> level.getBlockState(pos).isAir());
             if ((coups == null || coups[1] < 6 || breche && !ouverte) && duree < (mur == null && !breche ? 500 : 2200))
             {
                 return;
@@ -289,7 +298,7 @@ public final class RouteAssautTests
                                        + ", plus grand pas " + String.format(java.util.Locale.ROOT, "%.2f", saut[0]) + ", troupes" + ou;
                 InterregneMod.LOGGER.info("RouteAssautTests {}", bilan);
                 helper.assertTrue(manque == 0, bilan);
-                helper.assertTrue(!breche || ouverte, "le rempart tient encore ; " + bilan);
+                helper.assertTrue(!breche || ouverte, "le rempart ou sa herse tient encore ; " + bilan);
                 helper.assertTrue(coups != null && coups[1] >= 6, "la ville n'est pas attaquée ; " + bilan);
                 helper.assertTrue(saut[0] < 2, "une troupe a été téléportée ; " + bilan);
                 helper.assertTrue(PlayerWalls.pierced(level, d) == perces, "la route est dans les ruines ; " + bilan);

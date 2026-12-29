@@ -179,6 +179,8 @@ quit
 
 Les trois premières lignes après l'attente sont nécessaires : un monde sauvé en spectateur ou dans une dimension d'arène refuse l'entrée. On peut aussi lancer le script sans `ORDRES` et écrire au fur et à mesure dans `run/client1/playdriver/inbox.txt`, une fois `run/client1/uishot/done.txt` écrit (son « ERROR timed out » est normal). Réponses dans `playdriver/outbox.txt`, images dans `playdriver/out/`, journal dans `run/pilote-arene.log`. Finir par `quit`, sinon le client reste ouvert jusqu'au délai du verrou.
 
+**Herses des murailles** : `bash tools/herses_captures.sh` (sous `heavy.sh`, `SOLAS=1` possible ; `MARCHE=1` : à la place, les troupes en marche au contour bleu puis rouge) refait une copie de `Fermes_galerie`, y bâtit une ville murée et son ennemie (`/herses_banc`, `dev/HersesBanc`) et capture en première personne la porte ouverte et fermée aux 5 niveaux dans les deux sens, de près, à 7 et à 20 blocs, le vrai clic droit à 7 blocs sceptre puis épée en main (l'écran ouvert se lit dans les lignes `state`), la chute et la remontée image par image, la bulle et le bandeau aux échelles 2 et 3, puis la bulle et le bandeau pendant le tuto (`/herses_banc tuto`, `bandeau`) et un étranger enfermé qui sort (`/herses_banc etranger`, avant/après dans les lignes `state` de `outbox.txt`). Images dans `run/client1/playdriver/out/`.
+
 ## 4. Scénarios : une colonie qui tourne en accéléré
 
 Pour tout ce qui a besoin d'une vraie colonie. Le jeu tourne aussi vite que la machine le permet (~36 s par journée de jeu), prend des mesures à intervalles réguliers, et finit par des lignes PASS / FAIL.
@@ -375,6 +377,16 @@ Le sol automatique, le lissage du territoire et l'aperçu de pose se jugent sur 
 **Interrupteur de l'aperçu de pose** (client de dev seulement) : la propriété système `interregne.apercu`, posée au lancement (`-D`) ou en jeu par la commande client `/apercu_dev <jetons>` (PlayDriver : `say /apercu_dev v1,sansvoile`), `/apercu_dev` seule la vide. Jetons, séparés par des virgules : `v1` remet l'aperçu de la v1 (voile sur toute l'emprise, déblai sous le fantôme dans sa couleur vu à travers le sol, pas de fosse), avec `sansvoile`, `sanscreux` ou `sansterrain` (le relief au-dessus du sol futur coupé : la fosse dessinée) pour couper une couche à la fois : c'est le diagnostic de la capture 1 (conception 1.2) ; `sansporte` force le repli d'un plan sans porte trouvée (face du bloc de hutte) ; `journal` écrit une fois par seconde, pendant que la fosse est dessinée, l'état OpenGL réel trouvé juste avant elle et la taille du déblai (`grep -a "\[apercu_dev\] fosse"`). `/apercu_dev shaders true|false` allume Solas (premier `Solas*.zip` du dossier `shaderpacks`) ou coupe le shader, et réécrit `config/iris.properties` du client : toujours finir par `false`. Les ordres de T6 (diagnostic, quatre côtés, face avant, `raide16`, `creux24`, sans porte, deux images sous Solas) : `ORDRES=<fichier> bash tools/monde_accidente.sh captures-pose <dossier>` ; seules les images `pose-*` sont recopiées.
 
 **Refaire les mêmes images après un changement** : les poses RouteShot du monde « avant » sont écrites par le scénario (`terrain-avant-shots.txt`) ; pour comparer à cadrage identique, garder ce fichier et le repasser tel quel (`shots=` de RouteShot). Les ordres de `captures-pose` sont écrits par la fonction `ordres_pose` du script (repères en tête de la fonction) ; `ORDRES=<fichier>` en passe d'autres, `ORDRES=main` n'en envoie aucun, pour chercher un cadrage à la main dans `run/client1/playdriver/inbox.txt`. Le champ de vision du client de test est large (96° en hauteur) : une caméra à plus de 10 blocs d'un mur rend le bâtiment minuscule.
+
+## 4 quater. Routes et territoires des villes
+
+Une route n'entre dans une ville que de sa frontière à sa porte. `routes/TerresRoutes` porte la règle, `routes/TerresVeille` la fait respecter quand une ville grandit (recul, détour, tunnel sous la ville, fermeture) et `routes/RouteMemoire` rend le terrain.
+
+- JUnit : `./gradlew test --tests "*routes*"` (`TerresRoutesTest`, `TunnelVilleTest`).
+- GameTests : `RouteTerresTests` (une route de chaque sorte, avec et sans murailles) et `RouteVeilleTests` (villes qui grandissent, caravane en route, redémarrage, embranchement, route de guerre du tuto). Ils se jouent sur `BancRoutes` : une plaine à eux, relue bloc par bloc avant et après.
+- Images : `bash tools/routes_villes.sh captures <dossier>` crée le monde (terrain naturel, graine fixe), fait grandir une ville sur trois routes et photographie avant et après aux mêmes endroits, à hauteur de joueur. `bash tools/routes_villes.sh monde` s'arrête aux mondes `Routes_avant` et `Routes_apres`.
+
+Une route enregistrée à la main par un test, sans chantier, n'a pas de mémoire du terrain : la veille l'ignore. Passer le `RouteBuilder` à `RouteRegistry.record` pour qu'elle la suive.
 
 ## 5. Outils de routes (à venir)
 

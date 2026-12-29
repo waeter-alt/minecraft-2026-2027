@@ -132,6 +132,47 @@ public final class InterregneHud
         return ZONES.get(compteur);
     }
 
+    /** The row under the counters and the crates' plate at the last frame, 0 while they are hidden. */
+    private static int basCompteurs()
+    {
+        int bas = basCaisses;
+        for (final int[] each : ZONES.values())
+        {
+            bas = Math.max(bas, each[1] + each[3]);
+        }
+        return bas;
+    }
+
+    private static int basCaisses;
+
+    /** Where the game's effect icons are drawn, {left, top, right, bottom}, or null without any: the good ones in the first row, the others under. */
+    @Nullable
+    public static int[] effets(final Minecraft minecraft, final int width)
+    {
+        int bons = 0;
+        int mauvais = 0;
+        for (final net.minecraft.world.effect.MobEffectInstance each : minecraft.player == null ? java.util.List.<net.minecraft.world.effect.MobEffectInstance>of() : minecraft.player.getActiveEffects())
+        {
+            if (each.showIcon())
+            {
+                if (each.getEffect().value().isBeneficial())
+                {
+                    bons++;
+                }
+                else
+                {
+                    mauvais++;
+                }
+            }
+        }
+        if (bons + mauvais == 0)
+        {
+            return null;
+        }
+        final int haut = basCompteurs();
+        return new int[] {width - 25 * Math.max(bons, mauvais), haut + (bons > 0 ? 1 : 27), width, haut + (mauvais > 0 ? 51 : 25)};
+    }
+
     /** Where the key tabs of the right edge were drawn last, {left, top, right, bottom}, or null without any. */
     @Nullable
     private static int[] onglets;
@@ -172,6 +213,14 @@ public final class InterregneHud
         event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "key_hints"), InterregneHud::renderKeyHints);
         event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "crates"), InterregneHud::renderCrates);
         event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "panneau_zone"), PanneauZone::render);
+        // The game draws its effect icons in the corner the counters hold: they go under them
+        event.wrapLayer(VanillaGuiLayers.EFFECTS, couche -> (graphics, delta) ->
+        {
+            graphics.pose().pushPose();
+            graphics.pose().translate(0, basCompteurs(), 0);
+            couche.render(graphics, delta);
+            graphics.pose().popPose();
+        });
     }
 
     /**
@@ -375,6 +424,7 @@ public final class InterregneHud
      */
     private static void renderCrates(final GuiGraphics graphics, final DeltaTracker delta)
     {
+        basCaisses = 0;
         final Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.options.hideGui || minecraft.getDebugOverlay().showDebugScreen()
             || fr.kodistan.interregne.client.arena.ClientArena.inArena())
@@ -398,6 +448,7 @@ public final class InterregneHud
         final int top = MARGIN + LINE + PILL - 3 + TAB + 3;
         final String count = Integer.toString(carried);
         final int width = 3 + TAB_ICON + 2 + font.width(count) + 3;
+        basCaisses = (int) Math.ceil((top + TAB) * scale);
         final int left = right - width;
         roundedPlate(graphics, left, top, right, top + TAB, PAPER, PAPER_EDGE, PAPER_LIGHT);
         graphics.pose().pushPose();

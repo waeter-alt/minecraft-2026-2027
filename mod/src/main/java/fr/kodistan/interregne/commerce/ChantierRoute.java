@@ -102,6 +102,13 @@ public final class ChantierRoute implements RouteWork
         return travaux.cells();
     }
 
+    /** Without it the ground under an imperial road would not be put back once the road is gone. */
+    @Override
+    public int memoire()
+    {
+        return travaux.memoire();
+    }
+
     @Override
     public BlockPos cell(final int i)
     {

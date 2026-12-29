@@ -24,6 +24,19 @@ class ChantierRouteTest
         assertEquals(3600, ChantierRoute.restantes(0, 1_000_000, 3600));
     }
 
+    /** Every method of the works goes through: one with a default body, forgotten here, would fail without a word. */
+    @Test
+    void theWorksAreWrappedWhole()
+    {
+        for (final java.lang.reflect.Method m : fr.kodistan.interregne.routes.RouteWork.class.getDeclaredMethods())
+        {
+            if (!m.isSynthetic())
+            {
+                org.junit.jupiter.api.Assertions.assertDoesNotThrow(() -> ChantierRoute.class.getDeclaredMethod(m.getName(), m.getParameterTypes()), m.getName());
+            }
+        }
+    }
+
     private static RelaisStatePayload.Dock dock(final int state)
     {
         return new RelaisStatePayload.Dock(1, 100, state, 200, false, 0, 0);

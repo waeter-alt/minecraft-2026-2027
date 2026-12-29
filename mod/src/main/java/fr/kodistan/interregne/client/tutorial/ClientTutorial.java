@@ -446,6 +446,8 @@ public final class ClientTutorial
     static BlockPos cibleFleche()
     {
         etapeRoute = null;
+        boutRoute = null;
+        passage = null;
         final BlockPos cible = CarteHud.annoncee() ? cibleMonde() : null;
         final Minecraft minecraft = Minecraft.getInstance();
         final IColonyView ville = cible == null ? null : colony();
@@ -454,13 +456,65 @@ public final class ClientTutorial
         {
             return parLaRoute(cible);
         }
-        final fr.kodistan.interregne.walls.WallTrace.Point porte = PorteMuraille.porte(fr.kodistan.interregne.walls.WallTrace.unflat(mur.points()),
-          fr.kodistan.interregne.walls.WallTrace.unflat(mur.gates()), minecraft.player.getX(), minecraft.player.getZ(), cible.getX() + 0.5, cible.getZ() + 0.5);
-        return porte == null ? parLaRoute(cible) : auSol(porte.x(), porte.z());
+        final List<fr.kodistan.interregne.walls.WallTrace.Point> coins = fr.kodistan.interregne.walls.WallTrace.unflat(mur.points());
+        final List<fr.kodistan.interregne.walls.WallTrace.Point> portes = fr.kodistan.interregne.walls.WallTrace.unflat(mur.gates());
+        final fr.kodistan.interregne.walls.WallTrace.Point porte = PorteMuraille.porte(coins, portes, minecraft.player.getX(), minecraft.player.getZ(), cible.getX() + 0.5, cible.getZ() + 0.5);
+        if (porte == null)
+        {
+            return parLaRoute(cible);
+        }
+        if (fr.kodistan.interregne.client.routes.RetourRoute.attendu())
+        {
+            for (final fr.kodistan.interregne.client.walls.ClientRoads.Ligne each : fr.kodistan.interregne.client.walls.ClientRoads.lignes())
+            {
+                final fr.kodistan.interregne.walls.WallTrace.Point[] retour = each.a() == ville.getID() || each.b() == ville.getID()
+                  ? RouteGuide.versLaPorte(coins, portes, each.x(), each.z(), minecraft.player.getX(), minecraft.player.getZ()) : null;
+                if (retour != null)
+                {
+                    boutRoute = auSeuil(retour[0].x(), retour[0].z());
+                    etapeRoute = retour[1].equals(retour[0]) ? boutRoute : auSol(retour[1].x(), retour[1].z());
+                    passage = etapeRoute;
+                    return etapeRoute;
+                }
+            }
+        }
+        passage = auSeuil(porte.x(), porte.z());
+        return passage;
+    }
+
+    /** The gate or the step of road the arrow shows: a point to walk to, not a building with a façade. */
+    @Nullable
+    private static BlockPos passage;
+
+    static boolean estPassage(final BlockPos cible)
+    {
+        return cible.equals(passage);
+    }
+
+    /**
+     * The ground just before a gate, on the player's side: in the passage itself, seen from the side, the arrow stood over the
+     * tower. The wall runs on two of the four sides, the height map giving its top: the way through is on the low ones.
+     */
+    private static BlockPos auSeuil(final int x, final int z)
+    {
+        final net.minecraft.world.phys.Vec3 joueur = Minecraft.getInstance().player.position();
+        final List<BlockPos> cotes = net.minecraft.core.Direction.Plane.HORIZONTAL.stream().map(d -> auSol(x + d.getStepX() * 6, z + d.getStepZ() * 6)).toList();
+        final int bas = cotes.stream().mapToInt(BlockPos::getY).min().orElseThrow();
+        return cotes.stream().filter(c -> c.getY() <= bas + 2)
+                 .min(java.util.Comparator.comparingDouble(c -> joueur.distanceToSqr(c.getX(), joueur.y, c.getZ()))).orElseThrow();
     }
 
     @Nullable
     private static BlockPos etapeRoute;
+    /** On the way home, the gate this road leads to; null for a goal without a gate. */
+    @Nullable
+    private static BlockPos boutRoute;
+
+    /** What the arrow leads to in the end: this goal itself, or the end of the road it follows. */
+    static BlockPos but(final BlockPos cible)
+    {
+        return !surLaRoute(cible) ? cible : boutRoute != null ? boutRoute : cibleMonde();
+    }
 
     /** Whether the arrow shows a step of the war road, not its goal. */
     static boolean surLaRoute(final BlockPos cible)
@@ -468,13 +522,14 @@ public final class ClientTutorial
         return cible.equals(etapeRoute);
     }
 
-    /** To the rival's town, the next steps of the road that leads there, once built: straight on, the arrow left it for the woods. */
+    /** To the rival's town, or home from it, the next steps of the road that leads there, once built: straight on, the arrow left it for the woods. */
     @Nullable
     private static BlockPos parLaRoute(@Nullable final BlockPos cible)
     {
         final IColonyView ville = colony();
         final net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
-        if (cible == null || ville == null || player == null || !fr.kodistan.interregne.client.tutorial.conseils.Cartes.RIVALE.equals(GesteHud.cibleType()))
+        if (cible == null || ville == null || player == null
+              || !fr.kodistan.interregne.client.tutorial.conseils.Cartes.RIVALE.equals(GesteHud.cibleType()) && !fr.kodistan.interregne.client.routes.RetourRoute.attendu())
         {
             return cible;
         }
@@ -485,6 +540,7 @@ public final class ClientTutorial
             if (i >= 0)
             {
                 etapeRoute = auSol(each.x()[i], each.z()[i]);
+                passage = etapeRoute;
                 return etapeRoute;
             }
         }
@@ -598,6 +654,7 @@ public final class ClientTutorial
             return sortie;
         }
         final String type = GesteHud.cibleType();
+        if (type == null && fr.kodistan.interregne.client.routes.RetourRoute.cible() != null) return fr.kodistan.interregne.client.routes.RetourRoute.cible();
         if (fr.kodistan.interregne.client.tutorial.conseils.Cartes.RIVALE.equals(type))
         {
             final RivaleSyncPayload rivale = RivaleSyncPayload.lastReceived;

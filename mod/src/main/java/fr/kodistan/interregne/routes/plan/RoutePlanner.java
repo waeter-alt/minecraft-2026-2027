@@ -115,30 +115,10 @@ public final class RoutePlanner
             guide[i] = eased.get(i)[2];
         }
         final boolean[] bend = bends(xs, zs);
-        // How far each cell lies from a town's land along the line: the road funnels down to a street there
-        final int[] town = new int[n];
-        int last = -n - TOWN_FUNNEL;
-        for (int i = 0; i < n; i++)
-        {
-            if ((field.flags(xs[i], zs[i]) & HeightField.TOWN) != 0)
-            {
-                last = i;
-            }
-            town[i] = i - last;
-        }
-        last = 2 * n + TOWN_FUNNEL;
-        for (int i = n - 1; i >= 0; i--)
-        {
-            if ((field.flags(xs[i], zs[i]) & HeightField.TOWN) != 0)
-            {
-                last = i;
-            }
-            town[i] = Math.min(town[i], last - i);
-        }
         final byte[] half = new byte[n];
         for (int i = 0; i < n; i++)
         {
-            half[i] = (byte) (town[i] == 0 ? 0 : town[i] <= TOWN_FUNNEL / 2 ? 1 : town[i] <= TOWN_FUNNEL ? 2 : 3);
+            half[i] = 3;
             if (leadA != null)
             {
                 half[i] = (byte) Math.min(half[i], narrowing(i));
@@ -166,6 +146,88 @@ public final class RoutePlanner
             return null;
         }
         return new RoutePlan(xs, zs, profile.y(), profile.mode(), bend, footprint, profile.cost(), joined);
+    }
+
+    /**
+     * A tunnel along a line already drawn: down from its first cell, under every cell marked {@code sous}, up again to its last.
+     *
+     * @param sous       the cells where nothing but a tunnel may run
+     * @param profondeur how far under the lowest ground there its floor stays, at least
+     * @return null when the ground does not allow it
+     */
+    public static RoutePlan tunnel(final HeightField field, final int[] xs, final int[] zs, final boolean[] sous, final int profondeur, final int startY, final int endY)
+    {
+        final int n = xs.length;
+        final int[] sol = new int[n];
+        for (int i = 0; i < n; i++)
+        {
+            // What a player built says nothing of the ground under it: the cells next to it do
+            sol[i] = Integer.MAX_VALUE;
+            for (int dz = -4; dz <= 4; dz++)
+            {
+                for (int dx = -4; dx <= 4; dx++)
+                {
+                    if ((field.flags(xs[i] + dx, zs[i] + dz) & (HeightField.BLOCKED | HeightField.UNKNOWN)) == 0)
+                    {
+                        sol[i] = Math.min(sol[i], field.ground(xs[i] + dx, zs[i] + dz));
+                    }
+                }
+            }
+        }
+        final int[] connu = sol.clone();
+        for (int i = 0; i < n; i++)
+        {
+            for (int k = 1; connu[i] == Integer.MAX_VALUE && k < n; k++)
+            {
+                sol[i] = Math.min(i - k >= 0 ? connu[i - k] : Integer.MAX_VALUE, i + k < n ? connu[i + k] : Integer.MAX_VALUE);
+                if (sol[i] != Integer.MAX_VALUE)
+                {
+                    break;
+                }
+            }
+            if (sol[i] == Integer.MAX_VALUE)
+            {
+                return null;
+            }
+        }
+        final int[] plafond = new int[n];
+        final int[] guide = new int[n];
+        for (int i = 0; i < n; i++)
+        {
+            plafond[i] = sous[i] ? sol[i] - profondeur : Integer.MAX_VALUE;
+            guide[i] = i == 0 ? startY : i == n - 1 ? endY : sous[i] ? plafond[i] : sol[i];
+        }
+        // One level every other cell on the way down and up
+        for (int i = 0; i < n; i++)
+        {
+            for (int k = i + 1; k < n && !sous[i]; k++)
+            {
+                if (sous[k])
+                {
+                    guide[i] = Math.min(guide[i], plafond[k] + (k - i) / 2);
+                    break;
+                }
+            }
+            for (int k = i - 1; k >= 0 && !sous[i]; k--)
+            {
+                if (sous[k])
+                {
+                    guide[i] = Math.min(guide[i], plafond[k] + (i - k) / 2);
+                    break;
+                }
+            }
+        }
+        final boolean[] bend = bends(xs, zs);
+        final byte[] half = new byte[n];
+        java.util.Arrays.fill(half, (byte) 3);
+        final Footprint footprint = new Footprint(xs, zs, half, null);
+        final ProfileSolver solver = new ProfileSolver(field, footprint, xs, zs, plafond);
+        ProfileSolver.Result profile = solver.solve(guide, bend, WINDOW, startY, endY);
+        if (profile == null)
+        {
+            profile = solver.solve(guide, new boolean[n], WINDOW, startY, endY);
+        }
+        return profile == null ? null : new RoutePlan(xs, zs, profile.y(), profile.mode(), bend, footprint, profile.cost(), false);
     }
 
     /**
@@ -198,9 +260,6 @@ public final class RoutePlanner
         }
         return mask;
     }
-
-    /** Cells over which a road narrows from its full width to a street before a town's land. */
-    private static final int TOWN_FUNNEL = 8;
 
     /**
      * Half-width of the road this many cells from a gate's threshold: the three-wide passage, then five, then seven.

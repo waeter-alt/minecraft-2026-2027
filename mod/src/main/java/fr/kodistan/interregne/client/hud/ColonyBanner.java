@@ -199,15 +199,17 @@ public final class ColonyBanner
         final int h = (int) Math.ceil(shown.height() * scale);
         final int centre = (gw - w) / 2;
         int dx = 0;
-        int dy = 0;
+        // The card gives way, the boss bars never do
+        int dy = carteCede ? fr.kodistan.interregne.client.tutorial.Bandeaux.sousLesBarres(minecraft) : 0;
         if (!carteCede)
         {
-            final int[] libre = fr.kodistan.interregne.client.tutorial.consigne.ConsigneMise.degager(fr.kodistan.interregne.client.tutorial.CarteHud.boites(),
+            final int[] libre = fr.kodistan.interregne.client.tutorial.consigne.ConsigneMise.degager(fr.kodistan.interregne.client.tutorial.Bandeaux.sousQuoiPendre(minecraft),
               accroche != null ? accroche[0] : centre, w, h, fr.kodistan.interregne.client.tutorial.CarteHud.droiteLibre(), window.getGuiScaledHeight());
             if (libre == null)
             {
                 carteCede = true;
                 accroche = null;
+                dy = fr.kodistan.interregne.client.tutorial.Bandeaux.sousLesBarres(minecraft);
             }
             else if (libre[0] != centre || libre[1] != 0)
             {

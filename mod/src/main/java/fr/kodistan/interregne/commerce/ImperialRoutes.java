@@ -60,7 +60,8 @@ public final class ImperialRoutes extends SavedData
     /** What a road to the city's south gate records as its destination: the gate, wherever its point lies. */
     private static final long PORTE_SUD = Long.MIN_VALUE;
 
-    private record Route(int colony, long market, long[] path)
+    /** @param route its number in {@link RouteRegistry}, -1 when unknown (tests) */
+    private record Route(int colony, long market, long[] path, int route)
     {
     }
 
@@ -176,14 +177,57 @@ public final class ImperialRoutes extends SavedData
      */
     public void complete(final int colony, final BlockPos market, final long[] path)
     {
+        complete(colony, market, path, -1);
+    }
+
+    private void complete(final int colony, final BlockPos market, final long[] path, final int road)
+    {
         BUILDING.remove(cle(colony, market));
         STUDYING.remove(cle(colony, market));
         ChantierRoute.fermer(cle(colony, market));
         if (!isOpen(colony, market))
         {
-            routes.add(new Route(colony, destination(market), path));
+            routes.add(new Route(colony, destination(market), path, road));
             setDirty();
         }
+    }
+
+    /** Caravans that leave from now on follow the roads as they run since one of them was changed. */
+    public void suivre(final RouteRegistry registry)
+    {
+        for (int i = 0; i < routes.size(); i++)
+        {
+            final Route route = routes.get(i);
+            final BlockPos[] cells = route.route < 0 ? null : registry.pathThrough(route.route);
+            if (cells != null)
+            {
+                routes.set(i, new Route(route.colony, route.market, java.util.Arrays.stream(cells).mapToLong(BlockPos::asLong).toArray(), route.route));
+                setDirty();
+            }
+        }
+    }
+
+    /** This road is gone: the colony may open another. */
+    public void fermer(final int road)
+    {
+        if (routes.removeIf(route -> route.route == road))
+        {
+            setDirty();
+        }
+    }
+
+    /** Where this road leads, null when it is not an imperial one. */
+    @Nullable
+    public BlockPos arrivee(final ServerLevel level, final int road)
+    {
+        for (final Route route : routes)
+        {
+            if (route.route == road)
+            {
+                return route.market == PORTE_SUD ? ImperialGate.porteSud(level) : BlockPos.of(route.market);
+            }
+        }
+        return null;
     }
 
     /**
@@ -305,16 +349,17 @@ public final class ImperialRoutes extends SavedData
             joined(level, id, paid);
         }
         final int seconds = Config.IMPERIAL_ROAD_SECONDS.get();
-        final ChantierRoute chantier = ChantierRoute.ouvrir(id, market, new RouteBuilder(level, plan), seconds);
+        final RouteBuilder batisseur = new RouteBuilder(level, plan, endA, endB);
+        final ChantierRoute chantier = ChantierRoute.ouvrir(id, market, batisseur, seconds);
         RouteSite.launch(level, chantier, seconds, Component.literal("⚒ Route impériale"), () -> {
             if (chantier.oublie())
             {
                 return;
             }
             final RouteRegistry registry = RouteRegistry.get(level.getServer());
-            registry.record(plan, endA, endB);
+            registry.record(batisseur, endA, endB, false);
             registry.broadcast();
-            // Frozen once: the branch, then the road it ends on up to the gate (the caravans never read the registry live)
+            // The branch, then the road it ends on up to the gate: worked out again whenever one of them is changed
             final int recorded = registry.roadCount() - 1;
             final BlockPos[] through = registry.pathThrough(recorded);
             final BlockPos[] cells = through != null ? through : registry.path(recorded);
@@ -323,7 +368,7 @@ public final class ImperialRoutes extends SavedData
             {
                 path[i] = cells[i].asLong();
             }
-            get(level.getServer()).complete(id, market, path);
+            get(level.getServer()).complete(id, market, path, recorded);
             tuto(colony, () -> Tutorial.onRoute(colony, null));
             tell(level, id, "⚒ La route impériale est achevée : tes caravanes peuvent partir vendre à l'Empire.");
             XpColonie.gagner(level.getServer(), XpColonie.Source.ROUTE, 0, colony);
@@ -421,6 +466,7 @@ public final class ImperialRoutes extends SavedData
                 entry.putLong("market", route.market);
             }
             entry.putLongArray("path", route.path);
+            entry.putInt("route", route.route);
             list.add(entry);
         }
         tag.put("routes", list);
@@ -434,7 +480,7 @@ public final class ImperialRoutes extends SavedData
         {
             final CompoundTag route = (CompoundTag) entry;
             final long market = route.getBoolean("porteSud") ? PORTE_SUD : route.getLong("market");
-            data.routes.add(new Route(route.getInt("colony"), market, route.getLongArray("path")));
+            data.routes.add(new Route(route.getInt("colony"), market, route.getLongArray("path"), route.contains("route") ? route.getInt("route") : -1));
         }
         return data;
     }

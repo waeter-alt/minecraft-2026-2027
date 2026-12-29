@@ -30,8 +30,8 @@ public final class Camps
     public enum Etendard
     {
         TIEN(Camps.ALLIE, 0x96C8FF, "Ton étendard"),
-        /** No name: « Ton étendard » would promise a respawn its foot only gives to the attacking town's members. */
-        ALLIE(Camps.ALLIE, 0x96C8FF, null),
+        /** Not « Ton étendard »: its foot only gives a respawn to the attacking town's members. */
+        ALLIE(Camps.ALLIE, 0x96C8FF, "Étendard allié"),
         ENNEMI(Camps.ENNEMI, 0xFF8C84, "Étendard ennemi");
 
         public final int couleur;

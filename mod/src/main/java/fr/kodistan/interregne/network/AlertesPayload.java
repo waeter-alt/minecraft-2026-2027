@@ -15,7 +15,7 @@ import org.jetbrains.annotations.Nullable;
  * @param malades sick citizens
  * @param affames hungry citizens
  * @param outils  workers waiting for a tool the Intendance sells
- * @param total   the rows of the Intendance's page: the badge
+ * @param total   the rows of the Intendance's page: what the G key opens it for
  * @param genre   what to announce, or null
  * @param nombre  how many citizens or workers the announcement is about
  */
@@ -53,6 +53,12 @@ public record AlertesPayload(int ville, boolean calme, int malades, int affames,
             case FAIM -> affames;
             case OUTIL -> outils;
         };
+    }
+
+    /** The badge: only what has a banner, never an ordinary supply nor a rare item. */
+    public int pastille()
+    {
+        return malades + affames + outils;
     }
 
     public AlertesPayload annoncer(@Nullable final AlerteGenre quoi, final int combien)

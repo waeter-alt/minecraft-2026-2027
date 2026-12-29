@@ -37,6 +37,8 @@ public class InterregneMod
      */
     private static final List<String> MIXIN_TARGETS = List.of(
       "com.ldtteam.structurize.items.ItemBuildTool",
+      "com.minecolonies.api.blocks.decorative.AbstractBlockGate",
+      "com.minecolonies.core.entity.pathfinding.pathjobs.AbstractPathJob",
       "com.minecolonies.core.colony.buildings.modules.EnchanterStationsModule",
       "com.minecolonies.core.colony.requestsystem.resolvers.DeliverymenRequestResolver",
       "com.minecolonies.core.colony.workorders.AbstractWorkOrder",
@@ -76,6 +78,7 @@ public class InterregneMod
         fr.kodistan.interregne.war.WarItems.register(modEventBus);
         fr.kodistan.interregne.war.WarSounds.register(modEventBus);
         fr.kodistan.interregne.routes.Routes.register(modEventBus);
+        fr.kodistan.interregne.routes.BlocsPoses.register(modEventBus);
         fr.kodistan.interregne.commerce.Commerce.register(modEventBus);
         fr.kodistan.interregne.arena.ArenaRegistries.register(modEventBus);
         fr.kodistan.interregne.admin.tablette.Tablette.register(modEventBus);

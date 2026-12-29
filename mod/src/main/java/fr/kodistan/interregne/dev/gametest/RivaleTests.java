@@ -7,8 +7,10 @@ import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.politics.Membership;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.Fondation;
+import fr.kodistan.interregne.colony.ConstructionManager;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.network.DiplomacyActionPayload;
+import fr.kodistan.interregne.network.WallBuildPayload;
 import fr.kodistan.interregne.politics.Diplomacy;
 import fr.kodistan.interregne.politics.Influence;
 import fr.kodistan.interregne.politics.Wars;
@@ -17,7 +19,10 @@ import fr.kodistan.interregne.tutorial.Rivale;
 import fr.kodistan.interregne.tutorial.RivaleData;
 import fr.kodistan.interregne.tutorial.Tutorial;
 import fr.kodistan.interregne.tutorial.TutorialData;
+import fr.kodistan.interregne.walls.Herses;
 import fr.kodistan.interregne.walls.WallRegistry;
+import fr.kodistan.interregne.walls.WallTrace;
+import fr.kodistan.interregne.walls.Walls;
 import fr.kodistan.interregne.war.AssaultTroop;
 import fr.kodistan.interregne.war.WarAssaults;
 import fr.kodistan.interregne.war.WarMarches;
@@ -154,6 +159,9 @@ public final class RivaleTests
         helper.runAfterDelay(970, () -> etape(helper, m, () -> {
             final IColony rival = rivale(m, e);
             helper.assertTrue(WarAssaults.hasAssault(rival), "le joueur est devant la rivale, et l'assaut ne part pas");
+            final var herses = fr.kodistan.interregne.walls.Herses.toutes(m.server, rival);
+            helper.assertTrue(!herses.isEmpty() && herses.stream().allMatch(herse -> Boolean.FALSE.equals(fr.kodistan.interregne.walls.Herses.ouverte(m.level, herse))),
+              "la guerre du tuto n'a pas fermé les " + herses.size() + " portes de la rivale");
             final int renforts = Rivale.RENFORTS_LEGION.size() + Rivale.RENFORTS_ARCHERES.size();
             helper.assertTrue(WarAssaults.troopsOf(rival).size() == renforts, WarAssaults.troopsOf(rival).size() + " renforts sur le terrain");
             // Somebody to fight: posted at the assault, and MineColonies' ban on blows between them and the player is lifted
@@ -225,6 +233,53 @@ public final class RivaleTests
             helper.succeed();
             m.nettoyer.run();
         });
+    }
+
+    /** The tutorial's war, by the driver's own way: it shuts the gate of the player's town, and the peace that follows opens it. */
+    @GameTest(template = "empty", batch = "tuto_rivale_porte", timeoutTicks = 600)
+    public static void laGuerreDuTutoFermeLaPorteEtSaPaixLaRouvre(final GameTestHelper helper)
+    {
+        final Monde seul = monde(helper, "pt");
+        final BlockPos ici = new BlockPos(0, 0, 24);
+        final Monde m = new Monde(seul.server, seul.level, seul.joueur, seul.ville, () -> {
+            WallRegistry.get(seul.server).remove(seul.ville);
+            seul.nettoyer.run();
+            HersesTests.sol(helper, ici, true, true);
+        }, seul.hotelRival);
+        final RivaleData.Entree e = m.data().entree(m.ville.getID());
+        etape(helper, m, () -> {
+            HersesTests.sol(helper, ici, true, false);
+            m.joueur.setGameMode(GameType.CREATIVE);
+            m.ville.getBuildingManager().getTownHall().setBuildingLevel(5);
+            final BlockPos porte = helper.absolutePos(ici);
+            Walls.build(m.joueur, new WallBuildPayload(m.ville.getID(),
+              WallTrace.flat(List.of(new WallTrace.Point(porte.getX() - 16, porte.getZ()), new WallTrace.Point(porte.getX() + 16, porte.getZ()))),
+              WallTrace.flat(List.of(new WallTrace.Point(porte.getX(), porte.getZ()))), false, 1));
+            final var site = ConstructionManager.sitesOf(m.ville).stream().filter(ConstructionManager.SiteView::wall).findFirst().orElse(null);
+            helper.assertTrue(site != null && ConstructionManager.finishNow(m.ville, site.anchor()), "pas de muraille : " + Walls.dernierRefus());
+            porte(helper, m, true, "avant la guerre");
+            helper.assertTrue(Rivale.fonder(m.level, m.ville, e), "la rivale n'a pas pu être fondée");
+            e.phase = RivaleData.DEFENSE;
+            e.pret = true;
+            Rivale.etape(m.server, m.ville);
+            helper.assertTrue(WarAssaults.hasAssault(m.ville) && Wars.get(m.server).declaredBy(e.rivale, m.ville.getID()), "« Je suis prêt », et la rivale n'attaque pas");
+        });
+        helper.runAfterDelay(45, () -> etape(helper, m, () -> {
+            porte(helper, m, false, "la rivale attaque");
+            WarAssaults.debugRunOutClock(m.ville);
+        }));
+        helper.runAfterDelay(100, () -> etape(helper, m, () -> {
+            helper.assertTrue(e.phase == RivaleData.VENGEANCE && !Wars.get(m.server).between(m.ville.getID(), e.rivale), "assaut repoussé, pas de paix : phase " + e.phase);
+            porte(helper, m, true, "assaut repoussé, la paix");
+            helper.succeed();
+            m.nettoyer.run();
+        }));
+    }
+
+    private static void porte(final GameTestHelper helper, final Monde m, final boolean ouverte, final String quand)
+    {
+        final var herses = Herses.toutes(m.server, m.ville);
+        helper.assertTrue(herses.size() == 1 && Boolean.valueOf(ouverte).equals(Herses.ouverte(m.level, herses.getFirst())), quand + " : porte pas " + (ouverte ? "ouverte" : "fermée"));
     }
 
     /** Two players at the tutorial's war together, each in his town: neither's rival, troops nor defeat reaches the other. */

@@ -38,7 +38,7 @@ import java.util.stream.Collectors;
 public final class Alertes
 {
     private static final int PAS = 40;
-    /** MineColonies' names. A guard's sword, bow, shield or armour is no worker's tool: it counts on the badge only. */
+    /** MineColonies' names. A guard's sword, bow, shield or armour is no worker's tool: it has no banner and no badge. */
     private static final Set<String> OUTILS = Set.of("pickaxe", "shovel", "axe", "hoe", "rod", "shears", "flintandsteel");
 
     private static final Map<Integer, AlertesRegles> VILLES = new HashMap<>();
@@ -123,7 +123,7 @@ public final class Alertes
         return WarAssaults.running().stream().anyMatch(camps -> camps[0].getID() == colony.getID() || camps[1].getID() == colony.getID());
     }
 
-    /** The same lists as the Intendance's page ({@link IntendanceDesk#quote}), so the badge and the page say the same number. */
+    /** The same lists as the Intendance's page ({@link IntendanceDesk#quote}). */
     private static Releve relever(final IColony colony)
     {
         final Map<AlerteGenre, Set<String>> problemes = new EnumMap<>(AlerteGenre.class);

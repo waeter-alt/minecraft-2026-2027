@@ -11,6 +11,8 @@
     "MontureLienMixin",
     "MontureSecondeChanceMixin",
     "MontureSiffletMixin",
+    "HerseMixin",
+    "CheminHerseMixin",
     "GameTestInfoMixin",
     "GameTestRunnerMixin",
     "GardesRivalePermissionsMixin",

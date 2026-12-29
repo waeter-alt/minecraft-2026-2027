@@ -174,7 +174,7 @@ public final class PosteCommercialBlock extends Block
         }
         final double flight = Math.sqrt(colonyA.getCenter().distSqr(toPost ? pos : colonyB.getCenter()));
         final UUID who = player.getUUID();
-        // Each end snaps to its colony's gate facing the other one (or its town hall's door, or the edge of its land);
+        // Each end snaps to its colony's gate facing the other one (or to the edge of its land);
         // a post set by a gate picks that gate.
         final RouteEnds.End endA = toPost ? RouteEnds.of(level, null, pos, colonyA.getCenter()) : RouteEnds.of(level, colonyA, pos, colonyB.getCenter());
         final RouteEnds.End endB = toPost ? RouteEnds.of(level, colonyA, colonyA.getCenter(), pos)
@@ -265,7 +265,8 @@ public final class PosteCommercialBlock extends Block
         PLANS.remove(pair);
         // Test tool: construction is for show, not a timed cost — kept short so iterating in game stays fast
         final int seconds = Math.max(MIN_SECONDS, Math.min(MAX_SECONDS, MIN_SECONDS + plan.length() / 100));
-        RouteSite.launch(level, new RouteBuilder(level, plan), seconds, Component.literal("⚒ Route commerciale"), () -> {
+        final RouteBuilder chantier = new RouteBuilder(level, plan, studied.endA(), studied.endB());
+        RouteSite.launch(level, chantier, seconds, Component.literal("⚒ Route commerciale"), () -> {
             BUSY.remove(pair);
             final RouteRegistry registry = RouteRegistry.get(level.getServer());
             if (colonyB == null)
@@ -276,15 +277,15 @@ public final class PosteCommercialBlock extends Block
             {
                 registry.linkColonies(colonyA.getID(), colonyB.getID());
             }
-            registry.record(plan, studied.endA(), studied.endB());
+            registry.record(chantier, studied.endA(), studied.endB(), false);
             registry.broadcast();
             if (studied.endA().border())
             {
-                marker(level, plan, true);
+                marker(level, plan, true, chantier.memoire());
             }
             if (studied.endB().border())
             {
-                marker(level, plan, false);
+                marker(level, plan, false, chantier.memoire());
             }
         });
         if (player != null)
@@ -313,10 +314,17 @@ public final class PosteCommercialBlock extends Block
             say(player, "La route de guerre " + target + " devient votre route commerciale (niveau 1).", ChatFormatting.GOLD);
             return;
         }
+        if (TerresVeille.coud(road))
+        {
+            say(player, "Cette route est déjà en travaux.", ChatFormatting.RED);
+            return;
+        }
         BUSY.add(pair);
+        RoadUpgrade.occuper(road);
         final int seconds = Math.max(MIN_SECONDS, Math.min(MAX_SECONDS, MIN_SECONDS + plan.length() / 100));
         RouteSite.launch(level, new RouteBuilder(level, plan, RoadStyle.PATH, road), seconds, Component.literal("⚒ Route commerciale"), () -> {
             BUSY.remove(pair);
+            RoadUpgrade.liberer(road);
             final RouteRegistry now = RouteRegistry.get(level.getServer());
             if (now.standing(road))
             {
@@ -329,9 +337,10 @@ public final class PosteCommercialBlock extends Block
     }
 
     /**
-     * A lantern on a post beside the road's end, where it stops at the edge of a colony without a wall.
+     * A lantern on a post beside the road's end, where it stops at the edge of a colony without a wall. Part of the road: it
+     * stays off the towns' land and goes with it.
      */
-    private static void marker(final ServerLevel level, final RoutePlan plan, final boolean first)
+    private static void marker(final ServerLevel level, final RoutePlan plan, final boolean first, final int memoire)
     {
         final int n = plan.length();
         if (n < 2)
@@ -344,9 +353,18 @@ public final class PosteCommercialBlock extends Block
         final int dz = Integer.signum(plan.z[j] - plan.z[i]);
         final int x = plan.x[i] - dz * 4;
         final int z = plan.z[i] + dx * 4;
+        if (TerresRoutes.terres(level).de(x, z) != 0)
+        {
+            return;
+        }
         final BlockPos base = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
-        level.setBlockAndUpdate(base, Blocks.OAK_FENCE.defaultBlockState());
-        level.setBlockAndUpdate(base.above(), Blocks.LANTERN.defaultBlockState());
+        for (final BlockPos pos : new BlockPos[] {base, base.above()})
+        {
+            final BlockState avant = level.getBlockState(pos);
+            final BlockState apres = (pos == base ? Blocks.OAK_FENCE : Blocks.LANTERN).defaultBlockState();
+            level.setBlockAndUpdate(pos, apres);
+            RouteMemoire.get(level.getServer()).noter(pos.asLong(), avant, apres, memoire);
+        }
     }
 
     /**

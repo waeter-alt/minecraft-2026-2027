@@ -144,6 +144,10 @@ public final class RoadDesk
         {
             return "Cette route est déjà en travaux (niveau " + (from + 1) + ").";
         }
+        if (TerresVeille.coud(road))
+        {
+            return "Cette route est déjà en travaux.";
+        }
         final long cost = player.isCreative() ? 0 : RoadLevels.upgradeCost(Config.ROAD_UPGRADE_COSTS.get(), from);
         if (cost < 0)
         {

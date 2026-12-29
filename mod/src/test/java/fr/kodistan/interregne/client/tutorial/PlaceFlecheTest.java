@@ -6,6 +6,9 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PlaceFlecheTest
@@ -54,5 +57,22 @@ class PlaceFlecheTest
         assertTrue(PlaceFleche.libre(ici, List.of(nom)));
         // Nowhere near: no label rather than a label over a text
         assertNull(PlaceFleche.sous(215, 94, 80, W, H, List.of(new int[] {0, 0, W, H})));
+    }
+
+    /** cv6, 136: the rival's town hall behind the card, the assault's bar above, the spell under the crosshair: only its label showed. */
+    @Test
+    void unButCacheParLaCarteGardeUneFleche()
+    {
+        final List<int[]> zones = List.of(new int[] {4, 28, 213, 82}, new int[] {122, 0, 304, 27}, new int[] {201, 135, 225, 167}, new int[] {122, 190, 304, 240}, new int[] {209, 116, 217, 124});
+        for (int px = 20; px <= 213; px += 10)
+        {
+            final double[] p = PlaceFleche.vers(px, 75, 106, 426, 240, zones);
+            assertNotNull(p, "sans flèche en " + px);
+            assertTrue(PlaceFleche.libre(PlaceFleche.boite((float) p[0], (float) p[1]), zones), "sur une zone prise en " + px);
+            assertFalse(PlaceFleche.barre(p[0], p[1], PlaceFleche.texte((float) p[0], (float) p[1], Math.cos(p[2]), Math.sin(p[2]), 106, 426, 240)), "barrée par son étiquette en " + px);
+            final double loin = Math.hypot(px - p[0], 75 - p[1]);
+            assertEquals(px, p[0] + Math.cos(p[2]) * loin, 0.01, "ne montre pas le but");
+            assertEquals(75, p[1] + Math.sin(p[2]) * loin, 0.01, "ne montre pas le but");
+        }
     }
 }

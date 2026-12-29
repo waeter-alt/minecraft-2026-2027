@@ -58,7 +58,7 @@ public final class AlertesTests
             final AlertesPayload dit = Alertes.dit(player.getUUID(), town.getID());
             final IntendanceQuotePayload page = IntendanceDesk.quote(town);
             EcoTests.check(helper, dit != null, "le membre connecté est prévenu, hôtel de ville fermé");
-            EcoTests.expect(helper, page.care().size() + page.supplies().size(), dit.total(), "la pastille et la page");
+            EcoTests.expect(helper, page.care().size() + page.supplies().size(), dit.total(), "l'état envoyé et la page");
             EcoTests.check(helper, dit.malades() >= 1 && dit.affames() >= 1 && dit.calme(), "un malade et un affamé, hors assaut : " + dit);
             EcoTests.expect(helper, dit.malades(), Alertes.annonces(town.getID(), AlerteGenre.MALADE), "malades annoncés");
             EcoTests.expect(helper, dit.affames(), Alertes.annonces(town.getID(), AlerteGenre.FAIM), "affamés annoncés");
@@ -77,7 +77,7 @@ public final class AlertesTests
         });
     }
 
-    /** A pickaxe nobody can bring is told after a while; a guard's sword only counts on the badge. */
+    /** A pickaxe nobody can bring is told after a while; a guard's sword has no banner nor badge. */
     @GameTest(template = "empty", batch = "alertes_outil", timeoutTicks = 400)
     public static void unOutilQuiManqueEstAnnonce(final GameTestHelper helper)
     {
@@ -104,12 +104,13 @@ public final class AlertesTests
             EcoTests.check(helper, dit != null, "le membre connecté est prévenu, hôtel de ville fermé");
             EcoTests.expect(helper, 1, Alertes.annonces(town.getID(), AlerteGenre.OUTIL), "outils annoncés, sans l'épée");
             EcoTests.expect(helper, 2, page.supplies().size(), "demandes à la page de l'Intendance");
-            EcoTests.expect(helper, page.care().size() + page.supplies().size(), dit.total(), "la pastille et la page");
+            EcoTests.expect(helper, page.care().size() + page.supplies().size(), dit.total(), "l'état envoyé et la page");
+            EcoTests.expect(helper, dit.malades() + dit.affames() + 1, dit.pastille(), "la pastille : l'outil, pas l'épée");
             Intendance.supplies(town).buyable().forEach(achat -> EcoTests.check(helper, Intendance.deliver(town, achat), "livré : " + achat.stack()));
         }));
         helper.runAfterDelay(310, () -> {
             essai(fin, () -> EcoTests.expect(helper, IntendanceDesk.quote(town).care().size(), Alertes.dit(player.getUUID(), town.getID()).total(),
-              "outils livrés, la pastille suit"));
+              "outils livrés, l'état suit"));
             fin.run();
             helper.succeed();
         });
