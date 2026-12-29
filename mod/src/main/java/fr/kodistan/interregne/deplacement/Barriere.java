@@ -177,6 +177,7 @@ public interface Barriere
         public List<String> franchir(final MinecraftServer server, final Portee portee)
         {
             final long debut = System.currentTimeMillis();
+            final long[] temps = {System.nanoTime(), 0, 0, 0, 0, 0};
             final List<String> echecs = new ArrayList<>();
             // Le NBT exact donné à écrire, relevé au passage : le recalculer après coup différerait (lumière, horloges)
             final Map<ResourceKey<Level>, Map<ChunkPos, CompoundTag>> ecrits = new HashMap<>();
@@ -200,9 +201,11 @@ public interface Barriere
                 }
             };
             NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ChunkDataEvent.Save.class, releve);
+            temps[1] = System.nanoTime();
             try
             {
                 server.saveEverything(true, true, true);
+                temps[2] = System.nanoTime();
                 for (final ServerLevel level : server.getAllLevels())
                 {
                     // Les points d'intérêt ont leur propre fil, que l'enregistrement complet n'attend pas
@@ -220,6 +223,7 @@ public interface Barriere
             {
                 NeoForge.EVENT_BUS.unregister(releve);
             }
+            temps[3] = System.nanoTime();
             if (echecs.isEmpty())
             {
                 for (final ServerLevel level : server.getAllLevels())
@@ -227,6 +231,7 @@ public interface Barriere
                     relireChunks(level, chunks(portee, level), ecrits.getOrDefault(level.dimension(), Map.of()), echecs);
                     relireDonnees(level, modifiees.get(level), debut, echecs);
                 }
+                temps[4] = System.nanoTime();
                 for (final ServerPlayer player : server.getPlayerList().getPlayers())
                 {
                     relireJoueur(player, debut, echecs);
@@ -235,6 +240,10 @@ public interface Barriere
                 {
                     relireBatiment(server, batiment, echecs);
                 }
+                temps[5] = System.nanoTime();
+                InterregneMod.LOGGER.debug("Déplacement, barrière : comparer {} ms, enregistrer {}, attendre {}, relire chunks et données {}, joueurs et ville {}",
+                  (temps[1] - temps[0]) / 1_000_000, (temps[2] - temps[1]) / 1_000_000, (temps[3] - temps[2]) / 1_000_000, (temps[4] - temps[3]) / 1_000_000,
+                  (temps[5] - temps[4]) / 1_000_000);
             }
             if (!echecs.isEmpty())
             {

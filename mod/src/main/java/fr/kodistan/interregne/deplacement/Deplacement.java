@@ -84,6 +84,8 @@ public final class Deplacement
     /** Un cadre ou un habitant juste à côté compte aussi : un chunk de plus tout autour. */
     private static final int MARGE = 16;
     private static final long ATTENTE_MS = 10_000;
+    /** Des terres lointaines ou jamais vues ne font pas échouer la demande : elles se chargeront pendant le déplacement. */
+    private static final long TERRES_MS = 3_000;
     /** Après un déplacement, dix fois sa durée de répit, pour que personne ne gèle le serveur en les enchaînant. */
     private static final int REPIT = 10;
     private static final long REPIT_MAX_MS = 5_000;
@@ -164,6 +166,7 @@ public final class Deplacement
         FILE.clear();
         CONTROLES.clear();
         libreA = 0;
+        PlansLus.oublier();
     }
 
     /** Une demande arrive. Rien n'est chargé pour quelqu'un qui n'a pas le droit, ni loin de la ville. */
@@ -218,6 +221,7 @@ public final class Deplacement
     {
         final MinecraftServer server = event.getServer();
         final long maintenant = Util.getMillis();
+        PlansLus.oublierVieux();
         if (!FILE.isEmpty())
         {
             final Attente premiere = FILE.peek();
@@ -260,7 +264,11 @@ public final class Deplacement
         {
             attente.depuis = maintenant;
         }
-        final boolean pret = pret(level, batiment, demande.ancre(), demande.rotation());
+        boolean pret = pret(level, batiment, demande.ancre(), demande.rotation());
+        if (!demande.controle())
+        {
+            pret &= terresPretes(level, batiment, demande.ancre(), demande.rotation()) || maintenant - attente.depuis > TERRES_MS;
+        }
         if (!pret || !libre)
         {
             if (!pret && maintenant - attente.depuis > ATTENTE_MS)
@@ -401,10 +409,33 @@ public final class Deplacement
         }
     }
 
-    /** Demande les chunks des deux places ; vrai quand ils sont là, entités comprises, comme {@link #executer} l'exige. */
+    /** Demande les chunks des deux places et les plans ; vrai quand ils sont là, entités comprises, comme {@link #executer} l'exige. */
     public static boolean pret(final ServerLevel level, final IBuilding batiment, final BlockPos ancre, final Rotation rotation)
     {
-        return charger(level, chunks(batiment, ancre, rotation));
+        return charger(level, chunks(batiment, ancre, rotation)) & PlansLus.prets(level, CaptureBatiment.ensemble(batiment), rotation);
+    }
+
+    /**
+     * Demande les chunks que la ville gagnera ou perdra. MineColonies charge chacun au moment de le revendiquer : jusqu'à 81 d'un
+     * coup pour un bâtiment de niveau 5.
+     */
+    public static boolean terresPretes(final ServerLevel level, final IBuilding batiment, final BlockPos ancre, final Rotation rotation)
+    {
+        boolean pret = true;
+        for (final IBuilding b : CaptureBatiment.ensemble(batiment))
+        {
+            final int rayon = b.getClaimRadius(b.getBuildingLevel());
+            final BlockPos arrivee = ancre.offset(b.getPosition().subtract(batiment.getPosition()).rotate(rotation));
+            for (final BlockPos centre : List.of(b.getPosition(), arrivee))
+            {
+                for (final ChunkPos chunk : ChunkPos.rangeClosed(new ChunkPos(centre), rayon).toList())
+                {
+                    level.getChunkSource().addRegionTicket(TICKET, chunk, 0, chunk);
+                    pret &= level.getChunkSource().getChunkNow(chunk.x, chunk.z) != null;
+                }
+            }
+        }
+        return pret;
     }
 
     /** Les chunks des deux emprises et de leurs abords. Sans lire un seul bloc : ils ne sont peut-être pas chargés. */

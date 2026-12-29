@@ -54,7 +54,7 @@ public final class DeplacementRegles
     private static final int ACCOTEMENT_D2 = 42;
     /** Un chemin tracé à la main fait trois blocs de large. */
     private static final int LARGEUR_CHEMIN = 3;
-    /** Une décoration s'étend au plus jusque-là de son ancre ; seules quelques très grandes, ancrées dans un coin, vont plus loin. */
+    /** Un chantier dont le plan n'est pas encore lu gêne jusque-là de son ancre. */
     private static final int PORTEE_CHANTIER = 32;
 
     /**
@@ -248,7 +248,7 @@ public final class DeplacementRegles
                 if (batiment.getBuildingLevel() < batiment.getMaxBuildingLevel() && batiment.getStructurePack() != null && batiment.getBlueprintPath() != null)
                 {
                     max = union(max, PlacementOverlap.maxLevelBox(level, actuelle, batiment.getStructurePack(), batiment.getBlueprintPath(),
-                      transformation.deplacer(batiment.getPosition()), sens(batiment, transformation), PlacementOverlap.chargeur(level)));
+                      transformation.deplacer(batiment.getPosition()), sens(batiment, transformation), (pack, chemin) -> PlansLus.lire(level, pack, chemin, sens(batiment, transformation))));
                 }
             }
             return new Arrivee(emprise, max);
@@ -305,16 +305,16 @@ public final class DeplacementRegles
     }
 
     /**
-     * Une décoration qui se bâtit n'est ni un bâtiment ni un ordre de travail : {@link InstantBuilder} garde l'ordre pour lui. On ne
-     * connaît d'elle que son ancre, pas son emprise : un refus de trop, le temps du chantier, vaut mieux qu'un coffre écrasé.
+     * Une décoration qui se bâtit n'est ni un bâtiment ni un ordre de travail : {@link InstantBuilder} garde l'ordre pour lui.
+     * Tant que son plan n'est pas lu on n'en connaît que l'ancre : un refus de trop, quelques instants, vaut mieux qu'un coffre écrasé.
      */
     private static boolean chantierPres(final ServerLevel level, final IColony ville, final BoundingBox boite)
     {
         // Ceux-là se jugent sur leur emprise, connue
         final Set<BlockPos> connus = new HashSet<>(ville.getBuildingManager().getBuildings().keySet());
         ConstructionManager.sitesOf(ville).forEach(site -> connus.add(site.anchor()));
-        return BlockPos.betweenClosedStream(boite.inflatedBy(PORTEE_CHANTIER)).anyMatch(pos -> ConstructionManager.siteAt(pos) && !connus.contains(pos))
-                 || BlockPos.betweenClosedStream(boite).anyMatch(pos -> InstantBuilder.busy(level, pos) && !connus.contains(pos));
+        return ConstructionManager.siteSur(boite, PORTEE_CHANTIER, connus::contains)
+                 || InstantBuilder.enPreparation(level, boite.inflatedBy(PORTEE_CHANTIER), connus::contains);
     }
 
     private static boolean dansLesColonnes(final BoundingBox boite, final BlockPos pos)
@@ -465,7 +465,7 @@ public final class DeplacementRegles
         {
             return null;
         }
-        final Blueprint plan = PlacementOverlap.chargeur(level).charger(racine.getStructurePack(), racine.getBlueprintPath());
+        final Blueprint plan = PlansLus.lire(level, racine.getStructurePack(), racine.getBlueprintPath(), sens(racine, transformation));
         if (plan == null)
         {
             return Component.literal("Le plan de ce bâtiment est introuvable.");

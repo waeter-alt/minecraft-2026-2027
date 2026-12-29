@@ -420,17 +420,17 @@ public final class DeplacementReglesTests
         });
     }
 
-    /** Son ancre peut être hors de la place alors que ses blocs y tombent. Le chantier d'un voisin, lui, se juge sur son emprise. */
+    /** Jugée sur l'emprise de son plan, qui peut tomber sur la place alors que son ancre est à côté. Le chantier d'un voisin, lui, se juge sur son emprise. */
     @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)
     public static void uneDecorationQuiSeBatitGene(final GameTestHelper helper)
     {
         essayer(helper, cas -> {
-            for (final int recul : new int[] {0, 24})
+            for (final int recul : new int[] {0, 5})
             {
                 pendant(chantier(cas, cas.arrivee.west(recul), null), () -> cas.refus(CHANTIER_PRES));
                 cas.accord();
             }
-            pendant(chantier(cas, cas.arrivee.west(70), null), cas::accord);
+            pendant(chantier(cas, cas.arrivee.west(28), null), cas::accord);
             final IBuilding voisine = cas.hutte(ModBlocks.blockHutHome.defaultBlockState(), MAISON, 104, 1);
             cas.accord();
             pendant(chantier(cas, voisine.getPosition(), voisine), cas::accord);

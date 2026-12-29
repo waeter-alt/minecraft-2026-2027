@@ -74,6 +74,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.UUID;
 
 /**
@@ -182,6 +183,9 @@ public final class CaptureBatiment
         final ServerLevel level;
         final List<IBuilding> ensemble;
         final List<Pose> poses = new ArrayList<>();
+        /** Les plans des niveaux d'avant, lus à la première question. */
+        @Nullable
+        private List<Pose> avant;
         final Set<BlockPos> huttes = new HashSet<>();
         /** Hauteur du sol du bâtiment. */
         final int plateau;
@@ -283,27 +287,68 @@ public final class CaptureBatiment
             return trouve;
         }
 
+        /**
+         * Là où le plan garde ce qu'il trouve, un bloc posé par un niveau d'avant est resté : quatre barrières d'un entrepôt passé au
+         * niveau 2 étaient annoncées comme des blocs du joueur.
+         */
+        boolean resteDAvant(final BlockPos pos, final Predicate<BlockState> pareil)
+        {
+            final BlockState maintenant = prevu(pos);
+            if (maintenant != null && !laisse(maintenant))
+            {
+                return false;
+            }
+            if (avant == null)
+            {
+                avant = new ArrayList<>();
+                for (final IBuilding b : ensemble)
+                {
+                    for (int n = 1; n < b.getBuildingLevel() && !seulBloc(b) && b.getStructurePack() != null && b.getBlueprintPath() != null; n++)
+                    {
+                        final String chemin = PlacementOverlap.cheminNiveau(b.getBlueprintPath(), n);
+                        final Blueprint plan = chemin == null ? null : PlansLus.lire(level, b.getStructurePack(), chemin, sens(b));
+                        if (plan != null)
+                        {
+                            avant.add(new Pose(plan, b.getPosition().subtract(plan.getPrimaryBlockOffset())));
+                        }
+                    }
+                }
+            }
+            return avant.stream().map(p -> reel(p, pos)).anyMatch(s -> s != null && pareil.test(s));
+        }
+
         /** Le bloc que Structurize pose vraiment pour cette case : un repère étiqueté cache un autre bloc. */
         @Nullable
         BlockState prevuReel(final BlockPos pos)
         {
             for (final Pose p : poses)
             {
-                final BlockState s = p.en(pos);
-                if (s == null || laisse(s))
-                {
-                    continue;
-                }
-                if (!s.is(ModBlocks.blockTagSubstitution.get()))
+                final BlockState s = reel(p, pos);
+                if (s != null)
                 {
                     return s;
                 }
-                final BlockPos c = pos.subtract(p.origine);
-                final CompoundTag tag = p.plan.getTileEntities()[c.getY()][c.getZ()][c.getX()];
-                return tag == null ? Blocks.AIR.defaultBlockState()
-                         : BlockEntityTagSubstitution.deserializeReplacement(tag, level.registryAccess().createSerializationContext(NbtOps.INSTANCE)).blockState();
             }
             return prevu(pos);
+        }
+
+        /** Null si ce plan garde ce qu'il trouve là, ou n'y va pas. */
+        @Nullable
+        private BlockState reel(final Pose p, final BlockPos pos)
+        {
+            final BlockState s = p.en(pos);
+            if (s == null || laisse(s))
+            {
+                return null;
+            }
+            if (!s.is(ModBlocks.blockTagSubstitution.get()))
+            {
+                return s;
+            }
+            final BlockPos c = pos.subtract(p.origine);
+            final CompoundTag tag = p.plan.getTileEntities()[c.getY()][c.getZ()][c.getX()];
+            return tag == null ? Blocks.AIR.defaultBlockState()
+                     : BlockEntityTagSubstitution.deserializeReplacement(tag, level.registryAccess().createSerializationContext(NbtOps.INSTANCE)).blockState();
         }
 
         /** Les cases du bâtiment dans son emprise, et ce qui y est accroché dehors. */
@@ -458,6 +503,13 @@ public final class CaptureBatiment
     @Nullable
     static Blueprint plan(final ServerLevel level, final IBuilding building)
     {
+        return plan(level, building, sens(building));
+    }
+
+    /** Le même, tourné autrement. Le plan est partagé : ne jamais le retourner. */
+    @Nullable
+    static Blueprint plan(final ServerLevel level, final IBuilding building, final RotationMirror sens)
+    {
         final String pack = building.getStructurePack();
         final String chemin = building.getBlueprintPath();
         if (pack == null || chemin == null)
@@ -465,30 +517,12 @@ public final class CaptureBatiment
             return null;
         }
         final String auNiveau = PlacementOverlap.cheminNiveau(chemin, Math.max(1, building.getBuildingLevel()));
-        Blueprint plan = auNiveau == null ? null : plan(level, pack, auNiveau, sens(building));
+        Blueprint plan = auNiveau == null ? null : PlansLus.lire(level, pack, auNiveau, sens);
         if (plan == null)
         {
-            plan = plan(level, pack, chemin, sens(building));
+            plan = PlansLus.lire(level, pack, chemin, sens);
         }
         return plan;
-    }
-
-    @Nullable
-    static Blueprint plan(final ServerLevel level, final String pack, final String chemin, final RotationMirror sens)
-    {
-        try
-        {
-            final Blueprint plan = StructurePacks.getBlueprint(pack, chemin, true, level.registryAccess());
-            if (plan != null)
-            {
-                plan.setRotationMirror(sens, level);
-            }
-            return plan;
-        }
-        catch (final RuntimeException e)
-        {
-            return null;
-        }
     }
 
     static RotationMirror sens(final IBuilding building)

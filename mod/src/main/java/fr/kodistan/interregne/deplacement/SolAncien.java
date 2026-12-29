@@ -820,12 +820,11 @@ public final class SolAncien
         {
             return;
         }
-        final Blueprint plan = CaptureBatiment.plan(level, racine);
+        final Blueprint plan = CaptureBatiment.plan(level, racine, CaptureBatiment.sens(racine).rotate(t.rotation()));
         if (plan == null)
         {
             throw new CaptureBatiment.PlanIntrouvable(racine);
         }
-        plan.setRotationMirror(CaptureBatiment.sens(racine).rotate(t.rotation()), level);
         final String chemin = PlacementOverlap.cheminNiveau(racine.getBlueprintPath(), Math.max(1, racine.getBuildingLevel()));
         final SolAuto.Etude etude = SolAuto.etudier(level, sansLe(colony, ensemble), plan, racine.getStructurePack(),
           chemin == null ? racine.getBlueprintPath() : chemin, t.nouvelleAncre(), plan.getRotationMirror());

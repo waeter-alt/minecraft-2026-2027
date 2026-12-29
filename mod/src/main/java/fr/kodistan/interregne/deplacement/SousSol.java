@@ -341,8 +341,8 @@ public final class SousSol
             chemin += ".blueprint";
         }
         final RotationMirror sens = CaptureBatiment.sens(carriere);
-        final Blueprint plan = CaptureBatiment.plan(level, carriere.getStructurePack(), chemin, sens);
-        return plan != null ? plan : CaptureBatiment.plan(level, "Minecolonies Original", chemin, sens);
+        final Blueprint plan = PlansLus.lire(level, carriere.getStructurePack(), chemin, sens);
+        return plan != null ? plan : PlansLus.lire(level, "Minecolonies Original", chemin, sens);
     }
 
     // ---------------------------------------------------------------------------------------------------------------

@@ -1,0 +1,26 @@
+# Outil « Déplacer » dans la ville de Duncan, encadré par la vue sans bâtiment en main (référence)
+mode creative
+tp 262 72 2835 180 20
+attendre 200
+dire give @s structurize:sceptergold
+attendre 10
+ouvrir warehouse
+attendre 20
+camera 180 58 60
+souris 60 50
+sansfantome
+attendre 60
+mesure reference_immobile 5 fixe
+mesure reference_souris 8 souris 18 22 6
+fermer
+attendre 20
+deplacer warehouse
+attendre 20
+camera 180 58 60
+souris 60 50
+attendre 80
+etat
+image deplacer_entrepot
+mesure deplacer_immobile 5 fixe
+mesure deplacer_souris 8 souris 18 22 6
+mesure deplacer_tourne 5 tourner 700

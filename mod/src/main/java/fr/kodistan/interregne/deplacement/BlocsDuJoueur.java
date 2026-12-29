@@ -68,7 +68,8 @@ public final class BlocsDuJoueur
         {
             final BlockState monde = level.getBlockState(p);
             if (masque.huttes.contains(p) || secondeMoitie(monde) || Terrain.natural(monde) || Terrain.clearable(level, p, monde) || change(monde)
-                  || pareil(monde, masque.prevuReel(p)) || producteurs.stream().anyMatch(q -> q.pose(p, monde)))
+                  || pareil(monde, masque.prevuReel(p)) || producteurs.stream().anyMatch(q -> q.pose(p, monde))
+                  || masque.resteDAvant(p, prevu -> pareil(monde, prevu)))
             {
                 continue;
             }

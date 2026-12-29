@@ -837,7 +837,8 @@ public class DeplacementCoupureScenario implements ScenarioRunner.WithoutColony
                 ticksAvance++;
                 final long debut = System.nanoTime();
                 final IBuilding suivi = choisis.get(rang);
-                final boolean fait = Deplacement.pret((ServerLevel) suivi.getColony().getWorld(), suivi, vers, Rotation.NONE) & avance.continuer();
+                final boolean fait = Deplacement.pret((ServerLevel) suivi.getColony().getWorld(), suivi, vers, Rotation.NONE)
+                                       & Deplacement.terresPretes((ServerLevel) suivi.getColony().getWorld(), suivi, vers, Rotation.NONE) & avance.continuer();
                 pireAvance = Math.max(pireAvance, (System.nanoTime() - debut) / 1e6);
                 if (fait)
                 {

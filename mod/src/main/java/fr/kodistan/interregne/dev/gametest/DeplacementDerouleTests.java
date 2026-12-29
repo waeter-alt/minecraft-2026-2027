@@ -803,9 +803,9 @@ public final class DeplacementDerouleTests
                 chantier(banc.level, banc.ville, b[1], "craftsmanship/storage/warehouse2.blueprint", 2, banc.zone());
                 // Le forgeron sans commande a pu rendre l'or à l'entrepôt : seul le total compte
                 check(b[1].getBuildingLevel() == 2 && or(b, forgeron) == 16, "l'entrepôt amélioré : niveau " + b[1].getBuildingLevel() + ", " + or(b, forgeron) + " lingots en tout");
-                // Défaut connu de BlocsDuJoueur : ce que le niveau 1 a posé et que le plan du niveau 2 laisse en place (quatre barrières ici)
-                // passe pour un ajout du joueur. L'avertissement est donc accepté d'avance, et noté ; à remettre à zéro une fois corrigé.
-                InterregneMod.LOGGER.warn("[deplacement ameliore] blocs annoncés à tort après une amélioration : {}", fr.kodistan.interregne.deplacement.BlocsDuJoueur.chercher(banc.level, List.of(b[1])).size());
+                // Le plan du niveau 2 laisse en place quatre barrières du niveau 1 : elles ne sont pas au joueur
+                final var annonces = fr.kodistan.interregne.deplacement.BlocsDuJoueur.chercher(banc.level, List.of(b[1]));
+                check(annonces.isEmpty(), "blocs annoncés à tort après une amélioration : " + annonces);
                 banc.deplacer(b[1], banc.place(b[1], Rotation.NONE, -Banc.EST), Rotation.NONE);
                 check(or(b, forgeron) == 16, "amélioré puis déplacé : " + or(b, forgeron) + " lingots en tout");
                 banc.fermer();
