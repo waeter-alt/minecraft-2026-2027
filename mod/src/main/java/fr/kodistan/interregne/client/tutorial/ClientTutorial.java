@@ -447,6 +447,7 @@ public final class ClientTutorial
     {
         etapeRoute = null;
         boutRoute = null;
+        passage = null;
         final BlockPos cible = CarteHud.annoncee() ? cibleMonde() : null;
         final Minecraft minecraft = Minecraft.getInstance();
         final IColonyView ville = cible == null ? null : colony();
@@ -470,13 +471,36 @@ public final class ClientTutorial
                   ? RouteGuide.versLaPorte(coins, portes, each.x(), each.z(), minecraft.player.getX(), minecraft.player.getZ()) : null;
                 if (retour != null)
                 {
-                    boutRoute = auSol(retour[0].x(), retour[0].z());
-                    etapeRoute = auSol(retour[1].x(), retour[1].z());
+                    boutRoute = auSeuil(retour[0].x(), retour[0].z());
+                    etapeRoute = retour[1].equals(retour[0]) ? boutRoute : auSol(retour[1].x(), retour[1].z());
+                    passage = etapeRoute;
                     return etapeRoute;
                 }
             }
         }
-        return auSol(porte.x(), porte.z());
+        passage = auSeuil(porte.x(), porte.z());
+        return passage;
+    }
+
+    /** The gate or the step of road the arrow shows: a point to walk to, not a building with a façade. */
+    @Nullable
+    private static BlockPos passage;
+
+    static boolean estPassage(final BlockPos cible)
+    {
+        return cible.equals(passage);
+    }
+
+    /** The floor of a gate: the ground on either side of it, the height map giving the top of the wall over the passage. */
+    private static BlockPos auSeuil(final int x, final int z)
+    {
+        final BlockPos dessus = auSol(x, z);
+        int y = dessus.getY();
+        for (final net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL)
+        {
+            y = Math.min(y, auSol(x + d.getStepX() * 6, z + d.getStepZ() * 6).getY());
+        }
+        return dessus.atY(y);
     }
 
     @Nullable
@@ -515,6 +539,7 @@ public final class ClientTutorial
             if (i >= 0)
             {
                 etapeRoute = auSol(each.x()[i], each.z()[i]);
+                passage = etapeRoute;
                 return etapeRoute;
             }
         }

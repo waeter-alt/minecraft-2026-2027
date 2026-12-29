@@ -1067,8 +1067,11 @@ public final class RouteVeilleTests
             final String refus = fr.kodistan.interregne.war.WarAssaults.launch(banc.level, villes[0], villes[1], null, java.util.Collections.nCopies(8, 2),
               java.util.Collections.nCopies(3, 2), herse[0].pied().offset(-12, 0, 0), false);
             helper.assertTrue(refus == null, "assaut refusé : " + refus);
+            fr.kodistan.interregne.war.WarAssaults.troopsOf(villes[1]).forEach(t -> helper.assertTrue(banc.level.noCollision(t), "troupe enterrée en " + t.blockPosition().toShortString()));
         }), quand("la porte percée", () -> percee(banc, herse[0].blocs()), () -> {
             fr.kodistan.interregne.war.WarAssaults.recall(villes[0], villes[1].getID());
+            helper.assertTrue(banc.level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(herse[0].pied()).inflate(16),
+              i -> i.getItem().getItem() instanceof net.minecraft.world.item.BannerItem).isEmpty(), "les bannières de la porte sont tombées par terre");
             vide(banc, BancRoutes.ecarts(avant, banc.releve(7)).stream().filter(pos -> pos.getY() < herse[0].pied().getY()).toList(), "la brèche a creusé le sol");
         }));
     }
