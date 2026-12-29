@@ -262,6 +262,20 @@ Page Empire du Relais (`SuiviCaravaneTest`, `VenteRetourTests`, `OrPorteTests` p
 
 La marche d'une caravane vue d'un client, tick par tick (cheval, charrette, conducteur, escorte) : `bash ~/.claude/skills/oneshot/heavy.sh "caravane" -- bash tools/caravane_recul.sh tools/caravane_recul.txt releve`. L'ordre PlayDriver `caravane <ticks> <fichier>` écrit les positions, `tools/caravane_recul.py` compte les reculs et les à-coups.
 
+**L'image de l'écran « Les caravanes »** (`textures/gui/tutoriel/caravanes.png`, 730x224) est une vraie prise en jeu. Pour la refaire, rien à préparer à la main :
+
+```bash
+ONESHOT_SEUL=1 bash ~/.claude/skills/oneshot/heavy.sh "image caravanes" -- bash tools/capture_caravanes.sh
+PRISE=run/client1/playdriver/out/caravanes-2.png LIVRER=1 bash tools/capture_caravanes.sh   # redécoupe et met l'image dans le mod
+```
+
+- **Monde** : copie neuve de `ColoniesV2` sur un serveur dédié local, matin (`time set 3500`), temps clair. Deux clients cachés et muets : Duncan (ville 1) photographie en spectateur, Solas allumé, interface et noms masqués (F1) ; Luca (ville 2) joue l'ennemi, épée de fer en main. Environ 8 Go de mémoire : la prise s'arrête seule (code 3) si un jeu démarre ou si la mémoire manque, il suffit de relancer. Même monde, même mod Icy's Better Horses : sans lui, la caravane a sa mule de repli et le script refuse de partir.
+- **Commandes** : `/commerce relais 1 3`, `/commerce tresor 1 20000`, `/commerce empire 1 route`, puis `/commerce empire 1 acheter bois 20`. C'est le **retour** de cette caravane, vers l'est, qu'on photographie, 115 s après l'achat : conducteur vers x 45, z 304,8, sur la ligne droite. `/tick rate 2` ralentit alors le jeu pour saisir chaque instant du coup d'épée.
+- **Contour rouge** : c'est celui du jeu, rien n'est dessiné après coup. Il n'existe que pendant un assaut (`CampsSync`), d'où `/diplomatie guerre 2 1 true` puis `/war assaut-de 2 1 1 0`. Hors assaut, un joueur ennemi n'a **pas** de contour, même en guerre.
+- **Position**, par rapport au conducteur : caméra `~1.8 ~0.6 ~4.6`, lacet 145, inclinaison 4 ; ennemi `~-1.9 ~1.1 ~2.8`, lacet -120, inclinaison -20, poussé de 0,6 bloc entre deux prises pour que ses jambes courent. Les herbes et les fleurs du premier plan sont retirées.
+- **Seule retouche de la scène** : la robe du cheval est mise à l'alezan de la maquette (`BH_Coat:4`) ; en jeu, le cheval d'une caravane est noir.
+- **Découpe** : prise 2560x1440, cadre de 1380 px de large à partir de (620, 590), réduit à 730x224 (Lanczos). Trois prises sont faites, la deuxième est la bonne ; `run/caravanes/planche.png` les montre découpées. L'épée se lève au tick près : si la deuxième tombe mal, prendre une autre avec `PRISE=`, ou recadrer avec `DECOUPE="gauche haut largeur"`. `INTERACTIF=1` laisse la scène ouverte pour chercher un autre cadre.
+
 Vente à l'Hôtel des Ventes par la route : les `HdvCaravaneTests` (GameTests) couvrent la caravane de marchandises payée au prix fixe annoncé au départ, ses objets posés sur les étagères, la revente d'un objet plus cher avec la marge versée au Trésor impérial, l'arrivée par le tick, le pillage (les objets tombent) et la sauvegarde ; `ContractHdvTest` (JUnit) le prix fixe du contrat. UiShot : `screen=block:relais-hdv` (grille de l'entrepôt, deux objets chargés) et `relais-hdv-ferme` ; l'onglet Économie de `/admin` : `screen=admin:economie`.
 
 Route entre alliés (onglet Diplomatie) : UiShot `screen=hub:diplomacy` avec `only=hub-diplomacy-road-todo,hub-diplomacy-road-todo-short,hub-diplomacy-road-done` (« Tracer la route » payable puis trop cher, étude, chantier ; route de niveau 3, « Réessayer » après un échec, allié trop loin). Prix : `allianceRoadCost` (200), la route posée à la signature de l'alliance reste gratuite.
