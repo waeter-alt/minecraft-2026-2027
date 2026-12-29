@@ -91,7 +91,8 @@ public final class Deplacement
     private static final long BUDGET_NS = 5_000_000;
     /** Quand le tick est déjà chargé, avancer quand même un peu. */
     private static final long BUDGET_CHARGE_NS = 1_000_000;
-    private static final double CHARGE_MS = 35;
+    /** Au-delà, le tick approche des 50 ms où les joueurs commencent à le sentir. */
+    private static final double PLEIN_MS = 45;
     /** La bascule tient dans un seul tick : elle attend qu'il soit peu rempli. */
     private static final int CALME_MS = 12;
     /** La bascule attend un tick léger, sans attendre toujours : un serveur peut être chargé en permanence. */
@@ -281,8 +282,7 @@ public final class Deplacement
             return;
         }
         final long debut = System.nanoTime();
-        final boolean charge = (debut - debutDuTick) / 1e6 > CHARGE_MS;
-        final long budget = charge ? BUDGET_CHARGE_NS : BUDGET_NS;
+        final long budget = Math.clamp((long) (PLEIN_MS * 1e6) - (debut - debutDuTick), BUDGET_CHARGE_NS, BUDGET_NS);
         // Une seule chose par tick : leurs durées ne s'ajoutent pas
         if (ecriture != null)
         {
@@ -299,7 +299,7 @@ public final class Deplacement
                 chantier = new Chantier(FILE.poll());
             }
             derniereEtape = chantier.intention == null ? "PREPARER" : "INTENTION";
-            if (avancer(server, chantier, budget, charge))
+            if (avancer(server, chantier, budget))
             {
                 derniereEtape = ecriture == null ? "REFUS" : "BASCULE";
                 chantier = null;
@@ -500,7 +500,7 @@ public final class Deplacement
     }
 
     /** @return vrai si cette demande a eu sa réponse, ou n'en attend plus */
-    private static boolean avancer(final MinecraftServer server, final Chantier c, final long budget, final boolean charge)
+    private static boolean avancer(final MinecraftServer server, final Chantier c, final long budget)
     {
         final Sujet s = Sujet.de(server, c.attente);
         if (s == null)

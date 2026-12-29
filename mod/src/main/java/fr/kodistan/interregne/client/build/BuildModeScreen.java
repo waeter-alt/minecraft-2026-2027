@@ -1174,13 +1174,16 @@ public final class BuildModeScreen extends Screen
 
     // --- Moving tool (DeplacementMode) ---
 
+    /** While the building is on its way: the wording of Minecraft's own pause menu. */
+    private static final String RETOUR = "Retour au jeu";
+
     /** What is in hand and its three keys, as the validated mock-up has them; hands empty, how to take a building. */
     private int renderDeplacerCard(final GuiGraphics graphics, final int mouseX, final int mouseY)
     {
         final boolean enMain = DeplacementMode.enMain();
         final String titre = enMain ? DeplacementMode.nom() : BuildMode.name();
         final String niveau = enMain ? DeplacementMode.niveau() : null;
-        final String[][] keys = enMain ? new String[][] {{"R", "Tourner"}, {"Entrée", "Valider"}, {"Échap", "Annuler"}}
+        final String[][] keys = DeplacementMode.attend() ? new String[][] {{"Échap", RETOUR}} : enMain ? new String[][] {{"R", "Tourner"}, {"Entrée", "Valider"}, {"Échap", "Annuler"}}
           : new String[][] {{"Clic", "Choisir"}, {"Échap", "Quitter"}};
         int colonneTouches = 0;
         int libelles = 0;
@@ -1221,7 +1224,7 @@ public final class BuildModeScreen extends Screen
         {
             return;
         }
-        final String cancel = "Annuler";
+        final String cancel = DeplacementMode.attend() ? RETOUR : "Annuler";
         final String confirm = DeplacementMode.libelleValider();
         final String refus = PlacementCheck.refus(BuildMode.checks());
         if (refus != null && !DeplacementMode.attend())
@@ -1230,7 +1233,7 @@ public final class BuildModeScreen extends Screen
             return;
         }
         final int[] at = dockLayout(left, y, 84, font.width(cancel) + 16, Math.max(120, font.width(confirm) + 40), font.width(confirm) + 16);
-        button(graphics, mouseX, mouseY, at[0], at[1], at[2], DOCK_H, cancel, Ui.ButtonStyle.SECONDARY, !DeplacementMode.attend(), DeplacementMode::annuler);
+        button(graphics, mouseX, mouseY, at[0], at[1], at[2], DOCK_H, cancel, Ui.ButtonStyle.SECONDARY, true, DeplacementMode.attend() ? this::onClose : DeplacementMode::annuler);
         button(graphics, mouseX, mouseY, at[3], y, at[4], DOCK_H, confirm, Ui.ButtonStyle.PRIMARY, DeplacementMode.validable(), DeplacementMode::valider);
         if (!DeplacementMode.validable())
         {

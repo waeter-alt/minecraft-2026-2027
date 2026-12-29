@@ -68,7 +68,7 @@ class DeplacementModeTest
         final DeplacementDemandePayload demande = g.valider(0);
         assertEquals(new DeplacementDemandePayload(3, ICI, LA, Rotation.CLOCKWISE_90, false, false), demande);
         assertNull(g.valider(1), "un second Entrée n'envoie pas deux fois");
-        assertEquals(Suite.RIEN, g.annuler());
+        assertEquals(Suite.QUITTER, g.annuler(), "l'ordre est parti : Échap rend seulement la main au joueur");
         g.viser(ICI, Rotation.NONE);
         assertEquals(LA, g.ancre, "le bâtiment ne bouge plus pendant l'attente");
         assertEquals(Phase.ATTENTE, g.phase);

@@ -181,9 +181,8 @@ public final class DeplacementMode
         {
             return switch (phase)
             {
-                case MAINS_VIDES -> Suite.QUITTER;
-                // L'ordre est parti : rien à annuler
-                case ATTENTE -> Suite.RIEN;
+                // L'ordre est parti : rien à annuler, mais personne n'est obligé de regarder
+                case MAINS_VIDES, ATTENTE -> Suite.QUITTER;
                 case EN_MAIN ->
                 {
                     final Suite suite = depuisFiche ? Suite.FICHE : Suite.LACHE;
@@ -838,12 +837,16 @@ public final class DeplacementMode
                 refusClic = null;
                 messageA = Util.getMillis();
             }
+            case AVERTI ->
+            {
+            }
             default ->
             {
-                if (parti != null && reponse.accord())
+                if (parti != null)
                 {
                     // La vue s'est fermée avant la réponse
-                    BandeauPayload.deliver(new BandeauPayload(parti.bandeau(), "", false));
+                    BandeauPayload.deliver(reponse.accord() ? new BandeauPayload(parti.bandeau(), "", false)
+                                             : new BandeauPayload("Pas déplacé", reponse.avertir() ? "Il y a des blocs à toi à l'intérieur." : reponse.message().getString(), false));
                 }
             }
         }
