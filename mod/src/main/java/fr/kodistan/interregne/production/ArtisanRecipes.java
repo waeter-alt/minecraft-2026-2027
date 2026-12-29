@@ -16,7 +16,9 @@ import com.minecolonies.core.colony.crafting.CustomRecipeManager;
 import com.minecolonies.core.colony.crafting.GenericRecipeUtils;
 import com.minecolonies.core.colony.crafting.RecipeAnalyzer;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.deplacement.RemappageMod;
 import fr.kodistan.interregne.mixin.AbstractCraftingBuildingModuleAccessor;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
@@ -377,6 +379,12 @@ public final class ArtisanRecipes
                 module.markDirty();
             }
         }
+    }
+
+    /** A moved hut is not synced again: the recipes its player switched off stay off. */
+    public static void transferer(final int colony, final BlockPos before, final BlockPos after)
+    {
+        RemappageMod.transferer(SYNCED, colony + ":" + before.asLong(), colony + ":" + after.asLong());
     }
 
     /** Forgets that a hut was synced (tests, a hut rebuilt). */

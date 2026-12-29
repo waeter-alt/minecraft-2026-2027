@@ -61,6 +61,12 @@ public final class MineCollect
 
     public static final String ASSAULT = "Assaut en cours : l'or reste dans la mine jusqu'à la fin de l'assaut.";
 
+    /** The mine moved during a game of Les filons: the game goes on at its new place. */
+    public static void transferer(final BlockPos before, final BlockPos after)
+    {
+        STARTS.replaceAll((player, start) -> start.mine().equals(before) ? new Start(after.immutable(), start.millis()) : start);
+    }
+
     private MineCollect()
     {
     }
