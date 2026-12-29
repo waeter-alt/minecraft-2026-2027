@@ -85,10 +85,7 @@ public final class MenuScreen extends ModuleScreen
         }
         if (pointed != null)
         {
-            // Over the list on purpose, as a tooltip: no overlap to report
-            fr.kodistan.interregne.client.dev.LayoutProbe.layer(1);
             DishPanel.draw(graphics, font, width, height, px, py, pointed, recipes.card(pointed), pointedFooter);
-            fr.kodistan.interregne.client.dev.LayoutProbe.layer(0);
         }
     }
 
@@ -249,7 +246,14 @@ public final class MenuScreen extends ModuleScreen
             graphics.drawString(font, first, cx + 22, first.equals(name) ? cy + 6 : cy + 2, Palette.INK, false);
             if (!first.equals(name))
             {
-                graphics.drawString(font, fit(name.substring(first.length()).strip(), room), cx + 22, cy + 11, Palette.INK, false);
+                final String rest = name.substring(first.length()).strip();
+                // A little smaller rather than cut
+                final float scale = Math.clamp(room / (float) font.width(rest), 0.75F, 1);
+                graphics.pose().pushPose();
+                graphics.pose().translate(cx + 22, cy + 11, 0);
+                graphics.pose().scale(scale, scale, 1);
+                graphics.drawString(font, fit(rest, (int) (room / scale) + 1), 0, 0, Palette.INK, false);
+                graphics.pose().popPose();
             }
 
             if (served)

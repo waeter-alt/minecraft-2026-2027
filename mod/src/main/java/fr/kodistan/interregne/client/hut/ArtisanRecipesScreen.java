@@ -158,6 +158,11 @@ public final class ArtisanRecipesScreen extends ModuleScreen
             // UiShot: the card that says the menu is full, when there is one
             parsed.stream().filter(Entry::waiting).findFirst().ifPresent(entry -> selected = entry.key());
         }
+        // The dish the tutorial proposes is on the card already: its arrow goes to the button, not over the grid
+        if (selected == null && parsed.stream().anyMatch(entry -> entry.key().equals(target)))
+        {
+            selected = target;
+        }
         if (selected == null && !parsed.isEmpty())
         {
             selected = parsed.get(0).key();
@@ -265,7 +270,8 @@ public final class ArtisanRecipesScreen extends ModuleScreen
             right -= bw;
             button(graphics, mouseX, mouseY, right, ry + 1, action, entry.state() == RecipeLevels.State.OFF ? Ui.ButtonStyle.PRIMARY : Ui.ButtonStyle.SECONDARY,
               !previewing, null, () -> toggle(entry));
-            if (entry.key().equals(target))
+            // Another dish than the one proposed does as well
+            if (!target.isEmpty() && entry.state() == RecipeLevels.State.OFF && !entry.other())
             {
                 Anchors.mark(Anchors.CUISINE_ACTIVER, right, ry + 1, bw, 14);
             }

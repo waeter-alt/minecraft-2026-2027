@@ -542,12 +542,8 @@ public final class TutoShots
         {
             commerce(targets, key, colony);
         }
-        // The kitchen after its page: the dish proposed, « Activer » once it is chosen, nothing once a dish is lit
-        target(targets, "tuto-cuisine-1-plat", Anchors.CUISINE_PLAT, List.of(), () -> {
-            explication(key, "ble", 2);
-            UiScenarios.cuisineTuto(colony);
-        });
-        target(targets, "tuto-cuisine-2-activer", Anchors.CUISINE_ACTIVER, List.of(new Clic(12, s -> clic(s, Anchors.CUISINE_PLAT))), () -> {
+        // The kitchen after its page: « Activer » on the dish proposed, nothing once a dish is lit
+        target(targets, "tuto-cuisine-2-activer", Anchors.CUISINE_ACTIVER, List.of(), () -> {
             explication(key, "ble", 2);
             UiScenarios.cuisineTuto(colony);
         });

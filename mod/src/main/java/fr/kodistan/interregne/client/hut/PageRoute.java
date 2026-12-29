@@ -447,7 +447,7 @@ public final class PageRoute
         for (int i = 0; i < parts.length; i++)
         {
             // Cut out of the picture, it takes no time
-            total += BLOCS.get(i).coins.length < 6 ? 1.0E-9 : Math.pow(Math.max(1.2, Z0 + BLOCS.get(i).ordre), -1.5);
+            total += BLOCS.get(i).coins.length < 6 ? 1.0E-9 : Math.pow(Math.max(1.2, Z0 + BLOCS.get(i).ordre), -0.8);
             parts[i] = total;
         }
         for (int i = 0; i < parts.length; i++)

@@ -120,6 +120,7 @@ class PageRouteTest
             avant = poses;
         }
         assertEquals(9 * 14, avant, 1.0E-6);
-        assertTrue(PageRoute.poses(1) - PageRoute.poses(0.75) > 9 * 14 * 0.4, "les blocs du fond, tout petits, vont plus vite");
+        assertTrue(PageRoute.poses(1) - PageRoute.poses(0.75) > 9 * 14 * 0.25, "les blocs du fond, tout petits, vont plus vite");
+        assertTrue(PageRoute.poses(0.5) > 9 * 14 * 0.25, "à la moitié, la route se voit");
     }
 }
