@@ -841,6 +841,16 @@ public class DeplacementCoupureScenario implements ScenarioRunner.WithoutColony
             {
                 level.getServer().tickRateManager().stopSprinting();
             }
+            // Un tick après la recherche d'une place, qui est longue et n'existe que dans ce banc
+            if (vers != null && demande < 0)
+            {
+                final IBuilding b = choisis.get(rang);
+                sans = resume(ReleveTicks.finir());
+                ReleveTicks.commencer();
+                demande = tick;
+                DeplacementNetwork.recevoir(passant, new DeplacementDemandePayload(b.getColony().getID(), b.getPosition(), vers, Rotation.NONE, true, false));
+                return;
+            }
             if (demande >= 0)
             {
                 if (!Deplacement.enAttente() || tick - demande > PATIENCE)
@@ -866,10 +876,6 @@ public class DeplacementCoupureScenario implements ScenarioRunner.WithoutColony
             else
             {
                 b.getColony().getPermissions().addPlayer(passant.getGameProfile(), b.getColony().getPermissions().getRankOfficer());
-                sans = resume(ReleveTicks.finir());
-                ReleveTicks.commencer();
-                demande = tick;
-                DeplacementNetwork.recevoir(passant, new DeplacementDemandePayload(b.getColony().getID(), b.getPosition(), vers, Rotation.NONE, true, false));
             }
         }
 
@@ -899,6 +905,7 @@ public class DeplacementCoupureScenario implements ScenarioRunner.WithoutColony
             bilan.put(nom(b), (b.getPosition().equals(vers) ? "" : "PAS DÉPLACÉ, ") + String.format(java.util.Locale.ROOT, "%.1f ms ajoutées au plus, %d ticks au-dessus de 10 ms (",
               part, ticks.stream().filter(t -> t.deplacement() > 10).count()) + ReleveTicks.parEtape(ticks) + ") ; avec : " + resume(ticks) + " ; sans : " + sans);
             demande = -1;
+            vers = null;
             suivant(tick);
         }
 

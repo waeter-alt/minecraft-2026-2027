@@ -109,6 +109,22 @@ public final class RemappageMod
         salir(level);
     }
 
+    /** Le même chemin pour une hutte qui n'existe pas : rien ne change, mais tout est chargé. */
+    static void parcourirABlanc(final ServerLevel level, final IColony colony, final Transformation t)
+    {
+        final List<BlockPos> aucune = List.of(t.ancienneAncre().above(4 * ETAGE_PROVISOIRE));
+        for (final Fichier f : Fichier.values())
+        {
+            Tranches.souffler();
+            f.appliquer(level, colony, t, aucune);
+        }
+        Tranches.souffler();
+        deuxTemps(t, aucune, (avant, apres, cellules) -> transfererMemoire(level, colony, avant, apres));
+        RegionalTreasury.get(level.getServer());
+        RegionData.get(level.getServer());
+        MinesData.of(level.getServer());
+    }
+
     private static void deuxTemps(final Transformation t, final Collection<BlockPos> huttes, final Passage passage)
     {
         for (final BlockPos hutte : huttes)

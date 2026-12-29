@@ -86,9 +86,12 @@ public final class Deplacement
     /** Quand le tick est déjà chargé, avancer quand même un peu. */
     private static final long BUDGET_CHARGE_NS = 1_000_000;
     private static final double CHARGE_MS = 35;
+    /** La bascule tient dans un seul tick : elle attend qu'il soit peu rempli. */
+    private static final int CALME_MS = 12;
     /** La bascule attend un tick léger, sans attendre toujours : un serveur peut être chargé en permanence. */
     private static final int PATIENCE = 40;
     private static final int ESSAIS = 3;
+    private static final int LOT = 128;
     /** Règles, lecture, ancien sol, nouveau sol, pose, intention, bascule, puis les phases d'{@link Enregistrement}. */
     public static final int ETAPES = 7 + Enregistrement.Phase.FINI.ordinal();
     private static final int BASCULE = 7;
@@ -518,7 +521,7 @@ public final class Deplacement
         {
             c.intention = scene.annoncer();
         }
-        if (!c.intention.isDone() || !scene.entitesPretes() || charge && c.patience++ < PATIENCE)
+        if (!c.intention.isDone() || !scene.entitesPretes() || (System.nanoTime() - debutDuTick) / 1e6 > CALME_MS && c.patience++ < PATIENCE)
         {
             return false;
         }
@@ -840,6 +843,8 @@ public final class Deplacement
         final Map<BlockPos, BlockPos> cases = new HashMap<>();
         int numero;
 
+        private final List<String> morceaux = new ArrayList<>();
+        private long chrono;
         final double[] durees = new double[ETAPES + 1];
         private long debut = System.nanoTime();
 
@@ -920,7 +925,37 @@ public final class Deplacement
             fin(4);
             sousSol.poser(ombre);
             capture.poserBlocs(ombre);
+            repeter();
             fin(5);
+        }
+
+        /**
+         * La bascule jouée d'avance sans rien changer, étalée comme le reste. Au premier déplacement après un démarrage, charger ses
+         * classes et ses données triplait la durée du seul tick qu'on ne peut pas découper.
+         */
+        private void repeter()
+        {
+            RemappageColonie.parcourirABlanc(colony, t);
+            RemappageMod.parcourirABlanc(level, colony, t);
+            Occupants.relever(level, t, sousSol);
+            Tranches.souffler();
+            CaptureBatiment.compter(level, List.of(), parTerre());
+            vivants();
+            final Map<BlockPos, BlockState> lot = new LinkedHashMap<>();
+            for (final BlockPos p : List.copyOf(ombre.cases().keySet()))
+            {
+                final BlockState s = level.getBlockState(p);
+                if (!s.hasBlockEntity() && !(s.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock))
+                {
+                    lot.put(p, s);
+                }
+                if (lot.size() == LOT)
+                {
+                    Bascule.ecrire(level, lot, Map.of());
+                    lot.clear();
+                    Tranches.souffler();
+                }
+            }
         }
 
         private Journal.Contenu journal()
@@ -1011,6 +1046,7 @@ public final class Deplacement
         Enregistrement basculer()
         {
             fin(6);
+            chrono = System.nanoTime();
             final Map<BlockPos, BlockState> etats = new LinkedHashMap<>(ombre.cases());
             final Map<BlockPos, BlockEntity> neuves = new LinkedHashMap<>();
             etats.forEach((p, etat) -> {
@@ -1041,6 +1077,7 @@ public final class Deplacement
                 throw new IllegalStateException("contenu illisible, rien n'a bougé : " + ecarts.subList(0, Math.min(8, ecarts.size())));
             }
 
+            morceau("relire");
             try
             {
                 return basculer(etats, neuves, contenu);
@@ -1050,6 +1087,13 @@ public final class Deplacement
                 arret.couper("bascule, " + famille.getFirst().getBuildingDisplayName() + " de " + t.ancienneAncre().toShortString() + " à " + t.nouvelleAncre().toShortString(), e);
                 throw new IllegalStateException("déplacement coupé pendant la bascule", e);
             }
+        }
+
+        private void morceau(final String nom)
+        {
+            final long maintenant = System.nanoTime();
+            morceaux.add(String.format(java.util.Locale.ROOT, "%s %.1f ms", nom, (maintenant - chrono) / 1e6));
+            chrono = maintenant;
         }
 
         private void relire(final Collection<BlockPos> lesquelles, final Map<BlockPos, BlockState> etats, final Map<BlockPos, BlockEntity> neuves)
@@ -1097,15 +1141,18 @@ public final class Deplacement
             final Map<CaptureBatiment.Objet, Long> parTerre = CaptureBatiment.compter(level, List.of(), parTerre());
             final Set<UUID> vivants = vivants();
 
+            morceau("relever");
             capture.decrocher();
             final List<Enregistrement.Case> changees = new ArrayList<>();
             CaptureBatiment.sansButin(() -> changees.addAll(Bascule.ecrire(level, etats, neuves)));
             ombre.programmer();
             capture.accrocher(level).forEach(e -> tenir.accept(e.chunkPosition()));
 
+            morceau("blocs");
             // Tourné sur place, le bâtiment reprendrait les coins de sa hutte à peine reposée, et ils tourneraient deux fois
             coins.forEach((b, c) -> b.setCorners(c.getA(), c.getB()));
             final RemappageColonie.Bilan bilan = RemappageColonie.appliquer(colony, t);
+            morceau("ville");
             RemappageMod.appliquer(level, colony, t, bilan.huttes());
             DeplacementsData.get(level.getServer()).enregistrer(level, t, sousSol);
             occupants.placer(level);
@@ -1114,13 +1161,16 @@ public final class Deplacement
             {
                 retenue.chunks().forEach(c -> level.getChunk(c.x, c.z).setLightCorrect(false));
             }
+            morceau("mod et gens");
             verifier(contenu, parTerre, vivants);
+            morceau("contrôle");
             // Compté sans lui : son décor n'est pas au joueur, et ses ailes redeviennent une entité
             remonter();
             montrer(this, bilan);
+            morceau("effets");
             fin(BASCULE);
-            InterregneMod.LOGGER.info("Déplacement {} : {} de {} à {}, {} ({})", numero, famille.getFirst().getBuildingDisplayName(), t.ancienneAncre().toShortString(),
-              t.nouvelleAncre().toShortString(), t.rotation().getSerializedName(), detail(resultat()));
+            InterregneMod.LOGGER.info("Déplacement {} : {} de {} à {}, {} ({}) ; bascule {}", numero, famille.getFirst().getBuildingDisplayName(), t.ancienneAncre().toShortString(),
+              t.nouvelleAncre().toShortString(), t.rotation().getSerializedName(), detail(resultat()), String.join(", ", morceaux));
             return new Enregistrement(level, changees, t.nouvelleAncre(), retenue, journal(bilan), phase -> fin(BASCULE + 1 + phase.ordinal()));
         }
 

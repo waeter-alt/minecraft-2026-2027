@@ -15,6 +15,7 @@ import fr.kodistan.interregne.tutorial.Tutorial;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.monster.Zombie;
@@ -44,6 +45,7 @@ public class DeplacementMultiScenario implements ScenarioRunner.WithoutColony
     private static final int LOIN = 400;
     private static final int TEMOIN = 600;
     private static final int REPOS = 100;
+    private static final int ETUDE = 60;
     private static final int PATIENCE = 2400;
     /** Un tick entier, et ce qu'un déplacement y ajoute d'ordinaire. */
     private static final double TICK_MS = 50;
@@ -72,6 +74,7 @@ public class DeplacementMultiScenario implements ScenarioRunner.WithoutColony
     private double temoinPire;
     private double temoinMoyen;
     private boolean faux;
+    private int coups;
 
     @Override
     public List<String> setup(final IColony aucune, final ServerLevel level)
@@ -134,11 +137,23 @@ public class DeplacementMultiScenario implements ScenarioRunner.WithoutColony
             }
             return;
         }
-        if (tick - depuis >= REPOS)
+        final IBuilding b = batiments.get(rang % LOTS.size());
+        vers = b.getPosition().offset(rang < LOTS.size() ? 70 : -70, 0, 0);
+        if (tick - depuis >= REPOS && tick - depuis < REPOS + ETUDE)
         {
-            final IBuilding b = batiments.get(rang % LOTS.size());
-            vers = b.getPosition().offset(rang < LOTS.size() ? 70 : -70, 0, 0);
-            ReleveTicks.commencer();
+            // Le joueur promène le fantôme avant de valider : le jeu étudie chaque place
+            if (tick - depuis == REPOS)
+            {
+                ReleveTicks.commencer();
+            }
+            if (tick % 5 == 0)
+            {
+                final int pas = (int) (tick - depuis - REPOS) / 5;
+                DeplacementNetwork.recevoir(duncan, new DeplacementDemandePayload(ville.getID(), b.getPosition(), vers.offset(pas % 4, 0, pas / 4), Rotation.CLOCKWISE_90, true, true));
+            }
+        }
+        else if (tick - depuis >= REPOS + ETUDE)
+        {
             enRoute = true;
             depuis = tick;
             DeplacementNetwork.recevoir(duncan, new DeplacementDemandePayload(ville.getID(), b.getPosition(), vers, Rotation.CLOCKWISE_90, true, false));
@@ -158,6 +173,7 @@ public class DeplacementMultiScenario implements ScenarioRunner.WithoutColony
             final BlockPos p = o.offset(l.x(), AncreSol.decalage(StructurePacks.getBlueprint(PACK, l.chemin(), true, level.registryAccess())), l.z());
             batiments.add(DeplacementDerouleTests.construire(level, ville, p, l.bloc(), PACK, l.chemin(), l.niveau(), new AABB(o).inflate(R + 16)));
         }
+        level.getServer().setDifficulty(Difficulty.NORMAL, true);
         duncan.setGameMode(GameType.CREATIVE);
         duncan.teleportTo(level, o.getX(), o.getY() + 1, o.getZ() - 40, 0, 0);
         luca.setGameMode(GameType.SURVIVAL);
@@ -172,10 +188,12 @@ public class DeplacementMultiScenario implements ScenarioRunner.WithoutColony
         {
             for (int z = -r; z <= r; z++)
             {
+                // Bosselé du côté de l'arrivée : le terrassement compte aussi
+                final int sol = x < 4 ? 0 : (int) Math.round(2 * Math.sin(x / 7.0) * Math.cos(z / 9.0));
                 for (int y = -8; y <= 40; y++)
                 {
                     level.setBlock(p.set(o.getX() + x, o.getY() + y, o.getZ() + z),
-                      (y > 0 ? Blocks.AIR : y == 0 ? Blocks.GRASS_BLOCK : y > -4 ? Blocks.DIRT : Blocks.STONE).defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                      (y > sol ? Blocks.AIR : y == sol ? Blocks.GRASS_BLOCK : y > sol - 4 ? Blocks.DIRT : Blocks.STONE).defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                 }
             }
         }
@@ -228,7 +246,10 @@ public class DeplacementMultiScenario implements ScenarioRunner.WithoutColony
             z.setTarget(luca);
             level.addFreshEntity(z);
         }
-        zombies.stream().filter(z -> z.distanceTo(luca) < 4).min(Comparator.comparingDouble(z -> z.distanceTo(luca))).ifPresent(luca::attack);
+        zombies.stream().filter(z -> z.distanceTo(luca) < 4).min(Comparator.comparingDouble(z -> z.distanceTo(luca))).ifPresent(z -> {
+            coups++;
+            luca.attack(z);
+        });
     }
 
     private void conclure()
@@ -264,7 +285,8 @@ public class DeplacementMultiScenario implements ScenarioRunner.WithoutColony
     public List<String> verdict(final IColony aucune, final ServerLevel level)
     {
         final List<String> out = new ArrayList<>(bilan);
-        out.add(!faux && rang >= 2 * LOTS.size() ? "PASS personne n'a senti les déplacements" : "FAIL");
+        out.add("coups portés par Luca : " + coups);
+        out.add(!faux && coups > 100 && rang >= 2 * LOTS.size() ? "PASS personne n'a senti les déplacements" : "FAIL");
         return out;
     }
 }

@@ -120,7 +120,7 @@ public final class RemappageColonie
 
         final List<IBuildingExtension> champs = gestion.getBuildingExtensions(e -> e instanceof FarmField && t.contient(e.getPosition()));
 
-        final Marcheur marcheur = new Marcheur(t);
+        final Marcheur marcheur = new Marcheur(t, false);
         final Set<IBuilding> touches = new LinkedHashSet<>(deplaces.values());
         batiments.stream().filter(marcheur::change).forEach(touches::add);
         marcheur.racine(gestion);
@@ -148,6 +148,25 @@ public final class RemappageColonie
         final Set<BlockPos> reprises = new HashSet<>(deplaces.keySet());
         reprises.retainAll(marcheur.arrivees);
         return new Bilan(List.copyOf(deplaces.keySet()), Set.copyOf(reprises));
+    }
+
+    /**
+     * Le même parcours sans rien changer, étalé sur plusieurs ticks : au premier déplacement après le démarrage, reconnaître les
+     * classes de MineColonies coûte à lui seul plus qu'un tick.
+     */
+    static void parcourirABlanc(final Colony colony, final Transformation t)
+    {
+        final Marcheur marcheur = new Marcheur(t, true);
+        final List<Object> racines = new ArrayList<>(colony.getBuildingManager().getBuildings().values());
+        racines.addAll(colony.getCitizenManager().getCitizens());
+        racines.addAll(colony.getVisitorManager().getCivilianDataMap().values());
+        racines.addAll(List.of(colony.getBuildingManager(), colony.getRequestManager().getDataStoreManager(), colony.getWorkManager(), colony.getTravelingManager(),
+          colony.getGraveManager(), colony.getRaiderManager()));
+        for (final Object racine : racines)
+        {
+            Tranches.souffler();
+            marcheur.racine(racine);
+        }
     }
 
     /**
@@ -567,9 +586,12 @@ public final class RemappageColonie
         private final Set<BlockPos> arrivees = new HashSet<>();
         private int changements;
 
-        private Marcheur(final Transformation t)
+        private final boolean aBlanc;
+
+        private Marcheur(final Transformation t, final boolean aBlanc)
         {
             this.t = t;
+            this.aBlanc = aBlanc;
         }
 
         /** Note où arrive une position suivie. */
@@ -624,7 +646,7 @@ public final class RemappageColonie
             if (avant instanceof BlockPos pos)
             {
                 // Chez MineColonies, zéro veut dire « aucune »
-                return pos.equals(BlockPos.ZERO) || !t.contient(pos) ? pos : arrivee(t.deplacer(pos));
+                return aBlanc || pos.equals(BlockPos.ZERO) || !t.contient(pos) ? pos : arrivee(t.deplacer(pos));
             }
             if (avant instanceof StaticLocation lieu)
             {
@@ -713,7 +735,7 @@ public final class RemappageColonie
                 change |= cle != cleAvant || valeur != valeurAvant || seRange(table, cle);
                 entrees.add(new java.util.AbstractMap.SimpleEntry<>(cle, valeur));
             }
-            if (!change)
+            if (!change || aBlanc)
             {
                 return table;
             }
@@ -747,7 +769,7 @@ public final class RemappageColonie
                 change |= nouveau != avant || seRange(collection, nouveau);
                 apres.add(nouveau);
             }
-            if (!change)
+            if (!change || aBlanc)
             {
                 return collection;
             }

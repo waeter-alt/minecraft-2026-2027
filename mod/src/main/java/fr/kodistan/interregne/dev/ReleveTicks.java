@@ -35,6 +35,11 @@ public final class ReleveTicks
     @Nullable
     private static final String FICHIER = System.getenv("INTERREGNE_TICKS");
 
+    private static final double LONG_MS = 25;
+    private static final List<StackTraceElement[]> PILES = new ArrayList<>();
+
+    @Nullable
+    private static Thread guetteur;
     @Nullable
     private static PrintWriter sortie;
     @Nullable
@@ -71,6 +76,49 @@ public final class ReleveTicks
     public static void onPre(final ServerTickEvent.Pre event)
     {
         debut = System.nanoTime();
+        if (FICHIER != null)
+        {
+            if (guetteur == null)
+            {
+                guetteur = new Thread(() -> guetter(Thread.currentThread(), event.getServer().getRunningThread()), "Relevé des ticks");
+                guetteur.setDaemon(true);
+                guetteur.start();
+            }
+            synchronized (PILES)
+            {
+                PILES.clear();
+            }
+        }
+    }
+
+    /** Ce que fait le serveur, toutes les deux millisecondes : un tick long dit ainsi pourquoi. */
+    private static void guetter(final Thread moi, final Thread serveur)
+    {
+        while (!moi.isInterrupted() && serveur.isAlive())
+        {
+            java.util.concurrent.locks.LockSupport.parkNanos(2_000_000L);
+            final StackTraceElement[] pile = serveur.getStackTrace();
+            synchronized (PILES)
+            {
+                PILES.add(pile);
+            }
+        }
+    }
+
+    /** Les appels les plus présents dans les piles du tick, du plus gros au plus petit. */
+    private static String pourquoi()
+    {
+        final Map<String, Integer> vus = new java.util.HashMap<>();
+        final int total;
+        synchronized (PILES)
+        {
+            total = PILES.size();
+            for (final StackTraceElement[] pile : PILES)
+            {
+                java.util.Arrays.stream(pile).map(e -> e.getClassName().substring(e.getClassName().lastIndexOf('.') + 1) + "." + e.getMethodName()).distinct().forEach(m -> vus.merge(m, 1, Integer::sum));
+            }
+        }
+        return total + " piles : " + vus.entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).limit(60).map(e -> e.getKey() + " " + e.getValue()).collect(java.util.stream.Collectors.joining(", "));
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -88,6 +136,10 @@ public final class ReleveTicks
         if (FICHIER != null)
         {
             ecrire(event.getServer().getTickCount(), t);
+            if (t.total() > LONG_MS)
+            {
+                InterregneMod.LOGGER.info("[ticks] {} : {} ms dont {} de déplacement ({}), {}", event.getServer().getTickCount(), Math.round(t.total()), Math.round(t.deplacement()), t.etape(), pourquoi());
+            }
         }
     }
 
