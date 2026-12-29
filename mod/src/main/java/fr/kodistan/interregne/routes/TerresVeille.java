@@ -8,6 +8,7 @@ import fr.kodistan.interregne.commerce.ImperialGate;
 import fr.kodistan.interregne.commerce.ImperialRoutes;
 import fr.kodistan.interregne.politics.Diplomacy;
 import fr.kodistan.interregne.routes.plan.RoutePlan;
+import fr.kodistan.interregne.walls.WallRegistry;
 import fr.kodistan.interregne.walls.Walls;
 import fr.kodistan.interregne.war.WarAssaults;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -15,8 +16,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
@@ -51,12 +56,26 @@ public final class TerresVeille
     private static final int COURTE = 8;
     /** A line passing this close to a gate's threshold goes through it. */
     private static final int SEUIL = 2;
+    /** Cells kept in mind past the threshold of a gate: through the wall, and as far as a tower is moved off a road. */
+    private static final int PASSAGE = 12;
+    /** Before the way to a gate is looked for again where none was found. */
+    private static final int REPRISE = 20 * 300;
 
     /** Roads whose new stretch is being studied or built. */
     private static final Set<Integer> COUTURES = new HashSet<>();
     private static final List<TunnelVille> TUNNELS = new ArrayList<>();
     /** Towns whose gate a road was hooked to and is gone, with the tick it was first missed. */
     private static final Map<Integer, Integer> SANS_PORTE = new HashMap<>();
+    /** Road ends no way to their gate was found for, with the tick to try again at. */
+    private static final Map<RouteBout, Integer> RATES = new HashMap<>();
+    /** The lands around each road when its edges were last looked at. */
+    private static final Map<Integer, Long> LISIERES = new HashMap<>();
+    /** The sites finished by the server's stop start nothing more: it would be left for the next world. */
+    private static boolean arret;
+
+    private record RouteBout(int route, boolean first)
+    {
+    }
 
     private TerresVeille()
     {
@@ -94,9 +113,23 @@ public final class TerresVeille
     }
 
     @SubscribeEvent
+    public static void onServerStarted(final ServerStartedEvent event)
+    {
+        RouteMemoire.get(event.getServer()).orphelines(event.getServer());
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onServerStopping(final ServerStoppingEvent event)
     {
+        arret = true;
         abandonner();
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(final ServerStoppedEvent event)
+    {
+        abandonner();
+        arret = false;
     }
 
     /** Drops what is being studied: the next visit finds it again. */
@@ -106,15 +139,27 @@ public final class TerresVeille
         TUNNELS.clear();
         COUTURES.clear();
         SANS_PORTE.clear();
+        RATES.clear();
+        LISIERES.clear();
     }
 
     private static void visiter(final ServerLevel level)
     {
         final RouteRegistry registry = RouteRegistry.get(level.getServer());
+        boolean lisiere = false;
         for (int route = 0; route < registry.roadCount(); route++)
         {
+            if (!registry.standing(route) || COUTURES.contains(route) || enTravaux(level, registry, route))
+            {
+                continue;
+            }
             // A road no site laid has no ground to give back
-            if (!registry.standing(route) || registry.memoires(route).length == 0 || COUTURES.contains(route) || occupee(level, registry, route))
+            if (registry.memoires(route).length == 0)
+            {
+                raccrocher(level, registry, route);
+                continue;
+            }
+            if (attendSaPorte(level, registry, route))
             {
                 continue;
             }
@@ -138,7 +183,49 @@ public final class TerresVeille
             {
                 soigner(level, registry, route, fautes, debut);
             }
+            else if (!raccrocher(level, registry, route) && !lisiere)
+            {
+                // One road a visit: its whole ground is gone through
+                final long autour = autour(level, registry, route);
+                lisiere = !Long.valueOf(autour).equals(LISIERES.put(route, autour));
+                if (lisiere)
+                {
+                    debarrasser(level, registry, route);
+                }
+            }
         }
+    }
+
+    /** What the edges of a road depend on: its line, its gates, their walls, whose land lies along it. */
+    private static long autour(final ServerLevel level, final RouteRegistry registry, final int route)
+    {
+        final RouteRegistry.Ligne ligne = registry.ligne(route);
+        final TerresRoutes.Terres terres = TerresRoutes.terres(level);
+        long out = ligne.length();
+        for (final boolean first : new boolean[] {true, false})
+        {
+            final IColony colony = ville(level, registry.colonies(route)[first ? 0 : 1]);
+            final WallRegistry.Wall wall = colony == null ? null : WallRegistry.get(level.getServer()).of(colony);
+            out = 31 * (31 * out + registry.porte(route, first)) + (wall == null ? 0 : wall.points().hashCode());
+        }
+        long ici = ChunkPos.INVALID_CHUNK_POS;
+        for (int i = 0; i < ligne.length(); i++)
+        {
+            final long chunk = ChunkPos.asLong(ligne.x()[i] >> 4, ligne.z()[i] >> 4);
+            if (chunk == ici)
+            {
+                continue;
+            }
+            ici = chunk;
+            for (int dz = -16; dz <= 16; dz += 16)
+            {
+                for (int dx = -16; dx <= 16; dx += 16)
+                {
+                    out = 31 * out + terres.de(ligne.x()[i] + dx, ligne.z()[i] + dz);
+                }
+            }
+        }
+        return out;
     }
 
     private static int premiere(final boolean[] fautes)
@@ -160,25 +247,29 @@ public final class TerresVeille
     }
 
     /** Whether something else is at work on this road, on a wall it leads to, or marches along it. */
-    private static boolean occupee(final ServerLevel level, final RouteRegistry registry, final int route)
+    private static boolean enTravaux(final ServerLevel level, final RouteRegistry registry, final int route)
     {
         if (RoadUpgrade.underWay(route))
         {
             return true;
         }
-        for (final boolean first : new boolean[] {true, false})
+        for (final int ville : registry.colonies(route))
         {
-            final int ville = registry.colonies(route)[first ? 0 : 1];
             final IColony colony = ville(level, ville);
-            if (colony == null)
-            {
-                continue;
-            }
-            if (Walls.building(colony) || WarAssaults.hasAssault(colony))
+            if (colony != null && (Walls.building(colony) || WarAssaults.hasAssault(colony)))
             {
                 return true;
             }
-            if (registry.porte(route, first) < 0)
+        }
+        return false;
+    }
+
+    private static boolean attendSaPorte(final ServerLevel level, final RouteRegistry registry, final int route)
+    {
+        for (final boolean first : new boolean[] {true, false})
+        {
+            final int ville = registry.colonies(route)[first ? 0 : 1];
+            if (ville(level, ville) == null || registry.porte(route, first) < 0)
             {
                 continue;
             }
@@ -284,6 +375,10 @@ public final class TerresVeille
         final RouteEnds.End bout = RouteEnds.of(level, colony, passage(level, colony, ligne, garde, first), loin);
         final int coupe = garde;
         final Runnable ici = () -> {
+            if (bout.gate() >= 0)
+            {
+                plusTard(level, route, first);
+            }
             coudre(level, route, ligne, first ? -1 : coupe, first ? coupe : n, null, 0, frontiere);
             annoncer(level, route, 0, "elle s'arrête désormais à la frontière de " + colony.getName() + ".");
         };
@@ -348,15 +443,62 @@ public final class TerresVeille
         return -1;
     }
 
-    /** A road that stopped at the edge of a town's land goes on to the gate it now has. */
-    static void versPorte(final ServerLevel level, final int route, final boolean first, final RouteEnds.End porte)
+    /** A town's wall is up: this end goes on to its gate, at once or when the road is free. */
+    static void versPorte(final ServerLevel level, final int route, final boolean first)
     {
-        if (!COUTURES.contains(route))
+        final RouteRegistry registry = RouteRegistry.get(level.getServer());
+        registry.aRaccorder(route, first, true);
+        RATES.remove(new RouteBout(route, first));
+        if (!arret && !COUTURES.contains(route) && !enTravaux(level, registry, route))
         {
-            final RouteRegistry.Ligne ligne = RouteRegistry.get(level.getServer()).ligne(route);
-            raccorder(level, route, ligne, first ? 0 : ligne.length() - 1, first, porte, () -> {}, () ->
-              InterregneMod.LOGGER.warn("Route {} : aucun raccord possible jusqu'à la porte {} de la ville {}", route, porte.gate(), porte.colony()));
+            raccrocher(level, registry, route);
         }
+    }
+
+    /** No way to the gate for now. */
+    private static void plusTard(final ServerLevel level, final int route, final boolean first)
+    {
+        RouteRegistry.get(level.getServer()).aRaccorder(route, first, true);
+        RATES.put(new RouteBout(route, first), level.getServer().getTickCount() + REPRISE);
+    }
+
+    /**
+     * Leads the ends that wait for it to the gate their town has now.
+     *
+     * @return whether a stretch is being sewn
+     */
+    private static boolean raccrocher(final ServerLevel level, final RouteRegistry registry, final int route)
+    {
+        for (final boolean first : new boolean[] {true, false})
+        {
+            if (!registry.aRaccorder(route, first) || RATES.getOrDefault(new RouteBout(route, first), 0) > level.getServer().getTickCount())
+            {
+                continue;
+            }
+            final int ville = registry.colonies(route)[first ? 0 : 1];
+            final IColony colony = ville(level, ville);
+            final RouteRegistry.Hook hook = registry.hooks(ville).stream().filter(one -> one.road() == route && one.first() == first).findFirst().orElse(null);
+            final RouteRegistry.Ligne ligne = registry.ligne(route);
+            final RouteEnds.End porte = colony == null || hook == null ? null : RouteEnds.of(level, colony, hook.at(), ligne.at(first ? ligne.length() - 1 : 0));
+            if (porte == null || porte.gate() < 0)
+            {
+                registry.aRaccorder(route, first, false);
+                continue;
+            }
+            if (RouteHooks.meme(porte, hook))
+            {
+                registry.rehook(hook, ville, porte.gate());
+                registry.aRaccorder(route, first, false);
+                registry.broadcast();
+                continue;
+            }
+            raccorder(level, route, ligne, first ? 0 : ligne.length() - 1, first, porte, () -> {}, () -> {
+                InterregneMod.LOGGER.warn("Route {} : aucun raccord possible jusqu'à la porte {} de la ville {}", route, porte.gate(), porte.colony());
+                plusTard(level, route, first);
+            });
+            return true;
+        }
+        return false;
     }
 
     /** Studies and builds the stretch from a new end to the cell {@code coupe}. */
@@ -479,7 +621,7 @@ public final class TerresVeille
                     RouteMemoire.get(level.getServer()).effacer(chantier.memoire(), null, new long[0]);
                     return;
                 }
-                rendre(level, ligne, de, ligne.length(), avant, registry.ligne(route));
+                rendre(level, route, ligne, de, ligne.length(), avant, registry.ligne(route));
             });
         });
     }
@@ -534,6 +676,10 @@ public final class TerresVeille
     /** Studies a new stretch; the road counts as being sewn from here on, until the callback or its site says otherwise. */
     private static void etudier(final ServerLevel level, final int route, final RouteEnds.End endA, final RouteEnds.End endB, final int tronc, final Consumer<RoutePlan> fini)
     {
+        if (arret)
+        {
+            return;
+        }
         COUTURES.add(route);
         final Consumer<RoutePlan> encore = plan -> {
             // Dropped meanwhile (server stopping)
@@ -587,11 +733,43 @@ public final class TerresVeille
         final RouteRegistry registry = RouteRegistry.get(level.getServer());
         final int[] avant = registry.memoires(route);
         registry.recoudre(route, de, a, plan, memoire, bout);
-        rendre(level, ligne, de, a, avant, registry.ligne(route));
+        if (bout != null)
+        {
+            registry.passage(route, de < 0, bout.gate() < 0 ? null : plan == null ? passage(ligne, de < 0 ? a : de, de < 0 ? -1 : 1) : passage(bout));
+            if (bout.gate() >= 0)
+            {
+                registry.aRaccorder(route, de < 0, false);
+            }
+        }
+        rendre(level, route, ligne, de, a, avant, registry.ligne(route));
+    }
+
+    /** The cells the road had through the gate it now stops at. */
+    private static int[] passage(final RouteRegistry.Ligne ligne, final int seuil, final int pas)
+    {
+        final List<Integer> out = new ArrayList<>();
+        for (int k = 1, i = seuil + pas; k <= PASSAGE && i >= 0 && i < ligne.length(); k++, i += pas)
+        {
+            out.add(ligne.x()[i]);
+            out.add(ligne.z()[i]);
+        }
+        return out.stream().mapToInt(Integer::intValue).toArray();
+    }
+
+    /** Straight through the gate. */
+    private static int[] passage(final RouteEnds.End porte)
+    {
+        final int[] out = new int[2 * PASSAGE];
+        for (int k = 1; k <= PASSAGE; k++)
+        {
+            out[2 * k - 2] = porte.lead().x() - k * porte.lead().nx();
+            out[2 * k - 1] = porte.lead().z() - k * porte.lead().nz();
+        }
+        return out;
     }
 
     /** Gives back the ground of the cells strictly between {@code de} and {@code a} of a line that has just been changed. */
-    private static void rendre(final ServerLevel level, final RouteRegistry.Ligne ancienne, final int de, final int a, final int[] memoires, final RouteRegistry.Ligne nouvelle)
+    private static void rendre(final ServerLevel level, final int route, final RouteRegistry.Ligne ancienne, final int de, final int a, final int[] memoires, final RouteRegistry.Ligne nouvelle)
     {
         final RouteMemoire memoire = RouteMemoire.get(level.getServer());
         if (a - de > 1 && memoires.length > 0)
@@ -600,39 +778,78 @@ public final class TerresVeille
             final long[] trace = new long[a - de - 1];
             for (int i = 0; i < ancienne.length(); i++)
             {
-                final boolean retiree = i > de && i < a;
-                cellules.ajouter(ancienne.x()[i], ancienne.z()[i], retiree);
-                if (retiree)
+                cellules.ajouter(ancienne.x()[i], ancienne.z()[i], i);
+                if (i > de && i < a)
                 {
                     trace[i - de - 1] = ancienne.at(i).asLong();
                 }
             }
-            final LongOpenHashSet colonnes = memoire.colonnes(memoires);
-            colonnes.removeIf((long column) -> !cellules.retiree(BlockPos.getX(column), BlockPos.getZ(column)));
             for (final int one : memoires)
             {
-                memoire.effacer(one, new LongOpenHashSet(colonnes), trace);
+                final LongOpenHashSet colonnes = memoire.colonnes(one);
+                colonnes.removeIf((long column) -> {
+                    final int proche = cellules.proche(BlockPos.getX(column), BlockPos.getZ(column));
+                    return proche <= de || proche >= a;
+                });
+                memoire.effacer(one, colonnes, trace);
             }
         }
+        debarrasser(level, RouteRegistry.get(level.getServer()), route);
         ImperialRoutes.get(level.getServer()).suivre(RouteRegistry.get(level.getServer()));
         RouteRegistry.get(level.getServer()).broadcast();
         InterregneMod.LOGGER.info("Route recousue : {} cellules au lieu de {}", nouvelle.length(), ancienne.length());
     }
 
-    /** Whether the nearest cell of a line to a column is one of those taken out. */
+    /** The edges, banks and trees of a road on a town's land go as well, but along its stretch from the border to the gate. */
+    private static void debarrasser(final ServerLevel level, final RouteRegistry registry, final int route)
+    {
+        final RouteRegistry.Ligne ligne = registry.ligne(route);
+        final TerresRoutes.Terres terres = TerresRoutes.terres(level);
+        final TerresRoutes.Bout boutA = registry.bout(level, route, true);
+        final TerresRoutes.Bout boutB = registry.bout(level, route, false);
+        final int[] permis = TerresRoutes.permis(ligne.x(), ligne.z(), terres, boutA, boutB);
+        final Proches cellules = new Proches();
+        for (int i = 0; i < ligne.length(); i++)
+        {
+            cellules.ajouter(ligne.x()[i], ligne.z()[i], i);
+        }
+        for (final int memoire : registry.memoires(route))
+        {
+            final LongOpenHashSet colonnes = RouteMemoire.get(level.getServer()).colonnes(memoire);
+            colonnes.removeIf((long column) -> {
+                final int x = BlockPos.getX(column);
+                final int z = BlockPos.getZ(column);
+                if (terres.de(x, z) == 0)
+                {
+                    return true;
+                }
+                final int i = cellules.proche(x, z);
+                return sousTerre(ligne, i) || TerresRoutes.admet(terres, x, z, permis[i], boutA, boutB);
+            });
+            RouteMemoire.get(level.getServer()).effacer(memoire, colonnes, new long[0]);
+        }
+    }
+
+    /** In a tunnel, past its portals. */
+    private static boolean sousTerre(final RouteRegistry.Ligne ligne, final int i)
+    {
+        return i > 0 && i + 1 < ligne.length() && ligne.mode()[i - 1] == RoutePlan.TUNNEL && ligne.mode()[i] == RoutePlan.TUNNEL && ligne.mode()[i + 1] == RoutePlan.TUNNEL;
+    }
+
+    /** The nearest cell of a line to a column. */
     private static final class Proches
     {
         private final Map<Long, List<int[]>> cases = new HashMap<>();
         private final List<int[]> toutes = new ArrayList<>();
 
-        void ajouter(final int x, final int z, final boolean retiree)
+        void ajouter(final int x, final int z, final int i)
         {
-            final int[] cell = {x, z, retiree ? 1 : 0};
+            final int[] cell = {x, z, i};
             toutes.add(cell);
             cases.computeIfAbsent(BlockPos.asLong(x >> 4, 0, z >> 4), key -> new ArrayList<>()).add(cell);
         }
 
-        boolean retiree(final int x, final int z)
+        int proche(final int x, final int z)
         {
             int[] best = null;
             for (int dz = -1; dz <= 1; dz++)
@@ -643,7 +860,7 @@ public final class TerresVeille
                 }
             }
             best = best == null ? plusProche(toutes, null, x, z) : best;
-            return best != null && best[2] == 1;
+            return best[2];
         }
 
         private static int[] plusProche(final List<int[]> cells, @Nullable final int[] known, final int x, final int z)

@@ -1,10 +1,21 @@
 package fr.kodistan.interregne.routes;
 
+import com.minecolonies.api.colony.IColony;
+import com.minecolonies.api.colony.IColonyManager;
+import com.minecolonies.api.colony.buildings.IBuilding;
+import com.minecolonies.core.blocks.decorative.BlockConstructionTape;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.walls.Terrain;
+import fr.kodistan.interregne.walls.WallFootprint;
+import fr.kodistan.interregne.walls.WallRegistry;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2IntMap;
 import it.unimi.dsi.fastutil.longs.Long2LongMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongArrays;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
@@ -27,6 +38,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.AABB;
@@ -40,7 +53,6 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 
 /**
  * The country as it was under the roads: for every block a road's site changed, what stood there before the first of them and
@@ -56,6 +68,8 @@ public final class RouteMemoire extends SavedData
     private static final TicketType<ChunkPos> TICKET = TicketType.create("interregne_route_memoire", Comparator.comparingLong(ChunkPos::toLong), 20 * 15);
     private static final int CHUNKS_D_AVANCE = 8;
     private static final int BLOCS_PAR_TICK = 1500;
+    /** How often the travellers are looked at while there is ground to give back. */
+    private static final int ATTENTE = 20;
     private static final long NANOS_PAR_TICK = 6_000_000L;
     /** No neighbour hears of it: nothing falls, pops off or flows while its surroundings are not back yet. */
     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
@@ -90,6 +104,8 @@ public final class RouteMemoire extends SavedData
     private final List<int[]> groupes = new ArrayList<>();
     /** By position: what was there before, what the road left, and whose it is, {@link #BITS} bits each. */
     private final Long2LongOpenHashMap blocs = new Long2LongOpenHashMap();
+    /** The positions of each number: a road's ground is found without going through everybody's. */
+    private final Int2ObjectOpenHashMap<LongOpenHashSet> parMemoire = new Int2ObjectOpenHashMap<>();
     private final List<Effacement> effacements = new ArrayList<>();
     private int derniere;
 
@@ -105,13 +121,16 @@ public final class RouteMemoire extends SavedData
         private final LongArrayList plantes = new LongArrayList();
         /** The surface of the standing roads, by column ({@link RouteRegistry#surfaces}). */
         private final Long2IntMap autres;
+        private final List<BoundingBox> batiments;
+        private WallFootprint murs;
         private int dansChunk;
         private final LongOpenHashSet solides = new LongOpenHashSet();
         private int rendus;
         private int gardes;
 
-        private Travail(final Effacement effacement, final Long2IntMap autres)
+        private Travail(final Effacement effacement, final Long2IntMap autres, final List<BoundingBox> batiments)
         {
+            this.batiments = batiments;
             this.effacement = effacement;
             this.autres = autres;
         }
@@ -136,6 +155,16 @@ public final class RouteMemoire extends SavedData
         lue.setDirty();
     }
 
+    /** GameTests: a country is closed, nobody will ask for its ground. */
+    public void vider()
+    {
+        blocs.clear();
+        parMemoire.clear();
+        effacements.clear();
+        travail = null;
+        setDirty();
+    }
+
     /** A number for a road about to be built. */
     int ouvrir()
     {
@@ -158,7 +187,7 @@ public final class RouteMemoire extends SavedData
         {
             return;
         }
-        blocs.put(pos, known < 0 ? paquet(indice(avant), indice(apres), groupe(new int[] {memoire}))
+        ecrire(pos, known < 0 ? paquet(indice(avant), indice(apres), groupe(new int[] {memoire}))
                                  : paquet(avant(known), indice(apres), avec(groupeDe(known), memoire)));
         for (final Effacement effacement : effacements)
         {
@@ -178,7 +207,7 @@ public final class RouteMemoire extends SavedData
      */
     public void effacer(final int memoire, @Nullable final LongOpenHashSet colonnes, final long[] trace)
     {
-        if (memoire <= 0)
+        if (memoire <= 0 || colonnes != null && colonnes.isEmpty())
         {
             return;
         }
@@ -186,23 +215,44 @@ public final class RouteMemoire extends SavedData
         setDirty();
     }
 
-    /** The columns these roads or stretches changed. */
-    LongOpenHashSet colonnes(final int[] memoires)
+    /** The columns this road or stretch changed, but for those already waiting to be given back. */
+    LongOpenHashSet colonnes(final int memoire)
     {
         final LongOpenHashSet out = new LongOpenHashSet();
-        for (final Long2LongMap.Entry bloc : blocs.long2LongEntrySet())
+        final LongOpenHashSet positions = parMemoire.get(memoire);
+        if (positions == null || effacements.stream().anyMatch(effacement -> effacement.memoire == memoire && effacement.colonnes == null))
         {
-            for (final int memoire : memoires)
+            return out;
+        }
+        for (final LongIterator it = positions.iterator(); it.hasNext(); )
+        {
+            final long pos = it.nextLong();
+            out.add(BlockPos.asLong(BlockPos.getX(pos), 0, BlockPos.getZ(pos)));
+        }
+        effacements.stream().filter(effacement -> effacement.memoire == memoire).forEach(effacement -> out.removeAll(effacement.colonnes));
+        return out;
+    }
+
+    /** Gives back what a site had laid when the server went down in the middle of it: its number is no road's. */
+    public void orphelines(final MinecraftServer server)
+    {
+        final RouteRegistry registry = RouteRegistry.get(server);
+        final IntOpenHashSet connues = new IntOpenHashSet();
+        for (int route = 0; route < registry.roadCount(); route++)
+        {
+            for (final int memoire : registry.memoires(route))
             {
-                if (possede(groupeDe(bloc.getLongValue()), memoire))
-                {
-                    final long pos = bloc.getLongKey();
-                    out.add(BlockPos.asLong(BlockPos.getX(pos), 0, BlockPos.getZ(pos)));
-                    break;
-                }
+                connues.add(memoire);
             }
         }
-        return out;
+        for (final int memoire : parMemoire.keySet().toIntArray())
+        {
+            if (!connues.contains(memoire) && !attend(memoire) && !RouteTuto.get(server).suit(memoire))
+            {
+                InterregneMod.LOGGER.info("Route jamais finie (mémoire {}) : son terrain est rendu", memoire);
+                effacer(memoire, null, new long[0]);
+            }
+        }
     }
 
     /** Whether some of this road's ground is still to be given back. */
@@ -222,6 +272,10 @@ public final class RouteMemoire extends SavedData
     {
         if (travail == null)
         {
+            if (level.getServer().getTickCount() % ATTENTE != 0)
+            {
+                return;
+            }
             for (final Effacement effacement : effacements)
             {
                 if (!Voyageurs.attendus(level.getServer(), effacement.trace))
@@ -235,6 +289,7 @@ public final class RouteMemoire extends SavedData
                 return;
             }
         }
+        travail.murs = WallRegistry.get(level.getServer()).emprise(level);
         final long limite = System.nanoTime() + NANOS_PAR_TICK;
         int ahead = 0;
         for (final ChunkPos chunk : travail.chunks)
@@ -257,6 +312,10 @@ public final class RouteMemoire extends SavedData
                 return;
             }
             final long[] positions = travail.parChunk.get(chunk.toLong());
+            if (travail.dansChunk == 0)
+            {
+                LongArrays.quickSort(positions, RouteMemoire::parColonne);
+            }
             // A column goes back in one tick, from the bottom up: what would fall has its support again
             do
             {
@@ -283,7 +342,7 @@ public final class RouteMemoire extends SavedData
                 return;
             }
             travail.plantes.removeLong(travail.plantes.size() - 1);
-            final BlockState plante = palette.get(avant(blocs.remove(at)));
+            final BlockState plante = palette.get(avant(oublier(at)));
             if (level.getBlockState(pos).isAir() && plante.canSurvive(level, pos))
             {
                 level.setBlock(pos, plante, FLAGS);
@@ -303,26 +362,53 @@ public final class RouteMemoire extends SavedData
 
     private Travail preparer(final ServerLevel level, final Effacement effacement)
     {
-        final Travail out = new Travail(effacement, RouteRegistry.get(level.getServer()).surfaces(TerresRoutes.terres(level)));
-        final Map<Long, LongArrayList> tri = new TreeMap<>();
-        for (final Long2LongMap.Entry bloc : blocs.long2LongEntrySet())
+        final Long2ObjectOpenHashMap<LongArrayList> tri = new Long2ObjectOpenHashMap<>();
+        final LongOpenHashSet positions = parMemoire.get(effacement.memoire);
+        if (positions != null)
         {
-            final long pos = bloc.getLongKey();
-            if (possede(groupeDe(bloc.getLongValue()), effacement.memoire) && effacement.concerne(pos))
+            for (final LongIterator it = positions.iterator(); it.hasNext(); )
             {
-                tri.computeIfAbsent(ChunkPos.asLong(BlockPos.getX(pos) >> 4, BlockPos.getZ(pos) >> 4), key -> new LongArrayList()).add(pos);
+                final long pos = it.nextLong();
+                if (effacement.concerne(pos))
+                {
+                    tri.computeIfAbsent(ChunkPos.asLong(BlockPos.getX(pos) >> 4, BlockPos.getZ(pos) >> 4), key -> new LongArrayList()).add(pos);
+                }
             }
         }
-        tri.forEach((chunk, positions) -> {
-            final long[] sorted = positions.toLongArray();
-            it.unimi.dsi.fastutil.longs.LongArrays.quickSort(sorted, (a, b) -> {
-                final int x = Integer.compare(BlockPos.getX(a), BlockPos.getX(b));
-                final int z = Integer.compare(BlockPos.getZ(a), BlockPos.getZ(b));
-                return x != 0 ? x : z != 0 ? z : Integer.compare(BlockPos.getY(a), BlockPos.getY(b));
-            });
-            out.parChunk.put(chunk, sorted);
+        final Travail out = new Travail(effacement, RouteRegistry.get(level.getServer()).surfaces(TerresRoutes.terres(level), tri.keySet()), batiments(level));
+        final long[] chunks = tri.keySet().toLongArray();
+        Arrays.sort(chunks);
+        for (final long chunk : chunks)
+        {
+            out.parChunk.put(chunk, tri.get(chunk).toLongArray());
             out.chunks.add(new ChunkPos(chunk));
-        });
+        }
+        return out;
+    }
+
+    /** Column by column, from the bottom up. */
+    private static int parColonne(final long a, final long b)
+    {
+        final int x = Integer.compare(BlockPos.getX(a), BlockPos.getX(b));
+        final int z = Integer.compare(BlockPos.getZ(a), BlockPos.getZ(b));
+        return x != 0 ? x : z != 0 ? z : Integer.compare(BlockPos.getY(a), BlockPos.getY(b));
+    }
+
+    /** The towns' buildings, standing or being built, and the ground they stand on. */
+    private static List<BoundingBox> batiments(final ServerLevel level)
+    {
+        final List<BoundingBox> out = new ArrayList<>();
+        for (final IColony colony : IColonyManager.getInstance().getColonies(level))
+        {
+            for (final IBuilding building : colony.getBuildingManager().getBuildings().values())
+            {
+                if (building.getCorners() != null && (building.getBuildingLevel() > 0 || building.hasWorkOrder()))
+                {
+                    final BoundingBox box = BoundingBox.fromCorners(building.getCorners().getA(), building.getCorners().getB());
+                    out.add(new BoundingBox(box.minX(), box.minY() - 1, box.minZ(), box.maxX(), box.maxY(), box.maxZ()));
+                }
+            }
+        }
         return out;
     }
 
@@ -359,7 +445,7 @@ public final class RouteMemoire extends SavedData
         final int[] reste = Arrays.stream(groupes.get(groupeDe(bloc))).filter(one -> one != memoire).toArray();
         if (reste.length > 0)
         {
-            blocs.put(at, paquet(avant(bloc), apres(bloc), groupe(reste)));
+            ecrire(at, paquet(avant(bloc), apres(bloc), groupe(reste)));
             return;
         }
         final BlockPos pos = BlockPos.of(at);
@@ -373,22 +459,21 @@ public final class RouteMemoire extends SavedData
                 // Another road rides these slabs without having laid them: they are its own from now on
                 if (autre >>> 13 == 0)
                 {
-                    blocs.remove(at);
+                    oublier(at);
                 }
                 else if (autre >>> 13 != memoire)
                 {
-                    blocs.put(at, paquet(avant(bloc), apres(bloc), groupe(new int[] {autre >>> 13})));
+                    ecrire(at, paquet(avant(bloc), apres(bloc), groupe(new int[] {autre >>> 13})));
                 }
                 return;
             }
         }
-        final BlockState avant = palette.get(avant(bloc));
-        final BlockState apres = palette.get(apres(bloc));
         final BlockState ici = level.getBlockState(pos);
-        if (!intact(ici, apres))
+        final BlockState avant = intact(ici, palette.get(apres(bloc))) ? aRendre(level, pos, palette.get(avant(bloc)), ici) : null;
+        if (avant == null)
         {
             travail.gardes++;
-            blocs.remove(at);
+            oublier(at);
             return;
         }
         travail.rendus++;
@@ -396,11 +481,11 @@ public final class RouteMemoire extends SavedData
         if (plante(avant))
         {
             level.setBlock(pos, AIR, FLAGS);
-            blocs.put(at, paquet(avant(bloc), indice(AIR), groupeDe(bloc)));
+            ecrire(at, paquet(avant(bloc), indice(AIR), groupeDe(bloc)));
             travail.plantes.add(at);
             return;
         }
-        blocs.remove(at);
+        oublier(at);
         if (ici != avant)
         {
             level.setBlock(pos, avant, FLAGS);
@@ -411,6 +496,76 @@ public final class RouteMemoire extends SavedData
         {
             travail.solides.add(at);
         }
+    }
+
+    /**
+     * What goes back here, null to leave it as it stands: a wall, a building or a house has come since, or a gate whose way the
+     * road had opened.
+     */
+    @Nullable
+    private BlockState aRendre(final ServerLevel level, final BlockPos pos, final BlockState avant, final BlockState ici)
+    {
+        final int x = pos.getX();
+        final int y = pos.getY();
+        final int z = pos.getZ();
+        final WallFootprint murs = travail.murs;
+        for (final BoundingBox box : travail.batiments)
+        {
+            if (box.isInside(pos))
+            {
+                return null;
+            }
+        }
+        if (y >= murs.bas(x, z))
+        {
+            return null;
+        }
+        if (!avant.getFluidState().isEmpty() && (murs.mur(x, z) || murs.porte(x, y, z)))
+        {
+            return null;
+        }
+        final boolean pleinAvant = plein(level, pos, avant);
+        final boolean plein = plein(level, pos, ici);
+        if (pleinAvant == plein)
+        {
+            // The bottom of a cut that stays open is turf, not bare earth
+            return plein && avant.is(Blocks.DIRT) && murs.barre(x, y + 1, z) && level.getBlockState(pos.above()).isAir() ? Blocks.GRASS_BLOCK.defaultBlockState() : avant;
+        }
+        if (plein && murs.porte(x, y, z))
+        {
+            return RouteBuilder.laid(ici) ? Blocks.GRASS_BLOCK.defaultBlockState() : null;
+        }
+        return plein && murs.mur(x, z) || pleinAvant && murs.barre(x, y, z) || sousUnToit(level, pos) ? null : avant;
+    }
+
+    private static boolean plein(final ServerLevel level, final BlockPos pos, final BlockState state)
+    {
+        return !state.getFluidState().isEmpty() || !state.getCollisionShape(level, pos).isEmpty();
+    }
+
+    /** Whether something built hangs over this block, with no ground in between that the road had not touched. */
+    private boolean sousUnToit(final ServerLevel level, final BlockPos pos)
+    {
+        final int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, pos.getX(), pos.getZ());
+        final BlockPos.MutableBlockPos cursor = pos.mutable();
+        for (int y = pos.getY() + 1; y < top; y++)
+        {
+            final BlockState state = level.getBlockState(cursor.setY(y));
+            final long bloc = blocs.get(cursor.asLong());
+            if (state.isAir() || bloc >= 0 && intact(state, palette.get(apres(bloc))) || state.getBlock() instanceof BlockConstructionTape || Terrain.clearable(level, cursor, state))
+            {
+                continue;
+            }
+            if (!Terrain.natural(state))
+            {
+                return true;
+            }
+            if (state.getFluidState().isEmpty())
+            {
+                return false;
+            }
+        }
+        return false;
     }
 
     /** Whether what stands here is still what the road left: the same block, ground that grass grew over, or air something wild filled. */
@@ -504,6 +659,43 @@ public final class RouteMemoire extends SavedData
             indices.put(state, index);
         }
         return index;
+    }
+
+    private void ecrire(final long pos, final long bloc)
+    {
+        final long known = blocs.put(pos, bloc);
+        if (known < 0 || groupeDe(known) != groupeDe(bloc))
+        {
+            delister(pos, known);
+            lister(pos, bloc);
+        }
+    }
+
+    private long oublier(final long pos)
+    {
+        final long known = blocs.remove(pos);
+        delister(pos, known);
+        return known;
+    }
+
+    private void lister(final long pos, final long bloc)
+    {
+        for (final int memoire : groupes.get(groupeDe(bloc)))
+        {
+            parMemoire.computeIfAbsent(memoire, key -> new LongOpenHashSet()).add(pos);
+        }
+    }
+
+    private void delister(final long pos, final long bloc)
+    {
+        for (final int memoire : bloc < 0 ? new int[0] : groupes.get(groupeDe(bloc)))
+        {
+            final LongOpenHashSet positions = parMemoire.get(memoire);
+            if (positions != null && positions.remove(pos) && positions.isEmpty())
+            {
+                parMemoire.remove(memoire);
+            }
+        }
     }
 
     private boolean possede(final int groupe, final int memoire)
@@ -602,7 +794,7 @@ public final class RouteMemoire extends SavedData
         out.blocs.ensureCapacity(positions.length);
         for (int i = 0; i < positions.length; i++)
         {
-            out.blocs.put(positions[i], values[i]);
+            out.ecrire(positions[i], values[i]);
         }
         out.derniere = tag.getInt("derniere");
         for (final Tag one : tag.getList("effacements", Tag.TAG_COMPOUND))

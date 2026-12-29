@@ -46,8 +46,8 @@ public final class RouteHooks
             }
             final int far = hook.first() ? cells[0].length - 1 : 0;
             final BlockPos toward = new BlockPos(cells[0][far], hook.at().getY(), cells[1][far]);
-            final RouteEnds.End target = RouteEnds.of(level, hook.at(), toward);
-            if (Math.abs(target.at().getX() - hook.at().getX()) <= SAME && Math.abs(target.at().getZ() - hook.at().getZ()) <= SAME)
+            final RouteEnds.End target = RouteEnds.of(level, colony, hook.at(), toward);
+            if (meme(target, hook))
             {
                 registry.rehook(hook, colony.getID(), target.gate());
                 changed = true;
@@ -58,12 +58,17 @@ public final class RouteHooks
                 // The road stops inside the new ring without crossing it: TerresVeille draws it back
                 continue;
             }
-            TerresVeille.versPorte(level, hook.road(), hook.first(), target);
+            TerresVeille.versPorte(level, hook.road(), hook.first());
         }
         if (changed)
         {
             registry.broadcast();
         }
+    }
+
+    static boolean meme(final RouteEnds.End target, final RouteRegistry.Hook hook)
+    {
+        return Math.abs(target.at().getX() - hook.at().getX()) <= SAME && Math.abs(target.at().getZ() - hook.at().getZ()) <= SAME;
     }
 
     private static WallLayout.Gate through(final WallLayout layout, final int[][] cells)

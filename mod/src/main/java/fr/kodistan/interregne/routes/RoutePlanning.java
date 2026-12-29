@@ -19,6 +19,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.BossEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
@@ -438,6 +439,14 @@ public final class RoutePlanning
         }
         STUDIES.clear();
         PENDING_IMPERIAL.forEach(study -> study.bar.removeAllPlayers());
+        PENDING_IMPERIAL.clear();
+    }
+
+    /** A site finished at the stop may have asked for a study after the others were dropped. */
+    @SubscribeEvent
+    public static void onServerStopped(final ServerStoppedEvent event)
+    {
+        STUDIES.clear();
         PENDING_IMPERIAL.clear();
     }
 }

@@ -7,6 +7,7 @@ import com.minecolonies.core.colony.Colony;
 import com.minecolonies.core.util.ChunkDataHelper;
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.politics.Wars;
+import fr.kodistan.interregne.routes.RouteMemoire;
 import fr.kodistan.interregne.routes.RouteRegistry;
 import fr.kodistan.interregne.routes.TerresRoutes;
 import fr.kodistan.interregne.walls.WallRegistry;
@@ -204,6 +205,7 @@ final class BancRoutes
         {
             registry.erase(i);
         }
+        RouteMemoire.get(level.getServer()).vider();
         for (final IColony ville : villes)
         {
             WallRegistry.get(level.getServer()).remove(ville);

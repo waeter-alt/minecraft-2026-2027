@@ -2,6 +2,8 @@ package fr.kodistan.interregne.routes;
 
 import fr.kodistan.interregne.routes.plan.RoutePlan;
 import fr.kodistan.interregne.walls.Terrain;
+import fr.kodistan.interregne.walls.WallFootprint;
+import fr.kodistan.interregne.walls.WallRegistry;
 import fr.kodistan.interregne.world.TreeFelling;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -89,6 +91,8 @@ public final class RouteBuilder implements RouteWork
     /** Which town's land each cell may lie on ({@link TerresRoutes#permis}). */
     private final int[] permis;
     private final TerresRoutes.Terres terres;
+    private final TerresRoutes.Bout boutA;
+    private final TerresRoutes.Bout boutB;
 
     /**
      * A new road between two ends, at level 1.
@@ -138,6 +142,8 @@ public final class RouteBuilder implements RouteWork
       final TerresRoutes.Bout b)
     {
         this.terres = TerresRoutes.terres(level);
+        this.boutA = a;
+        this.boutB = b;
         this.permis = TerresRoutes.permis(plan.x, plan.z, terres, a, b);
         this.memoire = memoire;
         this.style = style;
@@ -346,16 +352,19 @@ public final class RouteBuilder implements RouteWork
         {
             decor.portal(out, i);
         }
-        out.removeIf(step -> !permise(i, step.pos().getX(), step.pos().getZ()));
+        final WallFootprint murs = WallRegistry.get(level.getServer()).emprise(level);
+        out.removeIf(step -> !permise(murs, i, step.pos().getX(), step.pos().getZ()));
         registry.lay(out);
         return out;
     }
 
-    /** Whether a block of cell i may go in this column: shoulders, felled trees and decor are held to the same rule as the road. */
-    private boolean permise(final int i, final int x, final int z)
+    /**
+     * Whether a block of cell i may go in this column: shoulders, felled trees and decor are held to the same rule as the road,
+     * and none touches a standing wall, whose stone would pass for an older style's.
+     */
+    private boolean permise(final WallFootprint murs, final int i, final int x, final int z)
     {
-        final int ville = terres.de(x, z);
-        return ville == 0 || ville == permis[i] || plan.mode[i] == RoutePlan.TUNNEL && (roles[i] & PORTAL) == 0;
+        return plan.mode[i] == RoutePlan.TUNNEL && (roles[i] & PORTAL) == 0 || !murs.mur(x, z) && TerresRoutes.admet(terres, x, z, permis[i], boutA, boutB);
     }
 
     boolean inOtherBand(final RouteRegistry registry, final int x, final int z)

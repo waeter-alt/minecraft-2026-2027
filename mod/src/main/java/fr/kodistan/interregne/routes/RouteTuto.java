@@ -83,6 +83,12 @@ public final class RouteTuto extends SavedData
         setDirty();
     }
 
+    /** Whether this number is a war road's of the tutorial, built or not. */
+    boolean suit(final int memoire)
+    {
+        return suivis.stream().anyMatch(suivi -> suivi.memoire == memoire);
+    }
+
     void oublier(final int memoire)
     {
         if (suivis.removeIf(suivi -> suivi.memoire == memoire))

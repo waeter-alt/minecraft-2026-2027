@@ -63,6 +63,18 @@ public final class TerresRoutes
     }
 
     /**
+     * Whether what is laid beside a cell may stand in this column: nobody's land, or that of the town the cell is let onto,
+     * outside its wall.
+     *
+     * @param permis the cell's ({@link #permis})
+     */
+    static boolean admet(final Terres terres, final int x, final int z, final int permis, final Bout a, final Bout b)
+    {
+        final int ville = terres.de(x, z);
+        return ville == 0 || ville == permis && !(a.ville() == ville && a.enceinte().contient(x, z)) && !(b.ville() == ville && b.enceinte().contient(x, z));
+    }
+
+    /**
      * The cells of a line that lie on a town's land against the rule.
      */
     public static boolean[] interdites(final int[] x, final int[] z, final byte[] mode, final Terres terres, final Bout a, final Bout b)
