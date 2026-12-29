@@ -5,6 +5,7 @@ import fr.kodistan.interregne.tutorial.Parcours;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -14,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The three pauses that explain: when each is due, never two in a row, and what they say.
+ * The pauses that explain: when each is due, which wait for one another, which the war overtakes, and what they say.
  */
 class ExplicationTest
 {
@@ -34,18 +35,111 @@ class ExplicationTest
     {
         assertFalse(Explication.MINE.due(Parcours.Etat.VIDE, Crate.BLE));
         assertTrue(Explication.MINE.due(etat(Set.of(Parcours.FILONS), Set.of()), null));
-        assertFalse(Explication.CAISSES.due(etat(Set.of(Parcours.FILONS), Set.of()), Crate.BLE));
-        assertTrue(Explication.CAISSES.due(etat(Set.of(Parcours.RECOLTE), Set.of()), Crate.BLE));
-        assertFalse(Explication.CAISSES.due(etat(Set.of(Parcours.RECOLTE), Set.of()), null), "jamais une caisse inventée");
+        assertFalse(Explication.DEPOT.due(depot(), Crate.BLE), "pas encore posé");
+        assertFalse(Explication.DEPOT.due(depot(0), Crate.BLE), "le chantier monte");
+        assertTrue(Explication.DEPOT.due(depot(1), Crate.BLE), "dès qu'il est construit, avant toute récolte");
+        assertFalse(Explication.DEPOT.due(depot(1), null), "jamais une caisse inventée");
         // Nothing after the town hall's own level 2
         assertFalse(Explication.AMELIORER.due(etat(Set.of(), Set.of(Parcours.NIVEAU2)), Crate.BLE));
         assertTrue(Explication.AMELIORER.due(etat(Set.of(), Set.of(Parcours.AMELIORER)), Crate.BLE));
     }
 
-    @Test
-    void neverTwoInARow()
+    private static Parcours.Etat depot(final Integer... niveaux)
     {
-        final List<String> toutes = List.of(Explication.MINE.id(), Explication.CAISSES.id(), Explication.AMELIORER.id(), Visite.ID);
+        return new Parcours.Etat(Map.of("depot_regional", List.of(niveaux)), Set.of(), Set.of(), Set.of(), Set.of(), false, false);
+    }
+
+    /** From the troops' departure to the town hall taken, in the player's own attack only. */
+    @Test
+    void theWarIsDueBetweenTheDepartureAndTheVictory()
+    {
+        assertFalse(Explication.GUERRE.due(etat(Set.of(), Set.of()), null), "sa ville attaquée : il défend");
+        assertFalse(Explication.GUERRE.due(etat(Set.of(Parcours.REPOUSSE, Parcours.GUERRE), Set.of(Parcours.DEFENSE)), null), "déclarée, personne en route");
+        final Parcours.Etat marche = etat(Set.of(Parcours.REPOUSSE, Parcours.GUERRE, Parcours.ASSAUT), Set.of(Parcours.DEFENSE));
+        assertTrue(Explication.GUERRE.due(marche, null));
+        assertFalse(Explication.GUERRE.abandonnee(marche, null, true), "l'acte de la guerre est le sien");
+        for (final Parcours.Etat fini : List.of(PRISE, etat(Set.of(Parcours.ASSAUT), Set.of(Parcours.VENGEANCE))))
+        {
+            assertFalse(Explication.GUERRE.due(fini, null));
+            assertTrue(Explication.GUERRE.abandonnee(fini, null, false), "elle ne ressort plus");
+        }
+    }
+
+    private static final Parcours.Etat PRISE = etat(Set.of(Parcours.REPOUSSE, Parcours.GUERRE, Parcours.ASSAUT, Parcours.CONQUETE), Set.of());
+
+    @Test
+    void theWarOvertakesTheOthers()
+    {
+        final Parcours.Etat tout = new Parcours.Etat(Map.of("depot_regional", List.of(1)), Set.of(Parcours.FILONS, Parcours.RECOLTE), Set.of(),
+          Set.of(Parcours.AMELIORER, Parcours.CAISSES), Set.of(), false, false);
+        for (final Explication each : List.of(Explication.MINE, Explication.DEPOT, Explication.AMELIORER))
+        {
+            assertFalse(each.abandonnee(tout, Crate.BLE, false), each.id() + " attend, sans guerre");
+            assertTrue(each.abandonnee(tout, Crate.BLE, true), each.id());
+            assertFalse(each.abandonnee(Parcours.Etat.VIDE, Crate.BLE, true), each.id() + " : rien à abandonner avant l'heure");
+        }
+    }
+
+    /** The war won, all given up: nothing left to come, so nothing left to watch for. */
+    @Test
+    void nothingIsLeftAfterTheWar()
+    {
+        final Parcours.Etat apres = new Parcours.Etat(Map.of("depot_regional", List.of(1)),
+          Set.of(Parcours.FILONS, Parcours.RECOLTE, Parcours.REPOUSSE, Parcours.GUERRE, Parcours.ASSAUT, Parcours.CONQUETE), Set.of(),
+          Set.of(Parcours.AMELIORER, Parcours.CAISSES, Parcours.VENGEANCE), Set.of(), false, false);
+        final Set<String> vus = new HashSet<>();
+        assertTrue(Explication.reste(vus::contains));
+        for (final Explication each : Explication.values())
+        {
+            if (each.abandonnee(apres, Crate.BLE, true))
+            {
+                vus.add(each.id());
+            }
+        }
+        assertFalse(Explication.reste(vus::contains));
+        for (final Explication each : Explication.values())
+        {
+            assertTrue(each.lisible(apres, Crate.BLE, true), each.id());
+        }
+    }
+
+    /** On the « Tutoriel » page: from its moment on, never opened included, and still there once it is over. */
+    @Test
+    void readableOnceItsMomentHasCome()
+    {
+        for (final Explication each : Explication.values())
+        {
+            assertFalse(each.lisible(Parcours.Etat.VIDE, Crate.BLE, false), each.id());
+        }
+        assertTrue(Explication.GUERRE.lisible(PRISE, null, false), "après la prise, jamais ouverte");
+        assertTrue(Explication.GUERRE.lisible(etat(Set.of(Parcours.REPOUSSE), Set.of()), null, true), "vue, puis l'assaut manqué est à refaire");
+        assertTrue(Explication.DEPOT.lisible(depot(1), Crate.BLE, false));
+        assertTrue(Explication.DEPOT.lisible(etat(Set.of(), Set.of(Parcours.CAISSES)), Crate.BLE, false), "dépôt tombé depuis");
+        assertFalse(Explication.DEPOT.lisible(depot(1), null, true), "sans région, rien à montrer");
+    }
+
+    /** What holds each one back: the war's page opens in the middle of its act, the depot's as soon as it is built. */
+    @Test
+    void theDepotAndTheWarDoNotWait()
+    {
+        final Parcours.Objectif paix = Parcours.byId(Parcours.CAISSES);
+        final Parcours.Objectif guerre = Parcours.byId(Parcours.VENGEANCE);
+        Explication.fermee(Visite.ID, 1000);
+        assertFalse(Explication.DEPOT.retenue(paix, 1001));
+        assertTrue(Explication.MINE.retenue(paix, 1001));
+        assertTrue(Explication.AMELIORER.retenue(paix, 1001));
+        assertFalse(Explication.MINE.retenue(paix, 1000 + Explication.ECART));
+        assertFalse(Explication.GUERRE.retenue(guerre, 1001));
+        for (final Explication each : List.of(Explication.MINE, Explication.DEPOT, Explication.AMELIORER))
+        {
+            assertTrue(each.retenue(guerre, 1000 + Explication.ECART), each.id());
+        }
+    }
+
+    @Test
+    void theGapBetweenTwo()
+    {
+        final List<String> toutes = List.of(Explication.MINE.id(), Explication.DEPOT.id(), Explication.AMELIORER.id(), Visite.ID);
         for (final String fermee : toutes)
         {
             Explication.fermee(fermee, 1000);
@@ -67,7 +161,8 @@ class ExplicationTest
         for (final Explication each : Explication.values())
         {
             assertTrue(each.id().matches("[a-z0-9_.:-]{1,64}"), each.id());
-            assertEquals(each.nombre(), each.textes(Crate.BLE).size(), each.id());
+            assertEquals(each.page() ? 0 : each.nombre(), each.textes().size(), each.id());
+            assertEquals(each.page() ? 2 : 0, each.annonce(Crate.BLE, "Grisemont").size(), each.id());
         }
     }
 
@@ -76,8 +171,20 @@ class ExplicationTest
     {
         for (final Crate crate : Crate.values())
         {
-            assertEquals("Ta ville produit des " + crate.pluralName() + " !", Explication.CAISSES.textes(crate).get(0).replace('\u00A0', ' '));
+            assertEquals(List.of("Ton dépôt produit", "des " + crate.pluralName() + " !"), Explication.DEPOT.annonce(crate, ""));
         }
+    }
+
+    @Test
+    void theWarNamesTheTownToTake()
+    {
+        assertEquals(List.of("Prends l'hôtel de ville", "de Grisemont !"), Explication.GUERRE.annonce(null, "Grisemont"));
+        assertEquals("ennemi !", Explication.GUERRE.annonce(null, "").get(1));
+        assertEquals("d'Aubrac", Explication.de("Aubrac"));
+        assertEquals("d'Épinal", Explication.de("Épinal"));
+        assertEquals("d'Yvoire", Explication.de("Yvoire"));
+        assertEquals("de Hautmont", Explication.de("Hautmont"));
+        assertEquals("de Corbière", Explication.de("Corbière"));
     }
 
     /** Whatever the region, the light goes on without stepping back, slows down, and stops on the town's crate. */

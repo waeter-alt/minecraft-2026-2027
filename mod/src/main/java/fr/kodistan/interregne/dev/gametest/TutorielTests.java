@@ -884,7 +884,7 @@ public final class TutorielTests
         final ServerPlayer player = player(helper, "tuto-9745");
         final ServerPlayer second = player(helper, "tuto-9745-b");
         fondee(col, player);
-        for (final String id : List.of("pause.mine", "pause.caisses", "pause.ameliorer"))
+        for (final String id : List.of("pause.mine", "pause.depot", "pause.ameliorer", "pause.guerre"))
         {
             Tutorial.handle(player, col.colony(), TutorialActionPayload.seen(id));
             check(helper, data(helper).player(player.getUUID()).vus().contains(id), id + " gardé");

@@ -64,6 +64,10 @@ public final class IntendanceDesk
             default -> settle(player, colony, payload.action());
         }
         PacketDistributor.sendToPlayer(player, quote(colony));
+        if (payload.action() != IntendanceActionPayload.QUOTE)
+        {
+            Alertes.rafraichir(player.server, colony);
+        }
     }
 
     /**
@@ -334,12 +338,12 @@ public final class IntendanceDesk
         payer.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.NEUTRAL, 0.5F, 0.8F);
     }
 
-    private static List<ICitizenData> sick(final IColony colony)
+    static List<ICitizenData> sick(final IColony colony)
     {
         return colony.getCitizenManager().getCitizens().stream().filter(citizen -> citizen.getCitizenDiseaseHandler().isSick()).toList();
     }
 
-    private static List<ICitizenData> hungry(final IColony colony)
+    static List<ICitizenData> hungry(final IColony colony)
     {
         return colony.getCitizenManager().getCitizens().stream().filter(citizen -> citizen.getSaturation() < CitizenConstants.LOW_SATURATION).toList();
     }

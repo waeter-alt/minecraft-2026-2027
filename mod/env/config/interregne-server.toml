@@ -184,12 +184,6 @@
 	# Range: 0 ~ 64
 	circlesAtOnce = 3
 
-[intendanceAlerts]
-	#A request the Intendance will not buy (strategic items) is reported to the town's players after this long
-	# Default: 120
-	# Range: 0 ~ 86400
-	alertSeconds = 120
-
 [economy]
 	#Couronnes carried from which a player is slowed down (Slowness I)
 	# Default: 10000

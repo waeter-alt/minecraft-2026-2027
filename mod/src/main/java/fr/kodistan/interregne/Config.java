@@ -188,16 +188,6 @@ public final class Config
     static
     {
         BUILDER.pop();
-        BUILDER.push("intendanceAlerts");
-    }
-
-    public static final ModConfigSpec.IntValue ALERT_SECONDS = BUILDER
-      .comment("A request the Intendance will not buy (strategic items) is reported to the town's players after this long")
-      .defineInRange("alertSeconds", 120, 0, 86400);
-
-    static
-    {
-        BUILDER.pop();
     }
 
     static

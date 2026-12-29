@@ -623,6 +623,7 @@ class ConseilsChoixTest
     void gesteBaguetteGuideePuisSeulementEnSecours()
     {
         assertEquals(Monde.BAGUETTE, Monde.geste(avec(neuf().ctx(false), "baguette", "main")).texte());
+        assertNull(Monde.geste(avec(neuf().ctx(false), "baguette", "main", Cartes.SCEPTRE, Cartes.EN_MAIN)), "la carte dit déjà le clic droit");
         final Geste touche = Monde.geste(avec(new E().bati("townhall", 1).ctx(Parcours.STOCK), "baguette", "3"));
         assertEquals("3", touche.touche());
         // Autonomous: no gesture, unless stuck

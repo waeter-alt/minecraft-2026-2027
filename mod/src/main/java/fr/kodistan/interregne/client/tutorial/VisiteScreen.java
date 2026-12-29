@@ -229,17 +229,19 @@ public final class VisiteScreen extends Screen
      *
      * @param due     what it explains has happened
      * @param visible what it points at is on screen
-     * @param aFaire  the card holds a task that comes before it
+     * @param assaut  an assault runs that closes it
+     * @param attente the tutorial holds it back ({@link Visite#attend}, {@link Explication#retenue})
      */
-    static Visite.Moment moment(final Minecraft mc, final LocalPlayer player, final String id, final boolean due, final boolean visible, final boolean aFaire)
+    static Visite.Moment moment(final Minecraft mc, final LocalPlayer player, final String id, final boolean due, final boolean visible, final boolean assaut,
+      final boolean attente)
     {
         final boolean combat = player.tickCount - coup < Visite.COMBAT
           || player.getLastHurtMob() != null && player.tickCount - player.getLastHurtMobTimestamp() < Visite.COMBAT;
         return new Visite.Moment(ClientTutorial.actif() && !TutoShots.enCours(), ClientTutorial.vu(id), due,
           !mc.options.hideGui && visible, mc.screen != null, Bandeaux.occupe(), ClientArena.inArena(),
-          assaut(mc), combat,
+          assaut, combat,
           player.isDeadOrDying() || player.isSpectator() || player.isFallFlying() || player.fallDistance > 2 || mc.options.keyAttack.isDown() || mc.options.keyUse.isDown(),
-          Visite.attend(aFaire, ClientTutorial.suivi()) || Explication.tropTot(id, net.minecraft.Util.getMillis()));
+          attente);
     }
 
     private static boolean ennemi(final LocalPlayer player)
@@ -248,17 +250,64 @@ public final class VisiteScreen extends Screen
           mob -> mob.isAlive() && (mob.isAggressive() || mob instanceof Enemy && mob.distanceToSqr(player) < 36)).isEmpty();
     }
 
-    /** The assault's clock ({@code WarAssaults}) is on the bars of both towns' members, wherever they are. */
-    private static boolean assaut(final Minecraft mc)
+    /**
+     * The assault's clock ({@code WarAssaults}) is on the bars of both towns' members, wherever they are.
+     *
+     * @param sauf the assault on this town does not count; empty for none
+     */
+    static boolean assaut(final Minecraft mc, final String sauf)
+    {
+        return barre(mc, nom -> Visite.assaut(nom) && !Visite.assautSur(nom, sauf));
+    }
+
+    private static boolean barre(final Minecraft mc, final java.util.function.Predicate<String> quoi)
     {
         for (final LerpingBossEvent bar : ((BossHealthOverlayAccessor) mc.gui.getBossOverlay()).interregne$events().values())
         {
-            if (bar.getName().getString().startsWith("⚔ Assaut sur "))
+            if (quoi.test(bar.getName().getString()))
             {
                 return true;
             }
         }
         return false;
+    }
+
+    /** The assault on the rival was seen running, and the ticks since its clock left the bars. */
+    private static boolean assautRivale;
+    private static int depuisAssaut;
+    /** Ticks without its clock before the assault counts as over: the bars may blink on a death or a change of dimension. */
+    private static final int ASSAUT_FINI = 100;
+
+    /**
+     * The pauses the war overtakes are given up, seen without having opened: nothing comes out late, in the middle of a fight
+     * or after it. The war's own is, once the rival is taken or the assault on it over.
+     */
+    private static void abandonner(final Minecraft mc)
+    {
+        final String rivale = ClientTutorial.nomRivale();
+        if (barre(mc, nom -> Visite.assautSur(nom, rivale)))
+        {
+            assautRivale = true;
+            depuisAssaut = 0;
+        }
+        else if (assautRivale && ++depuisAssaut >= ASSAUT_FINI)
+        {
+            assautRivale = false;
+            ClientTutorial.marquerVu(Explication.GUERRE.id());
+        }
+        final Parcours.Etat etat = ClientTutorial.etat();
+        final boolean guerre = Visite.guerre(ClientTutorial.suivi()) || assaut(mc, "");
+        for (final Explication each : Explication.values())
+        {
+            if (each.abandonnee(etat, ClientTutorial.region(), guerre))
+            {
+                ClientTutorial.marquerVu(each.id());
+            }
+        }
+        if (guerre && etat.payes().contains(Parcours.OR))
+        {
+            ClientTutorial.marquerVu(Visite.ID);
+        }
     }
 
     @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
@@ -296,9 +345,14 @@ public final class VisiteScreen extends Screen
             {
                 coup = player.tickCount;
             }
+            if (ClientTutorial.actif() && !TutoShots.enCours())
+            {
+                abandonner(mc);
+            }
             ExplicationScreen.tick(mc, player);
             final Visite.Moment moment = moment(mc, player, Visite.ID, ClientTutorial.etat().payes().contains(Parcours.OR),
-              InterregneHud.zone(InterregneHud.Compteur.OR) != null, CarteHud.aFaire());
+              InterregneHud.zone(InterregneHud.Compteur.OR) != null, assaut(mc, ""),
+              Visite.attend(CarteHud.aFaire(), ClientTutorial.suivi()) || Explication.tropTot(Visite.ID, net.minecraft.Util.getMillis()));
             if (ouverte)
             {
                 if (moment.danger() && !TutoShots.enCours())
@@ -325,6 +379,8 @@ public final class VisiteScreen extends Screen
         {
             VISITE.recommencer();
             Explication.oublier();
+            assautRivale = false;
+            depuisAssaut = 0;
             sante = -1;
             coup = Integer.MIN_VALUE / 2;
         }

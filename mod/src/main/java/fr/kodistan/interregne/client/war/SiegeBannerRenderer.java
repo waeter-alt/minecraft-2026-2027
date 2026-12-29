@@ -3,6 +3,8 @@ package fr.kodistan.interregne.client.war;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.war.Camps;
+import fr.kodistan.interregne.war.CampsVus;
 import fr.kodistan.interregne.war.SiegeBannerEntity;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -16,8 +18,9 @@ import software.bernie.geckolib.renderer.GeoEntityRenderer;
 import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 
 /**
- * The gonfanon (Blockbench source in art/etendard): its cloth takes the attacker's colony colour, its soul lanterns
- * glow ({@code _glowmask}), and the whole flag slides down the mast and gathers as the defenders take the banner.
+ * The gonfanon (Blockbench source in art/etendard): its cloth is blue or red for the two sides of the assault, in the
+ * attacker's colony colour for anyone else ({@link CampsVus}), its soul lanterns glow ({@code _glowmask}), and the whole
+ * flag slides down the mast and gathers as the defenders take the banner.
  */
 public final class SiegeBannerRenderer extends GeoEntityRenderer<SiegeBannerEntity>
 {
@@ -44,8 +47,14 @@ public final class SiegeBannerRenderer extends GeoEntityRenderer<SiegeBannerEnti
       final MultiBufferSource bufferSource, final VertexConsumer buffer, final boolean isReRender, final float partialTick, final int packedLight,
       final int packedOverlay, final int colour)
     {
-        final int tinted = "flag_cloth".equals(bone.getName()) ? (colour & 0xFF000000) | (multiply(colour, animatable.color())) : colour;
+        final int tinted = "flag_cloth".equals(bone.getName()) ? (colour & 0xFF000000) | (multiply(colour, couleur(animatable))) : colour;
         super.renderRecursively(poseStack, animatable, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, tinted);
+    }
+
+    private static int couleur(final SiegeBannerEntity banner)
+    {
+        final Camps.Etendard etendard = CampsVus.etendard(banner.defender());
+        return etendard == null ? banner.color() : etendard.couleur;
     }
 
     private static int multiply(final int a, final int b)
