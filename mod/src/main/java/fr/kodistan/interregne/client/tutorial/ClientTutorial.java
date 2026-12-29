@@ -491,16 +491,17 @@ public final class ClientTutorial
         return cible.equals(passage);
     }
 
-    /** The floor of a gate: the ground on either side of it, the height map giving the top of the wall over the passage. */
+    /**
+     * The ground just before a gate, on the player's side: in the passage itself, seen from the side, the arrow stood over the
+     * tower. The wall runs on two of the four sides, the height map giving its top: the way through is on the low ones.
+     */
     private static BlockPos auSeuil(final int x, final int z)
     {
-        final BlockPos dessus = auSol(x, z);
-        int y = dessus.getY();
-        for (final net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL)
-        {
-            y = Math.min(y, auSol(x + d.getStepX() * 6, z + d.getStepZ() * 6).getY());
-        }
-        return dessus.atY(y);
+        final net.minecraft.world.phys.Vec3 joueur = Minecraft.getInstance().player.position();
+        final List<BlockPos> cotes = net.minecraft.core.Direction.Plane.HORIZONTAL.stream().map(d -> auSol(x + d.getStepX() * 6, z + d.getStepZ() * 6)).toList();
+        final int bas = cotes.stream().mapToInt(BlockPos::getY).min().orElseThrow();
+        return cotes.stream().filter(c -> c.getY() <= bas + 2)
+                 .min(java.util.Comparator.comparingDouble(c -> joueur.distanceToSqr(c.getX(), joueur.y, c.getZ()))).orElseThrow();
     }
 
     @Nullable

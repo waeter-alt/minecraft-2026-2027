@@ -797,6 +797,11 @@ public final class CarteHud
                     remplacee = true;
                     pied = cy + PlaceFleche.FLECHE / 2f;
                 }
+                else if (fr.kodistan.interregne.client.hud.ColonyBanner.boite() != null || fr.kodistan.interregne.client.zone.PanneauZone.boite() != null)
+                {
+                    // Behind the bars and the town's sign hung under them: its label alone, the time of the sign
+                    remplacee = true;
+                }
                 break;
             }
             if (!remplacee)

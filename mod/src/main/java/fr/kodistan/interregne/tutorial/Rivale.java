@@ -1053,12 +1053,11 @@ public final class Rivale
         int rang = 0;
         for (final com.minecolonies.api.colony.ICitizenData garde : rival.getCitizenManager().getCitizens())
         {
-            final BlockPos place = com.minecolonies.api.util.BlockPosUtil.findAround(level, poste.offset(rang % 2 * 3, 0, rang / 2 * 3), 6, 4,
-              com.minecolonies.api.util.BlockPosUtil.SOLID_AIR_POS_SELECTOR);
+            final BlockPos place = WarAssaults.debout(level, poste.offset(rang % 2 * 3, 0, rang / 2 * 3), 6, 4);
             rang++;
             if (place != null)
             {
-                garde.getEntity().ifPresent(e -> e.teleportTo(place.getX() + 0.5D, place.getY() + 1, place.getZ() + 0.5D));
+                garde.getEntity().ifPresent(e -> e.teleportTo(place.getX() + 0.5D, place.getY(), place.getZ() + 0.5D));
             }
         }
     }

@@ -402,10 +402,9 @@ public final class WarAssaults
             }
             final int slot = offset + i;
             final BlockPos place = spawnPos.offset(slot % 3, 0, slot / 3);
-            final BlockPos libre = BlockPosUtil.findAround(level, place, 4, 3, BlockPosUtil.SOLID_AIR_POS_SELECTOR);
+            final BlockPos libre = debout(level, place, 4, 3);
             // Nothing to stand on nearby (water, a cliff): the surface right there, or the assault would crash
-            // It gives the ground's own block: the feet go one above, or they spawned buried to the waist
-            final BlockPos at = libre != null ? libre.above() : level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, place);
+            final BlockPos at = libre != null ? libre : level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, place);
             troop.absMoveTo(at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D, level.random.nextFloat() * 360.0F, 0.0F);
             // Colony and event before the first tick: aiStep registers the troop with the event, and an
             // unregistered (eventID 0) raider discards itself.
@@ -841,12 +840,11 @@ public final class WarAssaults
                     vers = siegeSpot(level, building, cible, vers, occupiedStands(troop)).stand();
                 }
             }
-            final BlockPos sol = BlockPosUtil.findAround(level, vers, 6, 4, BlockPosUtil.SOLID_AIR_POS_SELECTOR);
-            if (sol == null)
+            final BlockPos at = debout(level, vers, 6, 4);
+            if (at == null)
             {
                 continue;
             }
-            final BlockPos at = sol.above();
             InterregneMod.LOGGER.info("[war] troupe {} bloquée en {}, remise en {}", id, troop.blockPosition().toShortString(), at.toShortString());
             troop.getNavigation().stop();
             troop.teleportTo(at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D);
@@ -2859,9 +2857,20 @@ public final class WarAssaults
         // With a colony gone the caller tells the other one; an attacker still there hears only about its troops
         if (assault.sent + assault.sansGarnison > 0 && assault.attacker.getID() != assault.defender.getID() && assault.attacker.getID() != gone && world != null)
         {
+            final List<String> dont = new ArrayList<>();
+            if (homeless > 0)
+            {
+                dont.add(homeless + " faute de place");
+            }
+            // « 1 rentre, 3 perdus » of three soldiers sent read as a mistake
+            final boolean seuls = perdus > 0 && perdus == assault.renfortsTombes;
+            if (assault.renfortsTombes > 0 && !seuls)
+            {
+                dont.add(assault.renfortsTombes + (assault.renfortsTombes > 1 ? " renforts" : " renfort"));
+            }
             Diplomacy.notifyMembers(world.getServer(), assault.attacker, "⚔ Retour de " + assault.defender.getName() + " : "
-              + back + (back > 1 ? " soldats rentrent" : " soldat rentre") + " à la garnison, " + perdus + (perdus > 1 ? " perdus" : " perdu")
-              + (homeless > 0 ? ", dont " + homeless + " faute de place" : "") + ".");
+              + back + (back > 1 ? " soldats rentrent" : " soldat rentre") + " à la garnison, " + perdus + (seuls ? perdus > 1 ? " renforts perdus" : " renfort perdu" : perdus > 1 ? " perdus" : " perdu")
+              + (dont.isEmpty() ? "" : ", dont " + String.join(" et ", dont)) + ".");
         }
         // No war record nor sync for a colony that is gone: its war is closed by the caller
         if (gone < 0 && assault.defender.getWorld() instanceof ServerLevel level)
@@ -2884,6 +2893,23 @@ public final class WarAssaults
                 Diplomacy.assaultRepelled(level.getServer(), assault.attacker, assault.defender, assault.engaged);
             }
         }
+    }
+
+    /**
+     * Where a soldier's feet go near this place, or null: on ground he can stand on. MineColonies' own selector gives the
+     * ground's block itself (troops buried to the waist), and takes the war road's fences and braziers for ground.
+     */
+    @Nullable
+    public static BlockPos debout(final ServerLevel level, final BlockPos place, final int large, final int haut)
+    {
+        final BlockPos sol = BlockPosUtil.findAround(level, place, large, haut, (monde, pos) ->
+        {
+            final BlockState etat = monde.getBlockState(pos);
+            return (etat.isFaceSturdy(monde, pos, net.minecraft.core.Direction.UP) || etat.is(Blocks.DIRT_PATH) || etat.is(Blocks.FARMLAND))
+                     && !(etat.getBlock() instanceof net.minecraft.world.level.block.TrapDoorBlock)
+                     && monde.getBlockState(pos.above()).isAir() && monde.getBlockState(pos.above(2)).isAir();
+        });
+        return sol == null ? null : sol.above();
     }
 
     /** Whether a running assault counts this troop as its own; a free troop (no colony) belongs to nobody and stays. */
