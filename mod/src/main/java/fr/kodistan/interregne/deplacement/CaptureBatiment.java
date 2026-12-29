@@ -18,6 +18,7 @@ import fr.kodistan.interregne.region.BuildingDepotRegional;
 import fr.kodistan.interregne.region.DepotDecor;
 import fr.kodistan.interregne.terrain.AncreSol;
 import fr.kodistan.interregne.walls.Terrain;
+import fr.kodistan.interregne.terrain.RegleBrosse;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponentPatch;
@@ -762,7 +763,8 @@ public final class CaptureBatiment
         for (final Cellule c : cellules)
         {
             final BlockState s = level.getBlockState(c.vers());
-            if (!prises.contains(c.vers()) && !Terrain.natural(s) && !Terrain.clearable(level, c.vers(), s))
+            final BlockPos v = c.vers();
+            if (!prises.contains(v) && !Terrain.natural(s) && !Terrain.clearable(level, v, s) && !RegleBrosse.rocher(level, v.getX(), v.getY(), v.getZ(), s))
             {
                 occupees.add(c.vers());
             }

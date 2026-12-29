@@ -24,6 +24,7 @@ import fr.kodistan.interregne.walls.WallFootprint;
 import fr.kodistan.interregne.walls.WallRegistry;
 import fr.kodistan.interregne.walls.WallTrace;
 import fr.kodistan.interregne.war.WarAssaults;
+import fr.kodistan.interregne.terrain.RegleBrosse;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -458,7 +459,8 @@ public final class DeplacementRegles
     private static boolean deJoueur(final ServerLevel level, final BlockPos pos)
     {
         final BlockState state = level.getBlockState(pos);
-        return !Terrain.natural(state) && !Terrain.clearable(level, pos, state) && !(state.getBlock() instanceof BlockConstructionTape);
+        return !Terrain.natural(state) && !Terrain.clearable(level, pos, state) && !(state.getBlock() instanceof BlockConstructionTape)
+                 && !RegleBrosse.rocher(level, pos.getX(), pos.getY(), pos.getZ(), state);
     }
 
     @Nullable

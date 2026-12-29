@@ -515,6 +515,11 @@ public final class DeplacementReglesTests
             check(cas.examiner().genants().equals(List.of(la)), "les blocs gênants ne sont pas donnés : " + cas.examiner().genants());
             cas.banc.level.setBlockAndUpdate(la, Blocks.AIR.defaultBlockState());
             cas.accord();
+            // Un rocher de forêt, de pavé moussu, n'a été posé par personne
+            final BlockPos rocher = new BlockPos(la.getX(), cas.emprise().minY(), la.getZ());
+            cas.banc.level.setBlockAndUpdate(rocher, Blocks.MOSSY_COBBLESTONE.defaultBlockState());
+            cas.accord();
+            cas.banc.level.setBlockAndUpdate(rocher, Blocks.GRASS_BLOCK.defaultBlockState());
             final DeplacementRegles.Verdict verdict = cas.examiner(new DeplacementRegles.Releve(List.of(), List.of(la), null, pos -> false), true);
             check(verdict.raison().getString().equals("Des blocs posés ici seraient détruits."), "le relevé n'est pas suivi : " + verdict);
         });
