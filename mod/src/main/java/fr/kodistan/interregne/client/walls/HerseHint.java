@@ -115,6 +115,12 @@ public final class HerseHint
         return x < zone[2] + 4 && zone[0] - 4 < x + w && y < zone[3] + 4 && zone[1] - 4 < y + HAUTEUR;
     }
 
+    /** Whether the crosshair is on a gate he can open or shut. */
+    public static boolean visible()
+    {
+        return texte(Minecraft.getInstance()) != null;
+    }
+
     /** The tutorial's gesture, or null when it would tell another right click than the gate's. */
     @Nullable
     public static Geste sansConflit(@Nullable final Geste geste)

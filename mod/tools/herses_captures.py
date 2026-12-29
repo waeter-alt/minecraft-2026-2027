@@ -1,5 +1,9 @@
 """Écrit les ordres PlayDriver des captures de herses (tools/herses_captures.sh) sur la sortie standard.
-Scène de /herses_banc : hôtel de ville en 3000 -39 3000, porte sud (mur en x) et porte est (mur en z) à 28 blocs, leur herse 3 blocs plus loin, juste derrière la façade."""
+Scène de /herses_banc : hôtel de ville en 3000 -39 3000, porte sud (mur en x) et porte est (mur en z) à 28 blocs, leur herse 3 blocs plus loin, juste derrière la façade.
+MARCHE=1 : seulement les troupes en marche sur la route de guerre, alliées puis ennemies, et le geste du tuto avec une épée en main."""
+
+import os
+import sys
 
 SOL = -39
 PORTES = {
@@ -37,6 +41,22 @@ say /herses_banc monter
 waitbar 600 villes fondées
 wait 60
 taille 1280 720 2""")
+if os.environ.get("MARCHE") == "1":
+    print("say /difficulty easy\nsay /herses_banc niveau 3\nwaitbar 1200 muraille niveau 3\nwait 200\nsay /herses_banc route\nwait 2400")
+    for camp in ("allie", "ennemi"):
+        print(f"say /herses_banc marche {camp}\nwait 25")
+        for i in range(8):
+            print(f"shot marche_{camp}_{i}\nwait 15")
+    print("say /difficulty peaceful\nsay /herses_banc paix\nwait 60")
+    # L'icône du sort de l'épée et le geste, loin de la porte puis devant elle
+    for d in (14, 3):
+        aller("x", d, 0)
+        if d == 14:
+            print("say /herses_banc tuto\ntuto on\nslot 1\nwait 1100")
+        for echelle in (2, 3):
+            print(f"taille 1280 720 {echelle}\nwait 40\ngeste\nshot sort_{d}_{echelle}")
+    print("quit")
+    sys.exit()
 for niveau in range(1, 6):
     print(f"say /herses_banc niveau {niveau}")
     print(f"waitbar 1200 muraille niveau {niveau}")

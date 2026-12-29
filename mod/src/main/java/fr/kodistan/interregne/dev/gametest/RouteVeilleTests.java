@@ -10,6 +10,7 @@ import fr.kodistan.interregne.commerce.Contracts;
 import fr.kodistan.interregne.region.Crate;
 import fr.kodistan.interregne.commerce.ImperialRoutes;
 import fr.kodistan.interregne.economy.RegionalTreasury;
+import fr.kodistan.interregne.network.CampsPayload;
 import fr.kodistan.interregne.network.WallBuildPayload;
 import fr.kodistan.interregne.politics.Alliances;
 import fr.kodistan.interregne.politics.Wars;
@@ -23,6 +24,9 @@ import fr.kodistan.interregne.routes.WarRoad;
 import fr.kodistan.interregne.routes.plan.RoutePlan;
 import fr.kodistan.interregne.tutorial.RivaleData;
 import fr.kodistan.interregne.walls.Herses;
+import fr.kodistan.interregne.war.AssaultTroop;
+import fr.kodistan.interregne.war.CampsSync;
+import fr.kodistan.interregne.war.WarMarches;
 import fr.kodistan.interregne.walls.WallRegistry;
 import fr.kodistan.interregne.walls.WallTrace;
 import fr.kodistan.interregne.walls.Walls;
@@ -1035,6 +1039,145 @@ public final class RouteVeilleTests
             vide(banc, traces(banc, avant, null, List.of(pose)).stream().filter(pos -> Math.max(Math.abs(pos.getX() - hutte[0].getX()), Math.abs(pos.getZ() - hutte[0].getZ())) > 3 && Math.max(Math.abs(pos.getX() - abri[0].getX()), Math.abs(pos.getZ() - abri[0].getZ())) > 2).toList(),
               "le terrain n'est pas revenu");
         }));
+    }
+
+    // --- What an assault leaves of a wall ---
+
+    /** The gate breached at the end of the war road: its floor and the road stay, or its passage would be a trench. */
+    @GameTest(template = "empty", batch = "route_veille_17", timeoutTicks = TICKS)
+    public static void unePortePerceeGardeSonPlancher(final GameTestHelper helper)
+    {
+        final BancRoutes banc = new BancRoutes(helper, 400, 96, 8);
+        final MinecraftServer server = banc.level.getServer();
+        final IColony[] villes = new IColony[2];
+        final Map<Long, BlockState> avant = new java.util.HashMap<>();
+        final Herses.Herse[] herse = new Herses.Herse[1];
+        banc.etape(() -> {
+            villes[0] = banc.ville("Assiège", 40, 40, 1);
+            villes[1] = banc.ville("Percée", 344, 40, 3);
+        });
+        new Suite(banc, quand("le terrain posé", () -> helper.getTick() > 40, () -> {
+            final BlockPos centre = villes[1].getCenter();
+            batir(banc, banc.joueurs.get(1), villes[1], 24, new WallTrace.Point(centre.getX() - 24, centre.getZ()));
+            herse[0] = passage(banc, villes[1], "muraille bâtie");
+            Wars.get(server).declare(villes[0].getID(), villes[1].getID(), banc.level.getGameTime() - fr.kodistan.interregne.politics.Diplomacy.noticeTicks() - 1);
+            WarRoad.start(banc.level, villes[0], villes[1], null);
+        }), quand("route de guerre construite", () -> banc.route() >= 0, () -> {
+            avant.putAll(banc.releve(7));
+            final String refus = fr.kodistan.interregne.war.WarAssaults.launch(banc.level, villes[0], villes[1], null, java.util.Collections.nCopies(8, 2),
+              java.util.Collections.nCopies(3, 2), herse[0].pied().offset(-12, 0, 0), false);
+            helper.assertTrue(refus == null, "assaut refusé : " + refus);
+        }), quand("la porte percée", () -> percee(banc, herse[0].blocs()), () -> {
+            fr.kodistan.interregne.war.WarAssaults.recall(villes[0], villes[1].getID());
+            vide(banc, BancRoutes.ecarts(avant, banc.releve(7)).stream().filter(pos -> pos.getY() < herse[0].pied().getY()).toList(), "la brèche a creusé le sol");
+        }));
+    }
+
+    /** A wall without a gate there, on a slope: the breach gives the ground back as it was before the wall. Troops rallied over deep water still come. */
+    @GameTest(template = "empty", batch = "route_veille_18", timeoutTicks = TICKS)
+    public static void unMurPerceEnPenteRendLeTerrain(final GameTestHelper helper)
+    {
+        final BancRoutes banc = new BancRoutes(helper, 400, 96, 8);
+        final MinecraftServer server = banc.level.getServer();
+        final IColony[] villes = new IColony[2];
+        final Map<Long, BlockState> avant = new java.util.HashMap<>();
+        final List<BlockPos> mur = new java.util.ArrayList<>();
+        banc.etape(() -> {
+            villes[0] = banc.ville("Assiège", 40, 40, 1);
+            villes[1] = banc.ville("Pente", 344, 40, 3);
+            for (int x = 312; x <= 328; x++)
+            {
+                for (int z = 28; z <= 52; z++)
+                {
+                    for (int y = 1; y <= Math.min(4, (z - 28) / 4); y++)
+                    {
+                        banc.level.setBlock(banc.at(x, y, z), Blocks.DIRT.defaultBlockState(), 2 | 16);
+                    }
+                }
+            }
+            for (int x = 270; x <= 294; x++)
+            {
+                for (int z = 28; z <= 52; z++)
+                {
+                    for (int y = -5; y <= 0; y++)
+                    {
+                        banc.level.setBlock(banc.at(x, y, z), Blocks.WATER.defaultBlockState(), 2 | 16);
+                    }
+                }
+            }
+        });
+        new Suite(banc, quand("le terrain posé", () -> helper.getTick() > 40, () -> {
+            avant.putAll(banc.releve(7));
+            final BlockPos centre = villes[1].getCenter();
+            batir(banc, banc.joueurs.get(1), villes[1], 24, new WallTrace.Point(centre.getX() + 24, centre.getZ()));
+            Wars.get(server).declare(villes[0].getID(), villes[1].getID(), banc.level.getGameTime() - fr.kodistan.interregne.politics.Diplomacy.noticeTicks() - 1);
+            final String surLEau = fr.kodistan.interregne.war.WarAssaults.launch(banc.level, villes[0], villes[1], null, List.of(2, 2), List.of(2), banc.at(282, 1, 40), false);
+            helper.assertTrue(surLEau == null && fr.kodistan.interregne.war.WarAssaults.troopsOf(villes[1]).size() == 3, "ralliement au milieu de l'eau : " + surLEau);
+            fr.kodistan.interregne.war.WarAssaults.recall(villes[0], villes[1].getID());
+            for (int y = 6; y <= 7; y++)
+            {
+                mur.add(banc.at(320, y, 40));
+            }
+            helper.assertTrue(mur.stream().noneMatch(pos -> banc.level.getBlockState(pos).isAir()), "pas de mur en travers de la pente");
+            final String refus = fr.kodistan.interregne.war.WarAssaults.launch(banc.level, villes[0], villes[1], null, java.util.Collections.nCopies(8, 2),
+              java.util.Collections.nCopies(3, 2), banc.at(306, 1, 40), false);
+            helper.assertTrue(refus == null, "assaut refusé : " + refus);
+        }), quand("le mur percé", () -> percee(banc, mur), () -> {
+            fr.kodistan.interregne.war.WarAssaults.recall(villes[0], villes[1].getID());
+            vide(banc, BancRoutes.ecarts(avant, banc.releve(7)).stream().filter(pos -> Math.abs(pos.getX() - banc.at(320, 0, 0).getX()) <= 8
+              && Math.abs(pos.getZ() - banc.at(0, 0, 40).getZ()) <= 3).toList(), "le terrain sous le mur n'est pas celui d'avant");
+        }));
+    }
+
+    private static boolean percee(final BancRoutes banc, final List<BlockPos> blocs)
+    {
+        return blocs.stream().allMatch(pos -> banc.level.getBlockState(pos).isAir()) && !fr.kodistan.interregne.war.WarAssaults.sweeping();
+    }
+
+    // --- Troops on the march ---
+
+    /** On the war road, the soldiers are blue to the town that sends them and red to the one they march on, before any assault. */
+    @GameTest(template = "empty", batch = "route_veille_19", timeoutTicks = TICKS)
+    public static void lesTroupesEnMarcheSontBleuesOuRouges(final GameTestHelper helper)
+    {
+        final BancRoutes banc = new BancRoutes(helper, 400, 96, 8);
+        final MinecraftServer server = banc.level.getServer();
+        final IColony[] villes = new IColony[2];
+        final ServerPlayer[] neutre = new ServerPlayer[1];
+        banc.etape(() -> {
+            villes[0] = banc.ville("En marche", 40, 40, 1);
+            villes[1] = banc.ville("Visée", 344, 40, 1);
+            neutre[0] = banc.joueur("neutre_", 60, 44);
+        });
+        new Suite(banc, quand("le terrain posé", () -> helper.getTick() > 40, () -> {
+            Wars.get(server).declare(villes[0].getID(), villes[1].getID(), banc.level.getGameTime() - fr.kodistan.interregne.politics.Diplomacy.noticeTicks() - 1);
+            WarRoad.start(banc.level, villes[0], villes[1], null);
+        }), quand("route de guerre construite", () -> banc.route() >= 0, () -> {
+            banc.placer(banc.joueurs.get(0), 60, 44);
+            banc.placer(banc.joueurs.get(1), 62, 44);
+            helper.assertTrue(CampsSync.vue(banc.joueurs.get(0)).vide(), "des camps avant la marche");
+            WarMarches.lancerEssai(villes[0], villes[1], List.of(2, 2), List.of(2));
+        }), quand("les troupes sur la route", () -> soldats(banc).size() == 3 && !CampsSync.envoye(banc.joueurs.get(0)).vide(), () -> {
+            final CampsPayload envoi = CampsSync.envoye(banc.joueurs.get(0));
+            final CampsPayload cible = CampsSync.envoye(banc.joueurs.get(1));
+            for (final AssaultTroop soldat : soldats(banc))
+            {
+                helper.assertTrue(soldat.isCurrentlyGlowing(), "un soldat en marche n'a pas de contour");
+                helper.assertTrue(envoi.allies().contains(soldat.getId()) && !envoi.ennemis().contains(soldat.getId()), "la ville qui l'envoie ne voit pas son soldat en bleu");
+                helper.assertTrue(cible.ennemis().contains(soldat.getId()) && !cible.allies().contains(soldat.getId()), "la ville visée ne voit pas le soldat en rouge");
+            }
+            helper.assertTrue(envoi.etendards().isEmpty() && cible.etendards().isEmpty(), "un étendard avant l'assaut");
+            helper.assertTrue(!envoi.ennemis().contains(banc.joueurs.get(1).getId()) && !cible.ennemis().contains(banc.joueurs.get(0).getId()), "un joueur a un contour avant l'assaut");
+            helper.assertTrue(CampsSync.vue(neutre[0]).vide(), "un neutre a un camp");
+            helper.assertTrue(WarMarches.recall(server, villes[0], villes[1].getID()) == null, "rappel refusé");
+            helper.assertTrue(CampsSync.vue(banc.joueurs.get(0)).vide() && CampsSync.vue(banc.joueurs.get(1)).vide(), "des camps après le rappel");
+        }));
+    }
+
+    private static List<AssaultTroop> soldats(final BancRoutes banc)
+    {
+        return banc.level.getEntitiesOfClass(AssaultTroop.class, new net.minecraft.world.phys.AABB(banc.x0, BancRoutes.SOL - 10, banc.z0, banc.x0 + banc.w, BancRoutes.SOL + 20, banc.z0 + banc.h),
+          WarMarches::isPuppet);
     }
 
     /** An oak on the grass at this height. */

@@ -13,12 +13,16 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.ConstructionManager;
 import fr.kodistan.interregne.network.BandeauPayload;
 import fr.kodistan.interregne.network.WallBuildPayload;
+import fr.kodistan.interregne.politics.Diplomacy;
 import fr.kodistan.interregne.politics.Wars;
+import fr.kodistan.interregne.routes.RouteRegistry;
+import fr.kodistan.interregne.routes.WarRoad;
 import fr.kodistan.interregne.tutorial.Tutorial;
 import fr.kodistan.interregne.tutorial.TutorialData;
 import fr.kodistan.interregne.walls.Herses;
 import fr.kodistan.interregne.walls.WallTrace;
 import fr.kodistan.interregne.walls.Walls;
+import fr.kodistan.interregne.war.WarMarches;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
@@ -43,7 +47,8 @@ import java.util.UUID;
 /**
  * Dev-only scene of {@code tools/herses_captures.sh}: on flat ground, the player's own town inside a square wall with a gate
  * south (its wall along x) and a gate east (along z), and a second town to be at war with.
- * {@code /herses_banc monter}, {@code niveau 1-5}, {@code guerre}, {@code paix}, {@code tuto}, {@code bandeau}, {@code etranger}.
+ * {@code /herses_banc monter}, {@code niveau 1-5}, {@code guerre}, {@code paix}, {@code tuto}, {@code bandeau}, {@code etranger},
+ * {@code route} then {@code marche allie|ennemi} (troops of the player's town, or of the other one, coming up the war road).
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class HersesBanc
@@ -70,6 +75,9 @@ public final class HersesBanc
             .executes(context -> niveau(context.getSource(), IntegerArgumentType.getInteger(context, "n")))))
           .then(Commands.literal("guerre").executes(context -> guerre(context.getSource(), true)))
           .then(Commands.literal("paix").executes(context -> guerre(context.getSource(), false)))
+          .then(Commands.literal("route").executes(context -> route(context.getSource())))
+          .then(Commands.literal("marche").then(Commands.literal("allie").executes(context -> marche(context.getSource(), true)))
+            .then(Commands.literal("ennemi").executes(context -> marche(context.getSource(), false))))
           .then(Commands.literal("tuto").executes(context -> tuto(context.getSource())))
           .then(Commands.literal("bandeau").executes(context -> bandeau(context.getSource())))
           .then(Commands.literal("etranger").executes(context -> etranger(context.getSource()))));
@@ -134,6 +142,37 @@ public final class HersesBanc
             wars.end(ennemi, ville);
         }
         return 1;
+    }
+
+    /** A war whose notice is over, and its road. */
+    private static int route(final CommandSourceStack source)
+    {
+        final ServerLevel level = source.getLevel();
+        final IColony ville = IColonyManager.getInstance().getColonyByPosFromWorld(level, HOTEL);
+        final IColony ennemi = IColonyManager.getInstance().getColonyByPosFromWorld(level, ENNEMI);
+        Wars.get(source.getServer()).declare(ennemi.getID(), ville.getID(), source.getServer().overworld().getGameTime() - Diplomacy.noticeTicks() - 1);
+        WarRoad.start(level, ennemi, ville, null);
+        return dire(source, "herses : route en chantier");
+    }
+
+    /** The player stands on the road, twenty blocks ahead of the troops, and looks at them. */
+    private static int marche(final CommandSourceStack source, final boolean allie) throws com.mojang.brigadier.exceptions.CommandSyntaxException
+    {
+        final ServerLevel level = source.getLevel();
+        final IColony ville = IColonyManager.getInstance().getColonyByPosFromWorld(level, HOTEL);
+        final IColony ennemi = IColonyManager.getInstance().getColonyByPosFromWorld(level, ENNEMI);
+        WarMarches.recallAll(source.getServer());
+        final BlockPos[] route = RouteRegistry.get(source.getServer()).pathBetween((allie ? ville : ennemi).getID(), (allie ? ennemi : ville).getID());
+        if (route == null || route.length < 40)
+        {
+            return dire(source, "herses : ÉCHEC pas de route de guerre");
+        }
+        WarMarches.lancerEssai(allie ? ville : ennemi, allie ? ennemi : ville, List.of(3, 3, 2, 2), List.of(3, 2));
+        final BlockPos ici = route[34];
+        final BlockPos la = route[14];
+        source.getPlayerOrException().teleportTo(level, ici.getX() + 0.5, ici.getY() + 1, ici.getZ() + 0.5,
+          (float) Math.toDegrees(Math.atan2(ici.getX() - la.getX(), la.getZ() - ici.getZ())), 5);
+        return dire(source, "herses : en marche");
     }
 
     /** The tutorial runs in the town, its gesture, its card and its arrow are on screen. */

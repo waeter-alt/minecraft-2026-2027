@@ -5,6 +5,7 @@
 #   bash "/c/Users/waete/.claude/skills/oneshot/heavy.sh" "herses captures" -- bash tools/herses_captures.sh
 # Le monde est une copie neuve de Fermes_galerie (plat, installé par ./gradlew syncEnv) ; la ville, ses murs et l'ennemie
 # sont bâtis par /herses_banc (dev/HersesBanc). SOLAS=1 : shader Solas actif, réglage remis ensuite.
+# MARCHE=1 : les troupes en marche (contour bleu, contour rouge) à la place des herses.
 # Images dans run/client1/playdriver/out, réponses dans run/client1/playdriver/outbox.txt, journal dans run/herses.log.
 set -u
 cd "$(dirname "$0")/.."

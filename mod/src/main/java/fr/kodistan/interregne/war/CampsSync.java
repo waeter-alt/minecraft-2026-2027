@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.war;
 
 import com.minecolonies.api.colony.IColony;
+import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.entity.citizen.AbstractEntityCitizen;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.network.CampsPayload;
@@ -11,6 +12,7 @@ import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -27,9 +29,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Tells each player on one side of a running assault who his allies and enemies are, for the blue and red of
+ * Tells each player on one side of a running assault, or of a march on its way to one, who his allies and enemies are, for the blue and red of
  * {@link Camps}. The same assault gives the two sides opposite lists; the tutorial's war and the wars between players go
- * through here alike. Costs nothing without an assault.
+ * through here alike. Costs nothing without either.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class CampsSync
@@ -43,8 +45,8 @@ public final class CampsSync
     /** A player's place in one assault; {@code tien}: a member of the attacking town, whose banner is his own. */
     private record Place(Camps.Camp camp, boolean tien) {}
 
-    /** One running assault: the entities of each side and the online players' places. */
-    private record Front(int defenseur, IntSet attaque, IntSet defense, Map<UUID, Place> places) {}
+    /** One running assault: the entities of each side and the online players' places; no banner yet for a march. */
+    private record Front(int defenseur, boolean assaut, IntSet attaque, IntSet defense, Map<UUID, Place> places) {}
 
     private CampsSync()
     {
@@ -120,7 +122,10 @@ public final class CampsSync
             }
             (Camps.vue(place.camp(), Camps.Camp.ATTAQUE) == Camps.Vue.ALLIE ? allies : ennemis).addAll(front.attaque());
             (Camps.vue(place.camp(), Camps.Camp.DEFENSE) == Camps.Vue.ALLIE ? allies : ennemis).addAll(front.defense());
-            etendards.put(front.defenseur(), Camps.etendard(place.camp(), place.tien()));
+            if (front.assaut())
+            {
+                etendards.put(front.defenseur(), Camps.etendard(place.camp(), place.tien()));
+            }
         }
         // Two assaults at once can put someone on both lists: the one to beware of wins
         allies.removeAll(ennemis);
@@ -136,7 +141,40 @@ public final class CampsSync
         {
             fronts.add(front(server, pair[0], pair[1]));
         }
+        for (final WarMarches.Visibles marche : WarMarches.visibles())
+        {
+            final IColony attaquant = IColonyManager.getInstance().getColonyByWorld(marche.attaquant(), server.overworld());
+            final IColony defenseur = IColonyManager.getInstance().getColonyByWorld(marche.defenseur(), server.overworld());
+            if (attaquant != null && defenseur != null)
+            {
+                fronts.add(marche(server, attaquant, defenseur, marche.soldats()));
+            }
+        }
         return fronts;
+    }
+
+    /** The soldiers only: nobody is fighting yet, and an enemy player's outline would tell where he goes about his business. */
+    private static Front marche(final MinecraftServer server, final IColony attaquant, final IColony defenseur, final List<UUID> soldats)
+    {
+        final IntSet attaque = new IntOpenHashSet();
+        for (final UUID id : soldats)
+        {
+            final Entity soldat = server.overworld().getEntity(id);
+            if (soldat != null)
+            {
+                attaque.add(soldat.getId());
+            }
+        }
+        final Map<UUID, Place> places = new HashMap<>();
+        for (final ServerPlayer player : server.getPlayerList().getPlayers())
+        {
+            final Place place = place(server, attaquant, defenseur, player);
+            if (place.camp() != Camps.Camp.AUCUN)
+            {
+                places.put(player.getUUID(), place);
+            }
+        }
+        return new Front(defenseur.getID(), false, attaque, new IntOpenHashSet(), places);
     }
 
     private static Front front(final MinecraftServer server, final IColony attaquant, final IColony defenseur)
@@ -173,7 +211,7 @@ public final class CampsSync
                 (place.camp() == Camps.Camp.ATTAQUE ? attaque : defense).add(player.getId());
             }
         }
-        return new Front(defenseur.getID(), attaque, defense, places);
+        return new Front(defenseur.getID(), true, attaque, defense, places);
     }
 
     /** Real members only: MineColonies' isColonyMember also counts a player registered as Neutral or Hostile. */
