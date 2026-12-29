@@ -2061,8 +2061,9 @@ public final class UiScenarios
                 throw new IllegalStateException("deplacer : il faut une ville avec un bâtiment construit et chargé (SandboxV2)");
             }
             final BlockPos libre = place(colony, batiment);
+            // The first one waits for the « Nouvelle(s) recette(s) » toasts of a world just opened to go
             final java.util.function.Predicate<net.minecraft.client.gui.screens.Screen> vue = fr.kodistan.interregne.client.build.BuildModeScreen.class::isInstance;
-            targets.add(new Target("deplacer-fiche", 60, () -> HutScreen.open(batiment), HutScreen.class::isInstance));
+            targets.add(new Target("deplacer-fiche", 160, () -> HutScreen.open(batiment), HutScreen.class::isInstance));
             targets.add(new Target("deplacer-carte", 60, () -> {
                 final var grounds = fr.kodistan.interregne.client.catalogue.CatalogueIndex.Need.GROUNDS;
                 fr.kodistan.interregne.client.catalogue.CatalogueScreen.openForUiShot(Minecraft.getInstance().player.blockPosition(), grounds);
@@ -2074,7 +2075,7 @@ public final class UiScenarios
             targets.add(new Target("deplacer-survol", 90, () -> jouer(Map.of(
               5, () -> {
                   fr.kodistan.interregne.client.build.DeplacementMode.ouvrir();
-                  cadrer(batiment.getPosition(), 45);
+                  cadrer(batiment.getPosition(), 34);
               },
               30, () -> souris(batiment.getPosition(), false))), vue));
             for (final String moment : List.of("pose", "refus", "avertissement", "fini"))
@@ -2085,12 +2086,15 @@ public final class UiScenarios
 
         private static IBuildingView choisir(final IColonyView colony)
         {
+            // The regional huts of SandboxV2 were built from an older plan: their ghost, drawn from today's, does not fill their lot
+            final List<String> preferes = List.of("tavern", "residence");
             IBuildingView choisi = null;
             for (final IBuildingView b : colony.getBuildings())
             {
                 if (fr.kodistan.interregne.client.build.DeplacementMode.bouton(b) == fr.kodistan.interregne.client.build.DeplacementMode.Bouton.ACTIF
                       && b.getBuildingLevel() > 0 && !b.isBuilding()
-                      && (choisi == null || b.getBuildingType().getRegistryName().getPath().equals("residence")))
+                      && (choisi == null || preferes.indexOf(b.getBuildingType().getRegistryName().getPath())
+                      > preferes.indexOf(choisi.getBuildingType().getRegistryName().getPath())))
                 {
                     choisi = b;
                 }

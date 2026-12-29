@@ -185,9 +185,10 @@ public final class BuildModeScreen extends Screen
         plaques.clear();
         if (!BuildMode.forPath() && !BuildMode.forTerra())
         {
+            final int[] survol = plaqueSurvol();
             fr.kodistan.interregne.client.colony.BuildingNames.draw(graphics,
               // The name of the building going up would hide it
-              at -> BuildMode.surLeChantier(net.minecraft.core.BlockPos.containing(at)) || at.equals(toitSurvole()) ? null : AerialCamera.ecran(at),
+              at -> BuildMode.surLeChantier(net.minecraft.core.BlockPos.containing(at)) ? null : sousPlaque(AerialCamera.ecran(at), survol),
               ClientTutorial.actif() ? height - 26 : height);
         }
         final int right;
@@ -1177,26 +1178,29 @@ public final class BuildModeScreen extends Screen
     private int renderDeplacerCard(final GuiGraphics graphics, final int mouseX, final int mouseY)
     {
         final boolean enMain = DeplacementMode.enMain();
-        final int w = cardWidth();
-        final int inner = w - 12;
+        final String titre = enMain ? DeplacementMode.nom() : BuildMode.name();
         final String niveau = enMain ? DeplacementMode.niveau() : null;
         final String[][] keys = enMain ? new String[][] {{"R", "Tourner"}, {"Entrée", "Valider"}, {"Échap", "Annuler"}}
           : new String[][] {{"Clic", "Choisir"}, {"Échap", "Quitter"}};
+        int colonneTouches = 0;
+        int libelles = 0;
+        for (final String[] key : keys)
+        {
+            colonneTouches = Math.max(colonneTouches, font.width(key[0]) + 8);
+            libelles = Math.max(libelles, font.width(key[1]));
+        }
+        // As narrow as what it says: the view behind it is where the building goes
+        final int w = Mth.clamp(12 + Math.max(font.width(Component.literal(titre).withStyle(ChatFormatting.BOLD)), colonneTouches + 5 + libelles), 104, 190);
+        final int inner = w - 12;
         final int h = 6 + 14 + (niveau == null ? 0 : 12) + keys.length * (ROW + 3) + (enMain ? 0 : 18) + 3;
         card(graphics, PAD, PAD, w, h);
         int y = PAD + 6;
-        graphics.drawString(font, Component.literal(Ui.fitBold(font, enMain ? DeplacementMode.nom() : BuildMode.name(), inner)).withStyle(ChatFormatting.BOLD), PAD + 6,
-          y + 1, Palette.INK, false);
+        graphics.drawString(font, Component.literal(Ui.fitBold(font, titre, inner)).withStyle(ChatFormatting.BOLD), PAD + 6, y + 1, Palette.INK, false);
         y += 14;
         if (niveau != null)
         {
             graphics.drawString(font, niveau, PAD + 6, y, Palette.MUTED, false);
             y += 12;
-        }
-        int colonneTouches = 0;
-        for (final String[] key : keys)
-        {
-            colonneTouches = Math.max(colonneTouches, font.width(key[0]) + 8);
         }
         for (final String[] key : keys)
         {
@@ -1246,21 +1250,44 @@ public final class BuildModeScreen extends Screen
         return dessous == null || minecraft.level == null ? null : fr.kodistan.interregne.client.colony.BuildingNames.roof(minecraft.level, dessous.getPosition());
     }
 
-    /** The name of the building under the mouse, over its roof, in the place of its small label. */
-    private void renderSurvol(final GuiGraphics graphics)
+    /** Where the name of the building under the mouse goes, over its roof: x, y, width. */
+    @Nullable
+    private int[] plaqueSurvol()
     {
         final Vec3 toit = toitSurvole();
         final double[] at = toit == null ? null : AerialCamera.ecran(toit);
         if (at == null)
         {
+            return null;
+        }
+        final int w = font.width(DeplacementMode.nomAffiche(DeplacementMode.survole())) + 12;
+        return new int[] {Mth.clamp((int) (at[0] * width) - w / 2, 2, Math.max(2, width - w - 2)), Mth.clamp((int) (at[1] * height) - 14, 2, height - 17), w};
+    }
+
+    /** No small label where it would stick out from behind the plate: its own building's, or a close neighbour's. */
+    @Nullable
+    private double[] sousPlaque(@Nullable final double[] at, @Nullable final int[] plaque)
+    {
+        if (at == null || plaque == null)
+        {
+            return at;
+        }
+        final double x = at[0] * width;
+        final double y = at[1] * height;
+        return x > plaque[0] - 40 && x < plaque[0] + plaque[2] + 40 && y > plaque[1] - 2 && y < plaque[1] + 28 ? null : at;
+    }
+
+    private void renderSurvol(final GuiGraphics graphics)
+    {
+        final int[] plaque = plaqueSurvol();
+        if (plaque == null)
+        {
             return;
         }
-        final String nom = DeplacementMode.nomAffiche(DeplacementMode.survole());
-        final int w = font.width(nom) + 12;
-        final int x = Mth.clamp((int) (at[0] * width) - w / 2, 2, Math.max(2, width - w - 2));
-        final int y = Mth.clamp((int) (at[1] * height) - 14, 2, height - 17);
-        Ui.plate(graphics, x, y, x + w, y + 15, Palette.AMBER_SOFT, Palette.AMBER, Palette.AMBER_SOFT);
-        graphics.drawString(font, nom, x + 6, y + 4, Palette.INK, false);
+        final int x = plaque[0];
+        final int y = plaque[1];
+        Ui.plate(graphics, x, y, x + plaque[2], y + 15, Palette.AMBER_SOFT, Palette.AMBER, Palette.AMBER_SOFT);
+        graphics.drawString(font, DeplacementMode.nomAffiche(DeplacementMode.survole()), x + 6, y + 4, Palette.INK, false);
     }
 
     private void deplacerKey(final int keyCode, final int scanCode)

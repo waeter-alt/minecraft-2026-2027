@@ -1036,13 +1036,15 @@ public final class DeplacementMode
             bord(travers, m, emprise, (x, z) -> solAncien + 1, ANCIEN, 0.95f, true);
             for (final BlockPos bloc : GESTES.blocs)
             {
-                cube(travers, m, new AABB(bloc).inflate(0.02), AMBRE, 0.35f);
+                cube(travers, m, new AABB(bloc).inflate(0.02), AMBRE, 0.55f);
             }
             buffers.endBatch(Travers.type());
             final boolean plat = nouveauSol();
             final VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
-            bord(out, m, boite, (x, z) -> plat || emprise.intersects(x, z, x, z) || !level.hasChunk(x >> 4, z >> 4) ? solNeuf + 1
-              : level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), BuildMode.couleur(), GESTES.pose ? 0.9f : 0.6f, false);
+            // Soulevé avec le fantôme : la couche d'herbe d'un plan cachait un contour posé à ras du sol
+            final int bas = solNeuf + 2;
+            bord(out, m, boite, (x, z) -> plat || emprise.intersects(x, z, x, z) || !level.hasChunk(x >> 4, z >> 4) ? bas
+              : Math.max(bas, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z)), BuildMode.couleur(), GESTES.pose ? 0.9f : 0.6f, false);
             if (gene != null)
             {
                 bord(out, m, gene, (x, z) -> level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), BuildMode.couleur(), 0.85f, false);
