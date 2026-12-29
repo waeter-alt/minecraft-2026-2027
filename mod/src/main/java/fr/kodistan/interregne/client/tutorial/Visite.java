@@ -125,6 +125,12 @@ public final class Visite
         return true;
     }
 
+    /** Another pause opened: the quiet is counted again from its end. */
+    void deranger()
+    {
+        calme = 0;
+    }
+
     /** The bubble it stands at: kept when a blow closes it, so it comes back where it was. */
     public int etape()
     {

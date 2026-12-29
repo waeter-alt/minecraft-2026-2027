@@ -904,6 +904,42 @@ public final class ClientTutorial
         caravaneEnvoyeeA = net.minecraft.Util.getMillis();
     }
 
+    /** The town's kitchens standing, in the order they were built as far as this session saw it: the newest last. */
+    private static final Set<BlockPos> CUISINES = new java.util.LinkedHashSet<>();
+
+    static void suivreCuisines()
+    {
+        final IColonyView colony = colony();
+        if (colony == null)
+        {
+            return;
+        }
+        final Set<BlockPos> debout = new HashSet<>();
+        for (final IBuildingView view : colony.getBuildings())
+        {
+            if (view.getBuildingType() != null && "kitchen".equals(view.getBuildingType().getRegistryName().getPath()) && view.getBuildingLevel() >= 1)
+            {
+                debout.add(view.getPosition());
+            }
+        }
+        CUISINES.retainAll(debout);
+        CUISINES.addAll(debout);
+    }
+
+    /** The town's newest kitchen standing, or null without one or before its view is loaded. */
+    @Nullable
+    static IBuildingView cuisine()
+    {
+        suivreCuisines();
+        final IColonyView colony = colony();
+        BlockPos derniere = null;
+        for (final BlockPos pos : CUISINES)
+        {
+            derniere = pos;
+        }
+        return colony == null || derniere == null ? null : colony.getBuilding(derniere);
+    }
+
     private static void sendOnce(final String key, final TutorialActionPayload payload)
     {
         final long now = net.minecraft.Util.getMillis();
@@ -1061,6 +1097,7 @@ public final class ClientTutorial
             state = null;
             fonderDepuis = 0;
             caravaneEnvoyeeA = 0;
+            CUISINES.clear();
             TutorialSyncPayload.lastReceived = null;
             RivaleSyncPayload.lastReceived = RivaleSyncPayload.VIDE;
             PremierChevalClient.receive(null);

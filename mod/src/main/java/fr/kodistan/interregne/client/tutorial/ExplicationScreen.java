@@ -17,6 +17,7 @@ import net.minecraft.client.gui.components.PlayerFaceRenderer;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
@@ -31,7 +32,8 @@ import java.util.Map;
 
 /**
  * A pause of the tutorial that explains ({@link Explication}), at the middle of the screen, the rest darkened: a drawing and a
- * sentence or two per bubble, or one page of its own for the depot and the war (mock-ups of 2026-12-28). As for the counters'
+ * sentence or two per bubble, or one page of its own for the depot, the war, the relay, the caravans and the kitchen (mock-ups
+ * of 2026-12-28). As for the counters'
  * visit ({@link VisiteScreen}), the game goes on behind: a blow closes it, and it comes back at the same bubble.
  */
 public final class ExplicationScreen extends Screen
@@ -53,6 +55,11 @@ public final class ExplicationScreen extends Screen
     private static final int PAGE_DEDANS = PAGE_W - 2 * PAGE_MARGE;
     private static final int DEPOT_H = 223;
     private static final int GUERRE_H = 201;
+    private static final int RELAIS_H = 205;
+    private static final int CARAVANES_H = 227;
+    private static final int CUISINE_H = 217;
+    /** The relay's rule and last lines, gone once the road is open. */
+    private static final int RELAIS_ROUTE = 33;
     /** Between two lines of the bold announce. */
     private static final int ANNONCE_LIGNE = 11;
     private static final int BLEU_ENCRE = 0xFF1C54AA;
@@ -61,12 +68,26 @@ public final class ExplicationScreen extends Screen
     private static final ResourceLocation IMAGE_ALLIES = image("guerre_allies");
     private static final ResourceLocation IMAGE_ENNEMIS = image("guerre_ennemis");
     private static final ResourceLocation IMAGE_ETENDARD = image("guerre_etendard");
+    private static final ResourceLocation IMAGE_RELAIS = image("relais");
+    private static final ResourceLocation IMAGE_CITE = image("cite");
+    private static final ResourceLocation IMAGE_CARAVANES = image("caravanes");
+    private static final ResourceLocation CHARRETTE = ResourceLocation.fromNamespaceAndPath("icys-better-horses", "textures/item/horse_cart_gear.png");
+    private static final ResourceLocation FOUR = ResourceLocation.withDefaultNamespace("textures/block/smoker_front_on.png");
+    private static final ResourceLocation COEUR = ResourceLocation.withDefaultNamespace("textures/particle/heart.png");
+    private static final ResourceLocation PIZZA = plat("cheese_pizza");
+    private static final List<ResourceLocation> INGREDIENTS = java.util.stream.Stream.of("carrot", "beef", "potato", "egg", "wheat", "chicken")
+      .map(nom -> ResourceLocation.withDefaultNamespace("textures/item/" + nom + ".png")).toList();
+    private static final List<ResourceLocation> PLATS = java.util.stream.Stream.of("steak_dinner", "cheese_pizza", "apple_pie", "kebab", "sushi_roll", "lamb_stew")
+      .map(ExplicationScreen::plat).toList();
     private static final ResourceLocation STEVE = ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png");
     private static final ResourceLocation ALEX = ResourceLocation.withDefaultNamespace("textures/entity/player/wide/alex.png");
 
     private static final int BRUN = 0xFF5B3820;
     private static final int BRUN_CLAIR = 0xFF8A5A24;
     private static final int BRUN_SOMBRE = 0xFF3A2412;
+    /** The dashes of the road, the kitchen's belt. */
+    private static final int TIRET = 0xFF966C3E;
+    private static final int FUMEE = 0xFFD8CFC0;
     private static final int OR = 0xFFF2B430;
     private static final int OR_CLAIR = 0xFFFFDD80;
 
@@ -76,6 +97,10 @@ public final class ExplicationScreen extends Screen
     /** What to go back to: the hub's « Tutoriel » page, or the game. */
     @Nullable
     private final Screen parent;
+    /** Opened by itself over the relay's window: a danger gives that window back, not the game. */
+    private final boolean surLeRelais;
+    /** Read once: the page does not change size under his eyes. */
+    private final boolean routeOuverte = ClientTutorial.etat().actions().contains(fr.kodistan.interregne.tutorial.Parcours.ROUTE);
     private final long ouverte = net.minecraft.Util.getMillis();
     private long depuis = ouverte;
     @Nullable
@@ -87,9 +112,20 @@ public final class ExplicationScreen extends Screen
 
     private ExplicationScreen(final Explication quoi, @Nullable final Screen parent)
     {
+        this(quoi, parent, false);
+    }
+
+    private ExplicationScreen(final Explication quoi, @Nullable final Screen parent, final boolean surLeRelais)
+    {
         super(Component.literal(quoi.titre()));
         this.quoi = quoi;
         this.parent = parent;
+        this.surLeRelais = surLeRelais;
+    }
+
+    private static ResourceLocation plat(final String nom)
+    {
+        return ResourceLocation.fromNamespaceAndPath("minecolonies", "textures/item/food/" + nom + ".png");
     }
 
     private static ResourceLocation image(final String nom)
@@ -122,6 +158,30 @@ public final class ExplicationScreen extends Screen
         Minecraft.getInstance().setScreen(screen);
     }
 
+    /** UiShot: this page, its drawing going on from this moment of its turn, ms. */
+    public static void montrerA(final Explication quoi, final long avance)
+    {
+        position(quoi).recommencer();
+        final ExplicationScreen screen = new ExplicationScreen(quoi, null);
+        screen.depuis -= avance;
+        Minecraft.getInstance().setScreen(screen);
+    }
+
+    /** Over the relay's window, for the one who has just sent the caravan; the window comes back once it is closed. */
+    private static void parDessus(final Minecraft mc)
+    {
+        position(Explication.CARAVANES).recommencer();
+        // This click is answered: cut by a danger, the page waits for the quiet like the others
+        ClientTutorial.caravaneEnvoyeeA = 0;
+        ouvrir(mc, new ExplicationScreen(Explication.CARAVANES, mc.screen, true));
+    }
+
+    private static void ouvrir(final Minecraft mc, final ExplicationScreen screen)
+    {
+        POSITIONS.values().forEach(Visite::deranger);
+        mc.setScreen(screen);
+    }
+
     /** UiShot: the light starts turning again. */
     public static void rejouer()
     {
@@ -139,8 +199,14 @@ public final class ExplicationScreen extends Screen
             if (!TutoShots.enCours() && moment(mc, player, screen.quoi).danger())
             {
                 Explication.fermee(screen.quoi.id(), net.minecraft.Util.getMillis());
-                mc.setScreen(null);
+                mc.setScreen(screen.surLeRelais ? screen.parent : null);
             }
+            return;
+        }
+        if (ClientTutorial.caravaneEnvoyeeA > 0 && Explication.surLeRelais(moment(mc, player, Explication.CARAVANES), ClientTutorial.caravaneEnvoyeeA,
+          net.minecraft.Util.getMillis(), mc.screen instanceof fr.kodistan.interregne.client.hut.HutScreen && "relais_commercial".equals(ClientTutorial.hutType(mc.screen))))
+        {
+            parDessus(mc);
             return;
         }
         for (final Explication each : Explication.values())
@@ -148,7 +214,7 @@ public final class ExplicationScreen extends Screen
             // Each one counts its own quiet
             if (position(each).tick(moment(mc, player, each)))
             {
-                mc.setScreen(new ExplicationScreen(each, null));
+                ouvrir(mc, new ExplicationScreen(each, null));
                 return;
             }
         }
@@ -268,7 +334,7 @@ public final class ExplicationScreen extends Screen
         return b;
     }
 
-    // --- The pages: the depot and the war ---
+    // --- The pages ---
 
     /** Laid out from its own corner; made smaller as a whole when the window is too small for it, never cut. */
     private void page(final GuiGraphics g, final long now)
@@ -279,9 +345,16 @@ public final class ExplicationScreen extends Screen
             // Two lines, more only for a town's name too long for one
             annonce.addAll(font.split(gras(ligne.replace(" !", "\u00A0!")), PAGE_DEDANS));
         }
-        final boolean depot = quoi == Explication.DEPOT;
-        final int plus = (annonce.size() - 2) * ANNONCE_LIGNE;
-        final int h = (depot ? DEPOT_H : GUERRE_H) + plus;
+        final int plus = (annonce.size() - (quoi == Explication.CARAVANES || quoi == Explication.CUISINE ? 1 : 2)) * ANNONCE_LIGNE;
+        final int sansRoute = routeOuverte ? RELAIS_ROUTE : 0;
+        final int h = plus + switch (quoi)
+        {
+            case DEPOT -> DEPOT_H;
+            case RELAIS -> RELAIS_H - sansRoute;
+            case CARAVANES -> CARAVANES_H;
+            case CUISINE -> CUISINE_H;
+            default -> GUERRE_H;
+        };
         final float k = Math.min(1, Math.min((width - 6) / (float) PAGE_W, (height - 6) / (float) h));
         final int ox = Math.round((width - PAGE_W * k) / 2);
         final int oy = Math.round((height - h * k) / 2);
@@ -293,24 +366,203 @@ public final class ExplicationScreen extends Screen
         g.fill(2, 1, PAGE_W - 2, 2, Dessin.alpha(Dessin.GOLD_DARK, 0.55f));
         g.drawString(font, quoi.titre(), PAGE_MARGE, 9, Palette.MUTED, false);
         croix = ecran(croix(g, PAGE_W - PAGE_MARGE - 8, 9), ox, oy, k);
-        int ty = depot ? 79 : 26;
+        int ty = switch (quoi)
+        {
+            case DEPOT -> 79;
+            case RELAIS, CUISINE -> 80;
+            case CARAVANES -> 111;
+            default -> 26;
+        };
         for (final FormattedCharSequence ligne : annonce)
         {
             g.drawString(font, ligne, (PAGE_W - font.width(ligne)) / 2, ty, Palette.INK, false);
             ty += ANNONCE_LIGNE;
         }
-        if (depot)
+        switch (quoi)
         {
-            depot(g, now - depuis, plus);
+            case DEPOT -> depot(g, now - depuis, plus);
+            case RELAIS -> relais(g, now - depuis, plus, ox, oy, k);
+            case CARAVANES -> caravanes(g, plus);
+            case CUISINE -> cuisine(g, now - depuis, plus, ox, oy, k);
+            default -> guerre(g, plus);
         }
-        else
+        final String label = quoi.bouton();
+        final int milieu = (PAGE_W + font.width(label) + 12) / 2;
+        final Box b = switch (quoi)
         {
-            guerre(g, plus);
-        }
-        bouton = ecran(bouton(g, Bulle.COMPRIS, PAGE_W - PAGE_MARGE, (depot ? 197 : 177) + plus), ox, oy, k);
+            case DEPOT -> bouton(g, label, PAGE_W - PAGE_MARGE, 197 + plus);
+            case RELAIS -> bouton(g, label, PAGE_W - PAGE_MARGE, 180 + plus - sansRoute);
+            case CARAVANES -> bouton(g, label, milieu, 200 + plus);
+            case CUISINE -> bouton(g, label, milieu, 192 + plus);
+            default -> bouton(g, label, PAGE_W - PAGE_MARGE, 177 + plus);
+        };
+        bouton = ecran(b, ox, oy, k);
         lien = null;
         g.pose().popPose();
-        vu(Bulle.COMPRIS, bouton);
+        vu(label, bouton);
+    }
+
+    /** {@code **bold**} pieces and plain ones on one line. */
+    private static Component riche(final String texte)
+    {
+        final MutableComponent ligne = Component.empty();
+        final String[] morceaux = texte.replace(" !", "\u00A0!").split("\\*\\*");
+        for (int i = 0; i < morceaux.length; i++)
+        {
+            ligne.append(i % 2 == 1 ? gras(morceaux[i]) : Component.literal(morceaux[i]));
+        }
+        return ligne;
+    }
+
+    /** One of the page's {@link Explication#blocs}, its lines from this height. */
+    private void bloc(final GuiGraphics g, final int lequel, final int x, final int y)
+    {
+        int ly = y;
+        for (final String ligne : quoi.blocs(routeOuverte).get(lequel))
+        {
+            g.drawString(font, riche(ligne), x, ly, Palette.INK, false);
+            ly += 12;
+        }
+    }
+
+    // --- The drawings animated: in the mock-ups' own pixels, three to one of the interface, from the band's corner ---
+
+    private static final int BANDE_W = 736;
+    private static final int BANDE_H = 136;
+    /** The band's corner in the page, in those pixels. */
+    private static final int BANDE_X = 38;
+    private static final int BANDE_Y = 74;
+
+    /** The brown band and its edge, then what moves in it, cut to its inside. */
+    private static void bande(final GuiGraphics g, final int ox, final int oy, final float k, final Runnable dessin)
+    {
+        g.pose().pushPose();
+        g.pose().scale(1 / 3f, 1 / 3f, 1);
+        g.pose().translate(BANDE_X, BANDE_Y, 0);
+        g.fill(0, 0, BANDE_W, BANDE_H, Palette.INK);
+        g.fill(3, 3, BANDE_W - 3, BANDE_H - 3, BRUN);
+        final float p = k / 3;
+        g.enableScissor(ox + (int) Math.ceil((BANDE_X + 3) * p), oy + (int) Math.ceil((BANDE_Y + 3) * p),
+          ox + (int) Math.floor((BANDE_X + BANDE_W - 3) * p), oy + (int) Math.floor((BANDE_Y + BANDE_H - 3) * p));
+        dessin.run();
+        g.disableScissor();
+        g.pose().popPose();
+    }
+
+    /** A square drawing by its middle, as seen through as told. */
+    private static void sprite(final GuiGraphics g, final ResourceLocation image, final int pixels, final int hauteur, final double cx, final double cy, final int taille,
+      final double alpha, final boolean miroir)
+    {
+        if (alpha <= 0)
+        {
+            return;
+        }
+        RenderSystem.enableBlend();
+        g.setColor(1, 1, 1, (float) Math.min(1, alpha));
+        g.blit(image, (int) Math.round(cx - taille / 2.0), (int) Math.round(cy - taille / 2.0), taille, taille, miroir ? pixels : 0, 0, miroir ? -pixels : pixels, pixels,
+          pixels, hauteur);
+        g.setColor(1, 1, 1, 1);
+    }
+
+    private void relais(final GuiGraphics g, final long t, final int plus, final int ox, final int oy, final float k)
+    {
+        bande(g, ox, oy, k, () -> {
+            g.blit(IMAGE_RELAIS, 6, 6, 134, 124, 0, 0, 134, 124, 134, 124);
+            g.blit(IMAGE_CITE, 596, 6, 134, 124, 0, 0, 134, 124, 134, 124);
+            for (int x = 158; x < 570; x += 24)
+            {
+                g.fill(x, 84, x + 14, 89, TIRET);
+            }
+            // The cart goes from the relay to the city in five seconds, and starts again after a short rest
+            final double s = t / 1000.0;
+            final double c = s / 5 % 1.12;
+            if (c < 1)
+            {
+                sprite(g, CHARRETTE, 16, 16, 158 + 372 * c + 24, 64 + Math.sin(s * 12) * 1.5, 48, Math.min(c * 8, (1 - c) * 8), true);
+            }
+        });
+        final int x = PAGE_MARGE;
+        final int tx = x + 39;
+        tete(g, STEVE, x + 2, 115 + plus);
+        tete(g, ALEX, x + 18, 115 + plus);
+        bloc(g, 0, tx, 112 + plus);
+        g.blit(Ui.COIN, x + 9, 144 + plus, 16, 16, 0, 0, 16, 16, 16, 16);
+        bloc(g, 1, tx, 142 + plus);
+        if (!routeOuverte)
+        {
+            g.fill(x, 168 + plus, x + PAGE_DEDANS, 169 + plus, Dessin.mix(Palette.PAPER, Palette.MUTED, 0.5f));
+            g.renderItem(new ItemStack(Items.IRON_SHOVEL), x + 9, 177 + plus);
+            bloc(g, 2, tx, 176 + plus);
+        }
+    }
+
+    private void caravanes(final GuiGraphics g, final int plus)
+    {
+        g.pose().pushPose();
+        g.pose().scale(1 / 3f, 1 / 3f, 1);
+        g.pose().translate(BANDE_X, BANDE_Y, 0);
+        g.fill(0, 0, BANDE_W, 230, Palette.INK);
+        g.blit(IMAGE_CARAVANES, 3, 3, 730, 224, 0, 0, 730, 224, 730, 224);
+        g.pose().popPose();
+        final int x = PAGE_MARGE + 7;
+        final int tx = PAGE_MARGE + 32;
+        g.renderItem(new ItemStack(Items.IRON_SWORD), x, 131 + plus);
+        bloc(g, 0, tx, 129 + plus);
+        g.renderItem(new ItemStack(Items.SADDLE), x, 156 + plus);
+        bloc(g, 1, tx, 160 + plus);
+        g.blit(Ui.COIN, x, 175 + plus, 16, 16, 0, 0, 16, 16, 16, 16);
+        bloc(g, 2, tx, 179 + plus);
+    }
+
+    private void cuisine(final GuiGraphics g, final long t, final int plus, final int ox, final int oy, final float k)
+    {
+        bande(g, ox, oy, k, () -> chaine(g, t / 1000.0));
+        final int x = PAGE_MARGE;
+        final int tx = x + 39;
+        g.blit(PIZZA, x + 9, 102 + plus, 16, 16, 0, 0, 16, 16, 16, 16);
+        bloc(g, 0, tx, 100 + plus);
+        g.renderItem(new ItemStack(Items.WRITABLE_BOOK), x + 9, 132 + plus);
+        bloc(g, 1, tx, 130 + plus);
+        PlayerFaceRenderer.draw(g, ALEX, x + 9, 162 + plus, 16);
+        bloc(g, 2, tx, 160 + plus);
+    }
+
+    /** The belt: an ingredient in every second and a half, a dish out, two inhabitants who jump for it. */
+    private static void chaine(final GuiGraphics g, final double s)
+    {
+        final int milieu = BANDE_W / 2;
+        final int my = BANDE_H / 2;
+        for (int x = 20; x < BANDE_W - 150; x += 24)
+        {
+            g.fill(x, my + 32, x + 14, my + 37, TIRET);
+        }
+        final double pas = 1.5;
+        final int n = (int) Math.floor(s / pas);
+        final double r = s % pas / pas;
+        for (int i = 0; i < 3; i++)
+        {
+            final double a = (i + r) / 3;
+            final int lequel = Math.floorMod(n - i, 6);
+            final double y = my + Math.sin((s + i) * 6) * 2;
+            sprite(g, INGREDIENTS.get(lequel), 16, 16, 40 + (milieu - 40) * a, y, 42, Math.min(a * 6, (1 - a) * 5), false);
+            sprite(g, PLATS.get(lequel), 16, 16, milieu + (BANDE_W - 120 - milieu) * a, y, 48, Math.min(a * 5, (1 - a) * 6), false);
+        }
+        sprite(g, FOUR, 16, 48, milieu, my - 2, (int) Math.round(84 * (1 + Math.max(0, 0.12 - r * 0.4))), 1, false);
+        for (int i = 0; i < 3; i++)
+        {
+            final double a = (s * 0.7 + i / 3.0) % 1;
+            final int x = (int) Math.round(milieu - 6 + Math.sin(i * 3 + a * 4) * 12);
+            final int y = (int) Math.round(my - 46 - a * 26);
+            g.fill(x, y, x + 10, y + 10, Dessin.alpha(FUMEE, (float) ((1 - a) * 0.5)));
+        }
+        final double saut = Math.abs(Math.sin(s * 4.2)) * 5;
+        PlayerFaceRenderer.draw(g, STEVE, BANDE_W - 86 - 24, (int) Math.round(my + 6 - saut) - 24, 48);
+        PlayerFaceRenderer.draw(g, ALEX, BANDE_W - 36 - 24, (int) Math.round(my + 1 + saut) - 24, 48);
+        for (int i = 0; i < 2; i++)
+        {
+            final double a = (s / pas + i * 0.5) % 1;
+            sprite(g, COEUR, 8, 8, BANDE_W - 86 + i * 50, my - 26 - a * 26, 20, (1 - a) * 1.5, false);
+        }
     }
 
     /** A box of the page, where it is on the screen. */
@@ -612,6 +864,20 @@ public final class ExplicationScreen extends Screen
         if (!position(quoi).suivant())
         {
             finir();
+            if (quoi == Explication.CUISINE)
+            {
+                choisirPlat();
+            }
+        }
+    }
+
+    /** The recipes of the newest kitchen; nothing more than closing when the client does not know it yet. */
+    private static void choisirPlat()
+    {
+        final com.minecolonies.api.colony.buildings.views.IBuildingView cuisine = ClientTutorial.cuisine();
+        if (cuisine != null)
+        {
+            fr.kodistan.interregne.client.hut.ArtisanRecipesScreen.open(cuisine, "crafting", null);
         }
     }
 

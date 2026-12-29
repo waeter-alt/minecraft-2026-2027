@@ -336,6 +336,10 @@ public final class VisiteScreen extends Screen
                 coup = player.tickCount;
             }
             sante = player.getHealth();
+            if (player.tickCount % 20 == 0)
+            {
+                ClientTutorial.suivreCuisines();
+            }
             final boolean ouverte = mc.screen instanceof VisiteScreen;
             if (!ouverte && !(mc.screen instanceof ExplicationScreen) && (!ClientTutorial.actif() || ClientTutorial.vu(Visite.ID) && !Explication.reste()))
             {

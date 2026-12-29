@@ -651,6 +651,27 @@ public final class TutoShots
                 ExplicationScreen.montrer(Explication.GUERRE, 0);
             }));
         }
+        // The relay's road already open: no last line. Its cart and the kitchen's belt at four moments of their turn, still running
+        targets.add(new UiScenarios.Target("tuto-pause-relais-ouverte", SETTLE, () -> {
+            explication(key, "ble", 2);
+            final Set<String> faites = new java.util.HashSet<>(force.actions());
+            faites.add(Parcours.ROUTE);
+            appliquer(new TutorialSyncPayload(key, "Bourg-Épine", true, false, false, force.batiments(), faites, force.ouverts(), force.payes(), Set.of(),
+              Parcours.DECORATION, 0, "ble"));
+            ExplicationScreen.montrer(Explication.RELAIS, 0);
+        }));
+        for (int i = 0; i < 4; i++)
+        {
+            final int image = i;
+            targets.add(new UiScenarios.Target("tuto-pause-relais-t" + (i + 1), 20, () -> {
+                explication(key, "ble", 2);
+                ExplicationScreen.montrerA(Explication.RELAIS, image * 1100L);
+            }));
+            targets.add(new UiScenarios.Target("tuto-pause-cuisine-t" + (i + 1), 20, () -> {
+                explication(key, "ble", 2);
+                ExplicationScreen.montrerA(Explication.CUISINE, image * 850L);
+            }));
+        }
         // The light still turning over the crates
         targets.add(new UiScenarios.Target("tuto-pause-depot-tour", 30, () -> {
             explication(key, "pierre", 2);
@@ -933,13 +954,17 @@ public final class TutoShots
         etat(key, batiments, faites, Set.of("townhall", "warehouse"), payes, suivi);
     }
 
-    /** Everything the pauses of peace tell has happened, in a town of this region and this level; one habitation upgraded. */
+    /** Everything the pauses of peace tell has happened, in a town of this region and this level; one habitation upgraded, no road yet. */
     private static void explication(final String key, final String region, final int hotel)
     {
         apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE), Parcours.DECORATION);
         final Map<String, List<Integer>> batiments = new HashMap<>(force.batiments());
         batiments.put("townhall", List.of(hotel));
-        appliquer(new TutorialSyncPayload(key, "Bourg-Épine", true, false, false, batiments, force.actions(), force.ouverts(), force.payes(), Set.of(),
+        batiments.put("relais_commercial", List.of(1));
+        batiments.put("kitchen", List.of(1));
+        final Set<String> faites = new java.util.HashSet<>(force.actions());
+        faites.add(Parcours.CARAVANE);
+        appliquer(new TutorialSyncPayload(key, "Bourg-Épine", true, false, false, batiments, faites, force.ouverts(), force.payes(), Set.of(),
           Parcours.DECORATION, 0, region));
         rivale(null, null);
         Bandeaux.vider();

@@ -15,20 +15,27 @@ import java.util.function.Predicate;
 /**
  * The tutorial's pauses that explain what the player has just done for the first time (Duncan, 2026-12-26 and 28): the mine
  * after its first gold, the depot as soon as it stands, upgrading after the first building upgraded, the war once his troops
- * have set off. Here their texts and their rules; {@link ExplicationScreen} draws them, {@link Visite} says when the moment is
+ * have set off, the relay and the kitchen as soon as they stand, the caravans when the first one leaves. Here their texts and their rules; {@link ExplicationScreen} draws them, {@link Visite} says when the moment is
  * quiet, as for the counters.
  * <p>
  * Each opens by itself once per player (the server remembers it, as any tip), holds no objective and pays nothing. The mine,
  * upgrading and the visit of the counters come {@link #ECART} at least after another pause; the depot and the war never wait
  * for it, they would come too late. One the war overtakes is given up ({@link #abandonnee}): it never comes out after the
- * battle, and stays to read on the hub's « Tutoriel » page.
+ * battle, and stays to read on the hub's « Tutoriel » page. The relay, the caravans and the kitchen wait for nothing but a
+ * quiet moment, in the war act too, and are never given up: due as long as the town is what they tell, nothing loses them.
  */
 public enum Explication
 {
     MINE("pause.mine", "Ta mine", "Revoir la mine", Parcours.OR, 2),
     DEPOT("pause.depot", "Le dépôt", "Revoir le dépôt", null, 1),
     AMELIORER("pause.ameliorer", "Améliorer", "Revoir l'amélioration", Parcours.AMELIORER, 2),
-    GUERRE("pause.guerre", "La guerre", "Revoir la guerre", null, 1);
+    GUERRE("pause.guerre", "La guerre", "Revoir la guerre", null, 1),
+    RELAIS("pause.relais", "Le relais", "Revoir le relais", null, 1),
+    CARAVANES("pause.caravanes", "Les caravanes", "Revoir les caravanes", null, 1),
+    CUISINE("pause.cuisine", "La cuisine", "Revoir la cuisine", null, 1);
+
+    /** « Les caravanes » opens over the relay's window when the caravan leaves this long after the click at most, ms. */
+    static final long ENVOI_MS = 5000;
 
     /** From the end of a pause (or the arrival in the world) to the next one, ms: the time of a task or two. */
     static final long ECART = 60_000;
@@ -84,7 +91,7 @@ public enum Explication
     /** One page, laid out for itself, rather than a drawing and a text per bubble. */
     boolean page()
     {
-        return this == DEPOT || this == GUERRE;
+        return this != MINE && this != AMELIORER;
     }
 
     /** What each bubble says; empty for a {@link #page}. */
@@ -96,12 +103,39 @@ public enum Explication
               "Si elle tombe pendant un assaut, l'ennemi prend tout l'or resté dedans.");
             case AMELIORER -> List.of("Un bâtiment amélioré donne plus : plus de lits, plus de récoltes, plus d'or gardé.",
               "Aucun bâtiment ne dépasse le niveau de l'hôtel de ville. L'améliorer débloque aussi de nouveaux bâtiments.");
-            case DEPOT, GUERRE -> List.of();
+            case DEPOT, GUERRE, RELAIS, CARAVANES, CUISINE -> List.of();
         };
     }
 
     /**
-     * The two lines a {@link #page} announces.
+     * What the pages of the relay, the caravans and the kitchen say under their announce, an icon to each: the lines as the
+     * mock-ups cut them, {@code **bold**}. Empty for the others.
+     *
+     * @param routeOuverte the Imperial road is open: nothing left to begin with
+     */
+    List<List<String>> blocs(final boolean routeOuverte)
+    {
+        final List<String> echange = List.of("**Échange** tes caisses", "avec les villes alliées.");
+        final List<String> empire = List.of("**Achète et vends** à l'Empire,", "même loin de la cité.");
+        return switch (this)
+        {
+            case RELAIS -> routeOuverte ? List.of(echange, empire) : List.of(echange, empire, List.of("Commence par ouvrir", "la route impériale."));
+            case CARAVANES -> List.of(List.of("Si tu es en guerre contre un joueur,", "il peut la **piller**."),
+              List.of("**Accompagne-la** pour la défendre."), List.of("**Pille** aussi les siennes !"));
+            case CUISINE -> List.of(List.of("**Choisis** les plats à cuisiner", "avec les réserves de l'entrepôt."),
+              List.of("Ils s'ajoutent **tout seuls**", "au menu du restaurant."), List.of("Des repas **variés** rendent", "tes habitants plus heureux."));
+            case MINE, DEPOT, AMELIORER, GUERRE -> List.of();
+        };
+    }
+
+    /** What its last button says. */
+    String bouton()
+    {
+        return this == CUISINE ? "Choisir un plat" : Bulle.COMPRIS;
+    }
+
+    /**
+     * The lines a {@link #page} announces.
      *
      * @param region the crate the town produces
      * @param rivale the rival town's name, empty when it is not known any more
@@ -112,6 +146,9 @@ public enum Explication
         {
             case DEPOT -> List.of("Ton dépôt produit", "des " + (region == null ? "caisses" : region.pluralName()) + " !");
             case GUERRE -> List.of("Prends l'hôtel de ville", rivale.isBlank() ? "ennemi !" : de(rivale.strip()) + " !");
+            case RELAIS -> List.of("Ton relais envoie", "des caravanes !");
+            case CARAVANES -> List.of("Ta caravane est en route !");
+            case CUISINE -> List.of("Ta cuisine prépare de vrais plats !");
             case MINE, AMELIORER -> List.of();
         };
     }
@@ -134,6 +171,10 @@ public enum Explication
             case AMELIORER -> etat.payes().contains(Parcours.AMELIORER);
             // The player's own attack only: it speaks of the town to take and of the banner he comes back to
             case GUERRE -> etat.actions().contains(Parcours.ASSAUT) && !gagnee(etat);
+            case RELAIS -> etat.niveau("relais_commercial") >= 1;
+            // The town's, whoever of its members sent it
+            case CARAVANES -> etat.actions().contains(Parcours.CARAVANE);
+            case CUISINE -> etat.niveau("kitchen") >= 1;
         };
     }
 
@@ -151,7 +192,7 @@ public enum Explication
     {
         return switch (this)
         {
-            case MINE, AMELIORER -> vu || due(etat, region);
+            case MINE, AMELIORER, RELAIS, CARAVANES, CUISINE -> vu || due(etat, region);
             // A depot in ruins, or gone, was built all the same
             case DEPOT -> region != null && (vu || due(etat, region) || etat.payes().contains(Parcours.CAISSES));
             case GUERRE -> vu || due(etat, region) || gagnee(etat);
@@ -176,21 +217,38 @@ public enum Explication
      */
     boolean abandonnee(final Parcours.Etat etat, @Nullable final Crate region, final boolean guerre)
     {
-        return this == GUERRE ? gagnee(etat) : guerre && due(etat, region);
+        return switch (this)
+        {
+            case GUERRE -> gagnee(etat);
+            case RELAIS, CARAVANES, CUISINE -> false;
+            case MINE, DEPOT, AMELIORER -> guerre && due(etat, region);
+        };
     }
 
     /**
      * Something of the tutorial holds it back for now. The war comes in the middle of its act and the depot right after it is
-     * built, whatever closed just before.
+     * built, whatever closed just before; so do the relay, the caravans and the kitchen, in the war act included.
      */
     boolean retenue(@Nullable final Parcours.Objectif suivi, final long maintenant)
     {
         return switch (this)
         {
-            case GUERRE -> false;
+            case GUERRE, RELAIS, CARAVANES, CUISINE -> false;
             case DEPOT -> Visite.attend(false, suivi);
             case MINE, AMELIORER -> Visite.attend(false, suivi) || tropTot(id, maintenant);
         };
+    }
+
+    /**
+     * « Les caravanes » opens at once, over the relay's window: for the one who has just sent the caravan, his window still
+     * open. Everyone else, and he too when it comes too late, reads it at the next quiet moment.
+     *
+     * @param envoi         when he clicked, 0 for never
+     * @param relaisOuvert  the relay's window is on screen
+     */
+    static boolean surLeRelais(final Visite.Moment moment, final long envoi, final long maintenant, final boolean relaisOuvert)
+    {
+        return relaisOuvert && envoi > 0 && maintenant - envoi < ENVOI_MS && moment.due() && !moment.danger();
     }
 
     /** One of them is still to come for this player, now or later. */

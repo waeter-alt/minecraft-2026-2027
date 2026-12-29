@@ -96,6 +96,9 @@ class ExplicationTest
                 vus.add(each.id());
             }
         }
+        // The three the war never takes away
+        assertTrue(Explication.reste(vus::contains));
+        COMMERCE.forEach(each -> assertTrue(vus.add(each.id()), each.id()));
         assertFalse(Explication.reste(vus::contains));
         for (final Explication each : Explication.values())
         {
@@ -162,8 +165,122 @@ class ExplicationTest
         {
             assertTrue(each.id().matches("[a-z0-9_.:-]{1,64}"), each.id());
             assertEquals(each.page() ? 0 : each.nombre(), each.textes().size(), each.id());
-            assertEquals(each.page() ? 2 : 0, each.annonce(Crate.BLE, "Grisemont").size(), each.id());
+            assertEquals(!each.page() ? 0 : each == Explication.CARAVANES || each == Explication.CUISINE ? 1 : 2, each.annonce(Crate.BLE, "Grisemont").size(), each.id());
         }
+    }
+
+    // --- The relay, the caravans, the kitchen ---
+
+    private static final List<Explication> COMMERCE = List.of(Explication.RELAIS, Explication.CARAVANES, Explication.CUISINE);
+
+    private static Parcours.Etat commerce(final int relais, final int cuisine, final Set<String> actions)
+    {
+        return new Parcours.Etat(Map.of("relais_commercial", List.of(relais), "kitchen", List.of(cuisine)), actions, Set.of(), Set.of(), Set.of(), false, false);
+    }
+
+    private static final Parcours.Etat TOUT = commerce(1, 1, Set.of(Parcours.CARAVANE));
+
+    @Test
+    void theCommerceIsDueAsSoonAsItStands()
+    {
+        COMMERCE.forEach(each -> assertFalse(each.due(Parcours.Etat.VIDE, null), each.id()));
+        COMMERCE.forEach(each -> assertFalse(each.due(commerce(0, 0, Set.of()), null), each.id() + " : le chantier monte"));
+        COMMERCE.forEach(each -> assertTrue(each.due(TOUT, null), each.id()));
+        assertTrue(Explication.RELAIS.due(commerce(1, 0, Set.of()), null));
+        assertFalse(Explication.CARAVANES.due(commerce(3, 3, Set.of(Parcours.ROUTE)), null), "aucune caravane partie");
+        assertTrue(Explication.CUISINE.due(commerce(0, 2, Set.of()), null));
+        assertFalse(Explication.RELAIS.lisible(commerce(0, 0, Set.of()), null, false), "relais démoli avant d'avoir rien lu");
+        assertTrue(Explication.RELAIS.lisible(commerce(0, 0, Set.of()), null, true), "relais démoli, page lue");
+    }
+
+    /** No gap after another pause, no wait for the war act, never given up. */
+    @Test
+    void theCommerceNeitherWaitsNorIsLost()
+    {
+        Explication.fermee(Explication.DEPOT.id(), 1000);
+        for (final Explication each : COMMERCE)
+        {
+            assertFalse(each.retenue(Parcours.byId(Parcours.CAISSES), 1001), each.id());
+            assertFalse(each.retenue(Parcours.byId(Parcours.DEFENSE), 1001), each.id());
+            assertFalse(each.retenue(Parcours.byId(Parcours.VENGEANCE), 1001), each.id());
+            assertFalse(each.abandonnee(TOUT, null, true), each.id());
+            assertFalse(each.abandonnee(PRISE, null, true), each.id());
+        }
+    }
+
+    /** The moment as {@code ExplicationScreen.moment} reads it, for one of the three. */
+    private static Visite.Moment moment(final Explication quoi, final Set<String> vus, final Parcours.Objectif suivi, final boolean ecran, final boolean assaut,
+      final boolean combat)
+    {
+        return new Visite.Moment(true, vus.contains(quoi.id()), quoi.due(TOUT, null), true, ecran, false, false, assaut, combat, false, quoi.retenue(suivi, 1001));
+    }
+
+    private static boolean ouvre(final Visite visite, final Visite.Moment moment)
+    {
+        for (int i = 0; i < Visite.CALME; i++)
+        {
+            if (visite.tick(moment))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Test
+    void theCommerceOpensOnceInTheWarActButNotInTheFight()
+    {
+        final Parcours.Objectif guerre = Parcours.byId(Parcours.VENGEANCE);
+        Explication.fermee(Explication.GUERRE.id(), 1000);
+        for (final Explication each : COMMERCE)
+        {
+            final Visite visite = new Visite(each.nombre());
+            assertFalse(ouvre(visite, moment(each, Set.of(), guerre, false, true, false)), each.id() + " : assaut");
+            assertFalse(ouvre(visite, moment(each, Set.of(), guerre, false, false, true)), each.id() + " : combat");
+            assertFalse(ouvre(visite, moment(each, Set.of(), guerre, true, false, false)), each.id() + " : vue de construction");
+            assertTrue(ouvre(visite, moment(each, Set.of(), guerre, false, false, false)), each.id() + " : au calme, pendant l'acte");
+            // Back in the world: the server remembers it, or does not
+            assertFalse(ouvre(new Visite(each.nombre()), moment(each, Set.of(each.id()), guerre, false, false, false)), each.id() + " : vue, reconnexion");
+            assertTrue(ouvre(new Visite(each.nombre()), moment(each, Set.of(), guerre, false, false, false)), each.id() + " : pas vue, reconnexion");
+        }
+    }
+
+    /** Over the relay's window for the sender only, while it is open, out of danger, in the five seconds. */
+    @Test
+    void theCaravansOpenOverTheSendersRelay()
+    {
+        final Explication quoi = Explication.CARAVANES;
+        final Visite.Moment fenetre = moment(quoi, Set.of(), null, true, false, false);
+        assertTrue(Explication.surLeRelais(fenetre, 10_000, 10_400, true));
+        assertFalse(Explication.surLeRelais(fenetre, 0, 400, true), "un autre membre, dans son relais");
+        assertFalse(Explication.surLeRelais(fenetre, 10_000, 10_400, false), "fenêtre fermée entre-temps");
+        assertFalse(Explication.surLeRelais(fenetre, 10_000, 10_000 + Explication.ENVOI_MS, true), "trop tard");
+        assertFalse(Explication.surLeRelais(moment(quoi, Set.of(), null, true, true, false), 10_000, 10_400, true), "assaut");
+        assertFalse(Explication.surLeRelais(moment(quoi, Set.of(), null, true, false, true), 10_000, 10_400, true), "combat");
+        assertFalse(Explication.surLeRelais(moment(quoi, Set.of(quoi.id()), null, true, false, false), 10_000, 10_400, true), "déjà vue");
+        final Visite.Moment avant = new Visite.Moment(true, false, quoi.due(commerce(1, 0, Set.of()), null), true, true, false, false, false, false, false, false);
+        assertFalse(Explication.surLeRelais(avant, 10_000, 10_400, true), "la caravane n'est pas encore partie");
+        // The other member reads it at the next quiet moment
+        assertTrue(ouvre(new Visite(1), moment(quoi, Set.of(), null, false, false, false)));
+    }
+
+    @Test
+    void theCommerceSaysWhatDuncanApproved()
+    {
+        assertEquals(List.of("Ton relais envoie", "des caravanes !"), Explication.RELAIS.annonce(null, ""));
+        final List<List<String>> relais = List.of(List.of("**Échange** tes caisses", "avec les villes alliées."),
+          List.of("**Achète et vends** à l'Empire,", "même loin de la cité."), List.of("Commence par ouvrir", "la route impériale."));
+        assertEquals(relais, Explication.RELAIS.blocs(false));
+        assertEquals(relais.subList(0, 2), Explication.RELAIS.blocs(true), "route déjà ouverte");
+        assertEquals(List.of("Ta caravane est en route !"), Explication.CARAVANES.annonce(null, ""));
+        assertEquals(List.of(List.of("Si tu es en guerre contre un joueur,", "il peut la **piller**."), List.of("**Accompagne-la** pour la défendre."),
+          List.of("**Pille** aussi les siennes !")), Explication.CARAVANES.blocs(false));
+        assertEquals("Si tu es en guerre contre un joueur, il peut la piller.", String.join(" ", Explication.CARAVANES.blocs(true).get(0)).replace("**", ""));
+        assertEquals(List.of("Ta cuisine prépare de vrais plats !"), Explication.CUISINE.annonce(null, ""));
+        assertEquals(List.of(List.of("**Choisis** les plats à cuisiner", "avec les réserves de l'entrepôt."),
+          List.of("Ils s'ajoutent **tout seuls**", "au menu du restaurant."), List.of("Des repas **variés** rendent", "tes habitants plus heureux.")),
+          Explication.CUISINE.blocs(false));
+        assertEquals(List.of("Compris", "Compris", "Choisir un plat"), COMMERCE.stream().map(Explication::bouton).toList());
     }
 
     @Test
