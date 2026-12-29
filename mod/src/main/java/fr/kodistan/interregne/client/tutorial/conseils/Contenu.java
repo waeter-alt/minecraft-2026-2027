@@ -8,15 +8,19 @@ import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
 import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
 import fr.kodistan.interregne.client.catalogue.StyleScreen;
 import fr.kodistan.interregne.client.colony.NomVilleScreen;
+import fr.kodistan.interregne.client.hut.ArtisanRecipesScreen;
 import fr.kodistan.interregne.client.hut.ColonyHubScreen;
 import fr.kodistan.interregne.client.hut.HutScreen;
 import fr.kodistan.interregne.client.hut.membres.MembresScreen;
 import fr.kodistan.interregne.client.walls.WallPlannerScreen;
+import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import fr.kodistan.interregne.client.tutorial.Conseils;
 import fr.kodistan.interregne.client.tutorial.Contexte;
+import fr.kodistan.interregne.client.tutorial.GesteHud;
 import fr.kodistan.interregne.client.tutorial.Signals;
 import fr.kodistan.interregne.colony.BuildingUnlocks;
+import fr.kodistan.interregne.network.OpenComptoirPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -41,13 +45,17 @@ public final class Contenu
     public static void enregistrer()
     {
         Conseils.enregistrer(StyleScreen.class, (screen, ctx) -> Acte1.style(ctx.avecFaits(style(screen))));
-        Conseils.enregistrer(CatalogueScreen.class, (screen, ctx) -> Acte1.catalogue(ctx.avecFaits(catalogue(ctx))));
+        Conseils.enregistrer(CatalogueScreen.class, (screen, ctx) -> {
+            final Contexte affiche = affiche(ctx);
+            return Acte1.catalogue(affiche.avecFaits(catalogue(affiche)));
+        });
         Conseils.enregistrer(BuildModeScreen.class, (screen, ctx) -> Acte1.construction(ctx.avecFaits(construction(screen))));
         Conseils.enregistrer(NomVilleScreen.class, (screen, ctx) -> Acte1.nom(ctx.avecFaits(nom(screen))));
         Conseils.enregistrer(ColonyHubScreen.class, (screen, ctx) -> Batiments.hub(ctx.avecFaits(hub(screen))));
-        // Before the building's own tips: it only speaks on the Relais' Empire tab, while the road is followed
-        Conseils.enregistrer(HutScreen.class, (screen, ctx) -> Acte1.route(ctx));
-        Conseils.enregistrer(HutScreen.class, (screen, ctx) -> Batiments.hutte(ctx.avecFaits(hutte(screen))));
+        // Before the building's own tips: it only speaks in the Relais, while its road or a trade is followed
+        Conseils.enregistrer(HutScreen.class, (screen, ctx) -> Acte1.relais(defiles(affiche(ctx))));
+        Conseils.enregistrer(HutScreen.class, (screen, ctx) -> Batiments.hutte(affiche(ctx).avecFaits(hutte(screen))));
+        Conseils.enregistrer(ArtisanRecipesScreen.class, (screen, ctx) -> Acte1.cuisine(defiles(ctx)));
         Conseils.enregistrer(MembresScreen.class, (screen, ctx) -> Batiments.membres(ctx.avecFait("envoyee", invitationPartie() ? "oui" : "non")));
         Conseils.enregistrer(WallPlannerScreen.class, (screen, ctx) -> Acte1.muraille(ctx.avecFait("etape", ((WallPlannerScreen) screen).etapeTuto())));
         // The binôme's bubble: « Je joue seul » is the tutorial's own move (block B, T1), « Inviter » the page's own button
@@ -65,6 +73,18 @@ public final class Contenu
             final fr.kodistan.interregne.client.tutorial.Conseil c = Conseils.dernier(Minecraft.getInstance().screen);
             return c != null && Batiments.ID_INVITER.equals(c.id());
         };
+    }
+
+    /** The context with the task the card writes, which may stand for the followed one ({@link Cartes#tacheAffichee}). */
+    private static Contexte affiche(final Contexte ctx)
+    {
+        return new Contexte(ctx.etat(), ctx.suivi(), GesteHud.tache(), ctx.ancres(), ctx.faits(), ctx.cale(), ctx.ville(), ctx.vus());
+    }
+
+    /** The targets scrolled out of their area count too: the tip then points at the edge they hide behind. */
+    private static Contexte defiles(final Contexte ctx)
+    {
+        return ctx.avecAncres(Anchors.all().keySet());
     }
 
     // --- Facts ---
@@ -203,6 +223,11 @@ public final class Contenu
             faits.put("achetable", fr.kodistan.interregne.client.hut.Ameliorable.maintenant(view) ? "oui" : "non");
             faits.put("loin", dedans(view) ? "non" : "oui");
         }
+        if ("depot_regional".equals(type) && depot() instanceof OpenComptoirPayload depot)
+        {
+            final boolean caisses = depot.stock() > 0 || java.util.Arrays.stream(depot.spoils()).anyMatch(n -> n > 0);
+            faits.put("recoltable", caisses && depot.warehouse() == OpenComptoirPayload.WAREHOUSE_READY && depot.room() > 0 ? "oui" : "non");
+        }
         return faits;
     }
 
@@ -218,6 +243,22 @@ public final class Contenu
     // --- Reflection on private fields of screens kept as they are ---
 
     private static final Map<String, Field> FIELDS = new HashMap<>();
+
+    /** The reserve the Dépôt's window shows, or null before the server's answer. */
+    @Nullable
+    private static Object depot()
+    {
+        try
+        {
+            final Field field = Class.forName("fr.kodistan.interregne.client.hut.DepotBody").getDeclaredField("state");
+            field.setAccessible(true);
+            return field.get(null);
+        }
+        catch (final ReflectiveOperationException | RuntimeException e)
+        {
+            return null;
+        }
+    }
 
     @Nullable
     private static Object read(final Screen screen, final Class<?> owner, final String name)

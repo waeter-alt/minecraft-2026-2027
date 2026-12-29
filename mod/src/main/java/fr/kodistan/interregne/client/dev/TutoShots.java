@@ -33,6 +33,7 @@ import fr.kodistan.interregne.client.tutorial.ExplicationScreen;
 import fr.kodistan.interregne.client.tutorial.Visite;
 import fr.kodistan.interregne.client.tutorial.VisiteScreen;
 import fr.kodistan.interregne.client.tutorial.Conseil;
+import fr.kodistan.interregne.client.tutorial.GesteHud;
 import fr.kodistan.interregne.client.tutorial.Conseils;
 import fr.kodistan.interregne.client.warehouse.MagicCircles;
 import fr.kodistan.interregne.network.BandeauPayload;
@@ -111,6 +112,10 @@ public final class TutoShots
     private static fr.kodistan.interregne.network.RivaleSyncPayload rivaleForce;
     @Nullable
     private static fr.kodistan.interregne.network.DiplomacySyncPayload diploForce;
+
+    /** The warehouse's crates of a Relais target, put back each tick like {@link #force}. */
+    @Nullable
+    private static List<Integer> caissesForce;
 
     /** The card target being checked now, or null. */
     @Nullable
@@ -535,15 +540,24 @@ public final class TutoShots
         final IBuildingView relais = types.get("relais_commercial");
         if (relais != null)
         {
-            // The Relais' Empire tab while the road is followed: the frame on « Ouvrir la route impériale »
-            target(targets, "tuto-relais-route", "relais.route", List.of(), () -> {
-                etat(key, Map.of("townhall", List.of(2), "warehouse", List.of(1), "relais_commercial", List.of(1)), Set.of(Parcours.MURAILLE),
-                  Set.of("townhall", "warehouse"), Set.of(Parcours.FONDER, Parcours.MURAILLES, Parcours.RELAIS), Parcours.ROUTE_IMPERIALE);
-                // The real server's state, not the fake one a previous relais-* capture left behind (TOO_FAR has no route button)
-                fr.kodistan.interregne.client.hut.RelaisBody.goLive();
-                HutScreen.openTab(relais, "empire");
-            });
+            commerce(targets, key, colony);
         }
+        // The kitchen after its page: the dish proposed, « Activer » once it is chosen, nothing once a dish is lit
+        target(targets, "tuto-cuisine-1-plat", Anchors.CUISINE_PLAT, List.of(), () -> {
+            explication(key, "ble", 2);
+            UiScenarios.cuisineTuto(colony);
+        });
+        target(targets, "tuto-cuisine-2-activer", Anchors.CUISINE_ACTIVER, List.of(new Clic(12, s -> clic(s, Anchors.CUISINE_PLAT))), () -> {
+            explication(key, "ble", 2);
+            UiScenarios.cuisineTuto(colony);
+        });
+        target(targets, "tuto-cuisine-3-faite", null, List.of(), () -> {
+            explication(key, "ble", 2);
+            final Set<String> faites = new java.util.HashSet<>(force.actions());
+            faites.add(Parcours.PLAT);
+            etat(key, force.batiments(), faites, force.ouverts(), force.payes(), Parcours.DECORATION);
+            UiScenarios.cuisineTuto(colony);
+        });
         final IBuildingView warehouse = types.get("warehouse");
         if (warehouse != null)
         {
@@ -707,6 +721,91 @@ public final class TutoShots
         }));
     }
 
+    /** The Relais' road and its three trades: the card of each, what stands for it when something is missing, then each click. */
+    private static void commerce(final List<UiScenarios.Target> targets, final String key, final IColonyView colony)
+    {
+        final int ouverte = fr.kodistan.interregne.commerce.RelaisStatePayload.Dock.OPEN;
+        final int fermee = fr.kodistan.interregne.commerce.RelaisStatePayload.Dock.CLOSED;
+        carte(targets, "tuto-carte-route", () -> commerce(key, Parcours.ROUTE_IMPERIALE, true, true));
+        carte(targets, "tuto-carte-achat-caisse", () -> commerce(key, Parcours.ACHAT_CAISSE, true, true));
+        carte(targets, "tuto-carte-vente-caisse", () -> commerce(key, Parcours.VENTE_CAISSE, true, true));
+        carte(targets, "tuto-carte-vente-objet", () -> commerce(key, Parcours.VENTE_OBJET, true, true));
+        carte(targets, "tuto-carte-sans-entrepot", () -> commerce(key, Parcours.ACHAT_CAISSE, false, true));
+        carte(targets, "tuto-carte-sans-caisse", () -> {
+            commerce(key, Parcours.VENTE_CAISSE, true, true);
+            GesteHud.forcerManque(true);
+        });
+        carte(targets, "tuto-carte-sans-depot", () -> {
+            commerce(key, Parcours.VENTE_CAISSE, true, false);
+            GesteHud.forcerManque(true);
+        });
+
+        relais(targets, colony, key, "tuto-route-1-onglet", Parcours.ROUTE_IMPERIALE, Anchors.RELAIS_ONGLET_EMPIRE, null, () -> UiScenarios.relaisTuto(colony, null, fermee, true, true, false, 0));
+        relais(targets, colony, key, "tuto-route-2-ouvrir", Parcours.ROUTE_IMPERIALE, Anchors.RELAIS_ROUTE, null, () -> UiScenarios.relaisTuto(colony, "empire", fermee, true, true, false, 0));
+
+        relais(targets, colony, key, "tuto-achat-1-onglet", Parcours.ACHAT_CAISSE, Anchors.RELAIS_ONGLET_EMPIRE, null, () -> UiScenarios.relaisTuto(colony, null, ouverte, true, true, false, 0));
+        relais(targets, colony, key, "tuto-achat-2-ouverte", Parcours.ACHAT_CAISSE, "relais.ouverte", null, () -> UiScenarios.relaisTuto(colony, "empire", ouverte, true, true, true, 0));
+        relais(targets, colony, key, "tuto-achat-3-volet", Parcours.ACHAT_CAISSE, Anchors.RELAIS_VOLET_ACHETER, null, () -> UiScenarios.relaisTuto(colony, "empire", ouverte, false, true, false, 0));
+        relais(targets, colony, key, "tuto-achat-4-caisse", Parcours.ACHAT_CAISSE, Anchors.RELAIS_CAISSE, null, () -> UiScenarios.relaisTuto(colony, "empire", ouverte, true, true, false, 0));
+        relais(targets, colony, key, "tuto-achat-5-envoyer", Parcours.ACHAT_CAISSE, Anchors.RELAIS_ENVOYER, Anchors.RELAIS_CAISSE,
+          () -> UiScenarios.relaisTuto(colony, "empire", ouverte, true, true, false, 0));
+
+        relais(targets, colony, key, "tuto-vente-caisse-1-onglet", Parcours.VENTE_CAISSE, Anchors.RELAIS_ONGLET_EMPIRE, null, () -> UiScenarios.relaisTuto(colony, null, ouverte, true, false, false, 0));
+        relais(targets, colony, key, "tuto-vente-caisse-2-volet", Parcours.VENTE_CAISSE, Anchors.RELAIS_VOLET_VENDRE, null, () -> UiScenarios.relaisTuto(colony, "empire", ouverte, true, false, false, 0));
+        relais(targets, colony, key, "tuto-vente-caisse-3-caisse", Parcours.VENTE_CAISSE, Anchors.RELAIS_CAISSE, null, () -> UiScenarios.relaisTuto(colony, "empire", ouverte, false, false, false, 0));
+        relais(targets, colony, key, "tuto-vente-caisse-4-envoyer", Parcours.VENTE_CAISSE, Anchors.RELAIS_ENVOYER, Anchors.RELAIS_CAISSE,
+          () -> UiScenarios.relaisTuto(colony, "empire", ouverte, false, false, false, 0));
+        // Two contracts out of two: the button is greyed with its reason, nothing is framed
+        relais(targets, colony, key, "tuto-vente-caisse-complet", Parcours.VENTE_CAISSE, null, null, () -> UiScenarios.relaisTuto(colony, "empire", ouverte, false, false, false, 2));
+
+        relais(targets, colony, key, "tuto-vente-objet-1-onglet", Parcours.VENTE_OBJET, Anchors.RELAIS_ONGLET_VENTES, null, () -> UiScenarios.relaisTuto(colony, null, ouverte, true, false, false, 0));
+        relais(targets, colony, key, "tuto-vente-objet-2-objet", Parcours.VENTE_OBJET, Anchors.RELAIS_OBJET, null, () -> UiScenarios.relaisTuto(colony, "hdv", ouverte, true, false, false, 0));
+        relais(targets, colony, key, "tuto-vente-objet-3-cargaison", Parcours.VENTE_OBJET, Anchors.RELAIS_CARGAISON, Anchors.RELAIS_OBJET,
+          () -> UiScenarios.relaisTuto(colony, "hdv", ouverte, true, false, false, 0));
+    }
+
+    /** The hut window ignores a click under a still pointer during its first second (Repit). */
+    private static final int APRES_REPIT = 28;
+
+    /** One click of the Relais: the frame expected, after a click on {@code clic} when it takes one. */
+    private static void relais(final List<UiScenarios.Target> targets, final IColonyView colony, final String key, final String nom, final String suivi,
+      @Nullable final String cadre, @Nullable final String clic, final Runnable fenetre)
+    {
+        target(targets, nom, cadre, clic == null ? List.of() : List.of(new Clic(APRES_REPIT, s -> clic(s, clic))), () -> {
+            commerce(key, suivi, true, true);
+            caissesForce = List.of(4, 0, 23, 2, 0);
+            fr.kodistan.interregne.client.ClientCrateStock.set(caissesForce);
+            fenetre.run();
+        });
+    }
+
+    /** Everything done up to this step of the Relais, the Relais standing. */
+    private static void commerce(final String key, final String suivi, final boolean entrepot, final boolean depot)
+    {
+        final Set<String> faites = new java.util.HashSet<>(Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE, Parcours.DECORE, Parcours.LUE));
+        for (final String each : List.of(Parcours.ROUTE_IMPERIALE, Parcours.ACHAT_CAISSE, Parcours.VENTE_CAISSE, Parcours.VENTE_OBJET))
+        {
+            if (each.equals(suivi))
+            {
+                break;
+            }
+            faites.add(each.equals(Parcours.ROUTE_IMPERIALE) ? Parcours.ROUTE : each);
+        }
+        apres(key, faites, "");
+        final Map<String, List<Integer>> batiments = new HashMap<>(force.batiments());
+        batiments.put("relais_commercial", List.of(1));
+        if (!entrepot)
+        {
+            batiments.remove("warehouse");
+        }
+        if (!depot)
+        {
+            batiments.remove("depot_regional");
+        }
+        etat(key, batiments, faites, force.ouverts(), force.payes(), suivi);
+        GesteHud.forcerManque(false);
+    }
+
     /**
      * A target of the quest card, in the world: the made-up state, the card settled at once (no entry), then its automatic
      * check under the target's name.
@@ -722,6 +821,8 @@ public final class TutoShots
             final Minecraft mc = Minecraft.getInstance();
             CarteHud.poser();
             CarteHud.forcerPret(null);
+            GesteHud.forcerManque(null);
+            caissesForce = null;
             // The test world's own boss bars would push every card down
             CarteHud.forcerBarres(0);
             // Nor the nudge of a player stuck: the captures of a same state follow each other for more than 40 s
@@ -811,6 +912,8 @@ public final class TutoShots
         targets.add(new UiScenarios.Target(target, SETTLE, () -> {
             CarteHud.poser();
             CarteHud.forcerPret(null);
+            GesteHud.forcerManque(null);
+            caissesForce = null;
             carteNom = null;
             rivale(null, null);
             open.run();
@@ -1064,6 +1167,10 @@ public final class TutoShots
     @SubscribeEvent
     public static void onTick(final ClientTickEvent.Post event)
     {
+        if (caissesForce != null)
+        {
+            fr.kodistan.interregne.client.ClientCrateStock.set(caissesForce);
+        }
         if (carteNom != null)
         {
             if (force != null && ClientTutorial.state() != force)

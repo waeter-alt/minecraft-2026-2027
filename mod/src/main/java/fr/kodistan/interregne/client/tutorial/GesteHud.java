@@ -1,8 +1,12 @@
 package fr.kodistan.interregne.client.tutorial;
 
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
+import fr.kodistan.interregne.client.ClientCrateStock;
 import fr.kodistan.interregne.client.build.BaguettePortee;
+import fr.kodistan.interregne.client.tutorial.conseils.Cartes;
+import fr.kodistan.interregne.client.tutorial.conseils.ManqueCaisses;
 import fr.kodistan.interregne.client.tutorial.conseils.Monde;
+import fr.kodistan.interregne.region.Crate;
 import fr.kodistan.interregne.tutorial.Parcours;
 import net.minecraft.Util;
 import net.minecraft.client.DeltaTracker;
@@ -41,8 +45,46 @@ public final class GesteHud
     @Nullable
     private static int[] boite;
 
+    private static final ManqueCaisses MANQUE = new ManqueCaisses();
+    @Nullable
+    private static Boolean manqueForce;
+
     private GesteHud()
     {
+    }
+
+    /** The task the card writes: the followed one, or the one that brings what it misses ({@link Cartes#tacheAffichee}). */
+    @Nullable
+    public static Parcours.Tache tache()
+    {
+        return Cartes.tacheAffichee(ClientTutorial.tache(), ClientTutorial.etat(), sansCaisse());
+    }
+
+    /** « Vends une caisse » is followed and the town has none. */
+    static boolean sansCaisse()
+    {
+        final Parcours.Tache suivie = ClientTutorial.tache();
+        if (suivie == null || !Parcours.VENTE_CAISSE.equals(suivie.cle()))
+        {
+            MANQUE.oublier();
+            return false;
+        }
+        if (manqueForce != null)
+        {
+            return manqueForce;
+        }
+        int caisses = 0;
+        for (final Crate each : Crate.values())
+        {
+            caisses += ClientCrateStock.get(each);
+        }
+        return MANQUE.lire(caisses, ClientTutorial.loinDeChezSoi(), Util.getMillis());
+    }
+
+    /** Captures: no crate to sell held (true, false), or read from the town (null). */
+    public static void forcerManque(@Nullable final Boolean value)
+    {
+        manqueForce = value;
     }
 
     /**
@@ -123,7 +165,7 @@ public final class GesteHud
                   net.minecraft.network.chat.Component.translatable(aimed.getBuildingDisplayName()).getString()));
             }
         }
-        final Parcours.Tache tache = ClientTutorial.tache();
+        final Parcours.Tache tache = tache();
         final boolean aBatir = !ClientTutorial.villeFondee() || tache != null && tache.type() == Parcours.Tache.Type.BATIR;
         faits.put("caleMonde", Secours.caleMonde(aBatir, Secours.depuisMonde()) ? "oui" : "non");
         faits.put("loin", ClientTutorial.loinDeChezSoi() ? "oui" : "non");
@@ -193,7 +235,7 @@ public final class GesteHud
     @Nullable
     static String cibleType()
     {
-        final Parcours.Tache tache = ClientTutorial.tache();
+        final Parcours.Tache tache = tache();
         if (tache == null)
         {
             return null;
@@ -212,6 +254,7 @@ public final class GesteHud
                 case Parcours.RECOLTE -> "depot_regional";
                 case Parcours.FILONS -> "mine_couronnes";
                 case Parcours.RECRUTEMENT -> "combatacademy";
+                case Parcours.ROUTE, Parcours.ACHAT_CAISSE, Parcours.VENTE_CAISSE, Parcours.VENTE_OBJET -> "relais_commercial";
                 // The binôme is invited from the town hall's Membres page
                 case Parcours.INVITATION, Parcours.SOIN -> "townhall";
                 // Done with the wand, which opens in the town only
@@ -255,11 +298,8 @@ public final class GesteHud
         {
             return aimed.getBuildingType().getRegistryName().getPath();
         }
-        // The imperial road is opened from the Relais, which is no target of the arrow
-        final Parcours.Tache tache = ClientTutorial.tache();
-        final String hutte = cible == null && tache != null && Parcours.ROUTE.equals(tache.cle()) ? "relais_commercial" : cible;
-        final IBuildingView view = hutte == null ? null : ClientTutorial.building(hutte);
-        return view != null && pos != null && view.getPosition().equals(pos) ? hutte : null;
+        final IBuildingView view = cible == null ? null : ClientTutorial.building(cible);
+        return view != null && pos != null && view.getPosition().equals(pos) ? cible : null;
     }
 
     // --- Drawing ---

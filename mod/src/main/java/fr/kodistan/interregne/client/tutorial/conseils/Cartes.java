@@ -51,8 +51,8 @@ public final class Cartes
     public static final String GRANDIR = "Fais grandir ta ville";
     /** Where the binôme is invited (mock-up {@code carteTuto}). */
     public static final String MEMBRES = "Hôtel de ville › Membres";
-    /** Where the road to the Empire is opened. */
-    public static final String ONGLET_EMPIRE = "Relais commercial › Empire";
+    /** Fact: « oui » once the town's warehouse holds no crate to sell ({@code ManqueCaisses}). */
+    public static final String SANS_CAISSE = "sansCaisse";
     /** Where the grievances are settled. */
     public static final String INTENDANCE = "Hôtel de ville › Intendance";
     /** The end card's line while the player has no class yet (fact {@code classe} « non »): the K key, nothing opens by itself. */
@@ -123,6 +123,29 @@ public final class Cartes
             return site == null || t.type() == Parcours.Tache.Type.BATIR ? t : site;
         }
         return site != null ? site : Parcours.tache(o, etat);
+    }
+
+    /**
+     * The task the card writes and the arrows follow for this one. A step of the Relais may miss what it is done with: the
+     * Relais itself (demolished), the warehouse, a crate to sell. The course's own task that brings it stands for it; the
+     * objective followed stays the same, so the step comes back by itself.
+     */
+    @Nullable
+    public static Parcours.Tache tacheAffichee(@Nullable final Parcours.Tache tache, final Parcours.Etat etat, final boolean sansCaisse)
+    {
+        if (tache == null || tache.type() != Parcours.Tache.Type.ACTION || Parcours.ou(tache.cle().equals(Parcours.ROUTE) ? Parcours.ROUTE_IMPERIALE : tache.cle()) == null)
+        {
+            return tache;
+        }
+        if (etat.niveau("relais_commercial") < 1)
+        {
+            return Parcours.byId(Parcours.RELAIS).taches().get(0);
+        }
+        if (!tache.cle().equals(Parcours.ROUTE) && etat.niveau("warehouse") < 1)
+        {
+            return Parcours.byId(Parcours.STOCK).taches().get(0);
+        }
+        return tache.cle().equals(Parcours.VENTE_CAISSE) && sansCaisse ? Parcours.byId(Parcours.CAISSES).taches().get(etat.niveau("depot_regional") < 1 ? 0 : 1) : tache;
     }
 
     /**
@@ -236,11 +259,13 @@ public final class Cartes
         {
             return sansVille(ctx, icone, ch);
         }
-        final Parcours.Tache t = enCours(suivi, etat);
+        final Parcours.Tache suivie = enCours(suivi, etat);
+        final Parcours.Tache t = tacheAffichee(suivie, etat, ctx.oui(SANS_CAISSE));
         if (t == null)
         {
             return null;
         }
+        final boolean remplacee = !t.equals(suivie);
         final String cible = ctx.fait("cible", null);
         final Consigne.Cible vers = cible == null ? null
           : new Consigne.Cible(RIVALE.equals(cible) ? ctx.fait(RIVALE_NOM, "Ville rivale") : Monde.titre(cible), ctx.nombre("distanceCible"));
@@ -250,7 +275,8 @@ public final class Cartes
         final String loin = cible == null ? null : dehors ? "Suis la flèche."
           : "Suis la flèche, ou ouvre-" + Monde.pronom(cible) + " avec le sceptre.";
         final List<Consigne.Pas> pas = pas(suivi, t, etat);
-        if (chantier(t, etat))
+        // Its own objective was paid long ago: the site is read on the town
+        if (chantier(t, etat) || remplacee && t.type() == Parcours.Tache.Type.BATIR && etat.poses(t.cle()) > 0)
         {
             // Nothing to do but wait: pale, no verb; the step counter only where a single site can be meant
             final boolean unSeul = suivi.taches().stream().filter(x -> x.type() == Parcours.Tache.Type.BATIR).count() == 1;
@@ -259,7 +285,7 @@ public final class Cartes
         }
         String texte = t.texte();
         // A reason cut on the server is empty: no pale line for it
-        String raison = suivi.raison().isEmpty() ? null : suivi.raison();
+        String raison = remplacee || suivi.raison().isEmpty() ? null : suivi.raison();
         String relance = null;
         Consigne.Ou ou = null;
         Consigne.Compteur compteur = null;
@@ -352,7 +378,14 @@ public final class Cartes
                     {
                         raison = "Tes caravanes y vendront et achèteront des caisses.";
                         image = icone.apply("relais_commercial");
-                        ou = new Consigne.Ou(ONGLET_EMPIRE, null);
+                        ou = new Consigne.Ou(Parcours.ou(suivi.id()), null);
+                        relance = loin;
+                    }
+                    case Parcours.ACHAT_CAISSE, Parcours.VENTE_CAISSE, Parcours.VENTE_OBJET ->
+                    {
+                        image = icone.apply("relais_commercial");
+                        ou = new Consigne.Ou(Parcours.ou(suivi.id()), null);
+                        relance = loin;
                     }
                     case Parcours.DECORE ->
                     {

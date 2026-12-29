@@ -1366,6 +1366,47 @@ public final class UiScenarios
           i.vitesse(), i.joinRefund(), i.docks(), i.goods(), offre));
     }
 
+    /**
+     * The Relais' window at one click of the tutorial's trades (TutoShots): this page ({@code null}: the overview), the road
+     * in this state, the Empire's gift still there or not, {@code pleins} contracts under way out of 2.
+     *
+     * @param arrivee the page « Route ouverte ! » comes first
+     */
+    static void relaisTuto(final IColonyView colony, @org.jetbrains.annotations.Nullable final String tab, final int route, final boolean achat, final boolean offre,
+      final boolean arrivee, final int pleins)
+    {
+        if (arrivee)
+        {
+            fr.kodistan.interregne.client.hut.PageRoute.preview(4);
+        }
+        HutBodies.previewRelaisChosen(List.of());
+        RelaisBody.previewEmpire(achat, 2, 1);
+        final RelaisStatePayload.Imperial i = porteSud(route, 100, 0);
+        relais(colony, tab, 1, 2, 1_002, "", List.of(), cid -> java.util.stream.IntStream.range(0, pleins).mapToObj(n -> caravane(n + 1, cid, false, 2, 10, 0.2 + 0.3 * n)).toList(),
+          List.of(new RelaisStatePayload.Tier(150, 2, 1)), 0, new RelaisStatePayload.Imperial(i.routeCost(), i.maxCrates(), i.stock(), i.curve(), i.buyCurve(), i.vitesse(),
+            i.joinRefund(), i.docks(), i.goods(), offre));
+    }
+
+    /** The kitchen's recipes as the integrated server works them out, framed in the town's kitchen or its town hall. */
+    static void cuisineTuto(final IColonyView colony)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        final var server = mc.getSingleplayerServer();
+        if (server == null)
+        {
+            throw new IllegalStateException("tuto-cuisine needs a single-player world");
+        }
+        final net.minecraft.nbt.CompoundTag state = server.submit(() -> fr.kodistan.interregne.production.ArtisanNetwork.preview(server.overworld(), "kitchen", 1)).join();
+        for (final net.minecraft.nbt.Tag each : state.getList("entries", net.minecraft.nbt.Tag.TAG_COMPOUND))
+        {
+            // A menu with room: the page would open on the dish that waits for some
+            ((net.minecraft.nbt.CompoundTag) each).putBoolean("a", false);
+        }
+        fr.kodistan.interregne.client.hut.ArtisanRecipesScreen.preview(state);
+        cleanup = () -> fr.kodistan.interregne.client.hut.ArtisanRecipesScreen.preview(null);
+        fr.kodistan.interregne.client.hut.ArtisanRecipesScreen.open(firstOfEachType(colony).getOrDefault("kitchen", colony.getTownHall()), state.getString("module"), null);
+    }
+
     /** A caravan of the Empire tab, {@code trajet} trips done: 0.45 almost half way out, 1.45 almost half way back. */
     private static RelaisStatePayload.Row caravane(final long id, final int ville, final boolean achat, final int caisse, final int nombre, final double trajet)
     {

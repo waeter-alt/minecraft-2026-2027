@@ -331,13 +331,62 @@ public final class Acte1
         return "pret".equals(ctx.fait("etape", "")) && ctx.visible(Anchors.WALL_PLAN_BUILD) ? Conseil.cadre("muraille.construire", Anchors.WALL_PLAN_BUILD) : null;
     }
 
-    // --- The imperial road (« Ouvre la route impériale ») ---
+    // --- The Relais: the imperial road, then its three trades ---
 
-    /** The Relais' Empire tab, while the road is the followed task. */
+    /** « Envoyer une caravane », on the page « Route ouverte ! » ({@code PageRoute.ANCHOR_OUVERTE}). */
+    static final String RELAIS_OUVERTE = Anchors.PREFIX_RELAIS + "ouverte";
+
+    /**
+     * The Relais' window, click by click: one frame, on the first click not made yet. The window marks a target only while
+     * it is to be clicked (a tab or a pane not open, a crate or an item in stock not chosen, a button that is not greyed):
+     * nothing marked, nothing framed. Each button says what it does: no sentence.
+     */
     @Nullable
-    public static Conseil route(final Contexte ctx)
+    public static Conseil relais(final Contexte ctx)
     {
-        return action(ctx.tache(), Parcours.ROUTE) && ctx.visible(Anchors.RELAIS_ROUTE) ? Conseil.cadre("relais.route", Anchors.RELAIS_ROUTE) : null;
+        final Parcours.Tache tache = ctx.tache();
+        if (tache == null || tache.type() != Parcours.Tache.Type.ACTION)
+        {
+            return null;
+        }
+        final String ancre = switch (tache.cle())
+        {
+            case Parcours.ROUTE -> premier(ctx, Anchors.RELAIS_ONGLET_EMPIRE, Anchors.RELAIS_ROUTE);
+            case Parcours.ACHAT_CAISSE -> comptoir(ctx, Anchors.RELAIS_VOLET_ACHETER);
+            case Parcours.VENTE_CAISSE -> comptoir(ctx, Anchors.RELAIS_VOLET_VENDRE);
+            case Parcours.VENTE_OBJET -> premier(ctx, Anchors.RELAIS_ONGLET_VENTES, Anchors.RELAIS_OBJET, Anchors.RELAIS_CARGAISON);
+            default -> null;
+        };
+        return ancre == null ? null : Conseil.cadre(ancre, ancre);
+    }
+
+    @Nullable
+    private static String comptoir(final Contexte ctx, final String volet)
+    {
+        final String avant = premier(ctx, Anchors.RELAIS_ONGLET_EMPIRE, RELAIS_OUVERTE, volet);
+        // The caravan cannot leave (contracts full, no purse): the reason is written under the button, choosing a crate leads nowhere
+        return avant != null || !ctx.visible(Anchors.RELAIS_ENVOYER) ? avant : premier(ctx, Anchors.RELAIS_CAISSE, Anchors.RELAIS_ENVOYER);
+    }
+
+    @Nullable
+    private static String premier(final Contexte ctx, final String... ancres)
+    {
+        for (final String each : ancres)
+        {
+            if (ctx.visible(each))
+            {
+                return each;
+            }
+        }
+        return null;
+    }
+
+    /** The kitchen's recipes: the dish the server proposes, then « Activer », until the town's first dish is lit. */
+    @Nullable
+    public static Conseil cuisine(final Contexte ctx)
+    {
+        final String ancre = ctx.etat().actions().contains(Parcours.PLAT) ? null : premier(ctx, Anchors.CUISINE_ACTIVER, Anchors.CUISINE_PLAT);
+        return ancre == null ? null : Conseil.cadre(ancre, ancre);
     }
 
     private static boolean action(@Nullable final Parcours.Tache tache, final String id)

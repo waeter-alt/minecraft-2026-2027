@@ -56,7 +56,7 @@ public final class Monde
             final String nom = nom(vise);
             final Geste ouvrir = Geste.clicDroit("Ouvrir " + (nom.equals(nom("")) ? ctx.fait("viseNom", nom) : nom));
             // Loud only for the building the task asks
-            return vise.equals(ctx.fait("cible", null)) || vise.equals("relais_commercial") && routeImperiale(ctx) ? ouvrir : ouvrir.enDiscret();
+            return vise.equals(ctx.fait("cible", null)) ? ouvrir : ouvrir.enDiscret();
         }
         // Still in the imperial city's ring: no town hall can stand here, the card and the arrow lead out first
         if (!ctx.ville() && ctx.fait(Cartes.SORTIE, null) != null)
@@ -103,18 +103,12 @@ public final class Monde
 
     /**
      * Whether the followed task is done in the window of a building of his own town. The messenger is spoken to whatever he
-     * holds, and the rival's town hall never opens; the imperial road is opened from the Relais, which no arrow shows.
+     * holds, and the rival's town hall never opens.
      */
     private static boolean envoieDansUnBatiment(final Contexte ctx)
     {
         final String cible = ctx.fait("cible", null);
-        return ctx.ville() && (cible != null && !cible.equals(Cartes.MESSAGER) && !cible.equals(Cartes.RIVALE)
-                                 || routeImperiale(ctx));
-    }
-
-    private static boolean routeImperiale(final Contexte ctx)
-    {
-        return ctx.tache() != null && Parcours.ROUTE.equals(ctx.tache().cle());
+        return ctx.ville() && cible != null && !cible.equals(Cartes.MESSAGER) && !cible.equals(Cartes.RIVALE);
     }
 
     /**
