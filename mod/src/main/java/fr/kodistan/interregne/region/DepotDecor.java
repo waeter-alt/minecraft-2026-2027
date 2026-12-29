@@ -8,6 +8,7 @@ import com.minecolonies.api.colony.IColony;
 import com.ldtteam.structurize.api.RotationMirror;
 import com.minecolonies.api.colony.IColonyManager;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.deplacement.CaptureBatiment;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -15,6 +16,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
@@ -27,8 +29,10 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The Create parts of the Dépôt Régional that only look alive: the hidden creative motors that turn every shaft, the
@@ -141,6 +145,45 @@ public final class DepotDecor
             entity.loadWithComponents(tag, level.registryAccess());
             entity.setChanged();
         }
+    }
+
+    /**
+     * Takes this Dépôt's decor down, dropping nothing, before the building moves: {@link #refresh} puts it up again at the new
+     * place. The bearing goes first, so that Create gives the sails back as blocks where they were.
+     */
+    public static void retirer(final ServerLevel level, final BuildingDepotRegional depot)
+    {
+        final List<Part> list = parts(level.getServer()).get(depot.getBuildingLevel());
+        if (list == null || list.isEmpty())
+        {
+            return;
+        }
+        final BlockPos hut = depot.getPosition();
+        final RotationMirror rm = orientation(depot);
+        CaptureBatiment.sansButin(() -> {
+            list.stream().filter(p -> p.id.equals(BEARING)).forEach(p -> level.removeBlockEntity(place(hut, p.offset, rm)));
+            final List<BlockPos> ours = list.stream().filter(p -> level.getBlockState(place(hut, p.offset, rm)).is(p.block))
+                                          .map(p -> place(hut, p.offset, rm)).toList();
+            // Every block entity before any block: a belt losing its neighbour turns it into a shaft
+            ours.forEach(level::removeBlockEntity);
+            for (final BlockPos pos : ours)
+            {
+                level.removeBlockEntity(pos);
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            }
+        });
+    }
+
+    /** Where this Dépôt's decor stands, present or not. */
+    public static Set<BlockPos> positions(final ServerLevel level, final BuildingDepotRegional depot)
+    {
+        final RotationMirror rm = orientation(depot);
+        final Set<BlockPos> positions = new HashSet<>();
+        for (final Part part : parts(level.getServer()).getOrDefault(depot.getBuildingLevel(), List.of()))
+        {
+            positions.add(place(depot.getPosition(), part.offset, rm));
+        }
+        return positions;
     }
 
     private static RotationMirror orientation(final BuildingDepotRegional depot)
