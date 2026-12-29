@@ -956,11 +956,22 @@ public final class RouteVeilleTests
                 final String refus = fr.kodistan.interregne.war.WarMarches.start(server, villes[0], villes[1], 0, 0);
                 helper.assertTrue(refus == null, "départ refusé : " + refus);
             }
+            if (repli)
+            {
+                // Before the rival only while the road is being built
+                banc.placer(combattant, 300, 40);
+            }
         }), quand("route de guerre construite", () -> banc.route() >= 0, () -> {
             helper.assertTrue(annoncee(combattant) != tuto, tuto ? "« les troupes peuvent marcher », et elles attendent déjà devant la rivale" : "la fin du chantier n'est pas dite");
             if (tuto)
             {
                 fr.kodistan.interregne.war.WarMarches.recall(server, villes[0], villes[1].getID());
+            }
+            if (repli)
+            {
+                // His troops stormed the rival as soon as he stood before it
+                helper.assertTrue(fr.kodistan.interregne.war.WarAssaults.hasAssault(villes[1]), "pas d'assaut avec le joueur devant la rivale");
+                fr.kodistan.interregne.war.WarAssaults.recall(villes[0], villes[1].getID());
             }
             route[0] = banc.route();
             memoires[0] = memoires(banc, route[0]).clone();
@@ -988,7 +999,7 @@ public final class RouteVeilleTests
                 batiment.setBuildingLevel(1);
                 batiment.setCorners(hutte[0].offset(-3, 0, -3), hutte[0].offset(3, 8, 3));
             }
-            banc.placer(combattant, 300, 40);
+            banc.placer(combattant, repli ? 180 : 300, repli ? 90 : 40);
             tick[0] = helper.getTick();
         }), quand("le combattant est vu devant la rivale", () -> helper.getTick() > tick[0] + 60, () -> {
             banc.placer(combattant, 180, 90);

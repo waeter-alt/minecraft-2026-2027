@@ -432,7 +432,7 @@ public final class GrisemontTests
         helper.runAfterDelay(60, () -> etape(helper, m, () -> {
             final List<String> retour = recus(m.joueur()).stream().filter(ClientboundSystemChatPacket.class::isInstance)
               .map(p -> ((ClientboundSystemChatPacket) p).content().getString()).filter(l -> l.contains("Retour de")).toList();
-            helper.assertTrue(retour.size() == 1 && retour.getFirst().contains("2 soldats rentrent") && retour.getFirst().contains("2 perdus"), "chat : " + retour);
+            helper.assertTrue(retour.size() == 1 && retour.getFirst().contains("2 soldats rentrent") && retour.getFirst().contains("2 perdus, dont 1 renfort"), "chat : " + retour);
             // Nobody of his own left: the reinforcements alone
             final IColony rival = rivale(m, e);
             final String refus = WarAssaults.launch(m.level(), m.ville(), rival, null, List.of(), List.of(), rival.getCenter().offset(24, 4, 24), true, List.of(2, 2), List.of());
@@ -446,7 +446,7 @@ public final class GrisemontTests
         helper.runAfterDelay(80, () -> etape(helper, m, () -> {
             final List<String> retour = recus(m.joueur()).stream().filter(ClientboundSystemChatPacket.class::isInstance)
               .map(p -> ((ClientboundSystemChatPacket) p).content().getString()).filter(l -> l.contains("Retour de")).toList();
-            helper.assertTrue(retour.size() == 2 && retour.getLast().contains("0 soldat rentre") && retour.getLast().contains("1 perdu."), "chat des renforts seuls : " + retour);
+            helper.assertTrue(retour.size() == 2 && retour.getLast().contains("0 soldat rentre") && retour.getLast().contains("1 renfort perdu."), "chat des renforts seuls : " + retour);
             helper.succeed();
             m.nettoyer().run();
         }));

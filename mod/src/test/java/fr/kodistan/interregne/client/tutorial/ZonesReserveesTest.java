@@ -45,6 +45,7 @@ class ZonesReserveesTest
         assertTrue(PlaceFleche.couverte(217, 122, 34, carte, true), "elle l'était : pas de clignotement");
         assertFalse(PlaceFleche.couverte(217, 130, 34, carte, true));
         assertFalse(PlaceFleche.couverte(271, 90, 34, carte, false), "à côté");
+        assertTrue(PlaceFleche.couverte(carte[2] + 7, 90, 34, carte, false), "un côté coupé par le bord");
     }
 
     @Test

@@ -98,6 +98,8 @@ public final class CarteHud
     /** The HUD hides a part of the world arrow: the small arrow stands for it, and it is not drawn ({@link WorldArrows}). */
     private static boolean remplacee;
     private static boolean dejaRemplacee;
+    /** The side of the box its replacement stands on, -1 without any: it stays there while it can, or it jumped at every step (cv7). */
+    private static int coteBoite = -1;
     // Captures: a sequence frozen at a time, the nudge held
     @Nullable
     private static Changement.Sequence figee;
@@ -328,6 +330,10 @@ public final class CarteHud
         fleches.clear();
         flecheMonde = null;
         dejaRemplacee = remplacee;
+        if (!remplacee)
+        {
+            coteBoite = -1;
+        }
         remplacee = false;
         if (!ClientTutorial.actif())
         {
@@ -447,6 +453,8 @@ public final class CarteHud
         {
             final List<int[]> occupees = ZonesReservees.occupees(minecraft, width, height);
             final List<int[]> obstacles = ZonesReservees.toutes(minecraft, width, height);
+            // What he aims at: neither the arrow nor its label over the crosshair
+            obstacles.add(new int[] {width / 2 - 4, height / 2 - 4, width / 2 + 4, height / 2 + 4});
             final String type = GesteHud.cibleType();
             final String sortie = libelleSortie(cible);
             // Along the war road the arrow shows the next steps, its label the town or the gate at the end
@@ -785,7 +793,7 @@ public final class CarteHud
                 }
                 if (py < box[3])
                 {
-                    remplacee = versLaBoite(graphics, font, width, height, px, py, box, distance, obstacles);
+                    remplacee = versLaBoite(graphics, font, width, height, px, py, box, distance, obstacles) || aCote(graphics, font, width, height, px, py, distance, obstacles);
                     return;
                 }
                 // Its lower part comes out below: the arrow whole, under the box, in its place
@@ -797,12 +805,19 @@ public final class CarteHud
                     remplacee = true;
                     pied = cy + PlaceFleche.FLECHE / 2f;
                 }
+                else if (aCote(graphics, font, width, height, px, py, distance, obstacles))
+                {
+                    remplacee = true;
+                    return;
+                }
                 break;
             }
             if (!remplacee)
             {
                 // Its head is 1.8 blocks wide for 3 tall
                 flecheMonde = new int[] {(int) (px - haut * 0.3), (int) (py - haut), (int) (px + haut * 0.3), (int) py};
+                // Its label beside it when not under it, never across it
+                obstacles.add(flecheMonde);
             }
             final int[] label = PlaceFleche.sous(px, pied, font.width(court), width, height, obstacles);
             if (label != null)
@@ -824,9 +839,27 @@ public final class CarteHud
         final double halfW = width / 2.0 - PlaceFleche.MARGE;
         final double halfH = height / 2.0 - PlaceFleche.MARGE;
         final double t = Math.min(Math.abs(cos) < 1e-4 ? Double.MAX_VALUE : halfW / Math.abs(cos), Math.abs(sin) < 1e-4 ? Double.MAX_VALUE : halfH / Math.abs(sin));
-        final float[] place = PlaceFleche.fleche((float) (width / 2.0 + cos * t), (float) (height / 2.0 + sin * t), cos, sin, font.width(distance), width, height,
-          obstacles);
+        final float bordX = (float) (width / 2.0 + cos * t);
+        final float bordY = (float) (height / 2.0 + sin * t);
+        final float[] place = PlaceFleche.fleche(bordX, bordY, cos, sin, font.width(distance), width, height, obstacles);
+        // Pushed away from the edge, it kept the direction it had there: just over the card, « up, left » of a goal on its right
+        if (ecran != null && (place[0] != bordX || place[1] != bordY) && aCote(graphics, font, width, height, ecran[0] * width, ecran[1] * height, distance, obstacles))
+        {
+            return;
+        }
         petiteFleche(graphics, font, width, height, place[0], place[1], angle, distance);
+    }
+
+    /** No room right beside the box (the bars, the card and the town's sign together): the nearest free place, or only its label showed. */
+    private static boolean aCote(final GuiGraphics graphics, final Font font, final int width, final int height, final double px, final double py,
+      final String distance, final List<int[]> obstacles)
+    {
+        final double[] place = PlaceFleche.vers(px, py, font.width(distance), width, height, obstacles);
+        if (place != null)
+        {
+            petiteFleche(graphics, font, width, height, (float) place[0], (float) place[1], place[2], distance);
+        }
+        return place != null;
     }
 
     /** The world arrow is under this box of the HUD: a small arrow outside it, on the side nearest to it, points at it. */
@@ -840,24 +873,32 @@ public final class CarteHud
           {px - box[0], box[0] - half, py, 0},
           {box[3] - py, px, box[3] + half, -Math.PI / 2},
           {py - box[1], px, box[1] - half, Math.PI / 2}};
-        double[] best = null;
-        for (final double[] side : sides)
+        int best = -1;
+        for (int i = 0; i < sides.length; i++)
         {
+            final double[] side = sides[i];
             final float cx = (float) side[1];
             final float cy = (float) side[2];
             final boolean fits = cx >= PlaceFleche.MARGE / 2f && cx <= width - PlaceFleche.MARGE / 2f && cy >= PlaceFleche.MARGE / 2f && cy <= height - PlaceFleche.MARGE / 2f;
             // Out of this box is not into the next one: under the action bar line, « 281 blocs » was written on the hotbar
-            if (fits && (best == null || side[0] < best[0]) && PlaceFleche.libre(PlaceFleche.boite(cx, cy), obstacles)
+            if (fits && !PlaceFleche.barre(cx, cy, PlaceFleche.texte(cx, cy, Math.cos(side[3]), Math.sin(side[3]), font.width(distance), width, height)) && (best < 0 || rang(i, side) < rang(best, sides[best])) && PlaceFleche.libre(PlaceFleche.boite(cx, cy), obstacles)
                   && PlaceFleche.libre(PlaceFleche.texte(cx, cy, Math.cos(side[3]), Math.sin(side[3]), font.width(distance), width, height), obstacles))
             {
-                best = side;
+                best = i;
             }
         }
-        if (best != null)
+        coteBoite = best;
+        if (best >= 0)
         {
-            petiteFleche(graphics, font, width, height, (float) best[1], (float) best[2], best[3], distance);
+            petiteFleche(graphics, font, width, height, (float) sides[best][1], (float) sides[best][2], sides[best][3], distance);
         }
-        return best != null;
+        return best >= 0;
+    }
+
+    /** The side it was on, then under the box (« to the left » of a goal straight ahead reads as « turn »), then the nearest. */
+    private static double rang(final int cote, final double[] side)
+    {
+        return cote == coteBoite ? -2000 : cote == 2 ? -1000 : side[0];
     }
 
     private static void petiteFleche(final GuiGraphics graphics, final Font font, final int width, final int height, final float cx, final float cy, final double angle,
