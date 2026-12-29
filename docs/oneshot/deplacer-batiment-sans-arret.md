@@ -74,3 +74,18 @@ Retenus : 1, 2, 3, 4, 7, 8, 9, 10, 11, 12, 13 et la variante. Sans objet avec el
 ## 10. Preuve
 
 Tests existants rejoués ; ombre : vrai monde, entités et ville inchangés après une préparation ; reprise de chaque combinaison ville / données à jour ou non, deux déplacements en attente (aller-retour, rotation sur place), reprise coupée ; coupures réelles à chaque étape du § 1 ; durée de chaque tick sur serveur dédié avec deux clients, avec et sans déplacement, et sur « Routes test ».
+
+## 11. Précisions après la seconde relecture
+
+1. **Un seul fichier par numéro**, remplacé par renommage : intention, journal, version courte, « annulé » ; effacé quand tout est à jour, ou tout de suite si la préparation est abandonnée.
+2. **Annulé** : seul un joueur enregistré avec exactement ce numéro reçoit la transformation inverse, position et lit chacun pour soi. Gardé sans limite de durée.
+3. **Arrêt** : la retenue se termine en tête de `stopServer`, avant tout déchargement, plantage d'un tick compris. Une exception *pendant* la bascule ne termine rien : arrêt net, le disque est resté à l'ancienne place.
+4. Un enregistrement retenu répond « rien enregistré ».
+5. **Toutes les images d'entités sont prises dans le même tick**, comme le fait Minecraft ; celles des blocs s'étalent.
+6. La liste des chunks d'entités vides de Minecraft est tenue à jour avec les images.
+7. **Chunks retenus** : ceux de toutes les cases écrites (sol, arbres, sous-sol, décor), des cadres et des occupants, chacun avec un ticket sans expiration, retiré au relâchement.
+8. **Marque** dans l'image de chaque chunk et fichier d'entités, et dans leurs enregistrements suivants : une image n'est recopiée que sur un contenu plus ancien qu'elle.
+9. **Points d'intérêt** écrits et forcés avant la version courte.
+10. **Lumière** : « correcte » seulement une fois le calcul fini sur son fil.
+11. Une hutte de l'ombre n'est jamais interrogée ; ses entités de bloc n'ont pas de monde avant la bascule.
+12. Hauteurs et lumière du ciel sont tenues à jour colonne par colonne dans le vrai chunk ; aucune section n'est remplacée.
