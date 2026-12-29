@@ -42,6 +42,7 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Tuple;
 import net.minecraft.world.item.ItemStack;
@@ -511,6 +512,7 @@ public final class DeplacementReglesTests
             final BlockPos la = cas.arrivee.above(2);
             cas.banc.level.setBlockAndUpdate(la, Blocks.BRICKS.defaultBlockState());
             cas.refus("Des blocs posés ici seraient détruits.");
+            check(cas.examiner().genants().equals(List.of(la)), "les blocs gênants ne sont pas donnés : " + cas.examiner().genants());
             cas.banc.level.setBlockAndUpdate(la, Blocks.AIR.defaultBlockState());
             cas.accord();
             final DeplacementRegles.Verdict verdict = cas.examiner(new DeplacementRegles.Releve(List.of(), List.of(la), null, pos -> false), true);
@@ -524,6 +526,8 @@ public final class DeplacementReglesTests
         essayer(helper, cas -> {
             final Component occupe = Component.literal("Le sous-sol est occupé ici.");
             check(cas.examiner(new DeplacementRegles.Releve(List.of(), List.of(), occupe, pos -> false), true).raison().equals(occupe), "sous-sol non suivi");
+            // L'étude de ce sol est gardée : le trou creusé juste après doit la faire refaire
+            cas.accord();
             // Plus de sol du tout sous la moitié de la place
             for (int x = 136; x < 160; x++)
             {
@@ -690,7 +694,17 @@ public final class DeplacementReglesTests
             final Barriere.Portee portee = new Barriere.Portee(true, Map.of(Level.OVERWORLD, List.of(chunk, new ChunkPos(cas.maison.getPosition()))),
               List.of(new Barriere.Batiment(Level.OVERWORLD, cas.ville.getID(), cas.maison.getPosition(), cas.arrivee)));
             cas.banc.level.setBlockAndUpdate(temoin, Blocks.BRICKS.defaultBlockState());
+            // Un « save-off » de l'administrateur ne retient pas l'enregistrement, et il est rendu tel quel
+            final ServerLevel nether = server.getLevel(Level.NETHER);
+            final boolean avantMonde = cas.banc.level.noSave;
+            final boolean avantNether = nether.noSave;
+            cas.banc.level.noSave = true;
+            nether.noSave = false;
             final List<String> echecs = new ArrayList<>(Barriere.DISQUE.franchir(server, portee));
+            final boolean rendus = cas.banc.level.noSave && !nether.noSave;
+            cas.banc.level.noSave = avantMonde;
+            nether.noSave = avantNether;
+            check(rendus, "l'arrêt des sauvegardes n'est pas rendu tel quel");
             check(echecs.isEmpty(), "premier passage : " + echecs);
             check(!Barriere.modifies(server).getOrDefault(Level.OVERWORLD, Set.of()).contains(chunk), "chunk encore à enregistrer");
             check(Barriere.fichiers(server).contains("data/minecolonies.dat") || Barriere.fichiers(server).stream().anyMatch(f -> f.contains("minecolonies")),

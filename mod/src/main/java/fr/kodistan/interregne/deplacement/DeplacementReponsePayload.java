@@ -25,7 +25,7 @@ import java.util.List;
  * @param demande   la demande d'origine, pour qu'une réponse en retard ne soit pas prise pour celle qu'on attend
  * @param message   raison du refus, vide sinon
  * @param blocs     nombre de blocs du joueur dans le bâtiment
- * @param positions où ils sont, avant déplacement ; les {@link #MAX_POSITIONS} premiers seulement, {@code blocs} garde le vrai compte
+ * @param positions où ils sont, avant déplacement, ou ceux qui gênent à l'arrivée pour un refus ; les {@link #MAX_POSITIONS} premiers seulement, {@code blocs} garde le vrai compte
  */
 public record DeplacementReponsePayload(DeplacementDemandePayload demande, boolean accord, Component message, int blocs, List<BlockPos> positions)
   implements CustomPacketPayload
@@ -56,7 +56,13 @@ public record DeplacementReponsePayload(DeplacementDemandePayload demande, boole
 
     public static DeplacementReponsePayload refus(final DeplacementDemandePayload demande, final Component raison)
     {
-        return new DeplacementReponsePayload(demande, false, raison, 0, List.of());
+        return refus(demande, raison, List.of());
+    }
+
+    /** @param genants les blocs qui gênent à l'arrivée, montrés au joueur */
+    public static DeplacementReponsePayload refus(final DeplacementDemandePayload demande, final Component raison, final List<BlockPos> genants)
+    {
+        return new DeplacementReponsePayload(demande, false, raison, 0, genants);
     }
 
     /** Une exécution demandée sans avoir vu l'avertissement, alors qu'il y a des blocs du joueur. */

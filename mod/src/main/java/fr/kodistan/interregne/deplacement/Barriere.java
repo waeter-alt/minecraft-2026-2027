@@ -3,6 +3,7 @@ package fr.kodistan.interregne.deplacement;
 import com.minecolonies.api.colony.savedata.ServerColonySaveData;
 import com.minecolonies.api.util.BlockPosUtil;
 import fr.kodistan.interregne.InterregneMod;
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -37,6 +38,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -50,6 +52,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -182,6 +185,16 @@ public interface Barriere
             // Le NBT exact donné à écrire, relevé au passage : le recalculer après coup différerait (lumière, horloges)
             final Map<ResourceKey<Level>, Map<ChunkPos, CompoundTag>> ecrits = new HashMap<>();
             final Map<ServerLevel, Map<String, SavedData>> modifiees = new LinkedHashMap<>();
+            final Map<Path, CompletableFuture<CompoundTag>> surDisque = new HashMap<>();
+            if (portee.complete())
+            {
+                server.getAllLevels().forEach(level -> donnees(level).forEach((nom, donnee) -> {
+                    if (aComparer(donnee))
+                    {
+                        surDisque.put(fichier(level, nom), lireAPart(fichier(level, nom)));
+                    }
+                }));
+            }
             for (final ServerLevel level : server.getAllLevels())
             {
                 for (final ChunkPos pos : chunks(portee, level))
@@ -192,7 +205,7 @@ public interface Barriere
                         chunk.setUnsaved(true);
                     }
                 }
-                modifiees.put(level, aEcrire(level, portee.complete()));
+                modifiees.put(level, aEcrire(level, surDisque));
             }
             final Consumer<ChunkDataEvent.Save> releve = event -> {
                 if (event.getLevel() instanceof ServerLevel level)
@@ -204,10 +217,14 @@ public interface Barriere
             temps[1] = System.nanoTime();
             try
             {
-                server.saveEverything(true, true, true);
+                enregistrer(server, portee, modifiees);
                 temps[2] = System.nanoTime();
                 for (final ServerLevel level : server.getAllLevels())
                 {
+                    if (vide(level, portee, modifiees))
+                    {
+                        continue;
+                    }
                     // Les points d'intérêt ont leur propre fil, que l'enregistrement complet n'attend pas
                     final SimpleRegionStorage interets = ObfuscationReflectionHelper.getPrivateValue(SectionStorage.class, level.getPoiManager(), "simpleRegionStorage");
                     interets.synchronize(true).join();
@@ -251,6 +268,45 @@ public interface Barriere
                 remarquer(server, portee, ecrits, modifiees);
             }
             return List.copyOf(echecs);
+        }
+
+        /**
+         * Tout, sauf les dimensions endormies : forcer leurs fichiers un par un sur le disque prenait l'essentiel du temps, avec
+         * douze dimensions dont dix vides (arènes, donjons).
+         */
+        private static void enregistrer(final MinecraftServer server, final Portee portee, final Map<ServerLevel, Map<String, SavedData>> modifiees)
+        {
+            final Map<ServerLevel, Boolean> avant = new LinkedHashMap<>();
+            server.getAllLevels().forEach(level -> avant.put(level, level.noSave));
+            try
+            {
+                // Un « save-off » ne doit rien retenir ici ; seul noSave, lu quand l'enregistrement n'est pas forcé, saute une dimension
+                avant.keySet().forEach(level -> level.noSave = vide(level, portee, modifiees));
+                server.saveEverything(true, true, false);
+            }
+            finally
+            {
+                avant.forEach((level, noSave) -> level.noSave = noSave);
+            }
+        }
+
+        /** Rien à écrire : ni joueur, ni entité, ni chunk ou donnée modifiés. Le disque y est déjà à jour. */
+        private static boolean vide(final ServerLevel level, final Portee portee, final Map<ServerLevel, Map<String, SavedData>> modifiees)
+        {
+            if (level.dimension() == Level.OVERWORLD || !level.players().isEmpty() || !chunks(portee, level).isEmpty() || !modifiees.get(level).isEmpty()
+                  || level.getAllEntities().iterator().hasNext())
+            {
+                return false;
+            }
+            for (final ChunkHolder holder : level.getChunkSource().chunkMap.getChunks())
+            {
+                final ChunkAccess chunk = holder.getLatestChunk();
+                if (chunk != null && chunk.isUnsaved())
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         private static Collection<ChunkPos> chunks(final Portee portee, final ServerLevel level)
@@ -412,12 +468,13 @@ public interface Barriere
             return player.server.getWorldPath(LevelResource.PLAYER_DATA_DIR).normalize().resolve(player.getStringUUID() + ".dat");
         }
 
-        /** Les données que l'enregistrement va écrire ; si {@code toutes}, celles dont le disque n'est pas à jour sont d'abord marquées. */
-        private static Map<String, SavedData> aEcrire(final ServerLevel level, final boolean toutes)
+        /** Les données que l'enregistrement va écrire ; celles relues qui ne sont pas à jour sur le disque sont d'abord marquées. */
+        private static Map<String, SavedData> aEcrire(final ServerLevel level, final Map<Path, CompletableFuture<CompoundTag>> surDisque)
         {
             final Map<String, SavedData> out = new LinkedHashMap<>();
             donnees(level).forEach((nom, donnee) -> {
-                if (toutes && !donnee.isDirty() && !ecritAutrement(donnee) && !aJour(level, nom, donnee))
+                final CompletableFuture<CompoundTag> lue = surDisque.get(fichier(level, nom));
+                if (lue != null && aComparer(donnee) && !aJour(level, donnee, lue))
                 {
                     donnee.setDirty();
                 }
@@ -429,17 +486,37 @@ public interface Barriere
             return out;
         }
 
-        private static boolean aJour(final ServerLevel level, final String nom, final SavedData donnee)
+        private static boolean aComparer(final SavedData donnee)
+        {
+            return !donnee.isDirty() && !ecritAutrement(donnee);
+        }
+
+        /** Un fichier absent ou illisible n'est pas à jour. */
+        private static boolean aJour(final ServerLevel level, final SavedData donnee, final CompletableFuture<CompoundTag> lue)
         {
             try
             {
-                final Path fichier = fichier(level, nom);
-                return Files.exists(fichier) && lire(fichier).getCompound("data").equals(nbt(level, donnee));
+                return lue.join().getCompound("data").equals(nbt(level, donnee));
             }
-            catch (final IOException | RuntimeException e)
+            catch (final RuntimeException e)
             {
                 return false;
             }
+        }
+
+        /** Décompresser une trentaine de fichiers l'un après l'autre prenait 100 ms de l'arrêt du serveur. */
+        private static CompletableFuture<CompoundTag> lireAPart(final Path fichier)
+        {
+            return CompletableFuture.supplyAsync(() -> {
+                try
+                {
+                    return lire(fichier);
+                }
+                catch (final IOException e)
+                {
+                    throw new UncheckedIOException(e);
+                }
+            }, Util.ioPool());
         }
 
         /** Une donnée d'un autre mod qui choisit elle-même son format de fichier : seule la date de l'écriture se vérifie. */
@@ -457,11 +534,18 @@ public interface Barriere
 
         private static void relireDonnees(final ServerLevel level, final Map<String, SavedData> modifiees, final long debut, final List<String> echecs)
         {
+            final Map<String, CompletableFuture<CompoundTag>> lues = new HashMap<>();
+            modifiees.forEach((nom, donnee) -> {
+                if (!ecritAutrement(donnee))
+                {
+                    lues.put(nom, lireAPart(fichier(level, nom)));
+                }
+            });
             modifiees.forEach((nom, donnee) -> {
                 final Path fichier = fichier(level, nom);
                 try
                 {
-                    if (!recent(fichier, debut) || !ecritAutrement(donnee) && !pareil(lire(fichier).getCompound("data"), nbt(level, donnee), () -> nbt(level, donnee)))
+                    if (!recent(fichier, debut) || !ecritAutrement(donnee) && !pareil(lues.get(nom).join().getCompound("data"), nbt(level, donnee), () -> nbt(level, donnee)))
                     {
                         echecs.add("data/" + nom + ".dat n'est pas à jour sur le disque");
                     }

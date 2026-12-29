@@ -93,10 +93,16 @@ public final class Deplacement
 
     /**
      * @param interieur les blocs du joueur trouvés dans le bâtiment
+     * @param genants   les blocs qui causent un refus à l'arrivée, s'il en vient
      * @param durees    millisecondes par étape, la première à l'indice 1 ; tout à zéro si rien n'a été exécuté
      */
-    public record Resultat(DeplacementRegles.Issue issue, Component raison, List<BlockPos> interieur, double[] durees)
+    public record Resultat(DeplacementRegles.Issue issue, Component raison, List<BlockPos> interieur, List<BlockPos> genants, double[] durees)
     {
+        Resultat(final DeplacementRegles.Issue issue, final Component raison, final List<BlockPos> interieur, final double[] durees)
+        {
+            this(issue, raison, interieur, List.of(), durees);
+        }
+
         public double total()
         {
             return Arrays.stream(durees).sum();
@@ -167,6 +173,7 @@ public final class Deplacement
         CONTROLES.clear();
         libreA = 0;
         PlansLus.oublier();
+        EtudesGardees.oublier();
     }
 
     /** Une demande arrive. Rien n'est chargé pour quelqu'un qui n'a pas le droit, ni loin de la ville. */
@@ -312,7 +319,7 @@ public final class Deplacement
             // Un contrôle qui demanderait seulement l'avertissement est un accord : le compte des blocs le dit
             case AVERTISSEMENT -> demande.controle() ? DeplacementReponsePayload.accord(demande, resultat.interieur())
                                     : DeplacementReponsePayload.avertissement(demande, resultat.interieur());
-            case REFUS, SUR_PLACE -> DeplacementReponsePayload.refus(demande, resultat.raison());
+            case REFUS, SUR_PLACE -> DeplacementReponsePayload.refus(demande, resultat.raison(), resultat.genants());
         });
         return true;
     }
@@ -487,7 +494,7 @@ public final class Deplacement
 
         Resultat resultat()
         {
-            return new Resultat(verdict.issue(), verdict.raison(), interieur, new double[ETAPES + 1]);
+            return new Resultat(verdict.issue(), verdict.raison(), interieur, verdict.genants(), new double[ETAPES + 1]);
         }
     }
 

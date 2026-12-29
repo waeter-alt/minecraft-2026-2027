@@ -86,6 +86,21 @@ public final class SolApercu
     {
     }
 
+    /**
+     * The building in hand while it is being moved: gone from its old place by the time the ground is prepared, so neither a
+     * neighbour nor something built there; the ground given back is taken as level with its own.
+     */
+    private record Partant(BlockPos hutte, BoundingBox emprise, int sol)
+    {
+        boolean contient(final int x, final int z)
+        {
+            return emprise.intersects(x, z, x, z);
+        }
+    }
+
+    @Nullable
+    private static Partant partant;
+
     @Nullable
     private static CleHauteur cleHauteur;
     private static int hauteurRetenue;
@@ -122,11 +137,12 @@ public final class SolApercu
      * What the spot gives the core: the footprint at the maximum level, the untouchable columns, the neighbours' grounds.
      * {@code boites} and {@code ville} tell whether two readings of the same spot differ.
      */
-    private record Contexte(Sol.Emprise emprise, SondeSol.Intouchable intouchable, List<Sol.Voisin> voisins, List<BoundingBox> boites, int ville)
+    private record Contexte(Sol.Emprise emprise, SondeSol.Intouchable intouchable, List<Sol.Voisin> voisins, List<BoundingBox> boites, int ville,
+                            @Nullable Partant partant)
     {
         boolean pareil(final Contexte autre)
         {
-            return emprise.equals(autre.emprise) && ville == autre.ville && boites.equals(autre.boites) && voisins.equals(autre.voisins);
+            return java.util.Objects.equals(partant, autre.partant) && emprise.equals(autre.emprise) && ville == autre.ville && boites.equals(autre.boites) && voisins.equals(autre.voisins);
         }
     }
 
@@ -272,7 +288,8 @@ public final class SolApercu
                 }
                 final int x = minX + i % largeur;
                 final int z = minZ + i / largeur;
-                Sol.Colonne c = colonne(level, x, z, maintenant);
+                Sol.Colonne c = ctx.partant() != null && ctx.partant().contient(x, z) ? new Sol.Colonne(ctx.partant().sol(), ctx.partant().sol(), 0)
+                  : colonne(level, x, z, maintenant);
                 if (!c.a(Sol.INCONNU) && !c.a(Sol.INTOUCHABLE) && ctx.intouchable().test(x, z))
                 {
                     c = new Sol.Colonne(c.sol(), c.lit(), c.drapeaux() | Sol.INTOUCHABLE);
@@ -575,6 +592,17 @@ public final class SolApercu
         return modifiees.containsKey(BlockPos.asLong(x, 0, z));
     }
 
+    /** @param sol the ground its lowest layer stands on; {@code hutte} null when nothing is being moved any more */
+    static void partant(@Nullable final BlockPos hutte, @Nullable final BoundingBox emprise, final int sol)
+    {
+        final Partant nouveau = hutte == null || emprise == null ? null : new Partant(hutte, emprise, sol);
+        if (!java.util.Objects.equals(partant, nouveau))
+        {
+            vider();
+            partant = nouveau;
+        }
+    }
+
     /** Nothing is being placed that the ground follows: the camp, a decoration, a path, the end of the mode. */
     static void vider()
     {
@@ -629,16 +657,20 @@ public final class SolApercu
             if (!hotelDeVille)
             {
                 // Out of any town: the spot is refused anyway (« Hors de ta ville »), nothing of the ground may be written
-                return new Contexte(emprise, RegleSol.intouchable(p -> false, List.of()), List.of(), List.of(), -1);
+                return new Contexte(emprise, RegleSol.intouchable(p -> false, List.of()), List.of(), List.of(), -1, null);
             }
             // The town hall founds the town, which does not exist yet: only another town's land is untouchable (arbitrage, 3)
             final Predicate<BlockPos> libre = p -> villes.getColonyView(level, p) == null;
-            return new Contexte(emprise, RegleSol.intouchable(parChunk(libre), List.of()), List.of(), List.of(), -2);
+            return new Contexte(emprise, RegleSol.intouchable(parChunk(libre), List.of()), List.of(), List.of(), -2, null);
         }
         final List<BoundingBox> boites = new ArrayList<>();
         final List<Sol.Voisin> voisins = new ArrayList<>();
         for (final PlacementCheck.Voisin voisin : PlacementCheck.voisins(level, ville, placed, ancre))
         {
+            if (partant != null && (partant.hutte().equals(voisin.building().getPosition()) || partant.hutte().equals(voisin.building().getParent())))
+            {
+                continue;
+            }
             final BoundingBox b = voisin.existing();
             // One block more than the margin: a neighbour's box is untouchable one block around it
             if (b.maxX() + 1 >= emprise.minX() - Sol.MARGE_MAX - 1 && b.minX() - 1 <= emprise.maxX() + Sol.MARGE_MAX + 1
@@ -657,7 +689,7 @@ public final class SolApercu
             }
         }
         return new Contexte(emprise, RegleSol.intouchable(parChunk(p -> ville.isCoordInColony(level, p)), boites),
-          voisins, boites, ville.getID());
+          voisins, boites, ville.getID(), partant);
     }
 
     /** A town's land goes by whole chunks: asked once per chunk of the spot, not once per column. */

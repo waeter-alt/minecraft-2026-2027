@@ -1222,7 +1222,7 @@ public final class BuildModeScreen extends Screen
             return;
         }
         final String cancel = "Annuler";
-        final String confirm = "Déplacer ici";
+        final String confirm = DeplacementMode.libelleValider();
         final String refus = PlacementCheck.refus(BuildMode.checks());
         if (refus != null && !DeplacementMode.attend())
         {

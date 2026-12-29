@@ -84,9 +84,17 @@ public final class DeplacementRegles
         SUR_PLACE
     }
 
-    /** @param raison vide sauf pour un refus */
-    public record Verdict(Issue issue, Component raison)
+    /**
+     * @param raison  vide sauf pour un refus
+     * @param genants les blocs qui causent ce refus, s'il en vient
+     */
+    public record Verdict(Issue issue, Component raison, List<BlockPos> genants)
     {
+        Verdict(final Issue issue, final Component raison)
+        {
+            this(issue, raison, List.of());
+        }
+
         private static Verdict de(final Issue issue)
         {
             return new Verdict(issue, Component.empty());
@@ -121,7 +129,14 @@ public final class DeplacementRegles
         refus = refus != null ? refus : surUneMuraille(level, ville, arrivee);
         refus = refus != null ? refus : surUneRoute(level, arrivee, transformation);
         refus = refus != null ? refus : surUnChemin(level, arrivee, releve);
-        refus = refus != null ? refus : surDesBlocs(level, arrivee, releve);
+        if (refus == null)
+        {
+            final List<BlockPos> genants = surDesBlocs(level, arrivee, releve);
+            if (!genants.isEmpty())
+            {
+                return new Verdict(Issue.REFUS, Component.literal("Des blocs posés ici seraient détruits."), genants);
+            }
+        }
         refus = refus != null ? refus : terres.routeGenee() ? Component.literal("Ta ville s'étendrait sur une route.") : null;
         refus = refus != null ? refus : perte(terres, famille, transformation);
         refus = refus != null ? refus : releve.sousSol();
@@ -434,12 +449,10 @@ public final class DeplacementRegles
         return sols.computeIfAbsent(WallRegistry.cell(x, z), k -> level.getBlockState(new BlockPos(x, Terrain.probe(level, x, z).ground(), z)));
     }
 
-    @Nullable
-    private static Component surDesBlocs(final ServerLevel level, final Arrivee arrivee, final Releve releve)
+    private static List<BlockPos> surDesBlocs(final ServerLevel level, final Arrivee arrivee, final Releve releve)
     {
-        final boolean occupe = releve.occupees() != null ? !releve.occupees().isEmpty()
-                                 : BlockPos.betweenClosedStream(arrivee.emprise()).anyMatch(pos -> !releve.partent().test(pos) && deJoueur(level, pos));
-        return occupe ? Component.literal("Des blocs posés ici seraient détruits.") : null;
+        return releve.occupees() != null ? releve.occupees()
+                 : BlockPos.betweenClosedStream(arrivee.emprise()).filter(pos -> !releve.partent().test(pos) && deJoueur(level, pos)).map(BlockPos::immutable).toList();
     }
 
     private static boolean deJoueur(final ServerLevel level, final BlockPos pos)
@@ -465,13 +478,13 @@ public final class DeplacementRegles
         {
             return null;
         }
-        final Blueprint plan = PlansLus.lire(level, racine.getStructurePack(), racine.getBlueprintPath(), sens(racine, transformation));
+        final Blueprint plan = CaptureBatiment.plan(level, racine, sens(racine, transformation));
         if (plan == null)
         {
             return Component.literal("Le plan de ce bâtiment est introuvable.");
         }
-        return SolAuto.refus(SolAuto.etudier(level, sans(ville, famille), plan, racine.getStructurePack(), racine.getBlueprintPath(),
-          transformation.deplacer(racine.getPosition()), sens(racine, transformation)));
+        return SolAuto.refus(EtudesGardees.etudier(level, ville, sans(ville, famille), famille, plan, transformation.deplacer(racine.getPosition()),
+          sens(racine, transformation)));
     }
 
     /** La même ville sans ce bâtiment : le sol se juge comme s'il était déjà parti, sinon il gênerait sa propre arrivée. */

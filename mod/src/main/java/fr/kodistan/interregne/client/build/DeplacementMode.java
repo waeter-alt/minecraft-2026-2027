@@ -124,6 +124,8 @@ public final class DeplacementMode
         private long controleA;
         @Nullable
         String refusIci;
+        /** Les blocs qui causent ce refus, s'il en vient. */
+        List<BlockPos> genants = List.of();
         @Nullable
         String message;
 
@@ -150,6 +152,7 @@ public final class DeplacementMode
             envoyee = null;
             controle = null;
             refusIci = null;
+            genants = List.of();
             message = null;
         }
 
@@ -164,6 +167,7 @@ public final class DeplacementMode
             rotation = sens;
             controle = null;
             refusIci = null;
+            genants = List.of();
             message = null;
         }
 
@@ -233,6 +237,7 @@ public final class DeplacementMode
                 if (reponse.demande().equals(controle))
                 {
                     refusIci = reponse.accord() || reponse.avertir() ? null : reponse.message().getString();
+                    genants = refusIci == null ? List.of() : reponse.positions();
                 }
                 return Suite.RIEN;
             }
@@ -254,6 +259,7 @@ public final class DeplacementMode
                 return Suite.AVERTI;
             }
             message = reponse.message().getString();
+            genants = reponse.positions();
             return Suite.REFUSE;
         }
     }
@@ -505,6 +511,7 @@ public final class DeplacementMode
         lignesDe = null;
         gene = null;
         RenderingCache.removeBlueprint(CLE);
+        SolApercu.partant(null, null, 0);
         if (solMontre)
         {
             SolApercu.vider();
@@ -538,6 +545,12 @@ public final class DeplacementMode
     }
 
     /** « Déplacer ici » peut partir : posé ailleurs, sans refus connu, et rien en route. */
+    /** Le bouton de validation, ou ce qui lui manque pour servir. */
+    static String libelleValider()
+    {
+        return GESTES.phase != Gestes.Phase.EN_MAIN || validable() ? "Déplacer ici" : !GESTES.pose ? "Clique où le poser" : GESTES.surPlace() ? "Déjà ici" : "Déplacer ici";
+    }
+
     static boolean validable()
     {
         return GESTES.phase == Gestes.Phase.EN_MAIN && GESTES.pose && !GESTES.surPlace() && lecture == null && PlacementCheck.refus(lignes) == null;
@@ -726,15 +739,13 @@ public final class DeplacementMode
             GESTES.pose = false;
             return true;
         }
-        if (!GESTES.pose || PlacementCheck.refus(lignes) != null)
+        // Ailleurs, il y va : un clic sans effet passait pour un blocage (contre-visite, 302-307)
+        final BlockHitResult hit = AerialCamera.pick(fx, fy);
+        if (hit != null)
         {
-            final BlockHitResult hit = AerialCamera.pick(fx, fy);
-            if (hit != null)
-            {
-                vise = hit.getBlockPos();
-                GESTES.pose = true;
-                placer();
-            }
+            vise = hit.getBlockPos();
+            GESTES.pose = true;
+            placer();
         }
         return true;
     }
@@ -865,6 +876,7 @@ public final class DeplacementMode
             return;
         }
         final BoundingBox boite = new Transformation(avant, ici, rotation, emprise).empriseArrivee();
+        SolApercu.partant(avant, emprise, avant.getY() - hauteurAncre);
         // Au-dessus de l'ancien bâtiment la souris vise son toit : son sol à lui
         final int visee = PlacementOverlap.memesColonnes(boite, emprise) ? avant.getY() - hauteurAncre : vise.getY();
         int sol = visee;
@@ -926,8 +938,7 @@ public final class DeplacementMode
                 data.setPos(leve);
             }
         }
-        // L'aperçu du sol compte l'ancien bâtiment comme un voisin : faux dès que les deux se touchent, le serveur seul sait alors
-        final boolean montre = plan != null && chemin != null && boite != null && Config.TERRA_SOL_AUTO.get() && !PlacementOverlap.memesColonnes(boite, emprise);
+        final boolean montre = plan != null && chemin != null && boite != null && Config.TERRA_SOL_AUTO.get() && !GESTES.surPlace();
         if (montre)
         {
             SolApercu.actualiser(minecraft.level, boite, new PlacementCheck.Plan(tenu.getStructurePack(), chemin, sensActuel.rotate(GESTES.rotation)), GESTES.ancre,
@@ -1091,6 +1102,10 @@ public final class DeplacementMode
             for (final BlockPos bloc : GESTES.blocs)
             {
                 cube(travers, m, new AABB(bloc).inflate(0.02), AMBRE, 0.55f);
+            }
+            for (final BlockPos bloc : GESTES.genants)
+            {
+                cube(travers, m, new AABB(bloc).inflate(0.02), BuildMode.couleur(), 0.55f);
             }
             buffers.endBatch(Travers.type());
             final boolean plat = nouveauSol();

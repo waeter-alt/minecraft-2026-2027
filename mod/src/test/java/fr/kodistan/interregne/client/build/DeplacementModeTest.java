@@ -158,6 +158,19 @@ class DeplacementModeTest
     }
 
     @Test
+    void lesBlocsGenantsSuiventLeRefus()
+    {
+        final Gestes g = tenu(false);
+        g.viser(LA, Rotation.NONE);
+        g.pose = true;
+        final List<BlockPos> genants = List.of(LA.above());
+        g.repondre(DeplacementReponsePayload.refus(g.controler(0), Component.literal("Des blocs posés ici seraient détruits."), genants));
+        assertEquals(genants, g.genants);
+        g.viser(LA.east(), Rotation.NONE);
+        assertEquals(List.of(), g.genants, "ils ne gênaient que l'endroit d'avant");
+    }
+
+    @Test
     void leBoutonDeLaFiche()
     {
         assertEquals(Bouton.ABSENT, DeplacementMode.bouton("townhall", 3, 5, true));

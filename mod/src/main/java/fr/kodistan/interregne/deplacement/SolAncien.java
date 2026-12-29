@@ -5,7 +5,6 @@ import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.buildings.IBuilding;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.ArbresEmprise;
-import fr.kodistan.interregne.colony.PlacementOverlap;
 import fr.kodistan.interregne.terrain.Sol;
 import fr.kodistan.interregne.terrain.SolAuto;
 import fr.kodistan.interregne.terrain.Terrassier;
@@ -853,9 +852,7 @@ public final class SolAncien
         {
             throw new CaptureBatiment.PlanIntrouvable(racine);
         }
-        final String chemin = PlacementOverlap.cheminNiveau(racine.getBlueprintPath(), Math.max(1, racine.getBuildingLevel()));
-        final SolAuto.Etude etude = SolAuto.etudier(level, sansLe(colony, ensemble), plan, racine.getStructurePack(),
-          chemin == null ? racine.getBlueprintPath() : chemin, t.nouvelleAncre(), plan.getRotationMirror());
+        final SolAuto.Etude etude = EtudesGardees.etudier(level, colony, sansLe(colony, ensemble), ensemble, plan, t.nouvelleAncre(), plan.getRotationMirror());
         if (!etude.pourLEau())
         {
             final Sol.Plan sol = etude.plan();
