@@ -14,6 +14,9 @@ public final class HerseRegles
     public static final int CHUTE = 7;
     public static final int REMONTEE = 26;
 
+    /** How far a member opens and shuts a gate he aims at, in blocks from his eyes. */
+    public static final double PORTEE = 8;
+
     /** Half the thickness of MineColonies' gate shape, and a hair more. */
     private static final double DEMI_EPAISSEUR = 0.2;
     private static final double MARGE = 0.02;

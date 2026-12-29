@@ -60,11 +60,11 @@ public final class HerseAnimation
         }
     }
 
-    /** Whether this one is falling: shut in a moment, though its blocks still say open. */
+    /** Whether the one with this block at its foot is falling: shut in a moment, though its blocks still say open. */
     static boolean tombe(final BlockPos pied)
     {
-        final Panneau panneau = PANNEAUX.get(pied);
-        return panneau != null && panneau.herse().fermeture();
+        // Known by its middle column; the one aimed at may be beside it
+        return PANNEAUX.entrySet().stream().anyMatch(each -> each.getValue().herse().fermeture() && each.getKey().distManhattan(pied) <= 1);
     }
 
     @SubscribeEvent

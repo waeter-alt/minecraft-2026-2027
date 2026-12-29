@@ -1,11 +1,11 @@
 """Écrit les ordres PlayDriver des captures de herses (tools/herses_captures.sh) sur la sortie standard.
-Scène de /herses_banc : hôtel de ville en 3000 -39 3000, porte sud en z 3028 (mur en x), porte est en x 3028 (mur en z)."""
+Scène de /herses_banc : hôtel de ville en 3000 -39 3000, porte sud (mur en x) et porte est (mur en z) à 28 blocs, leur herse 3 blocs plus loin, juste derrière la façade."""
 
 SOL = -39
 PORTES = {
-    # nom : (point à d blocs dehors, lacet, bloc visé, face)
-    "x": (lambda d: (3000.5, 3028.5 + d), 180, (3000, SOL + 1, 3028), "south"),
-    "z": (lambda d: (3028.5 + d, 3000.5), 90, (3028, SOL + 1, 3000), "east"),
+    # nom : (point à d blocs devant la herse, lacet, bloc visé, face)
+    "x": (lambda d: (3000.5, 3031.5 + d), 180, (3000, SOL + 1, 3031), "south"),
+    "z": (lambda d: (3031.5 + d, 3000.5), 90, (3031, SOL + 1, 3000), "east"),
 }
 
 
@@ -60,6 +60,24 @@ for niveau in range(1, 6):
         if niveau == 3 and porte == "x":
             print("wait 20\nshot bulle_fermer_1280x720_2\ntaille 1280 720 3\nwait 20\nshot bulle_fermer_1280x720_3\ntaille 1280 720 2")
     if niveau == 3:
+        # De loin, en survie, par un vrai clic droit : le sceptre ferme et ouvre à 7 blocs sans ouvrir le catalogue (« state »
+        # donne l'écran), qui s'ouvre encore à 10 ; puis l'épée et l'icône de son sort
+        print("say /gamemode survival\nsay /item replace entity @s hotbar.2 with minecraft:iron_sword\nslot 0")
+        aller("x", 20, 0)
+        print("wait 20\nshot loin20_ouverte")
+        aller("x", 7, 0)
+        print("wait 20\nshot loin7_ouverte\npress key.use\nwait 30\nstate\nshot loin7_fermee")
+        aller("x", 20, 0)
+        print("wait 20\nshot loin20_fermee")
+        aller("x", 10, 0)
+        print("wait 10\npress key.use\nwait 10\nstate\nclose\nwait 10")
+        aller("x", 7, 0)
+        print("wait 10\npress key.use\nwait 40\nstate\nshot loin7_rouverte\nslot 2")
+        for d in (3, 7):
+            aller("x", d, 0)
+            print(f"wait 40\nshot epee_{d}_2\npress key.use\nwait 40\nstate\nshot epee_{d}_2_apres")
+        aller("x", 3, 0)
+        print("taille 1280 720 3\nwait 40\nshot epee_3_3\ntaille 1280 720 2\nwait 300\nslot 0\nsay /gamemode creative\nwait 10")
         # Quatre ticks par seconde : chaque tick de la chute (7) et de la remontée (26) a son image
         aller("x", 4, -10)
         print("say /tick rate 4\nwait 10")
@@ -76,7 +94,7 @@ for niveau in range(1, 6):
         print("wait 150\nsay /herses_banc paix\nwait 70\nshot paix")
 # Le tuto en cours, que PlayDriver cache sinon. Ses bandeaux de rattrapage passent d'abord (une quarantaine de secondes) et retiennent sa carte
 aller("x", 3, 0)
-print("say /herses_banc tuto\ntuto on\nslot 1\nwait 1100\ngeste\nshot tuto_geste\nslot 0\nwait 20\ngeste\nshot tuto_sceptre")
+print("say /herses_banc tuto\ntuto on\nslot 1\nwait 1100\ngeste\nshot tuto_geste\ntaille 1280 720 3\nwait 20\nshot tuto_geste_3\ntaille 1280 720 2\nwait 20\nslot 0\nwait 20\ngeste\nshot tuto_sceptre")
 # Un de ses bandeaux et la guerre au même instant
 print("say /herses_banc bandeau")
 for i in range(16):

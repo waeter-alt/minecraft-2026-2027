@@ -120,19 +120,36 @@ public final class ClientWalls
         }
     }
 
-    /** The town wall one of whose gates has its passage here, or null: only the gates' own columns, one block each way of their centre. */
+    /**
+     * The town wall one of whose gates has its passage here, or null: a block each way of its middle along the wall, as far
+     * as its portcullis hangs across.
+     */
     @Nullable
     static WallSyncPayload porte(final net.minecraft.world.level.Level level, final net.minecraft.core.BlockPos pos)
     {
         final String dimension = level.dimension().location() + "|";
         for (final WallSyncPayload wall : WALLS.values())
         {
-            for (int i = 0; i + 1 < wall.gates().size() && wall.colony().startsWith(dimension); i += 2)
+            if (wall.colony().startsWith(dimension) && milieu(wall, pos) != null)
             {
-                if (Math.abs(wall.gates().get(i) - pos.getX()) <= 1 && Math.abs(wall.gates().get(i + 1) - pos.getZ()) <= 1)
-                {
-                    return wall;
-                }
+                return wall;
+            }
+        }
+        return null;
+    }
+
+    /** The middle, on the wall's trace, of the gate whose passage this block is in. */
+    @Nullable
+    static net.minecraft.core.BlockPos milieu(final WallSyncPayload wall, final net.minecraft.core.BlockPos pos)
+    {
+        final int recul = fr.kodistan.interregne.walls.WallLevels.of(wall.level()).thickness() / 2;
+        for (int i = 0; i + 1 < wall.gates().size(); i += 2)
+        {
+            final int dx = Math.abs(wall.gates().get(i) - pos.getX());
+            final int dz = Math.abs(wall.gates().get(i + 1) - pos.getZ());
+            if (Math.min(dx, dz) <= 1 && Math.max(dx, dz) <= recul)
+            {
+                return new net.minecraft.core.BlockPos(wall.gates().get(i), pos.getY(), wall.gates().get(i + 1));
             }
         }
         return null;

@@ -33,6 +33,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.vehicle.DismountHelper;
 import net.minecraft.world.entity.vehicle.VehicleEntity;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -43,6 +44,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -94,9 +97,16 @@ public final class Herses
      * @param pied      its lowest middle block
      * @param selonX    the wall runs along x there (the passage along z)
      * @param interieur +1 or -1: which way the town lies along the passage
+     * @param recul     how far inside the middle of the wall is
      */
-    public record Herse(String ville, int colonie, BlockPos pied, boolean selonX, int hauteur, boolean bois, int interieur)
+    public record Herse(String ville, int colonie, BlockPos pied, boolean selonX, int hauteur, boolean bois, int interieur, int recul)
     {
+        /** The middle of its gatehouse, on the ground: where the wall's trace runs. */
+        public BlockPos milieu()
+        {
+            return pied.offset(selonX ? 0 : interieur * recul, 0, selonX ? interieur * recul : 0);
+        }
+
         public List<BlockPos> blocs()
         {
             final List<BlockPos> out = new ArrayList<>();
@@ -231,16 +241,16 @@ public final class Herses
 
     private static List<Herse> herses(final String key, final IColony colony, final WallLayout layout, final int wallLevel)
     {
-        final BlockPos centre = colony.getCenter();
         final List<Herse> out = new ArrayList<>();
         for (final WallLayout.Gate gate : layout.gates())
         {
             if (gate.status() == WallLayout.Status.OK)
             {
                 final boolean selonX = gate.ux() != 0;
-                final int versLaVille = selonX ? centre.getZ() - gate.z() : centre.getX() - gate.x();
-                out.add(new Herse(key, colony.getID(), new BlockPos(gate.x(), gate.floor() + 1, gate.z()), selonX,
-                  HerseRegles.hauteur(gate.floor(), gate.crest(), bois(wallLevel)), bois(wallLevel), versLaVille < 0 ? -1 : 1));
+                final int interieur = layout.interieur(gate, colony.getCenter()) * (selonX ? gate.ux() : -gate.uz());
+                final int dehors = -interieur * gate.recul();
+                out.add(new Herse(key, colony.getID(), new BlockPos(gate.x() + (selonX ? 0 : dehors), gate.floor() + 1, gate.z() + (selonX ? dehors : 0)), selonX,
+                  HerseRegles.hauteur(gate.floor(), gate.crest(), bois(wallLevel)), bois(wallLevel), interieur, gate.recul()));
             }
         }
         return out;
@@ -328,6 +338,23 @@ public final class Herses
         data.setDirty();
     }
 
+    /** The same click from further than the hand reaches, sent by the client ({@code HerseClicPayload}): checked as the game checks its own, a block of margin included. */
+    public static void deLoin(final ServerPlayer player, final BlockHitResult vise)
+    {
+        final Vec3 oeil = player.getEyePosition();
+        final Vec3 la = vise.getLocation();
+        final Herse herse = player.isSpectator() || !player.isAlive() || !(oeil.distanceTo(la) <= HerseRegles.PORTEE + 1) ? null : de(player.level(), vise.getBlockPos());
+        if (herse == null || !new AABB(vise.getBlockPos()).inflate(0.1).contains(la))
+        {
+            return;
+        }
+        final BlockHitResult vu = player.level().clip(new ClipContext(oeil, la, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+        if (vu.getType() == HitResult.Type.MISS || herse.equals(de(player.level(), vu.getBlockPos())))
+        {
+            clic(player.serverLevel(), vise.getBlockPos(), player);
+        }
+    }
+
     /**
      * A stranger shut in is never stuck: his click on a shut gate, from the town's side, sets him outside. Before
      * MineColonies' rights and ours, which refuse the click of somebody holding food.
@@ -379,7 +406,7 @@ public final class Herses
             for (final int cote : new int[] {0, 1, -1, 2, -2, 3, -3})
             {
                 // Still between the gatehouse's walls
-                if (Math.abs(cote) > WallLayout.PASSAGE_HALF && loin <= 3)
+                if (Math.abs(cote) > WallLayout.PASSAGE_HALF && loin <= 1)
                 {
                     continue;
                 }
@@ -481,8 +508,8 @@ public final class Herses
         }
         final int outX = choisie.selonX() ? 0 : -choisie.interieur();
         final int outZ = choisie.selonX() ? -choisie.interieur() : 0;
-        final int x = choisie.pied().getX() + outX;
-        final int z = choisie.pied().getZ() + outZ;
+        final int x = choisie.milieu().getX() + outX;
+        final int z = choisie.milieu().getZ() + outZ;
         return nouvelle.de(new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1, z), choisie.selonX() ? 1 : 0, choisie.selonX() ? 0 : 1, outX, outZ);
     }
 

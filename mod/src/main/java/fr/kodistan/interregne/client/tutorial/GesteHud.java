@@ -78,7 +78,7 @@ public final class GesteHud
             dernier = null;
             return;
         }
-        final Geste geste = Monde.geste(contexte(minecraft));
+        final Geste geste = fr.kodistan.interregne.client.walls.HerseHint.sansConflit(Monde.geste(contexte(minecraft)));
         final long now = Util.getMillis();
         if (geste == null)
         {
