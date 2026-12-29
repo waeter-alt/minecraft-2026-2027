@@ -265,6 +265,8 @@ public final class MenuCuisineTests
             final String vise = s.page(cuisine).getString("vise");
             final ArtisanRecipes.Entry recette = plats.stream().filter(r -> r.key().equals(vise)).findFirst()
               .orElseThrow(() -> new GameTestAssertException("plat visé hors de la liste : « " + vise + " »"));
+            final var repas = recette.shown().getPrimaryOutput().get(net.minecraft.core.component.DataComponents.FOOD);
+            ok(repas != null && repas.nutrition() >= 5, "la flèche propose un vrai repas, pas une bouchée : " + plat(recette));
 
             final ServerPlayer etranger = s.joueur();
             s.clic(etranger, cuisine, recette, true);

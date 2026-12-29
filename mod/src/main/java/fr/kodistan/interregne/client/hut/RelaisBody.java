@@ -304,9 +304,10 @@ public final class RelaisBody implements HutBody
             {
                 kit.anchor(ANCHOR_ROUTE, x, y, width, 20);
             }
-            return kit.priceButton(graphics, mouseX, mouseY, x, y, width, failed ? "Réessayer la route impériale" : "Ouvrir la route impériale", imperial.routeCost(),
+            y = kit.priceButton(graphics, mouseX, mouseY, x, y, width, failed ? "Réessayer la route impériale" : "Ouvrir la route impériale", imperial.routeCost(),
               relais.available(), missing > 0 ? "Il manque " + BodyKit.couronnes(missing) + "." : null,
               () -> send(relais.colony(), RelaisActionPayload.OPEN_ROUTE, 0, target.pos(), 0, 0, 0, 0));
+            return missing > 0 && bati(building, "mine_couronnes") ? kit.note(graphics, x + 2, y, width - 4, "Ramasse l'or de ta mine.", Palette.RED) + 4 : y;
         }
         if (PageRoute.ouverteAMontrer(relais.colony(), building.getColony().getCenter(), target, live))
         {
@@ -322,9 +323,14 @@ public final class RelaisBody implements HutBody
     /** Whether the town has a warehouse to receive what it buys. */
     private static boolean entrepot(final IBuildingView building)
     {
+        return bati(building, "warehouse");
+    }
+
+    private static boolean bati(final IBuildingView building, final String type)
+    {
         for (final IBuildingView view : building.getColony().getBuildings())
         {
-            if (view.getBuildingLevel() > 0 && view.getBuildingType() != null && "warehouse".equals(view.getBuildingType().getRegistryName().getPath()))
+            if (view.getBuildingLevel() > 0 && view.getBuildingType() != null && type.equals(view.getBuildingType().getRegistryName().getPath()))
             {
                 return true;
             }
@@ -375,6 +381,14 @@ public final class RelaisBody implements HutBody
         empireCrate = Math.clamp(empireCrate, 0, crates.length - 1);
         // Selling, the choice left from another visit may have run out since: until the player clicks, take one the town has
         final boolean libre = empireNeuf || !empireBuy && !caisseChoisie;
+        if (offre && !caisseChoisie)
+        {
+            // The gift: the crate the town lacks most, not the one its own Dépôt makes
+            for (int i = 0; i < crates.length; i++)
+            {
+                empireCrate = ClientCrateStock.get(crates[i]) < ClientCrateStock.get(crates[empireCrate]) ? i : empireCrate;
+            }
+        }
         for (int i = 0; libre && dispo[empireCrate] <= 0 && i < crates.length; i++)
         {
             empireCrate = dispo[i] > 0 ? i : empireCrate;
@@ -413,7 +427,8 @@ public final class RelaisBody implements HutBody
         final boolean vide = dispo[empireCrate] <= 0;
         final boolean pauvre = empireBuy && !vide && prix > relais.available();
         final String manque = empireBuy && !entrepot ? "Il faut un Entrepôt construit." : relais.complet() && !offre ? "Trop de contrats : améliore le Relais."
-          : pauvre ? "Il manque " + Wallet.format(prix - relais.available()) + "." : null;
+          : pauvre ? "Il manque " + Wallet.format(prix - relais.available()) + "."
+          : !empireBuy && java.util.Arrays.stream(dispo).allMatch(n -> n <= 0) ? "Récolte des caisses au dépôt." : null;
         final boolean ok = manque == null && !vide;
         final int achat = empireCrate;
         final int nombreEnvoye = empireQuantity;

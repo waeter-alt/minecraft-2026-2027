@@ -596,6 +596,20 @@ class ConseilsChoixTest
         assertNull(relais(niveau2().ctx(true), Anchors.RELAIS_ROUTE, Anchors.RELAIS_ONGLET_EMPIRE));
     }
 
+    /** A Relais built as soon as the catalogue allows it, long before the card asks: its window guides all the same. */
+    @Test
+    void relaisBatiTotGuideDansSaFenetre()
+    {
+        final Contexte tot = niveau2().bati("relais_commercial", 1).ctx(true);
+        assertNull(Parcours.ou(tot.suivi().id()), "la carte est ailleurs");
+        assertEquals(Anchors.RELAIS_ONGLET_EMPIRE, relais(tot, Anchors.RELAIS_ONGLET_EMPIRE, Anchors.RELAIS_ONGLET_VENTES));
+        assertEquals(Anchors.RELAIS_ROUTE, relais(tot, Anchors.RELAIS_ROUTE, Anchors.RELAIS_ONGLET_VENTES));
+        final Contexte route = niveau2().bati("relais_commercial", 1).action(Parcours.ROUTE).ctx(true);
+        assertEquals(Anchors.RELAIS_CAISSE, relais(route, Anchors.RELAIS_VOLET_VENDRE, Anchors.RELAIS_CAISSE, Anchors.RELAIS_ENVOYER));
+        final Contexte achat = niveau2().bati("relais_commercial", 1).action(Parcours.ROUTE).action(Parcours.ACHAT_CAISSE).ctx(true);
+        assertEquals(Anchors.RELAIS_VOLET_VENDRE, relais(achat, Anchors.RELAIS_VOLET_VENDRE, Anchors.RELAIS_CAISSE));
+    }
+
     private static final String OUVERTE = "relais.ouverte";
 
     /** The one frame of the Relais' window for these targets marked. */

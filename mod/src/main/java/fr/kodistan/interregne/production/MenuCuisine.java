@@ -750,7 +750,8 @@ public final class MenuCuisine extends SavedData
 
     /**
      * The dish to point at for a player who has not lit any: off, within the kitchen's level, one the menu takes, and one
-     * the warehouse has the ingredients of if there is any. Empty when there is none.
+     * the warehouse has the ingredients of if there is any; then the one that feeds best, never a nibble like dried kelp when
+     * a real meal is offered. Empty when there is none.
      */
     static String vise(final ServerLevel level, final IBuilding cuisine, final AbstractCraftingBuildingModule module)
     {
@@ -767,19 +768,27 @@ public final class MenuCuisine extends SavedData
             stock.merge(stack.getItem(), stack.getCount(), Integer::sum);
         }
         String vise = "";
+        int mieux = -1;
         for (final ArtisanRecipes.Entry recette : ArtisanRecipes.catalogue(level, module))
         {
             if (ArtisanRecipes.state(cuisine, module, recette) != RecipeLevels.State.OFF || !accepte.test(plat(recette)))
             {
                 continue;
             }
-            if (faisable(recette, stock))
+            final int note = nutrition(recette) + (faisable(recette, stock) ? 1_000 : 0);
+            if (note > mieux)
             {
-                return recette.key();
+                mieux = note;
+                vise = recette.key();
             }
-            vise = vise.isEmpty() ? recette.key() : vise;
         }
         return vise;
+    }
+
+    private static int nutrition(final ArtisanRecipes.Entry recette)
+    {
+        final var repas = recette.shown().getPrimaryOutput().get(net.minecraft.core.component.DataComponents.FOOD);
+        return repas == null ? 0 : repas.nutrition();
     }
 
     private static boolean faisable(final ArtisanRecipes.Entry recette, final Map<Item, Integer> stock)
@@ -794,10 +803,10 @@ public final class MenuCuisine extends SavedData
         return false;
     }
 
-    /** {@link #vise} for a kitchen that is not built (UiShot): the first dish off that a first restaurant would take. */
+    /** {@link #vise} for a kitchen that is not built (UiShot): the first meal off that a first restaurant would take. */
     static boolean servable(final ArtisanRecipes.Entry recette)
     {
-        return accepte(1).test(plat(recette));
+        return nutrition(recette) >= 5 && accepte(1).test(plat(recette));
     }
 
     // --- Saved with the world ---

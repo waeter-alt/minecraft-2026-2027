@@ -344,7 +344,7 @@ public final class Acte1
     @Nullable
     public static Conseil relais(final Contexte ctx)
     {
-        final Parcours.Tache tache = ctx.tache();
+        final Parcours.Tache tache = tacheDuRelais(ctx);
         if (tache == null || tache.type() != Parcours.Tache.Type.ACTION)
         {
             return null;
@@ -358,6 +358,27 @@ public final class Acte1
             default -> null;
         };
         return ancre == null ? null : Conseil.cadre(ancre, ancre);
+    }
+
+    /**
+     * The task the window guides: the card's, or, while the course is elsewhere (a Relais built early), the first trade the
+     * player can do here. The Relais' own screen has just told him to open the road.
+     */
+    @Nullable
+    private static Parcours.Tache tacheDuRelais(final Contexte ctx)
+    {
+        if (ctx.suivi() != null && Parcours.ou(ctx.suivi().id()) != null)
+        {
+            return ctx.tache();
+        }
+        for (final String id : java.util.List.of(Parcours.ROUTE_IMPERIALE, Parcours.ACHAT_CAISSE, Parcours.VENTE_CAISSE, Parcours.VENTE_OBJET))
+        {
+            if (ctx.ouvert(id))
+            {
+                return Parcours.tache(Parcours.byId(id), ctx.etat());
+            }
+        }
+        return null;
     }
 
     @Nullable

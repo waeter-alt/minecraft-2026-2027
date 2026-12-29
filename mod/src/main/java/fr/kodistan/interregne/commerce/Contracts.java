@@ -150,12 +150,15 @@ public final class Contracts extends SavedData
         return best;
     }
 
+    /** Contracts each level of the Relais adds. */
+    public static final int PAR_NIVEAU = 2;
+
     /**
      * How many contracts a colony may have at once, offers and caravans together.
      */
     public static int capacity(final IColony colony)
     {
-        return relaisLevel(colony) * 2;
+        return relaisLevel(colony) * PAR_NIVEAU;
     }
 
     /**

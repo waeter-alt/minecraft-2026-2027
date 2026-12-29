@@ -1340,6 +1340,11 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
                     graphics.drawString(font, fit("+ Récoltes ×" + format(Yields.outputMultiplier(target)), width), x, y, Palette.GREEN, false);
                     y += 10;
                 }
+                if ("relais_commercial".equals(idOf(building)))
+                {
+                    graphics.drawString(font, fit("+ " + fr.kodistan.interregne.commerce.Contracts.PAR_NIVEAU + " contrats", width), x, y, Palette.GREEN, false);
+                    y += 10;
+                }
                 graphics.drawString(font, fit("+ Vitesse ×" + format(Yields.speedMultiplier(target)), width), x, y, Palette.GREEN, false);
                 y += 12;
             }

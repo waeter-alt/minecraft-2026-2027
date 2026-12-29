@@ -743,6 +743,17 @@ public final class TutoShots
         relais(targets, colony, key, "tuto-route-1-onglet", Parcours.ROUTE_IMPERIALE, Anchors.RELAIS_ONGLET_EMPIRE, null, () -> UiScenarios.relaisTuto(colony, null, fermee, true, true, false, 0));
         relais(targets, colony, key, "tuto-route-2-ouvrir", Parcours.ROUTE_IMPERIALE, Anchors.RELAIS_ROUTE, null, () -> UiScenarios.relaisTuto(colony, "empire", fermee, true, true, false, 0));
 
+        // The purse too thin: what is missing and where the gold is, nothing framed
+        relais(targets, colony, key, "tuto-route-3-pauvre", Parcours.ROUTE_IMPERIALE, null, null, () -> UiScenarios.relaisTuto(colony, "empire", fermee, true, true, false, 0, 80));
+        // The Relais built while the course is still at « Améliore une habitation »: the window guides all the same
+        target(targets, "tuto-route-4-tot", Anchors.RELAIS_ONGLET_EMPIRE, List.of(), () -> {
+            apres(key, Set.of(), Parcours.AMELIORER, false);
+            final Map<String, List<Integer>> batiments = new HashMap<>(force.batiments());
+            batiments.put("relais_commercial", List.of(1));
+            etat(key, batiments, force.actions(), force.ouverts(), force.payes(), Parcours.AMELIORER);
+            UiScenarios.relaisTuto(colony, null, fermee, true, true, false, 0);
+        });
+
         relais(targets, colony, key, "tuto-achat-1-onglet", Parcours.ACHAT_CAISSE, Anchors.RELAIS_ONGLET_EMPIRE, null, () -> UiScenarios.relaisTuto(colony, null, ouverte, true, true, false, 0));
         relais(targets, colony, key, "tuto-achat-2-ouverte", Parcours.ACHAT_CAISSE, "relais.ouverte", null, () -> UiScenarios.relaisTuto(colony, "empire", ouverte, true, true, true, 0));
         relais(targets, colony, key, "tuto-achat-3-volet", Parcours.ACHAT_CAISSE, Anchors.RELAIS_VOLET_ACHETER, null, () -> UiScenarios.relaisTuto(colony, "empire", ouverte, false, true, false, 0));
@@ -758,6 +769,11 @@ public final class TutoShots
         // The page kept a crate the town has none of (opened empty, then another kind harvested): the frame goes to the crate it has
         relais(targets, colony, key, "tuto-vente-caisse-5-autre", Parcours.VENTE_CAISSE, Anchors.RELAIS_CAISSE, null, () -> {
             caissesForce = List.of(4, 0, 0, 0, 0);
+            fr.kodistan.interregne.client.ClientCrateStock.set(caissesForce);
+            UiScenarios.relaisTuto(colony, "empire", ouverte, false, false, false, 0);
+        });
+        relais(targets, colony, key, "tuto-vente-caisse-6-aucune", Parcours.VENTE_CAISSE, null, null, () -> {
+            caissesForce = List.of(0, 0, 0, 0, 0);
             fr.kodistan.interregne.client.ClientCrateStock.set(caissesForce);
             UiScenarios.relaisTuto(colony, "empire", ouverte, false, false, false, 0);
         });

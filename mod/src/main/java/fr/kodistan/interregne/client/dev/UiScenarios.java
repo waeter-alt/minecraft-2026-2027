@@ -1375,6 +1375,12 @@ public final class UiScenarios
     static void relaisTuto(final IColonyView colony, @org.jetbrains.annotations.Nullable final String tab, final int route, final boolean achat, final boolean offre,
       final boolean arrivee, final int pleins)
     {
+        relaisTuto(colony, tab, route, achat, offre, arrivee, pleins, 1_002);
+    }
+
+    static void relaisTuto(final IColonyView colony, @org.jetbrains.annotations.Nullable final String tab, final int route, final boolean achat, final boolean offre,
+      final boolean arrivee, final int pleins, final long tresor)
+    {
         if (arrivee)
         {
             fr.kodistan.interregne.client.hut.PageRoute.preview(4);
@@ -1382,7 +1388,7 @@ public final class UiScenarios
         HutBodies.previewRelaisChosen(List.of());
         RelaisBody.previewEmpire(achat, 2, 1);
         final RelaisStatePayload.Imperial i = porteSud(route, 100, 0);
-        relais(colony, tab, 1, 2, 1_002, "", List.of(), cid -> java.util.stream.IntStream.range(0, pleins).mapToObj(n -> caravane(n + 1, cid, false, 2, 10, 0.2 + 0.3 * n)).toList(),
+        relais(colony, tab, 1, 2, tresor, "", List.of(), cid -> java.util.stream.IntStream.range(0, pleins).mapToObj(n -> caravane(n + 1, cid, false, 2, 10, 0.2 + 0.3 * n)).toList(),
           List.of(new RelaisStatePayload.Tier(150, 2, 1)), 0, new RelaisStatePayload.Imperial(i.routeCost(), i.maxCrates(), i.stock(), i.curve(), i.buyCurve(), i.vitesse(),
             i.joinRefund(), i.docks(), i.goods(), offre));
     }
