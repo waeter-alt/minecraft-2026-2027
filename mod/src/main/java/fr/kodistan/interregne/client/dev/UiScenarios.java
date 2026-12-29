@@ -2082,6 +2082,68 @@ public final class UiScenarios
             {
                 targets.add(new Target("deplacer-" + moment, 130, () -> scene(batiment, libre, moment), vue));
             }
+            targets.add(new Target("deplacer-annexe-fiche", 100, () -> annexe(colony, batiment, false), HutScreen.class::isInstance));
+            targets.add(new Target("deplacer-annexe", 200, () -> annexe(colony, batiment, true), vue));
+        }
+
+        /**
+         * « Déplacer » from the sheet of an annexe, a few blocks aside: the whole building is in hand, and does not touch itself. The
+         * annexe is a barracks tower really set on the building's roof by the server, taken away after the capture.
+         */
+        private static void annexe(final IColonyView colony, final IBuildingView batiment, final boolean prise)
+        {
+            final Minecraft mc = Minecraft.getInstance();
+            final var server = mc.getSingleplayerServer();
+            final var monde = mc.level.dimension();
+            final BlockPos la = batiment.getPosition();
+            final BlockPos ici = new BlockPos(la.getX() + 1, mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, la.getX() + 1, la.getZ()) + 1,
+              la.getZ());
+            final Map<Integer, Runnable> etapes = new java.util.HashMap<>();
+            etapes.put(5, () -> server.execute(() -> {
+                final var level = server.getLevel(monde);
+                final var bloc = com.minecolonies.api.blocks.ModBlocks.blockHutBarracksTower;
+                level.setBlock(ici, bloc.defaultBlockState(), 3);
+                bloc.setPlacedBy(level, ici, bloc.defaultBlockState(), null, net.minecraft.world.item.ItemStack.EMPTY);
+                final var tour = com.minecolonies.api.colony.IColonyManager.getInstance().getColonyByWorld(colony.getID(), level).getBuildingManager().getBuilding(ici);
+                tour.setParent(la);
+                tour.setBuildingLevel(1);
+            }));
+            etapes.put(60, () -> {
+                final IBuildingView tour = colony.getBuilding(ici);
+                if (tour == null || !la.equals(tour.getParent()))
+                {
+                    fr.kodistan.interregne.InterregneMod.LOGGER.error("[deplacer] l'annexe n'est pas arrivée chez le client : {}", tour);
+                    return;
+                }
+                HutScreen.open(tour);
+                if (prise)
+                {
+                    fr.kodistan.interregne.client.build.DeplacementMode.prendre(tour, mc.screen);
+                    cadrer(la, 40);
+                }
+            });
+            if (prise)
+            {
+                // Half over its own place: taken alone, the annexe was told « Touche » its own building there
+                etapes.put(90, () -> souris(la.offset(5, 0, 4), false));
+                etapes.put(100, () -> souris(la.offset(5, 0, 4), true));
+            }
+            fr.kodistan.interregne.client.build.DeplacementMode.simuler(demande -> mc.tell(() -> fr.kodistan.interregne.client.build.DeplacementMode.recevoir(
+              fr.kodistan.interregne.deplacement.DeplacementReponsePayload.accord(demande, List.of()))));
+            jouer(etapes);
+            final Runnable fin = cleanup;
+            apresCapture(() -> {
+                fin.run();
+                server.execute(() -> {
+                    final var level = server.getLevel(monde);
+                    final var tour = com.minecolonies.api.colony.IColonyManager.getInstance().getColonyByWorld(colony.getID(), level).getBuildingManager().getBuilding(ici);
+                    if (tour != null)
+                    {
+                        tour.destroy();
+                    }
+                    level.removeBlock(ici, false);
+                });
+            });
         }
 
         private static IBuildingView choisir(final IColonyView colony)

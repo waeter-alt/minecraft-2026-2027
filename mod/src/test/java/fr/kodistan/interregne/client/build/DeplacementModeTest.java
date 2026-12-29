@@ -1,5 +1,8 @@
 package fr.kodistan.interregne.client.build;
 
+import com.minecolonies.api.colony.IColonyView;
+import com.minecolonies.api.colony.buildings.registry.BuildingEntry;
+import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import fr.kodistan.interregne.client.build.DeplacementMode.Bouton;
 import fr.kodistan.interregne.client.build.DeplacementMode.Gestes;
 import fr.kodistan.interregne.client.build.DeplacementMode.Gestes.Phase;
@@ -9,16 +12,22 @@ import fr.kodistan.interregne.deplacement.DeplacementReponsePayload;
 import fr.kodistan.interregne.deplacement.Transformation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Proxy;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Les gestes du § 6.2 de docs/oneshot/deplacer-batiment-conception.md. */
@@ -156,6 +165,54 @@ class DeplacementModeTest
         assertEquals(Bouton.ACTIF, DeplacementMode.bouton("residence", 2, 5, true));
         assertEquals(Bouton.TROP_LOIN, DeplacementMode.bouton("residence", 2, 5, false), "fiche ouverte de loin");
         assertEquals(Bouton.ACTIF, DeplacementMode.bouton("postbox", 0, 0, true), "sans niveau n'est pas jamais construit");
+    }
+
+    /** Une vue de bâtiment réduite à ce que la prise regarde ; {@code ville} répond pour sa ville. */
+    private static IBuildingView vue(final Map<BlockPos, IBuildingView> ville, final String type, final BlockPos ici, final BlockPos parent, final int niveau,
+      final boolean chantier) throws ReflectiveOperationException
+    {
+        final Constructor<?> entree = BuildingEntry.class.getDeclaredConstructors()[0];
+        entree.setAccessible(true);
+        final Object entry = entree.newInstance(ResourceLocation.fromNamespaceAndPath("minecolonies", type), null, null, null, List.of());
+        final Object colonie = Proxy.newProxyInstance(IColonyView.class.getClassLoader(), new Class<?>[] {IColonyView.class},
+          (proxy, method, args) -> method.getName().equals("getBuilding") ? ville.get(args[0]) : null);
+        final IBuildingView vue = (IBuildingView) Proxy.newProxyInstance(IBuildingView.class.getClassLoader(), new Class<?>[] {IBuildingView.class},
+          (proxy, method, args) -> switch (method.getName())
+          {
+              case "getColony" -> colonie;
+              case "getBuildingType" -> entry;
+              case "getPosition", "getID" -> ici;
+              case "getParent" -> parent;
+              case "getBuildingLevel" -> niveau;
+              case "getBuildingMaxLevel" -> 5;
+              case "isBuilding" -> chantier;
+              case "isRepairing", "isDeconstructing" -> false;
+              default -> throw new UnsupportedOperationException(method.getName());
+          });
+        ville.put(ici, vue);
+        return vue;
+    }
+
+    @Test
+    void uneAnnexePrendLeBatimentQuiLEmmene() throws ReflectiveOperationException
+    {
+        final Map<BlockPos, IBuildingView> ville = new HashMap<>();
+        final IBuildingView caserne = vue(ville, "barracks", ICI, BlockPos.ZERO, 3, false);
+        final IBuildingView tour = vue(ville, "barrackstower", ICI.offset(8, 0, 8), ICI, 0, false);
+        assertSame(caserne, DeplacementMode.racine(tour));
+        assertSame(caserne, DeplacementMode.racine(caserne));
+        final IBuildingView orpheline = vue(ville, "barrackstower", LA, LA.east(50), 1, false);
+        assertSame(orpheline, DeplacementMode.racine(orpheline), "parent disparu : le serveur la déplace seule aussi");
+
+        // Le bouton de la tour est celui de la caserne : son niveau à elle, et son bloc chargé, pas ceux de la tour
+        assertEquals(Bouton.ACTIF, DeplacementMode.bouton(tour, ICI::equals));
+        assertEquals(Bouton.TROP_LOIN, DeplacementMode.bouton(tour, tour.getPosition()::equals));
+        vue(ville, "barracks", ICI, BlockPos.ZERO, 0, false);
+        assertEquals(Bouton.ABSENT, DeplacementMode.bouton(tour, ou -> true), "caserne jamais construite");
+        vue(ville, "barracks", ICI, BlockPos.ZERO, 3, true);
+        assertEquals(Bouton.ABSENT, DeplacementMode.bouton(tour, ou -> true), "caserne en chantier");
+        vue(ville, "townhall", ICI, BlockPos.ZERO, 3, false);
+        assertEquals(Bouton.ABSENT, DeplacementMode.bouton(tour, ou -> true), "annexe de l'hôtel de ville");
     }
 
     @Test

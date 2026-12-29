@@ -59,6 +59,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.IntBinaryOperator;
+import java.util.function.Predicate;
 
 /**
  * L'outil « Déplacer » de la vue aérienne, à côté de {@link PathTool} et {@link TerraTool} : on survole un bâtiment, on le prend,
@@ -280,8 +281,27 @@ public final class DeplacementMode
     public static Bouton bouton(final IBuildingView batiment)
     {
         final ClientLevel level = Minecraft.getInstance().level;
-        return bouton(type(batiment), batiment.getBuildingLevel(), batiment.getBuildingMaxLevel(),
-          level != null && level.getBlockEntity(batiment.getPosition()) instanceof AbstractTileEntityColonyBuilding);
+        return bouton(batiment, ou -> level != null && level.getBlockEntity(ou) instanceof AbstractTileEntityColonyBuilding);
+    }
+
+    static Bouton bouton(final IBuildingView batiment, final Predicate<BlockPos> charge)
+    {
+        final IBuildingView racine = racine(batiment);
+        // La fiche d'un bâtiment en chantier n'a pas ce bouton ; celle de son annexe ne sait rien du chantier
+        return racine != batiment && enChantier(racine) ? Bouton.ABSENT
+                 : bouton(type(racine), racine.getBuildingLevel(), racine.getBuildingMaxLevel(), charge.test(racine.getPosition()));
+    }
+
+    /** Ce qu'on déplace en prenant ce bâtiment : lui-même, ou celui dont il est l'annexe et qui part d'un bloc avec elle. */
+    static IBuildingView racine(final IBuildingView batiment)
+    {
+        final IBuildingView parent = parent(batiment.getColony(), batiment);
+        return parent == null ? batiment : parent;
+    }
+
+    private static boolean enChantier(final IBuildingView batiment)
+    {
+        return batiment.isBuilding() || batiment.isRepairing() || batiment.isDeconstructing();
     }
 
     /**
@@ -383,12 +403,13 @@ public final class DeplacementMode
     }
 
     /**
-     * Prend ce bâtiment. La vue s'ouvre au besoin, sur lui.
+     * Prend ce bâtiment, ou celui dont il est l'annexe. La vue s'ouvre au besoin, sur lui.
      *
      * @param ecranDOrigine la fiche d'où l'on vient, rendue si le joueur annule ; null depuis la vue
      */
-    public static void prendre(final IBuildingView batiment, @Nullable final Screen ecranDOrigine)
+    public static void prendre(final IBuildingView choisi, @Nullable final Screen ecranDOrigine)
     {
+        final IBuildingView batiment = racine(choisi);
         final Minecraft minecraft = Minecraft.getInstance();
         final BoundingBox place = minecraft.level == null ? null : empriseDe(minecraft.level, batiment);
         if (place == null)
@@ -600,8 +621,7 @@ public final class DeplacementMode
             final BoundingBox place = batiment.getBuildingType() == null || parent(ville, batiment) != null ? null : empriseDe(level, batiment);
             if (place != null && place.intersects(bloc.getX(), bloc.getZ(), bloc.getX(), bloc.getZ()))
             {
-                return deplacable(type(batiment), batiment.getBuildingLevel(), batiment.getBuildingMaxLevel()) && !batiment.isBuilding() && !batiment.isRepairing()
-                         && !batiment.isDeconstructing() ? batiment : null;
+                return deplacable(type(batiment), batiment.getBuildingLevel(), batiment.getBuildingMaxLevel()) && !enChantier(batiment) ? batiment : null;
             }
         }
         return null;
