@@ -967,6 +967,12 @@ public final class RouteVeilleTests
             {
                 fr.kodistan.interregne.war.WarMarches.recall(server, villes[0], villes[1].getID());
             }
+            if (repli)
+            {
+                // His troops stormed the rival as soon as he stood before it
+                helper.assertTrue(fr.kodistan.interregne.war.WarAssaults.hasAssault(villes[1]), "pas d'assaut avec le joueur devant la rivale");
+                fr.kodistan.interregne.war.WarAssaults.recall(villes[0], villes[1].getID());
+            }
             route[0] = banc.route();
             memoires[0] = memoires(banc, route[0]).clone();
             final BlockPos[] cells = registre(banc).path(route[0]);
