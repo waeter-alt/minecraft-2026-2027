@@ -755,6 +755,12 @@ public final class TutoShots
         relais(targets, colony, key, "tuto-vente-caisse-3-caisse", Parcours.VENTE_CAISSE, Anchors.RELAIS_CAISSE, null, () -> UiScenarios.relaisTuto(colony, "empire", ouverte, false, false, false, 0));
         relais(targets, colony, key, "tuto-vente-caisse-4-envoyer", Parcours.VENTE_CAISSE, Anchors.RELAIS_ENVOYER, Anchors.RELAIS_CAISSE,
           () -> UiScenarios.relaisTuto(colony, "empire", ouverte, false, false, false, 0));
+        // The page kept a crate the town has none of (opened empty, then another kind harvested): the frame goes to the crate it has
+        relais(targets, colony, key, "tuto-vente-caisse-5-autre", Parcours.VENTE_CAISSE, Anchors.RELAIS_CAISSE, null, () -> {
+            caissesForce = List.of(4, 0, 0, 0, 0);
+            fr.kodistan.interregne.client.ClientCrateStock.set(caissesForce);
+            UiScenarios.relaisTuto(colony, "empire", ouverte, false, false, false, 0);
+        });
         // Two contracts out of two: the button is greyed with its reason, nothing is framed
         relais(targets, colony, key, "tuto-vente-caisse-complet", Parcours.VENTE_CAISSE, null, null, () -> UiScenarios.relaisTuto(colony, "empire", ouverte, false, false, false, 2));
 
