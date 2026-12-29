@@ -519,8 +519,310 @@ public final class DeplacementMondeTests
         });
     }
 
+    /** Sur un plancher, un ponton, un coffre : la hutte part seule, rien de ce qui la portait ne change. */
+    @GameTest(template = "empty", batch = "depl_monde_plancher", timeoutTicks = 400)
+    public static void hutteDUnBlocSurUnOuvrage(final GameTestHelper helper)
+    {
+        banc(helper, PLAT, banc -> {
+            final ServerLevel level = banc.level;
+            // Plancher à deux épaisseurs au-dessus d'un vide avec un coffre, ponton sur l'eau, simple coffre, une étagère au-dessus
+            final BlockPos plancher = banc.o.offset(-12, 0, 0);
+            for (final BlockPos p : BlockPos.betweenClosed(plancher.offset(-2, -3, -2), plancher.offset(2, -1, 2)))
+            {
+                level.setBlock(p, Blocks.AIR.defaultBlockState(), DRAPEAUX);
+            }
+            final BlockPos ponton = banc.o.offset(-4, 0, 0);
+            for (final BlockPos p : BlockPos.betweenClosed(ponton.offset(-2, -3, -2), ponton.offset(2, -1, 2)))
+            {
+                level.setBlock(p, Blocks.WATER.defaultBlockState(), DRAPEAUX);
+            }
+            for (final BlockPos p : List.of(plancher, ponton))
+            {
+                for (final BlockPos q : BlockPos.betweenClosed(p.offset(-2, 0, -2), p.offset(2, 0, 2)))
+                {
+                    level.setBlock(q, Blocks.OAK_PLANKS.defaultBlockState(), DRAPEAUX);
+                }
+            }
+            coffre(level, plancher.below());
+            level.setBlock(plancher.offset(1, -1, 0), Blocks.COBBLESTONE.defaultBlockState(), DRAPEAUX);
+            final BlockPos meuble = banc.o.offset(4, 0, 0);
+            coffre(level, meuble);
+            level.setBlock(meuble.above(2), Blocks.OAK_PLANKS.defaultBlockState(), DRAPEAUX);
+            for (final BlockPos sous : List.of(plancher, ponton, meuble))
+            {
+                final BlockPos pos = sous.above();
+                final IBuilding b = hutte(banc, ModBlocks.blockPostBox, pos, PACK, "");
+                final Map<BlockPos, BlockState> avant = autour(level, sous);
+                avant.put(pos, Blocks.AIR.defaultBlockState());
+                deplacer(banc, b, pos.offset(0, 0, 14), Rotation.CLOCKWISE_90);
+                inchange(level, avant, "sous la boîte postale en " + sous.toShortString());
+            }
+            coffrePlein(level, plancher.below());
+            coffrePlein(level, meuble);
+        });
+    }
+
+    private static void coffre(final ServerLevel level, final BlockPos p)
+    {
+        level.setBlock(p, Blocks.CHEST.defaultBlockState(), DRAPEAUX);
+        ((Container) level.getBlockEntity(p)).setItem(4, new ItemStack(Items.DIAMOND, 11));
+    }
+
+    private static void coffrePlein(final ServerLevel level, final BlockPos p)
+    {
+        check(level.getBlockEntity(p) instanceof Container c && c.getItem(4).is(Items.DIAMOND) && c.getItem(4).getCount() == 11,
+          "le coffre en " + p.toShortString() + " a perdu son contenu : " + level.getBlockState(p));
+    }
+
+    private static Map<BlockPos, BlockState> autour(final ServerLevel level, final BlockPos p)
+    {
+        final Set<BlockPos> cases = new HashSet<>();
+        BlockPos.betweenClosed(p.offset(-2, -5, -2), p.offset(2, 3, 2)).forEach(q -> cases.add(q.immutable()));
+        return photo(level, cases);
+    }
+
+    private static void inchange(final ServerLevel level, final Map<BlockPos, BlockState> avant, final String ou)
+    {
+        final List<String> faux = new ArrayList<>();
+        avant.forEach((p, s) -> {
+            if (level.getBlockState(p) != s)
+            {
+                faux.add(p.toShortString() + " : " + s + " devenu " + level.getBlockState(p));
+            }
+        });
+        check(faux.isEmpty(), faux.size() + " blocs changés " + ou + " : " + tete(faux));
+    }
+
     // ---------------------------------------------------------------------------------------------------------------
     // Ancien sol
+
+    /** Une cave creusée sous la maison : son coffre, sa torche et ses planches restent, la surface se referme au-dessus. */
+    @GameTest(template = "empty", batch = "depl_monde_cave", timeoutTicks = 400)
+    public static void caveDuJoueurSousLaMaison(final GameTestHelper helper)
+    {
+        banc(helper, PLAT, banc -> {
+            final ServerLevel level = banc.level;
+            final IBuilding maison = batir(banc, ModBlocks.blockHutHome, PACK, MAISON, 1, -20, 6);
+            final BoundingBox e = CaptureBatiment.emprise(level, List.of(maison));
+            final int plafond = Math.min(e.minY() - 1, banc.o.getY() - 1);
+            final int fond = plafond - 5;
+            final BlockPos centre = new BlockPos(e.getCenter().getX(), fond, e.getCenter().getZ());
+            // Six de haut, moitié terre nue, moitié planches, et un puits d'accès ouvert jusque sous le plancher
+            for (final BlockPos p : BlockPos.betweenClosed(centre.offset(-3, 0, -3), centre.offset(3, 5, 3)))
+            {
+                level.setBlock(p, Blocks.AIR.defaultBlockState(), DRAPEAUX);
+            }
+            for (final BlockPos p : BlockPos.betweenClosed(centre.offset(1, -1, -3), centre.offset(3, -1, 3)))
+            {
+                level.setBlock(p, Blocks.OAK_PLANKS.defaultBlockState(), DRAPEAUX);
+            }
+            coffre(level, centre);
+            coffre(level, centre.offset(2, 0, 0));
+            level.setBlock(centre.offset(-2, 0, 0), Blocks.TORCH.defaultBlockState(), DRAPEAUX);
+            level.setBlock(centre.offset(-2, 0, 2), Blocks.RAIL.defaultBlockState(), DRAPEAUX);
+            level.setBlock(centre.offset(0, 0, 2), Blocks.RED_CARPET.defaultBlockState(), DRAPEAUX);
+            final Set<BlockPos> cave = new HashSet<>();
+            // Le haut de la cave peut servir à refermer le sol
+            BlockPos.betweenClosed(centre.offset(-4, -2, -4), centre.offset(4, 3, 4)).forEach(p -> cave.add(p.immutable()));
+            final Map<BlockPos, BlockState> avant = photo(level, cave);
+            final Cow vache = EntityType.COW.create(level);
+            vache.moveTo(centre.getX() + 0.5, fond, centre.getZ() - 1.5, 0, 0);
+            level.addFreshEntity(vache);
+
+            deplacer(banc, maison, maison.getPosition().offset(38, 0, 4), Rotation.CLOCKWISE_90);
+            inchange(level, avant, "dans la cave");
+            coffrePlein(level, centre);
+            coffrePlein(level, centre.offset(2, 0, 0));
+            surfacePlate(banc, e);
+            check(vache.isAlive() && !level.getBlockCollisions(vache, vache.getBoundingBox().deflate(0.01)).iterator().hasNext(), "la vache de la cave est prise");
+        });
+    }
+
+    /** La maison était la seule sortie de la cave : qui s'y trouve est remonté ; qui a une autre sortie y reste. */
+    @GameTest(template = "empty", batch = "depl_monde_cellier", timeoutTicks = 400)
+    public static void personneEnfermeDansLaCave(final GameTestHelper helper)
+    {
+        banc(helper, PLAT, banc -> {
+            final ServerLevel level = banc.level;
+            final IBuilding maison = batir(banc, ModBlocks.blockHutHome, PACK, MAISON, 1, -20, 6);
+            final BoundingBox e = CaptureBatiment.emprise(level, List.of(maison));
+            final BlockPos trappe = casesLibres(level, maison).getFirst();
+            final int fond = Math.min(e.minY(), banc.o.getY()) - 6;
+            for (final BlockPos p : BlockPos.betweenClosed(trappe.offset(-1, 0, -1).atY(fond), trappe.offset(1, 0, 1).atY(fond + 2)))
+            {
+                level.setBlock(p, Blocks.AIR.defaultBlockState(), DRAPEAUX);
+            }
+            for (int y = fond + 3; y < trappe.getY(); y++)
+            {
+                level.setBlock(trappe.atY(y), Blocks.AIR.defaultBlockState(), DRAPEAUX);
+            }
+            coffre(level, trappe.offset(1, 0, 1).atY(fond));
+            // Plus loin, une galerie avec sa propre sortie
+            final BlockPos galerie = new BlockPos(e.minX() - 4, fond, e.getCenter().getZ());
+            for (int y = fond; y <= banc.o.getY(); y++)
+            {
+                level.setBlock(galerie.atY(y), Blocks.AIR.defaultBlockState(), DRAPEAUX);
+            }
+            final Cow enfermee = EntityType.COW.create(level);
+            enfermee.moveTo(trappe.getX() + 0.5, fond, trappe.getZ() + 0.5, 0, 0);
+            level.addFreshEntity(enfermee);
+            final Cow libre = EntityType.COW.create(level);
+            libre.moveTo(galerie.getX() + 0.5, fond, galerie.getZ() + 0.5, 0, 0);
+            level.addFreshEntity(libre);
+
+            final Fait fait = deplacer(banc, maison, maison.getPosition().offset(38, 0, 4), Rotation.NONE);
+            coffrePlein(level, trappe.offset(1, 0, 1).atY(fond));
+            check(level.getBlockState(trappe.atY(banc.o.getY())).is(Blocks.GRASS_BLOCK) && level.getBlockState(trappe.atY(fond)).isAir(), "la trappe est restée ouverte ou la cave est comblée");
+            check(enfermee.isAlive() && cielLibre(level, enfermee.blockPosition()) && !fait.t().empriseArrivee().isInside(enfermee.blockPosition()),
+              "enfermée dans la cave : " + enfermee.position());
+            check(libre.blockPosition().equals(galerie), "celle qui pouvait sortir a été déplacée en " + libre.position());
+        });
+    }
+
+    /** Des coffres au fond de puits de toutes les profondeurs, ouverts jusqu'au plancher : recouverts sans être touchés, ou affleurants. */
+    @GameTest(template = "empty", batch = "depl_monde_coffres", timeoutTicks = 400)
+    public static void coffresSousUnTrou(final GameTestHelper helper)
+    {
+        banc(helper, PLAT, banc -> {
+            final ServerLevel level = banc.level;
+            final Set<BlockPos> trou = new HashSet<>();
+            BlockPos.betweenClosed(banc.o.offset(-6, 0, -6), banc.o.offset(6, 5, 6)).forEach(p -> trou.add(p.immutable()));
+            trou.forEach(p -> level.setBlock(p, Blocks.AIR.defaultBlockState(), DRAPEAUX));
+            final List<BlockPos> coffres = new ArrayList<>();
+            for (int i = 1; i <= 6; i++)
+            {
+                final BlockPos fond = banc.o.offset(2 * i - 7, -i, 0);
+                for (int y = 0; y < i; y++)
+                {
+                    level.setBlock(fond.above(y), Blocks.AIR.defaultBlockState(), DRAPEAUX);
+                }
+                coffre(level, fond);
+                coffres.add(fond);
+            }
+            final SolAncien.Rendu rendu = SolAncien.rendre(level, trou, banc.o.getY());
+            final List<String> defauts = SolAncien.controler(level, trou, rendu);
+            check(defauts.isEmpty(), defauts.size() + " défauts : " + tete(defauts));
+            coffres.forEach(p -> coffrePlein(level, p));
+            for (final BlockPos p : coffres)
+            {
+                final BlockState sol = level.getBlockState(p.atY(banc.o.getY()));
+                check(p.getY() == banc.o.getY() - 1 ? sol.isAir() : sol.is(Blocks.GRASS_BLOCK), "au-dessus du coffre en " + p.toShortString() + " : " + sol);
+                check(level.getBlockState(p.above()).isAir(), "le coffre en " + p.toShortString() + " ne s'ouvre plus : " + level.getBlockState(p.above()));
+            }
+
+            // Le contrôle voit un coffre écrasé, un trou et un pilier
+            level.setBlock(coffres.get(5), Blocks.STONE.defaultBlockState(), DRAPEAUX);
+            level.setBlock(banc.o.offset(5, 0, 5), Blocks.AIR.defaultBlockState(), DRAPEAUX);
+            level.setBlock(banc.o.offset(-5, 1, 5), Blocks.STONE.defaultBlockState(), DRAPEAUX);
+            final String vus = String.join("\n", SolAncien.controler(level, trou, rendu));
+            check(vus.contains("bloc de quelqu'un") && vus.contains("trou en") && vus.contains("pilier en"), "le contrôle laisse passer des défauts : " + vus);
+        });
+    }
+
+    /** Un pont de pierre, herbe dessus, passe au-dessus de la maison sans la toucher ; dehors, une torche au-dessus d'un toit plus bas. */
+    @GameTest(template = "empty", batch = "depl_monde_pont", timeoutTicks = 400)
+    public static void pontAuDessusDeLaMaison(final GameTestHelper helper)
+    {
+        banc(helper, PLAT, banc -> {
+            final ServerLevel level = banc.level;
+            final IBuilding maison = batir(banc, ModBlocks.blockHutHome, PACK, MAISON, 1, -20, 6);
+            final BoundingBox e = CaptureBatiment.emprise(level, List.of(maison));
+            final int y = e.maxY() + 3;
+            final Set<BlockPos> pont = new HashSet<>();
+            for (int x = e.minX() - 3; x <= e.maxX() + 3; x++)
+            {
+                for (int dz = -1; dz <= 1; dz++)
+                {
+                    final BlockPos p = new BlockPos(x, y, e.getCenter().getZ() + dz);
+                    level.setBlock(p, Blocks.STONE_BRICKS.defaultBlockState(), DRAPEAUX);
+                    level.setBlock(p.above(), (dz == 0 ? Blocks.GRASS_BLOCK : Blocks.STONE_BRICK_WALL).defaultBlockState(), DRAPEAUX);
+                    pont.add(p);
+                    pont.add(p.above());
+                }
+            }
+            final Map<BlockPos, BlockState> avant = photo(level, pont);
+            deplacer(banc, maison, maison.getPosition().offset(38, 0, 4), Rotation.NONE);
+            inchange(level, avant, "sur le pont");
+            for (final BlockPos p : pont)
+            {
+                check(p.getY() > y || level.getBlockState(p.below()).isAir(), "un pilier monte au pont en " + p.toShortString());
+            }
+            surfacePlate(banc, e);
+        });
+    }
+
+    /** Une torche du bâtiment, dehors, au-dessus du toit plus bas d'un voisin : ni le toit ni ce qu'il abrite ne changent. */
+    @GameTest(template = "empty", batch = "depl_monde_toit", timeoutTicks = 400)
+    public static void torcheAuDessusDUnToit(final GameTestHelper helper)
+    {
+        // Le voisin est deux marches plus bas : son toit est sous le sol du bâtiment
+        final IntBinaryOperator marche = (dx, dz) -> dx >= 7 ? -6 : 0;
+        banc(helper, marche, banc -> {
+            final ServerLevel level = banc.level;
+            for (final BlockPos p : BlockPos.betweenClosed(banc.o.offset(7, -2, -4), banc.o.offset(12, -2, 4)))
+            {
+                level.setBlock(p, Blocks.OAK_PLANKS.defaultBlockState(), DRAPEAUX);
+            }
+            coffre(level, banc.o.offset(7, -5, 0));
+            final Set<BlockPos> trou = new HashSet<>();
+            BlockPos.betweenClosed(banc.o.offset(-6, 1, -6), banc.o.offset(6, 6, 6)).forEach(p -> trou.add(p.immutable()));
+            trou.add(banc.o.offset(7, 3, 0));
+            final Set<BlockPos> voisin = new HashSet<>();
+            BlockPos.betweenClosed(banc.o.offset(7, -7, -5), banc.o.offset(13, 6, 5)).forEach(p -> voisin.add(p.immutable()));
+            final Map<BlockPos, BlockState> avant = photo(level, voisin);
+            final SolAncien.Rendu rendu = SolAncien.rendre(level, trou, banc.o.getY());
+            final List<String> defauts = SolAncien.controler(level, trou, rendu);
+            check(defauts.isEmpty(), defauts.size() + " défauts : " + tete(defauts));
+            inchange(level, avant, "chez le voisin");
+            coffrePlein(level, banc.o.offset(7, -5, 0));
+        });
+    }
+
+    /** Du sable refermé au-dessus d'une cave ne tombe pas dedans. */
+    @GameTest(template = "empty", batch = "depl_monde_sable", timeoutTicks = 400)
+    public static void sableAuDessusDUneCave(final GameTestHelper helper)
+    {
+        banc(helper, PLAT, banc -> {
+            final ServerLevel level = banc.level;
+            for (final BlockPos p : BlockPos.betweenClosed(banc.o.offset(-12, -3, -12), banc.o.offset(12, 0, 12)))
+            {
+                level.setBlock(p, (p.getY() == banc.o.getY() - 3 ? Blocks.SANDSTONE : Blocks.SAND).defaultBlockState(), DRAPEAUX);
+            }
+            final Set<BlockPos> trou = new HashSet<>();
+            BlockPos.betweenClosed(banc.o.offset(-5, 0, -5), banc.o.offset(5, 5, 5)).forEach(p -> trou.add(p.immutable()));
+            trou.forEach(p -> level.setBlock(p, Blocks.AIR.defaultBlockState(), DRAPEAUX));
+            for (final BlockPos p : BlockPos.betweenClosed(banc.o.offset(-3, -6, -3), banc.o.offset(3, -1, 3)))
+            {
+                level.setBlock(p, Blocks.AIR.defaultBlockState(), DRAPEAUX);
+            }
+            level.setBlock(banc.o.offset(0, -6, 0), Blocks.TORCH.defaultBlockState(), DRAPEAUX);
+            final SolAncien.Rendu rendu = SolAncien.rendre(level, trou, banc.o.getY());
+            final List<String> defauts = SolAncien.controler(level, trou, rendu);
+            check(defauts.isEmpty(), defauts.size() + " défauts : " + tete(defauts));
+            for (final BlockPos p : BlockPos.betweenClosed(banc.o.offset(-5, 0, -5), banc.o.offset(5, 0, 5)))
+            {
+                final BlockState s = level.getBlockState(p);
+                final boolean vide = level.getBlockState(p.below()).isAir();
+                check(s.is(vide ? Blocks.SANDSTONE : Blocks.SAND), "surface en " + p.toShortString() + " : " + s + (vide ? " au-dessus du vide" : ""));
+            }
+            check(level.getBlockState(banc.o.offset(0, -6, 0)).is(Blocks.TORCH) && level.getBlockState(banc.o.offset(2, -3, 2)).isAir(), "la cave a été comblée");
+        });
+    }
+
+    /** Toute l'emprise au niveau du terrain, sous ce qui passe au-dessus. */
+    private static void surfacePlate(final Banc banc, final BoundingBox e)
+    {
+        final List<String> faux = new ArrayList<>();
+        for (final BlockPos p : BlockPos.betweenClosed(e.minX(), banc.o.getY(), e.minZ(), e.maxX(), banc.o.getY(), e.maxZ()))
+        {
+            final BlockState dessus = banc.level.getBlockState(p.above());
+            if (!banc.level.getBlockState(p).is(Blocks.GRASS_BLOCK) || !Terrain.clearable(banc.level, p.above(), dessus))
+            {
+                faux.add(p.toShortString() + " " + banc.level.getBlockState(p) + " sous " + dessus);
+            }
+        }
+        check(faux.isEmpty(), faux.size() + " colonnes ne sont pas au niveau du terrain : " + tete(faux));
+    }
 
     @GameTest(template = "empty", batch = "depl_monde_plat", timeoutTicks = 400)
     public static void ancienSolPlat(final GameTestHelper helper)

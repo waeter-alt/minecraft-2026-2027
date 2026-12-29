@@ -4,8 +4,10 @@ import com.minecolonies.api.entity.citizen.AbstractEntityCitizen;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.walls.Terrain;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -13,14 +15,17 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.WaterAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -41,6 +46,10 @@ public final class Occupants
     private static final int POIDS_HAUTEUR = 2;
     /** De quoi se tenir debout : au plus une petite chute, sans dégâts. */
     private static final double CHUTE = 3;
+    /** Autour de l'ancienne emprise, une cave dont la sortie passait par le bâtiment. */
+    private static final int CAVE = 8;
+    /** Au-delà, une grotte ou une galerie est assez grande pour ne pas être une cellule. */
+    private static final int CELLULE = 4096;
 
     private record Occupant(Entity entite, @Nullable Vec3 vers, float angle, boolean dansLePuits)
     {
@@ -50,6 +59,8 @@ public final class Occupants
     private final List<BoundingBox> interdites;
     private final List<Occupant> occupants;
     private final Set<Entity> libres;
+    /** Sous terre près de l'ancienne emprise, avec une sortie : ils doivent encore en avoir une après. */
+    private final Set<Entity> souterrains = new HashSet<>();
     private final Set<ChunkPos> chunks = new HashSet<>();
     private int degages;
 
@@ -134,7 +145,40 @@ public final class Occupants
         }
         final List<BoundingBox> interdites = new ArrayList<>(sousSol.arrivees());
         interdites.add(arrivee);
-        return new Occupants(t, interdites, occupants, libres);
+        final Occupants o = new Occupants(t, interdites, occupants, libres);
+        final AABB cave = boite(t.emprise()).inflate(CAVE);
+        libres.stream().filter(e -> e instanceof LivingEntity && cave.intersects(e.getBoundingBox().expandTowards(0, 2 * CAVE, 0)) && !enferme(level, e))
+          .forEach(o.souterrains::add);
+        return o;
+    }
+
+    /** Vrai si aucun passage, porte comprise, ne mène de cette entité au ciel. */
+    private static boolean enferme(final ServerLevel level, final Entity e)
+    {
+        final Deque<BlockPos> file = new ArrayDeque<>(List.of(e.blockPosition()));
+        final Set<BlockPos> vus = new HashSet<>(file);
+        while (!file.isEmpty() && vus.size() < CELLULE)
+        {
+            final BlockPos p = file.poll();
+            if (p.getY() >= level.getHeight(Heightmap.Types.MOTION_BLOCKING, p.getX(), p.getZ()))
+            {
+                return false;
+            }
+            for (final Direction d : Direction.values())
+            {
+                final BlockPos q = p.relative(d);
+                if (level.hasChunkAt(q) && passe(level, q, level.getBlockState(q)) && vus.add(q))
+                {
+                    file.add(q);
+                }
+            }
+        }
+        return file.isEmpty();
+    }
+
+    private static boolean passe(final ServerLevel level, final BlockPos p, final BlockState s)
+    {
+        return s.getCollisionShape(level, p).isEmpty() || s.is(BlockTags.DOORS) || s.is(BlockTags.TRAPDOORS) || s.is(BlockTags.FENCE_GATES) || s.is(BlockTags.CLIMBABLE);
     }
 
     /** Met chacun à sa place, une fois le bâtiment posé. */
@@ -159,10 +203,10 @@ public final class Occupants
             }
             chunks.add(e.chunkPosition());
         }
-        // Le sol a pu monter autour des deux emprises
+        // Le sol a pu monter autour des deux emprises, ou refermer la seule sortie d'une cave
         for (final Entity e : libres)
         {
-            if (e.isAlive() && !tient(level, e, e.position()))
+            if (e.isAlive() && (!tient(level, e, e.position()) || souterrains.contains(e) && enferme(level, e)))
             {
                 chunks.add(e.chunkPosition());
                 degager(level, e, e.position(), interdites);
