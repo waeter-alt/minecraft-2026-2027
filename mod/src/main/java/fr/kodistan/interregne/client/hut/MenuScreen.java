@@ -6,10 +6,10 @@ import com.minecolonies.api.crafting.ItemStorage;
 import com.minecolonies.api.items.IMinecoloniesFoodItem;
 import com.minecolonies.api.util.FoodUtils;
 import com.minecolonies.core.colony.buildings.moduleviews.RestaurantMenuModuleView;
-import com.minecolonies.core.network.messages.server.colony.building.AlterRestaurantMenuItemMessage;
 import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
+import fr.kodistan.interregne.production.ArtisanNetwork;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -17,6 +17,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -125,13 +126,19 @@ public final class MenuScreen extends ModuleScreen
     private void add(final ItemStorage dish)
     {
         module.getMenu().add(dish);
-        AlterRestaurantMenuItemMessage.addMenuItem(building, dish.getItemStack(), moduleId).sendToServer();
+        send(dish, true);
     }
 
     private void remove(final ItemStorage dish)
     {
         module.getMenu().remove(dish);
-        AlterRestaurantMenuItemMessage.removeMenuItem(building, dish.getItemStack(), moduleId).sendToServer();
+        send(dish, false);
+    }
+
+    private void send(final ItemStorage dish, final boolean added)
+    {
+        PacketDistributor.sendToServer(new ArtisanNetwork.MenuAction(building.getColony().getID(), building.getPosition(), moduleId,
+          dish.getItemStack().copyWithCount(1), added));
     }
 
     @Override

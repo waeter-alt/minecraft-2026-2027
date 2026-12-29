@@ -22,8 +22,8 @@ import java.util.List;
 
 /**
  * The restaurant is an early-game building, so it needs no fuel and no recipe setup:
- * raw food in its racks (or in its cook's pockets) is cooked on the spot, an empty menu fills itself with the cooked
- * form of whatever raw food the colony has, and once its own stock for the villagers is full it cooks the warehouse's
+ * raw food in its racks (or in its cook's pockets) is cooked on the spot, a menu that is empty or holds only the
+ * kitchen's dishes ({@link MenuCuisine}) fills itself with the cooked form of whatever raw food the colony has, and once its own stock for the villagers is full it cooks the warehouse's
  * raw food for the players.
  */
 public final class Kitchen
@@ -90,12 +90,18 @@ public final class Kitchen
     }
 
     /**
-     * Every menu dish at the stock the restaurant keeps for its level.
+     * Every menu dish at the stock the restaurant keeps for its level, but for those the kitchen added: one that is never
+     * made would stop the players' cooking for ever.
      */
     private static boolean stocked(final IBuilding restaurant, final RestaurantMenuModule menu)
     {
+        final List<String> suivis = MenuCuisine.aTenirEnStock(menu.getMenu().stream().map(dish -> MenuCuisine.nom(dish.getItemStack())).toList(), MenuCuisine.etat(restaurant));
         for (final ItemStorage dish : menu.getMenu())
         {
+            if (!suivis.contains(MenuCuisine.nom(dish.getItemStack())))
+            {
+                continue;
+            }
             final int target = dish.getItemStack().getMaxStackSize() * menu.getExpectedStock();
             if (InventoryUtils.getCountFromBuilding(restaurant, stack -> ItemStackUtils.compareItemStacksIgnoreStackSize(stack, dish.getItemStack(), false, true)) < target)
             {
@@ -106,20 +112,22 @@ public final class Kitchen
     }
 
     /**
-     * Until the player picks dishes, the menu offers the cooked form of every raw food in the warehouse or the restaurant.
+     * Until the player or the game puts a dish of its own there, the menu offers the cooked form of every raw food in the warehouse or the restaurant.
      */
     private static void autoMenu(final IBuilding restaurant)
     {
         final RestaurantMenuModule menu = restaurant.getFirstModuleOccurance(RestaurantMenuModule.class);
-        if (menu == null || !menu.getMenu().isEmpty())
+        if (menu == null || !MenuCuisine.aRemplir(restaurant, menu))
         {
             return;
         }
-        addDishes(menu, restaurant.getItemHandlerCap());
-        addDishes(menu, CrateStores.warehouseRacks(restaurant.getColony()));
+        final List<String> dishes = new ArrayList<>();
+        addDishes(dishes, restaurant.getItemHandlerCap());
+        addDishes(dishes, CrateStores.warehouseRacks(restaurant.getColony()));
+        MenuCuisine.remplir(restaurant, menu, dishes);
     }
 
-    private static void addDishes(final RestaurantMenuModule menu, @Nullable final IItemHandler handler)
+    private static void addDishes(final List<String> dishes, @Nullable final IItemHandler handler)
     {
         if (handler == null)
         {
@@ -130,10 +138,10 @@ public final class Kitchen
             final ItemStack stack = handler.getStackInSlot(slot);
             if (!stack.isEmpty() && ItemStackUtils.ISCOOKABLE.test(stack))
             {
-                final ItemStack dish = smelt(stack);
-                if (!menu.getMenu().contains(new ItemStorage(dish)))
+                final String dish = MenuCuisine.nom(smelt(stack));
+                if (!dishes.contains(dish))
                 {
-                    menu.addMenuItem(dish);
+                    dishes.add(dish);
                 }
             }
         }

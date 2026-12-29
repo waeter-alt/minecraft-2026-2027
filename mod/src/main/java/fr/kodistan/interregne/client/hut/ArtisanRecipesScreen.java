@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.client.hut;
 
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
+import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.production.ArtisanNetwork;
@@ -33,9 +34,11 @@ public final class ArtisanRecipesScreen extends ModuleScreen
     private static final int CELL = 24;
     private static final int PLATE = 22;
 
-    /** A recipe as the server sent it. */
+    private static final String MENU_FULL = "Menu du restaurant complet : retire un plat d'abord.";
+
+    /** A recipe as the server sent it; {@code waiting}: a dish that is on but finds no room on the restaurant's menu. */
     private record Entry(String key, int level, RecipeLevels.State state, boolean custom, List<ItemStack> outputs, List<List<ItemStack>> variants,
-                         String needs)
+                         String needs, boolean waiting)
     {
         ItemStack icon()
         {
@@ -59,6 +62,10 @@ public final class ArtisanRecipesScreen extends ModuleScreen
     private int level;
     @Nullable
     private String selected;
+    /** The dish the tutorial's arrow points at, chosen by the server; empty for none. */
+    private String target = "";
+    /** Where the scrolled grid starts on screen this frame. */
+    private int gridTop;
 
     private ArtisanRecipesScreen(final IBuildingView building, final String moduleId, @Nullable final Screen parent)
     {
@@ -133,11 +140,17 @@ public final class ArtisanRecipesScreen extends ModuleScreen
             }
             final RecipeLevels.State[] states = RecipeLevels.State.values();
             parsed.add(new Entry(tag.getString("k"), tag.getInt("l"), states[Math.max(0, Math.min(states.length - 1, tag.getInt("s")))], tag.getBoolean("c"),
-              stacks(tag.getList("o", Tag.TAG_COMPOUND), registries), variants, tag.getString("n")));
+              stacks(tag.getList("o", Tag.TAG_COMPOUND), registries), variants, tag.getString("n"), tag.getBoolean("a")));
         }
         // The server sorts by English names: by the player's language here
         parsed.sort(java.util.Comparator.comparingInt(Entry::level).thenComparing(Entry::name, String.CASE_INSENSITIVE_ORDER));
         entries = parsed;
+        target = state.getString("vise");
+        if (previewing)
+        {
+            // UiShot: the card that says the menu is full, when there is one
+            parsed.stream().filter(Entry::waiting).findFirst().ifPresent(entry -> selected = entry.key());
+        }
         if (selected == null && !parsed.isEmpty())
         {
             selected = parsed.get(0).key();
@@ -197,6 +210,12 @@ public final class ArtisanRecipesScreen extends ModuleScreen
             y += Ui.banner(graphics, font, x, y, width, Ui.State.WAIT, "Chargement…", "");
             return y + 20;
         }
+        gridTop = summary(graphics, mouseX, mouseY, x, y, width);
+        return gridTop;
+    }
+
+    private int summary(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, int y, final int width)
+    {
         int on = 0;
         int known = 0;
         for (final Entry entry : entries)
@@ -239,6 +258,10 @@ public final class ArtisanRecipesScreen extends ModuleScreen
             right -= bw;
             button(graphics, mouseX, mouseY, right, ry + 1, action, entry.state() == RecipeLevels.State.OFF ? Ui.ButtonStyle.PRIMARY : Ui.ButtonStyle.SECONDARY,
               !previewing, null, () -> toggle(entry));
+            if (entry.key().equals(target))
+            {
+                Anchors.mark(Anchors.CUISINE_ACTIVER, right, ry + 1, bw, 14);
+            }
             right -= 4;
         }
         else
@@ -308,9 +331,10 @@ public final class ArtisanRecipesScreen extends ModuleScreen
         ry += 18;
         for (final String line : notes(entry))
         {
+            final int color = line.equals(MENU_FULL) ? Palette.RED : Palette.MUTED;
             for (final var part : font.split(Component.literal(line), width - 8))
             {
-                graphics.drawString(font, part, x + 4, ry, Palette.MUTED, false);
+                graphics.drawString(font, part, x + 4, ry, color, false);
                 ry += 10;
             }
         }
@@ -327,6 +351,10 @@ public final class ArtisanRecipesScreen extends ModuleScreen
     private List<String> notes(final Entry entry)
     {
         final List<String> notes = new ArrayList<>();
+        if (entry.waiting())
+        {
+            notes.add(MENU_FULL);
+        }
         if (!entry.needs().isEmpty())
         {
             notes.add("Il lui faut : " + Component.translatable(entry.needs()).getString());
@@ -476,6 +504,11 @@ public final class ArtisanRecipesScreen extends ModuleScreen
                 case WAITING -> "attend une recherche";
             };
             hint = entry.name() + " — " + state;
+        }
+        if (entry.key().equals(target))
+        {
+            // The visible band of the grid, as PageScreen cuts it
+            Anchors.mark(Anchors.CUISINE_PLAT, x, y, PLATE, PLATE, gridTop, y0 + h - 5);
         }
         addHit(x, y, PLATE, PLATE, () -> {
             if (Screen.hasShiftDown())

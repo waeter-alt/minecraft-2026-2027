@@ -8,6 +8,7 @@ import com.minecolonies.api.util.ItemStackUtils;
 import com.minecolonies.api.util.constant.CitizenConstants;
 import com.minecolonies.core.colony.buildings.modules.RestaurantMenuModule;
 import fr.kodistan.interregne.production.Huts;
+import fr.kodistan.interregne.production.MenuCuisine;
 import fr.kodistan.interregne.region.CrateStores;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
@@ -36,6 +37,7 @@ public class RestaurantScenario implements Scenario
     private double startSaturation;
     private int maxCookedInKitchen;
     private int maxMenu;
+    private int maxOwn;
 
     public RestaurantScenario(final boolean healthy)
     {
@@ -66,6 +68,7 @@ public class RestaurantScenario implements Scenario
         {
             menu.removeMenuItem(dish.getItemStack());
         }
+        MenuCuisine.forget(restaurant);
         final int removed = clear(racks, RestaurantScenario::isCooked);
         for (final ICitizenData citizen : colony.getCitizenManager().getCitizens())
         {
@@ -115,6 +118,7 @@ public class RestaurantScenario implements Scenario
         final int cooked = count(kitchen, RestaurantScenario::isCooked);
         maxCookedInKitchen = Math.max(maxCookedInKitchen, cooked + cookPockets);
         maxMenu = Math.max(maxMenu, menu.getMenu().size());
+        maxOwn = Math.max(maxOwn, MenuCuisine.duJeu(restaurant));
         return "menu " + menu.getMenu().size()
           + " | kitchen raw " + count(kitchen, RestaurantScenario::isRaw) + " cooked " + cooked
           + " | cook pockets cooked " + cookPockets
@@ -147,6 +151,7 @@ public class RestaurantScenario implements Scenario
         final int raw = count(CrateStores.warehouseRacks(colony), RestaurantScenario::isRaw);
         final double saturation = averageSaturation(colony);
         lines.add(check(maxMenu > 0, "the menu filled itself (up to " + maxMenu + " dishes)"));
+        lines.add(check(maxOwn > 0, "with the cooked form of the raw food, not only the kitchen's dishes (up to " + maxOwn + ")"));
         lines.add(check(maxCookedInKitchen > 0, "food got cooked in the restaurant (up to " + maxCookedInKitchen + " at once)"));
         lines.add(check(raw < startRaw, "raw food left the warehouse (" + startRaw + " -> " + raw + ")"));
         lines.add(check(saturation > startSaturation + 1, String.format("villagers ate (avg saturation %.1f -> %.1f)", startSaturation, saturation)));

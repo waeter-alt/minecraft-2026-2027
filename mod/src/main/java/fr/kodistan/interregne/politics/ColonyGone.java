@@ -17,6 +17,7 @@ import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.garrison.Garrison;
 import fr.kodistan.interregne.garrison.GarrisonRoster;
 import fr.kodistan.interregne.production.Farms;
+import fr.kodistan.interregne.production.MenuCuisine;
 import fr.kodistan.interregne.production.Workshops;
 import fr.kodistan.interregne.region.RegionData;
 import fr.kodistan.interregne.routes.RouteRegistry;
@@ -182,6 +183,7 @@ public final class ColonyGone
         ColonyMaps.forget(server, colony);
         Farms.forget(server, colony);
         Workshops.forget(colony);
+        MenuCuisine.forget(server, colony);
         fr.kodistan.interregne.production.ServiceHuts.forget(colony);
         Immigration.forget(colony);
         Intendance.forget(colony);
@@ -219,6 +221,7 @@ public final class ColonyGone
     private static boolean hasOwnData(final MinecraftServer server, final int colony)
     {
         return Contracts.get(server).offrePrise(colony)
+                 || MenuCuisine.knows(server, colony)
                  || WarRuinsData.marked(server, RegionalTreasury.keyOf(Level.OVERWORLD, colony))
                  || fr.kodistan.interregne.tutorial.RivaleData.get(server).entreeSiPresente(colony) != null
                  || Empire.get(server).hasDelivered(Level.OVERWORLD.location() + ":" + colony);
