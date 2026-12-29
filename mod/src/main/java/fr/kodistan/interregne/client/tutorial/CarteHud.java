@@ -816,6 +816,8 @@ public final class CarteHud
             {
                 // Its head is 1.8 blocks wide for 3 tall
                 flecheMonde = new int[] {(int) (px - haut * 0.3), (int) (py - haut), (int) (px + haut * 0.3), (int) py};
+                // Its label beside it when not under it, never across it
+                obstacles.add(flecheMonde);
             }
             final int[] label = PlaceFleche.sous(px, pied, font.width(court), width, height, obstacles);
             if (label != null)
@@ -837,8 +839,14 @@ public final class CarteHud
         final double halfW = width / 2.0 - PlaceFleche.MARGE;
         final double halfH = height / 2.0 - PlaceFleche.MARGE;
         final double t = Math.min(Math.abs(cos) < 1e-4 ? Double.MAX_VALUE : halfW / Math.abs(cos), Math.abs(sin) < 1e-4 ? Double.MAX_VALUE : halfH / Math.abs(sin));
-        final float[] place = PlaceFleche.fleche((float) (width / 2.0 + cos * t), (float) (height / 2.0 + sin * t), cos, sin, font.width(distance), width, height,
-          obstacles);
+        final float bordX = (float) (width / 2.0 + cos * t);
+        final float bordY = (float) (height / 2.0 + sin * t);
+        final float[] place = PlaceFleche.fleche(bordX, bordY, cos, sin, font.width(distance), width, height, obstacles);
+        // Pushed away from the edge, it kept the direction it had there: just over the card, « up, left » of a goal on its right
+        if (ecran != null && (place[0] != bordX || place[1] != bordY) && aCote(graphics, font, width, height, ecran[0] * width, ecran[1] * height, distance, obstacles))
+        {
+            return;
+        }
         petiteFleche(graphics, font, width, height, place[0], place[1], angle, distance);
     }
 
