@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.client.war;
 
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.war.AssaultTroop;
 import fr.kodistan.interregne.war.Camps;
 import fr.kodistan.interregne.war.CampsVus;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
@@ -19,7 +20,7 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 
 /**
  * The client's part of the blue and red of an assault that is not in a mixin: which enemy players are in plain sight, and the
- * colour of the names over the players' heads. Their display name itself is left alone, the chat and the tab list use it.
+ * colour of the names over the heads of the players and of the troops on the march. Their display name itself is left alone, the chat and the tab list use it.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class CampsClient
@@ -55,11 +56,11 @@ public final class CampsClient
     @SubscribeEvent
     public static void onNameTag(final RenderNameTagEvent event)
     {
-        if (!(event.getEntity() instanceof Player player))
+        if (!(event.getEntity() instanceof Player || event.getEntity() instanceof AssaultTroop))
         {
             return;
         }
-        final Integer couleur = CampsVus.nom(player);
+        final Integer couleur = CampsVus.nom(event.getEntity());
         if (couleur != null)
         {
             // Flattened: the town's colour sits on the name inside, a colour around it would not show

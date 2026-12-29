@@ -45,7 +45,7 @@ if os.environ.get("MARCHE") == "1":
     print("say /difficulty easy\nsay /herses_banc niveau 3\nwaitbar 1200 muraille niveau 3\nwait 200\nsay /herses_banc route\nwait 2400")
     for camp in ("allie", "ennemi"):
         print(f"say /herses_banc marche {camp}\nwait 25")
-        for i in range(8):
+        for i in range(14):
             print(f"shot marche_{camp}_{i}\nwait 15")
     print("say /difficulty peaceful\nsay /herses_banc paix\nwait 60")
     # L'icône du sort de l'épée et le geste, loin de la porte puis devant elle

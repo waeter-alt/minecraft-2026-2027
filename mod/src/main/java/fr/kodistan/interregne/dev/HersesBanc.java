@@ -151,6 +151,8 @@ public final class HersesBanc
         final IColony ville = IColonyManager.getInstance().getColonyByPosFromWorld(level, HOTEL);
         final IColony ennemi = IColonyManager.getInstance().getColonyByPosFromWorld(level, ENNEMI);
         Wars.get(source.getServer()).declare(ennemi.getID(), ville.getID(), source.getServer().overworld().getGameTime() - Diplomacy.noticeTicks() - 1);
+        // Declared by each: only the one who declares may march
+        Wars.get(source.getServer()).declare(ville.getID(), ennemi.getID(), source.getServer().overworld().getGameTime() - Diplomacy.noticeTicks() - 1);
         WarRoad.start(level, ennemi, ville, null);
         return dire(source, "herses : route en chantier");
     }
@@ -168,8 +170,8 @@ public final class HersesBanc
             return dire(source, "herses : ÉCHEC pas de route de guerre");
         }
         WarMarches.lancerEssai(allie ? ville : ennemi, allie ? ennemi : ville, List.of(3, 3, 2, 2), List.of(3, 2));
-        final BlockPos ici = route[34];
-        final BlockPos la = route[14];
+        final BlockPos ici = route[30];
+        final BlockPos la = route[10];
         source.getPlayerOrException().teleportTo(level, ici.getX() + 0.5, ici.getY() + 1, ici.getZ() + 0.5,
           (float) Math.toDegrees(Math.atan2(ici.getX() - la.getX(), la.getZ() - ici.getZ())), 5);
         return dire(source, "herses : en marche");
