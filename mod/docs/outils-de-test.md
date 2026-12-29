@@ -179,6 +179,8 @@ quit
 
 Les trois premières lignes après l'attente sont nécessaires : un monde sauvé en spectateur ou dans une dimension d'arène refuse l'entrée. On peut aussi lancer le script sans `ORDRES` et écrire au fur et à mesure dans `run/client1/playdriver/inbox.txt`, une fois `run/client1/uishot/done.txt` écrit (son « ERROR timed out » est normal). Réponses dans `playdriver/outbox.txt`, images dans `playdriver/out/`, journal dans `run/pilote-arene.log`. Finir par `quit`, sinon le client reste ouvert jusqu'au délai du verrou.
 
+**Herses des murailles** : `bash tools/herses_captures.sh` (sous `heavy.sh`, `SOLAS=1` possible) refait une copie de `Fermes_galerie`, y bâtit une ville murée et son ennemie (`/herses_banc`, `dev/HersesBanc`) et capture en première personne la porte ouverte et fermée aux 5 niveaux dans les deux sens, la chute et la remontée image par image, la bulle et le bandeau aux échelles 2 et 3, puis la bulle et le bandeau pendant le tuto (`/herses_banc tuto`, `bandeau`) et un étranger enfermé qui sort (`/herses_banc etranger`, avant/après dans les lignes `state` de `outbox.txt`). Images dans `run/client1/playdriver/out/`.
+
 ## 4. Scénarios : une colonie qui tourne en accéléré
 
 Pour tout ce qui a besoin d'une vraie colonie. Le jeu tourne aussi vite que la machine le permet (~36 s par journée de jeu), prend des mesures à intervalles réguliers, et finit par des lignes PASS / FAIL.

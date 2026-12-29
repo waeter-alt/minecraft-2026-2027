@@ -120,6 +120,24 @@ public final class ClientWalls
         }
     }
 
+    /** The town wall one of whose gates has its passage here, or null: only the gates' own columns, one block each way of their centre. */
+    @Nullable
+    static WallSyncPayload porte(final net.minecraft.world.level.Level level, final net.minecraft.core.BlockPos pos)
+    {
+        final String dimension = level.dimension().location() + "|";
+        for (final WallSyncPayload wall : WALLS.values())
+        {
+            for (int i = 0; i + 1 < wall.gates().size() && wall.colony().startsWith(dimension); i += 2)
+            {
+                if (Math.abs(wall.gates().get(i) - pos.getX()) <= 1 && Math.abs(wall.gates().get(i + 1) - pos.getZ()) <= 1)
+                {
+                    return wall;
+                }
+            }
+        }
+        return null;
+    }
+
     @Nullable
     public static WallSyncPayload of(final IColonyView colony)
     {

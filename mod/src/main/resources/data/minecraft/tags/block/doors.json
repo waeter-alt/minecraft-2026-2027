@@ -1,0 +1,12 @@
+{
+  "values": [
+    {
+      "id": "minecolonies:gate_wood",
+      "required": false
+    },
+    {
+      "id": "minecolonies:gate_iron",
+      "required": false
+    }
+  ]
+}
