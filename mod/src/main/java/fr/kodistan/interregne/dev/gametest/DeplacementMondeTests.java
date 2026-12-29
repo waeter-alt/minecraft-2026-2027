@@ -65,6 +65,7 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.storage.LevelResource;
@@ -841,6 +842,89 @@ public final class DeplacementMondeTests
                 }
             });
             check(faux.isEmpty(), faux.size() + " colonnes ne sont pas au niveau du terrain : " + tete(faux));
+        });
+    }
+
+    /** Des murs posés sur le sol, sans l'avoir creusé : l'herbe y est devenue terre, et la neige n'y est pas tombée. */
+    @GameTest(template = "empty", batch = "depl_monde_murs", timeoutTicks = 400)
+    public static void terreNueSousLesMurs(final GameTestHelper helper)
+    {
+        banc(helper, PLAT, banc -> {
+            for (final boolean neige : new boolean[] {false, true})
+            {
+                final BlockPos o = banc.o.offset(0, 0, neige ? 10 : -4);
+                final Set<BlockPos> murs = new HashSet<>();
+                for (final BlockPos p : BlockPos.betweenClosed(o.offset(-6, 0, -6), o.offset(6, 0, 6)))
+                {
+                    final int bord = Math.max(Math.abs(p.getX() - o.getX()), Math.abs(p.getZ() - o.getZ()));
+                    if (bord <= 4)
+                    {
+                        // Un mur au bord, une pièce au milieu dont le sol est resté en herbe
+                        murs.add(p.above(4).immutable());
+                        for (int y = 1; y <= 3; y++)
+                        {
+                            murs.add(p.above(y).immutable());
+                        }
+                        banc.level.setBlock(p, (bord == 4 ? Blocks.DIRT : Blocks.GRASS_BLOCK).defaultBlockState(), DRAPEAUX);
+                    }
+                    else if (neige)
+                    {
+                        banc.level.setBlock(p, Blocks.GRASS_BLOCK.defaultBlockState().setValue(BlockStateProperties.SNOWY, true), DRAPEAUX);
+                        banc.level.setBlock(p.above(), Blocks.SNOW.defaultBlockState(), DRAPEAUX);
+                    }
+                }
+                final SolAncien.Rendu rendu = SolAncien.rendre(banc.level, murs, o.getY());
+                final List<String> faux = new ArrayList<>(SolAncien.controler(banc.level, murs, rendu));
+                for (final BlockPos p : BlockPos.betweenClosed(o.offset(-4, 0, -4), o.offset(4, 0, 4)))
+                {
+                    final BlockState s = banc.level.getBlockState(p);
+                    if (!s.is(Blocks.GRASS_BLOCK) || s.getValue(BlockStateProperties.SNOWY) != neige || banc.level.getBlockState(p.above()).is(Blocks.SNOW) != neige)
+                    {
+                        faux.add(p.toShortString() + " " + s + " sous " + banc.level.getBlockState(p.above()));
+                    }
+                }
+                check(faux.isEmpty(), (neige ? "neige : " : "herbe : ") + faux.size() + " colonnes n'ont pas la surface d'autour : " + tete(faux));
+            }
+        });
+    }
+
+    @GameTest(template = "empty", batch = "depl_monde_desert", timeoutTicks = 400)
+    public static void ancienSolDansLeSable(final GameTestHelper helper)
+    {
+        ancienSolComme(helper, Blocks.SAND, false);
+    }
+
+    @GameTest(template = "empty", batch = "depl_monde_neige", timeoutTicks = 400)
+    public static void ancienSolDansLaNeige(final GameTestHelper helper)
+    {
+        ancienSolComme(helper, Blocks.GRASS_BLOCK, true);
+    }
+
+    /** L'ancien emplacement prend la surface d'autour, bloc et neige. */
+    private static void ancienSolComme(final GameTestHelper helper, final Block surface, final boolean neige)
+    {
+        banc(helper, PLAT, banc -> {
+            for (final BlockPos p : BlockPos.betweenClosed(banc.o.offset(-R, 0, -R + 12), banc.o.offset(R, 0, R)))
+            {
+                banc.level.setBlock(p, surface.defaultBlockState(), DRAPEAUX);
+                if (neige)
+                {
+                    banc.level.setBlock(p, surface.defaultBlockState().setValue(BlockStateProperties.SNOWY, true), DRAPEAUX);
+                    banc.level.setBlock(p.above(), Blocks.SNOW.defaultBlockState(), DRAPEAUX);
+                }
+            }
+            final IBuilding maison = batir(banc, ModBlocks.blockHutHome, PACK, MAISON, 1, -20, 6);
+            final Fait fait = deplacer(banc, maison, maison.getPosition().offset(38, 0, 4), Rotation.NONE);
+            final List<String> faux = new ArrayList<>();
+            fait.rendu().sommets().forEach((c, y) -> {
+                final BlockState s = banc.level.getBlockState(c.atY(y));
+                final BlockState dessus = banc.level.getBlockState(c.atY(y + 1));
+                if (y != banc.o.getY() || !s.is(surface) || dessus.is(Blocks.SNOW) != neige)
+                {
+                    faux.add(c.getX() + " " + c.getZ() + " à " + y + " " + s + " sous " + dessus);
+                }
+            });
+            check(faux.isEmpty(), faux.size() + " colonnes n'ont pas la surface d'autour : " + tete(faux));
         });
     }
 

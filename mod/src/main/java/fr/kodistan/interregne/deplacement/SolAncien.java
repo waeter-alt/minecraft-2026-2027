@@ -86,6 +86,8 @@ public final class SolAncien
         int attendu;
         /** Le bâtiment avait pris le sol : hauteur à calculer. */
         boolean ouverte;
+        /** Le bâtiment était posé sur ce sol, resté en place : seule sa peau est à rendre. */
+        boolean couverte;
         double hauteur;
         double eau;
         int sommet;
@@ -163,7 +165,10 @@ public final class SolAncien
             c.hauteur = plateau;
             if (!c.ouverte)
             {
-                reperes.put(cle(c.x, c.z), repere(level, c.x, c.z, sol));
+                final Repere ici = repere(level, c.x, c.z, sol);
+                c.couverte = !c.enterree && ici != null && !ici.eau() && c.plafond > c.reste + 1 && c.prises.contains(c.reste + 1);
+                // Sous un mur, l'herbe a tourné en terre et la neige ne tombe pas : ce sol n'apprend que sa hauteur
+                reperes.put(cle(c.x, c.z), c.couverte ? new Repere(c.x, c.z, ici.sol(), false, null, false) : ici);
             }
             for (final Direction d : Direction.Plane.HORIZONTAL)
             {
@@ -201,6 +206,10 @@ public final class SolAncien
             if (!c.ouverte)
             {
                 c.sommet = c.reste;
+                if (c.couverte)
+                {
+                    habiller(level, c, peau(level, modeles, c));
+                }
             }
             else if (c.lac)
             {
@@ -613,17 +622,36 @@ public final class SolAncien
         }
         if (surface)
         {
-            final BlockPos dessus = new BlockPos(c.x, sommet + 1, c.z);
-            if (peau.neige() && level.getBlockState(dessus).isAir())
-            {
-                ecrire(level, dessus, Blocks.SNOW.defaultBlockState());
-            }
-            final BlockPos p = dessus.below();
-            final BlockState s = level.getBlockState(p);
-            if (s.hasProperty(SnowyDirtBlock.SNOWY))
-            {
-                ecrire(level, p, s.setValue(SnowyDirtBlock.SNOWY, level.getBlockState(dessus).is(BlockTags.SNOW)));
-            }
+            enneiger(level, new BlockPos(c.x, sommet, c.z), peau);
+        }
+    }
+
+    /** La terre nue laissée sous les murs redevient le sol d'autour. */
+    private static void habiller(final ServerLevel level, final Colonne c, final Peau peau)
+    {
+        final BlockPos p = new BlockPos(c.x, c.reste, c.z);
+        final BlockState s = level.getBlockState(p);
+        if (s.is(Blocks.DIRT) || s.is(Blocks.COARSE_DIRT))
+        {
+            ecrire(level, p, tenu(level, p, peau.etat()));
+        }
+        if (plein(level, p))
+        {
+            enneiger(level, p, peau);
+        }
+    }
+
+    private static void enneiger(final ServerLevel level, final BlockPos p, final Peau peau)
+    {
+        final BlockPos dessus = p.above();
+        if (peau.neige() && level.getBlockState(dessus).isAir())
+        {
+            ecrire(level, dessus, Blocks.SNOW.defaultBlockState());
+        }
+        final BlockState s = level.getBlockState(p);
+        if (s.hasProperty(SnowyDirtBlock.SNOWY))
+        {
+            ecrire(level, p, s.setValue(SnowyDirtBlock.SNOWY, level.getBlockState(dessus).is(BlockTags.SNOW)));
         }
     }
 
