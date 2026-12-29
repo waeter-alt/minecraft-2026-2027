@@ -14,8 +14,9 @@ import net.minecraft.world.item.Items;
 import java.util.List;
 
 /**
- * The two big cards heading the Aménagements, side by side, neither with a plan to choose: the path traced by hand (a click opens
- * the build mode in path tracing, {@link BuildMode#openPath()}) and the terraforming tool ({@link BuildMode#openTerra()}).
+ * The big cards heading the Aménagements, none with a plan to choose: the path traced by hand (a click opens the build mode in path
+ * tracing, {@link BuildMode#openPath()}), the terraforming tool ({@link BuildMode#openTerra()}) and the moving of a building
+ * ({@link DeplacementMode#ouvrir()}).
  */
 public final class PathCard
 {
@@ -25,6 +26,9 @@ public final class PathCard
     public static final int MAX_HEIGHT = 80;
     private static final String PATH_TITLE = "Tracer un chemin";
     private static final String TERRA_TITLE = "Terraformation";
+    private static final String MOVE_TITLE = "Déplacer";
+    /** The moving card where three do not fit side by side: one line under the two others. */
+    public static final int LINE_HEIGHT = 20;
 
     private PathCard()
     {
@@ -46,6 +50,25 @@ public final class PathCard
         Ui.card(graphics, x, y, width, height, false, hover, false);
         // No price line: the tool costs nothing; the icon and title stay level with the path's
         head(graphics, font, Items.GRASS_BLOCK, TERRA_TITLE, x, y, width, height, Palette.INK);
+    }
+
+    /** Whether « Terraformation » holds whole in a card of this width. */
+    public static boolean fits(final Font font, final int width)
+    {
+        return font.width(TERRA_TITLE) + 2 * PAD <= width;
+    }
+
+    public static void moving(final GuiGraphics graphics, final Font font, final int x, final int y, final int width, final int height, final boolean hover)
+    {
+        Ui.card(graphics, x, y, width, height, false, hover, false);
+        if (height > LINE_HEIGHT)
+        {
+            head(graphics, font, Items.PISTON, MOVE_TITLE, x, y, width, height, Palette.INK);
+            return;
+        }
+        final int left = x + (width - 16 - 4 - font.width(MOVE_TITLE)) / 2;
+        graphics.renderItem(new ItemStack(Items.PISTON), left, y + (height - 16) / 2);
+        graphics.drawString(font, MOVE_TITLE, left + 20, y + (height - 8) / 2, Palette.INK, false);
     }
 
     /**

@@ -79,6 +79,7 @@ import java.util.function.Supplier;
  * send nothing to the server unless a button is clicked, and captures never click.</li>
  * <li>{@code catalogue[:<town hall level>[:<category>]]}: the build catalogue, optionally with a faked town hall level.</li>
  * <li>{@code creatif[:<tab id>]}: the creative inventory on one tab, the city's {@code interregne:cite_kit} by default.</li>
+ * <li>{@code deplacer}: moving a building, from its sheet to the banner, see {@link Deplacer}.</li>
  * <li>{@code war}: the end-of-war recap, as the winner, the loser, and after a capitulation.</li>
  * <li>{@code liaison*}, {@code niveau*}: the Spell Binding Table and the level-up screen, see LiaisonUiShots and
  * NiveauUiShots.</li>
@@ -435,6 +436,7 @@ public final class UiScenarios
                 case "maq" -> MaquetteCarte.add(targets, colony);
                 case "terra" -> TerraShots.add(targets, colony);
                 case "chemin" -> CheminShots.add(targets, colony);
+                case "deplacer" -> Deplacer.add(targets, colony);
                 case "pnj-editeur", "pnj-editeur-hud", "pnj-editeur-liste" -> {
                     // The NPC editor (F7): its overlay with a long-named NPC selected, a pending move, one aimed at and the
                     // server's answer; and its list of twelve made-up NPCs
@@ -2034,5 +2036,178 @@ public final class UiScenarios
     static String describe()
     {
         return Arrays.toString(new String[] {"hub:<page|all>", "hubtool:<tool|all>", "building:<type|all>", "aide:<type|all|exemple>", "citizen:<n>", "artisans:<hut>[@niveau]", "hud", "hud-war", "hud-caisses", "block:<name|all> (dont relais, relais-escorte, carte)", "catalogue", "ecrans", "tuto", "terra", "chemin", "creatif[:<onglet>]", "boutique[:<vendeur>] (-riche, -categorie, -revente, -fiche, -rachat)", "services (hdv-achat, hdv-vente, -riche, -fiche, -rachat)", "casino", "inventaire", "conteneur"});
+    }
+
+    /**
+     * {@code deplacer}: a building of the town moved to a free spot, by the clicks and the keys of a player. The server's answers are
+     * made up ({@link fr.kodistan.interregne.client.build.DeplacementMode#simuler}): nothing moves, in {@code deplacer-fini} neither.
+     */
+    @net.neoforged.fml.common.EventBusSubscriber(modid = fr.kodistan.interregne.InterregneMod.MODID, value = net.neoforged.api.distmarker.Dist.CLIENT)
+    public static final class Deplacer
+    {
+        private static final int DISTANCE_LIBRE = 24;
+        private static final Map<Integer, Runnable> ETAPES = new java.util.HashMap<>();
+        private static int ticks;
+
+        private Deplacer()
+        {
+        }
+
+        private static void add(final List<Target> targets, final IColonyView colony)
+        {
+            final IBuildingView batiment = colony == null ? null : choisir(colony);
+            if (batiment == null)
+            {
+                throw new IllegalStateException("deplacer : il faut une ville avec un bâtiment construit et chargé (SandboxV2)");
+            }
+            final BlockPos libre = place(colony, batiment);
+            final java.util.function.Predicate<net.minecraft.client.gui.screens.Screen> vue = fr.kodistan.interregne.client.build.BuildModeScreen.class::isInstance;
+            targets.add(new Target("deplacer-fiche", 60, () -> HutScreen.open(batiment), HutScreen.class::isInstance));
+            targets.add(new Target("deplacer-carte", 60, () -> {
+                final var grounds = fr.kodistan.interregne.client.catalogue.CatalogueIndex.Need.GROUNDS;
+                fr.kodistan.interregne.client.catalogue.CatalogueScreen.openForUiShot(Minecraft.getInstance().player.blockPosition(), grounds);
+                if (Minecraft.getInstance().screen instanceof fr.kodistan.interregne.client.catalogue.CatalogueScreen catalogue)
+                {
+                    catalogue.categoryForUiShot(grounds);
+                }
+            }, fr.kodistan.interregne.client.catalogue.CatalogueScreen.class::isInstance));
+            targets.add(new Target("deplacer-survol", 90, () -> jouer(Map.of(
+              5, () -> {
+                  fr.kodistan.interregne.client.build.DeplacementMode.ouvrir();
+                  cadrer(batiment.getPosition(), 45);
+              },
+              30, () -> souris(batiment.getPosition(), false))), vue));
+            for (final String moment : List.of("pose", "refus", "avertissement", "fini"))
+            {
+                targets.add(new Target("deplacer-" + moment, 130, () -> scene(batiment, libre, moment), vue));
+            }
+        }
+
+        private static IBuildingView choisir(final IColonyView colony)
+        {
+            IBuildingView choisi = null;
+            for (final IBuildingView b : colony.getBuildings())
+            {
+                if (fr.kodistan.interregne.client.build.DeplacementMode.bouton(b) == fr.kodistan.interregne.client.build.DeplacementMode.Bouton.ACTIF
+                      && b.getBuildingLevel() > 0 && !b.isBuilding()
+                      && (choisi == null || b.getBuildingType().getRegistryName().getPath().equals("residence")))
+                {
+                    choisi = b;
+                }
+            }
+            return choisi;
+        }
+
+        /** The free ground of the town nearest to the building, away from every other. */
+        private static BlockPos place(final IColonyView colony, final IBuildingView batiment)
+        {
+            final Minecraft mc = Minecraft.getInstance();
+            final BlockPos la = batiment.getPosition();
+            for (int r = DISTANCE_LIBRE; r <= 96; r += 4)
+            {
+                for (int dx = -r; dx <= r; dx += 4)
+                {
+                    for (int dz = -r; dz <= r; dz += Math.abs(dx) == r ? 4 : 2 * r)
+                    {
+                        final int x = la.getX() + dx;
+                        final int z = la.getZ() + dz;
+                        if (colony.getBuildings().stream().map(IBuildingView::getPosition).allMatch(b -> Math.max(Math.abs(b.getX() - x), Math.abs(b.getZ() - z)) >= DISTANCE_LIBRE)
+                              && java.util.stream.Stream.of(new BlockPos(x - 12, 64, z - 12), new BlockPos(x + 12, 64, z - 12), new BlockPos(x - 12, 64, z + 12),
+                            new BlockPos(x + 12, 64, z + 12)).allMatch(c -> mc.level.hasChunk(c.getX() >> 4, c.getZ() >> 4) && colony.isCoordInColony(mc.level, c)))
+                        {
+                            return new BlockPos(x, 0, z);
+                        }
+                    }
+                }
+            }
+            throw new IllegalStateException("deplacer : pas de place libre dans la ville");
+        }
+
+        private static void scene(final IBuildingView batiment, final BlockPos libre, final String moment)
+        {
+            final BlockPos la = batiment.getPosition();
+            final List<BlockPos> blocs = List.of(la.offset(1, 0, 0), la.offset(1, 1, 0), la.offset(0, 0, 1), la.offset(-1, 0, 1));
+            fr.kodistan.interregne.client.build.DeplacementMode.simuler(demande -> Minecraft.getInstance().tell(() ->
+              fr.kodistan.interregne.client.build.DeplacementMode.recevoir(
+                moment.equals("refus") ? fr.kodistan.interregne.deplacement.DeplacementReponsePayload.refus(demande,
+                  net.minecraft.network.chat.Component.literal("Une route passe ici."))
+                  : moment.equals("avertissement") && !demande.averti() && !demande.controle()
+                      ? fr.kodistan.interregne.deplacement.DeplacementReponsePayload.avertissement(demande, blocs)
+                      : fr.kodistan.interregne.deplacement.DeplacementReponsePayload.accord(demande, List.of()))));
+            final Map<Integer, Runnable> etapes = new java.util.HashMap<>();
+            etapes.put(5, () -> {
+                HutScreen.open(batiment);
+                fr.kodistan.interregne.client.build.DeplacementMode.prendre(batiment, Minecraft.getInstance().screen);
+                final double ecart = Math.sqrt(la.atY(0).distSqr(libre));
+                cadrer(new BlockPos((la.getX() + libre.getX()) / 2, la.getY(), (la.getZ() + libre.getZ()) / 2), Math.max(45, ecart * 1.6));
+            });
+            etapes.put(30, () -> souris(libre, false));
+            etapes.put(40, () -> souris(libre, true));
+            etapes.put(46, () -> touche(org.lwjgl.glfw.GLFW.GLFW_KEY_R));
+            if (moment.equals("avertissement") || moment.equals("fini"))
+            {
+                etapes.put(90, () -> touche(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER));
+            }
+            jouer(etapes);
+        }
+
+        private static void jouer(final Map<Integer, Runnable> etapes)
+        {
+            DevOverrides.hover = new int[] {-1000, -1000};
+            ETAPES.clear();
+            ETAPES.putAll(etapes);
+            ticks = 0;
+            apresCapture(() -> {
+                ETAPES.clear();
+                fr.kodistan.interregne.client.build.DeplacementMode.simuler(null);
+            });
+        }
+
+        private static void cadrer(final BlockPos sur, final double distance)
+        {
+            fr.kodistan.interregne.client.camera.AerialCamera.start(sur, 180, 200);
+            fr.kodistan.interregne.client.camera.AerialCamera.zoom(distance / fr.kodistan.interregne.client.camera.AerialCamera.distance());
+            fr.kodistan.interregne.client.camera.AerialCamera.rotate(0, 52 - fr.kodistan.interregne.client.camera.AerialCamera.pitch());
+        }
+
+        private static void souris(final BlockPos colonne, final boolean clic)
+        {
+            final Minecraft mc = Minecraft.getInstance();
+            final int y = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, colonne.getX(), colonne.getZ());
+            final double[] f = fr.kodistan.interregne.client.camera.AerialCamera.ecran(new net.minecraft.world.phys.Vec3(colonne.getX() + 0.5, y, colonne.getZ() + 0.5));
+            if (f == null || mc.screen == null)
+            {
+                fr.kodistan.interregne.InterregneMod.LOGGER.error("[deplacer] {} hors de l'écran", colonne);
+                return;
+            }
+            final double x = f[0] * mc.getWindow().getGuiScaledWidth();
+            final double yEcran = f[1] * mc.getWindow().getGuiScaledHeight();
+            DevOverrides.hover = new int[] {(int) x, (int) yEcran};
+            if (clic)
+            {
+                SimulatedMouse.click(mc.screen, x, yEcran);
+            }
+        }
+
+        private static void touche(final int code)
+        {
+            final var ecran = Minecraft.getInstance().screen;
+            if (ecran != null)
+            {
+                final int scan = org.lwjgl.glfw.GLFW.glfwGetKeyScancode(code);
+                ecran.keyPressed(code, scan, 0);
+                ecran.keyReleased(code, scan, 0);
+            }
+        }
+
+        @net.neoforged.bus.api.SubscribeEvent
+        public static void onTick(final net.neoforged.neoforge.client.event.ClientTickEvent.Post event)
+        {
+            final Runnable etape = ETAPES.isEmpty() ? null : ETAPES.get(++ticks);
+            if (etape != null)
+            {
+                etape.run();
+            }
+        }
     }
 }

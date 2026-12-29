@@ -214,7 +214,7 @@ public final class BuildMode
      * @param result the entrance found, or null
      * @param facade the side the hut block faces (the front of a plan without a door found), or null
      */
-    private record Door(@Nullable DoorSide.Result result, BlockPos hut, @Nullable Direction facade)
+    record Door(@Nullable DoorSide.Result result, BlockPos hut, @Nullable Direction facade)
     {
         /** The front's side, unturned: the entrance's, else the hut block's. */
         @Nullable
@@ -277,6 +277,7 @@ public final class BuildMode
         path = false;
         terraOutil = false;
         TerraTool.reset();
+        DeplacementMode.reset();
         if (refs.isEmpty() || !load(refs.get(Math.min(variant, refs.size() - 1)), RotationMirror.NONE))
         {
             return false;
@@ -339,6 +340,7 @@ public final class BuildMode
         PathTool.reset();
         terraOutil = false;
         TerraTool.reset();
+        DeplacementMode.reset();
         RenderingCache.removeBlueprint(KEY);
         chantier = null;
         range = null;
@@ -449,6 +451,7 @@ public final class BuildMode
         }
         terraOutil = false;
         TerraTool.reset();
+        DeplacementMode.reset();
         path = true;
     }
 
@@ -484,6 +487,14 @@ public final class BuildMode
     {
         beginTerra();
         Minecraft.getInstance().setScreen(new BuildModeScreen());
+    }
+
+    /** The moving tool ({@link DeplacementMode}), its hands empty: it turns itself on right after. */
+    static void beginDeplacer()
+    {
+        beginPath();
+        path = false;
+        name = "Déplacer";
     }
 
     /** The terraforming tool is in use. */
@@ -578,7 +589,7 @@ public final class BuildMode
     }
 
     @Nullable
-    private static Door doorOf(final Blueprint blueprint)
+    static Door doorOf(final Blueprint blueprint)
     {
         if (blueprint.getRotationMirror() != RotationMirror.NONE)
         {
@@ -634,6 +645,7 @@ public final class BuildMode
         PathTool.reset();
         terraOutil = false;
         TerraTool.reset();
+        DeplacementMode.reset();
         if (!load(ref, rotation))
         {
             return false;
@@ -777,11 +789,18 @@ public final class BuildMode
         savedHideGui = minecraft.options.hideGui;
         minecraft.options.hideGui = true;
         final BlockPos player = minecraft.player.blockPosition();
+        final BlockPos aDeplacer = DeplacementMode.depart();
         // Only the ground around the player is loaded: farther, the view flies over a hole and the ghost has nothing to stand on
         final double charge = Math.max(48, minecraft.options.getEffectiveRenderDistance() * 16 - 64);
         // North at the top until the player has turned the view himself, then his way, everywhere (R32). Opened from his own look,
         // the town turned at every opening and he lost where he had built (naif-3, 084, 107, 142)
         final OrientationVue.Vue vue = OrientationVue.ouverture(OrientationVue.INCLINAISON);
+        if (aDeplacer != null)
+        {
+            // From its sheet: over the building, loaded here but maybe far from the player
+            ouvrir(aDeplacer, vue, player, Math.min(RANGE + Math.sqrt(aDeplacer.atY(0).distSqr(player.atY(0))), charge));
+            return;
+        }
         if (!ClientTutorial.guide())
         {
             ouvrir(player, vue, player, Math.min(RANGE, charge));
@@ -861,6 +880,7 @@ public final class BuildMode
         PathTool.reset();
         terraOutil = false;
         TerraTool.reset();
+        DeplacementMode.reset();
         pack = null;
         message = null;
         placed = false;
@@ -1450,6 +1470,11 @@ public final class BuildMode
      */
     static void suivreSol(final boolean jusquAuBout)
     {
+        if (DeplacementMode.actif())
+        {
+            DeplacementMode.suivre();
+            return;
+        }
         final Minecraft minecraft = Minecraft.getInstance();
         if (SolApercu.hauteurProvisoire() && terra())
         {
@@ -1491,6 +1516,11 @@ public final class BuildMode
         if (path)
         {
             checks = PathTool.checks();
+            return checks;
+        }
+        if (DeplacementMode.actif())
+        {
+            checks = DeplacementMode.checks();
             return checks;
         }
         if (terraOutil)
@@ -1779,6 +1809,11 @@ public final class BuildMode
         }
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES)
         {
+            if (DeplacementMode.actif())
+            {
+                DeplacementMode.renderAvant(event);
+                return;
+            }
             // The pit under and around the ghost: before Structurize draws the ghost (after the block entities or the
             // translucent blocks), so that the building stands over it (naif j1, 020; retour 1)
             if (!path && !terraOutil && footprint() != null && terra() && nouveauSol(SolApercu.plan()))
@@ -1799,6 +1834,11 @@ public final class BuildMode
             return;
         }
         final Minecraft minecraft = Minecraft.getInstance();
+        if (DeplacementMode.actif() || mainsVides)
+        {
+            DeplacementMode.render(event);
+            return;
+        }
         if (path)
         {
             PathTool.render(event);
@@ -1922,7 +1962,7 @@ public final class BuildMode
     }
 
     /** A flat rectangle, drawn from both faces (the camera may be anywhere above). */
-    private static void flat(final VertexConsumer out, final Matrix4f matrix, final float x0, final float z0, final float x1, final float z1, final float y,
+    static void flat(final VertexConsumer out, final Matrix4f matrix, final float x0, final float z0, final float x1, final float z1, final float y,
       final float[] rgb, final float a)
     {
         out.addVertex(matrix, x0, y, z0).setColor(rgb[0], rgb[1], rgb[2], a);
