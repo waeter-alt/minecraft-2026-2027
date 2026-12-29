@@ -62,7 +62,7 @@ class PlaceFlecheTest
     @Test
     void unButCacheParLaCarteGardeUneFleche()
     {
-        final List<int[]> zones = List.of(new int[] {4, 28, 213, 82}, new int[] {122, 0, 304, 27}, new int[] {201, 135, 225, 167}, new int[] {122, 190, 304, 240});
+        final List<int[]> zones = List.of(new int[] {4, 28, 213, 82}, new int[] {122, 0, 304, 27}, new int[] {201, 135, 225, 167}, new int[] {122, 190, 304, 240}, new int[] {209, 116, 217, 124});
         for (int px = 20; px <= 213; px += 10)
         {
             final double[] p = PlaceFleche.vers(px, 75, 106, 426, 240, zones);
