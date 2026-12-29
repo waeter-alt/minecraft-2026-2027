@@ -15,9 +15,12 @@ import com.minecolonies.core.MineColonies;
 import com.minecolonies.core.colony.Colony;
 import com.minecolonies.core.colony.buildingextensions.FarmField;
 import com.minecolonies.core.colony.workorders.WorkOrderBuilding;
+import com.minecolonies.core.colony.workorders.WorkOrderDecoration;
 import com.minecolonies.core.colony.workorders.WorkOrderMiner;
 import com.minecolonies.core.util.ChunkDataHelper;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.colony.ConstructionManager;
+import fr.kodistan.interregne.colony.ConstructionSite;
 import fr.kodistan.interregne.deplacement.Barriere;
 import fr.kodistan.interregne.deplacement.CopieDeSecours;
 import fr.kodistan.interregne.deplacement.DeplacementRegles;
@@ -187,19 +190,28 @@ public final class DeplacementReglesTests
         /** Une route droite du nord au sud, enregistrée sans ses blocs. */
         void route(final int x, final int z0, final int longueur)
         {
+            route(x, z0, longueur, 0);
+        }
+
+        /** @param profondeur au-dessus de 0, tout sauf les bouts est un tunnel, à cette profondeur */
+        void route(final int x, final int z0, final int longueur, final int profondeur)
+        {
             final int[] xs = new int[longueur];
             final int[] zs = new int[longueur];
             final int[] ys = new int[longueur];
             final byte[] half = new byte[longueur];
+            final byte[] mode = new byte[longueur];
             for (int i = 0; i < longueur; i++)
             {
-                final BlockPos cellule = banc.at(x, 0, z0 + i);
+                final boolean tunnel = profondeur > 0 && i >= 4 && i < longueur - 4;
+                mode[i] = tunnel ? RoutePlan.TUNNEL : RoutePlan.SURFACE;
+                final BlockPos cellule = banc.at(x, tunnel ? -profondeur : 0, z0 + i);
                 xs[i] = cellule.getX();
                 ys[i] = cellule.getY();
                 zs[i] = cellule.getZ();
             }
             Arrays.fill(half, (byte) 3);
-            RouteRegistry.get(banc.level.getServer()).record(RoutePlan.restore(xs, zs, ys, new byte[longueur], new boolean[longueur], half),
+            RouteRegistry.get(banc.level.getServer()).record(RoutePlan.restore(xs, zs, ys, mode, new boolean[longueur], half),
               new RouteEnds.End(banc.at(x, 0, z0), null, 0, -1, false), new RouteEnds.End(banc.at(x, 0, z0 + longueur - 1), null, 0, -1, false));
         }
     }
@@ -358,6 +370,22 @@ public final class DeplacementReglesTests
         });
     }
 
+    /** La veille des routes creuse elle-même sous les villes : un tunnel ne retient ni ne gêne ce qui est au-dessus. */
+    @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)
+    public static void unTunnelSousLaVilleNeGenePas(final GameTestHelper helper)
+    {
+        essayer(helper, cas -> {
+            final RouteRegistry routes = RouteRegistry.get(cas.banc.level.getServer());
+            for (final int x : new int[] {36, 136})
+            {
+                cas.route(x, 2, 100, 12);
+                final int route = routes.roadCount() - 1;
+                check(routes.standing(route) && routes.plan(route).count(RoutePlan.TUNNEL) == 1, "pas de tunnel en x = " + x);
+                cas.accord();
+            }
+        });
+    }
+
     // --- Là où il irait ---
 
     @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)
@@ -378,6 +406,59 @@ public final class DeplacementReglesTests
             check(verdict.issue() == DeplacementRegles.Issue.REFUS && verdict.raison().getString().startsWith("Impossible de construire ici : l'emprise touche "),
               "voisine en " + voisine.getPosition().toShortString() + " : " + verdict.raison().getString());
         });
+    }
+
+    /** Le vrai chemin d'une décoration : son ordre n'entre jamais dans ceux de la ville. Son plan n'existe pas, rien ne se bâtira. */
+    @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)
+    public static void uneDecorationCommandeeGene(final GameTestHelper helper)
+    {
+        essayer(helper, cas -> {
+            cas.ville.getWorkManager().addWorkOrder(WorkOrderDecoration.create(WorkOrderType.BUILD, "pack-absent", "regles/deco_absente.blueprint", "regles",
+              cas.arrivee, RotationMirror.NONE, 0), false);
+            check(cas.ville.getWorkManager().getWorkOrders().isEmpty(), "l'ordre est resté dans la ville");
+            cas.refus(CHANTIER_PRES);
+        });
+    }
+
+    /** Son ancre peut être hors de la place alors que ses blocs y tombent. Le chantier d'un voisin, lui, se juge sur son emprise. */
+    @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)
+    public static void uneDecorationQuiSeBatitGene(final GameTestHelper helper)
+    {
+        essayer(helper, cas -> {
+            for (final int recul : new int[] {0, 24})
+            {
+                pendant(chantier(cas, cas.arrivee.west(recul), null), () -> cas.refus(CHANTIER_PRES));
+                cas.accord();
+            }
+            pendant(chantier(cas, cas.arrivee.west(70), null), cas::accord);
+            final IBuilding voisine = cas.hutte(ModBlocks.blockHutHome.defaultBlockState(), MAISON, 104, 1);
+            cas.accord();
+            pendant(chantier(cas, voisine.getPosition(), voisine), cas::accord);
+        });
+    }
+
+    private static final String CHANTIER_PRES = "Un chantier est en cours tout près : attends qu'il soit fini.";
+
+    private static ConstructionSite chantier(final Cas cas, final BlockPos pos, final IBuilding batiment)
+    {
+        final IServerWorkOrder ordre = batiment != null ? WorkOrderBuilding.create(WorkOrderType.UPGRADE, batiment)
+                                         : WorkOrderDecoration.create(WorkOrderType.BUILD, PACK, MAISON, "décoration", pos, RotationMirror.NONE, 0);
+        return new ConstructionSite(cas.banc.level, cas.ville, ordre, batiment, cas.plan(), null);
+    }
+
+    /** Le chantier est dans la liste de ceux en cours le temps du contrôle, sans poser un bloc. */
+    private static void pendant(final ConstructionSite chantier, final Runnable controle)
+    {
+        final List<Object> chantiers = ObfuscationReflectionHelper.getPrivateValue(ConstructionManager.class, null, "SITES");
+        chantiers.add(chantier);
+        try
+        {
+            controle.run();
+        }
+        finally
+        {
+            chantiers.remove(chantier);
+        }
     }
 
     @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)

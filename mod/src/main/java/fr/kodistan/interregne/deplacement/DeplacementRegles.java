@@ -54,6 +54,8 @@ public final class DeplacementRegles
     private static final int ACCOTEMENT_D2 = 42;
     /** Un chemin tracé à la main fait trois blocs de large. */
     private static final int LARGEUR_CHEMIN = 3;
+    /** Une décoration s'étend au plus jusque-là de son ancre ; seules quelques très grandes, ancrées dans un coin, vont plus loin. */
+    private static final int PORTEE_CHANTIER = 32;
 
     /**
      * Ce que le relevé des blocs a trouvé.
@@ -295,7 +297,24 @@ public final class DeplacementRegles
         }
         final boolean chantier = ville.getWorkManager().getWorkOrders().values().stream()
                                    .anyMatch(ordre -> chantier(ordre) && dansLesColonnes(arrivee.max(), ordre.getLocation()));
-        return chantier ? touche(Component.literal("un chantier")) : null;
+        if (chantier)
+        {
+            return touche(Component.literal("un chantier"));
+        }
+        return chantierPres(level, ville, arrivee.max()) ? Component.literal("Un chantier est en cours tout près : attends qu'il soit fini.") : null;
+    }
+
+    /**
+     * Une décoration qui se bâtit n'est ni un bâtiment ni un ordre de travail : {@link InstantBuilder} garde l'ordre pour lui. On ne
+     * connaît d'elle que son ancre, pas son emprise : un refus de trop, le temps du chantier, vaut mieux qu'un coffre écrasé.
+     */
+    private static boolean chantierPres(final ServerLevel level, final IColony ville, final BoundingBox boite)
+    {
+        // Ceux-là se jugent sur leur emprise, connue
+        final Set<BlockPos> connus = new HashSet<>(ville.getBuildingManager().getBuildings().keySet());
+        ConstructionManager.sitesOf(ville).forEach(site -> connus.add(site.anchor()));
+        return BlockPos.betweenClosedStream(boite.inflatedBy(PORTEE_CHANTIER)).anyMatch(pos -> ConstructionManager.siteAt(pos) && !connus.contains(pos))
+                 || BlockPos.betweenClosedStream(boite).anyMatch(pos -> InstantBuilder.busy(level, pos) && !connus.contains(pos));
     }
 
     private static boolean dansLesColonnes(final BoundingBox boite, final BlockPos pos)
