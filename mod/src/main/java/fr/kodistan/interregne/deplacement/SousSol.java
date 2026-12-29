@@ -152,6 +152,7 @@ public final class SousSol
         final RotationMirror tour = RotationMirror.of(t.rotation(), Mirror.NONE);
         for (final BlockPos m : BlockPos.betweenClosed(colonne.minX(), colonne.minY(), colonne.minZ(), colonne.maxX(), colonne.maxY(), colonne.maxZ()))
         {
+            Tranches.souffler();
             if (batiment.contains(m))
             {
                 continue;
@@ -268,6 +269,7 @@ public final class SousSol
             bas = origine.getY() + y;
             for (int z = 0; z < plan.getSizeZ(); z++)
             {
+                Tranches.souffler();
                 for (int x = 0; x < plan.getSizeX(); x++)
                 {
                     final BlockPos de = origine.offset(x, y, z);
@@ -304,6 +306,7 @@ public final class SousSol
         int faites = 0;
         for (int z = 0; z < plan.getSizeZ(); z++)
         {
+            Tranches.souffler();
             for (int x = 0; x < plan.getSizeX(); x++)
             {
                 final BlockPos p = origine.offset(x, y, z);
@@ -370,6 +373,7 @@ public final class SousSol
         BoundingBox boite = null;
         for (final BlockPos p : arrivee)
         {
+            Tranches.souffler();
             boite = boite == null ? new BoundingBox(p) : CaptureBatiment.union(boite, new BoundingBox(p));
             if (p.getY() <= level.getMinBuildHeight() || !level.isLoaded(p))
             {
@@ -423,6 +427,20 @@ public final class SousSol
     // ---------------------------------------------------------------------------------------------------------------
     // Retirer, poser
 
+    /** Une case du trou qui a changé depuis la lecture, ou null si elle ne voyage pas. */
+    @Nullable
+    CaptureBatiment.Cellule relire(final ServerLevel level, final BlockPos de)
+    {
+        for (final CaptureBatiment.Cellule c : cellules)
+        {
+            if (c.de().equals(de) && prises.contains(de))
+            {
+                return CaptureBatiment.saisir(level, de, c.vers(), RotationMirror.of(t.rotation(), Mirror.NONE), t, Set.of());
+            }
+        }
+        return null;
+    }
+
     public void retirer(final ServerLevel level)
     {
         CaptureBatiment.effacer(level, prises);
@@ -439,6 +457,7 @@ public final class SousSol
         cellules.forEach(c -> creuses.add(c.vers()));
         for (final BlockPos p : parois)
         {
+            Tranches.souffler();
             if (!plein(level, p, level.getBlockState(p)))
             {
                 murer(level, p);
@@ -447,6 +466,7 @@ public final class SousSol
         // L'eau et la lave du lieu ne doivent pas se déverser dans le trou
         for (final BlockPos p : creuses)
         {
+            Tranches.souffler();
             for (final Direction d : Direction.values())
             {
                 final BlockPos q = p.relative(d);

@@ -27,9 +27,12 @@ import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.ConstructionSite;
 import fr.kodistan.interregne.deplacement.ArretNet;
-import fr.kodistan.interregne.deplacement.Barriere;
 import fr.kodistan.interregne.deplacement.CaptureBatiment;
-import fr.kodistan.interregne.deplacement.CopieDeSecours;
+import fr.kodistan.interregne.deplacement.DeplacementsData;
+import fr.kodistan.interregne.deplacement.Journal;
+import fr.kodistan.interregne.deplacement.LecteurRegion;
+import fr.kodistan.interregne.deplacement.RetraitJournal;
+import fr.kodistan.interregne.deplacement.Retenue;
 import fr.kodistan.interregne.deplacement.Deplacement;
 import fr.kodistan.interregne.deplacement.DeplacementDemandePayload;
 import fr.kodistan.interregne.deplacement.DeplacementNetwork;
@@ -50,6 +53,7 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
@@ -90,7 +94,7 @@ import java.util.function.Supplier;
 
 /**
  * Le vrai déroulé d'un déplacement, règles et réseau compris, sur les bâtiments qui ont le plus à perdre. L'enregistrement et
- * l'arrêt du serveur sont remplacés, sauf dans {@link #laVraieBarriere} ; les arrêts brutaux sont dans
+ * l'arrêt du serveur sont remplacés, sauf dans {@link #leVraiJournal} ; les arrêts brutaux sont dans
  * {@code dev/DeplacementCoupureScenario}.
  */
 @GameTestHolder(InterregneMod.MODID)
@@ -488,7 +492,7 @@ public final class DeplacementDerouleTests
 
         void sansDisque()
         {
-            Deplacement.outils(Barriere.SANS, ARRET_DIT, etape -> { });
+            Deplacement.outils(false, ARRET_DIT, etape -> { });
         }
 
         void accorde(final Deplacement.Resultat r)
@@ -1071,62 +1075,143 @@ public final class DeplacementDerouleTests
             final Etat avant = Etat.lire(banc, List.of(maison), ici);
             final List<String> arrets = new ArrayList<>();
             final ArretNet arret = (raison, cause) -> arrets.add(raison);
-            Deplacement.outils((server, portee) -> List.of("disque plein"), arret, etape -> { });
+            // Un dossier à la place du fichier : le journal ne peut pas s'écrire
+            final java.nio.file.Path gene = banc.level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)
+                                              .resolve("interregne/deplacements/" + DeplacementsData.get(banc.level.getServer()).prochain() + ".dat.tmp/la");
+            creer(gene);
+            Deplacement.outils(true, arret, etape -> { });
             final Deplacement.Resultat r = Deplacement.executer(banc.level, banc.maire, banc.ville, maison, vers, Rotation.NONE, false);
             check(r.issue() == DeplacementRegles.Issue.REFUS && r.raison().getString().equals("La sauvegarde du monde a échoué. Rien n'a bougé."), "réponse : " + r);
-            check(arrets.isEmpty() && maison.getPosition().equals(depart), "la barrière ratée a coupé ou déplacé");
+            check(arrets.isEmpty() && maison.getPosition().equals(depart), "le journal raté a coupé ou déplacé");
             avant.comparer(banc, ici);
+            effacer(gene);
+            effacer(gene.getParent());
 
+            final int[] panne = {4};
             final List<Integer> etapes = new ArrayList<>();
-            Deplacement.outils(Barriere.SANS, arret, etape -> {
+            Deplacement.outils(false, arret, etape -> {
                 etapes.add(etape);
-                if (etape == 6)
+                if (etape == panne[0])
                 {
                     throw new IllegalStateException("panne d'essai");
                 }
             });
-            boolean coupe = false;
-            try
-            {
-                Deplacement.executer(banc.level, banc.maire, banc.ville, maison, vers, Rotation.NONE, false);
-            }
-            catch (final IllegalStateException e)
-            {
-                coupe = true;
-            }
-            check(coupe && arrets.size() == 1 && arrets.getFirst().startsWith("étape 6"), "arrêts : " + arrets);
-            check(etapes.equals(List.of(1, 2, 3, 4, 5, 6)), "étapes faites : " + etapes);
+            check(echoue(() -> Deplacement.executer(banc.level, banc.maire, banc.ville, maison, vers, Rotation.NONE, false)), "la panne en préparant est passée");
+            check(arrets.isEmpty() && maison.getPosition().equals(depart), "une panne avant la bascule a coupé ou déplacé");
+            avant.comparer(banc, ici);
+
+            etapes.clear();
+            panne[0] = 7;
+            check(echoue(() -> Deplacement.executer(banc.level, banc.maire, banc.ville, maison, vers, Rotation.NONE, false))
+                    && arrets.size() == 1 && arrets.getFirst().startsWith("bascule"), "arrêts : " + arrets);
+            check(etapes.equals(List.of(1, 2, 3, 4, 5, 6, 7)), "étapes faites : " + etapes);
             banc.fermer();
             helper.succeed();
         });
     }
 
-    /** Le vrai enregistrement et la vraie copie de secours, une fois, avec leurs durées. */
+    private static boolean echoue(final Runnable action)
+    {
+        try
+        {
+            action.run();
+            return false;
+        }
+        catch (final IllegalStateException e)
+        {
+            return true;
+        }
+    }
+
+    private static void creer(final java.nio.file.Path dossier)
+    {
+        try
+        {
+            java.nio.file.Files.createDirectories(dossier);
+        }
+        catch (final java.io.IOException e)
+        {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    private static void effacer(final java.nio.file.Path dossier)
+    {
+        try
+        {
+            java.nio.file.Files.delete(dossier);
+        }
+        catch (final java.io.IOException e)
+        {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * Le vrai journal et les vrais fichiers : tant qu'il n'est pas complet, un enregistrement du jeu n'écrit rien du nouvel état ;
+     * ensuite les chunks y sont, et le journal s'efface une fois la ville enregistrée.
+     */
     @GameTest(template = "empty", batch = "depl_deroule_disque", timeoutTicks = 400)
-    public static void laVraieBarriere(final GameTestHelper helper)
+    public static void leVraiJournal(final GameTestHelper helper)
     {
         final Banc banc = new Banc(helper);
         banc.apres(0, () -> {
             banc.ouvrir();
             final IBuilding maison = banc.batir(ModBlocks.blockHutHome, PACK, MAISON, 1);
             banc.habiter(List.of(maison));
-            final int[] copies = new int[1];
-            Deplacement.outils((server, portee) -> {
-                copies[0] += CopieDeSecours.presente(server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)) ? 1 : 0;
-                return Barriere.DISQUE.franchir(server, portee);
-            }, ARRET_DIT, etape -> { });
+            final MinecraftServer server = banc.level.getServer();
+            final java.nio.file.Path racine = server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT);
+            server.saveEverything(true, true, true);
             for (int i = 0; i < 2; i++)
             {
-                final Deplacement.Resultat r = Deplacement.executer(banc.level, banc.maire, banc.ville, maison,
-                  banc.place(maison, Rotation.CLOCKWISE_90, i == 0 ? Banc.EST : -Banc.EST), Rotation.CLOCKWISE_90, false);
+                final int numero = DeplacementsData.get(server).prochain();
+                final java.nio.file.Path journal = racine.resolve("interregne/deplacements/" + numero + ".dat");
+                final BlockPos vers = banc.place(maison, Rotation.CLOCKWISE_90, i == 0 ? Banc.EST : -Banc.EST);
+                final List<String> faux = new ArrayList<>();
+                Deplacement.outils(true, ARRET_DIT, etape -> {
+                    if (etape == 8)
+                    {
+                        server.saveEverything(true, true, true);
+                    }
+                    if (etape == 8 && marque(racine, vers) >= numero)
+                    {
+                        faux.add("le nouvel état est sur le disque avant le journal");
+                    }
+                    if (etape >= 6 && etape < 6 + 8 && !java.nio.file.Files.exists(journal))
+                    {
+                        faux.add("pas de journal à l'étape " + etape);
+                    }
+                    if (etape == 13 && marque(racine, vers) != numero)
+                    {
+                        faux.add("les chunks ne sont pas à leur place : marque " + marque(racine, vers));
+                    }
+                });
+                final Deplacement.Resultat r = Deplacement.executer(banc.level, banc.maire, banc.ville, maison, vers, Rotation.CLOCKWISE_90, false);
                 banc.accorde(r);
-                InterregneMod.LOGGER.info("[deplacement durees] GameTest, maison, passage {} : {} ms ({})", i + 1, Math.round(r.total()), Deplacement.detail(r));
+                check(faux.isEmpty(), faux.toString());
+                InterregneMod.LOGGER.info("[deplacement durees] GameTest, maison, passage {} : ({})", i + 1, Deplacement.detail(r));
+                check(RetraitJournal.enAttente() > 0, "le journal n'attend pas la ville");
+                server.saveEverything(true, true, true);
+                RetraitJournal.conclureMaintenant(server);
+                check(RetraitJournal.enAttente() == 0 && !java.nio.file.Files.exists(journal), "le journal est resté");
             }
-            check(copies[0] == 2, "la copie de secours doit être là pendant le second enregistrement, et lui seul : " + copies[0]);
-            check(!CopieDeSecours.presente(banc.level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)), "la copie de secours est restée");
             banc.fermer();
             helper.succeed();
         });
+    }
+
+    /** Le dernier déplacement connu du chunk enregistré à cette place. */
+    private static int marque(final java.nio.file.Path racine, final BlockPos ou)
+    {
+        try (LecteurRegion lecteur = new LecteurRegion(Journal.Famille.BLOCS.dossier(racine, net.minecraft.world.level.Level.OVERWORLD)))
+        {
+            final CompoundTag nbt = lecteur.nbt(new net.minecraft.world.level.ChunkPos(ou));
+            return nbt == null ? 0 : nbt.getInt(Retenue.MARQUE);
+        }
+        catch (final java.io.IOException e)
+        {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -1171,7 +1256,7 @@ public final class DeplacementDerouleTests
                     final int route = banc.route();
                     avant[0] = Arrays.deepToString(routes.cells(route)) + routes.hooks(villes[0].getID()) + routes.hooks(villes[1].getID());
                     avant[1] = banc.releve(5);
-                    Deplacement.outils(Barriere.SANS, ARRET_DIT, etape -> { });
+                    Deplacement.outils(false, ARRET_DIT, etape -> { });
                     final Deplacement.Resultat r = Deplacement.executer(banc.level, null, villes[0], maison[0], maison[0].getPosition().offset(28, 0, 2), Rotation.CLOCKWISE_90, true);
                     Deplacement.vraisOutils();
                     helper.assertTrue(r.issue() == DeplacementRegles.Issue.ACCORD, "refusé : " + r.raison().getString());

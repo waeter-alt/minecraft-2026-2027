@@ -21,10 +21,7 @@ import com.minecolonies.core.util.ChunkDataHelper;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.ConstructionManager;
 import fr.kodistan.interregne.colony.ConstructionSite;
-import fr.kodistan.interregne.deplacement.Barriere;
-import fr.kodistan.interregne.deplacement.CopieDeSecours;
 import fr.kodistan.interregne.deplacement.DeplacementRegles;
-import fr.kodistan.interregne.deplacement.LecteurRegion;
 import fr.kodistan.interregne.deplacement.TerresFutures;
 import fr.kodistan.interregne.deplacement.Transformation;
 import fr.kodistan.interregne.region.MarketSites;
@@ -41,13 +38,10 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Tuple;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
@@ -58,12 +52,6 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-import java.io.IOException;
-import java.nio.channels.FileChannel;
-import java.nio.channels.FileLock;
-import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -684,58 +672,5 @@ public final class DeplacementReglesTests
             }
         });
         return out;
-    }
-
-    // --- Barrière ---
-
-    /** Le vrai enregistrement du vrai serveur : il passe, un fichier tenu par un autre programme se voit, puis il repasse. */
-    @GameTest(template = "empty", batch = "deplacement_barriere", timeoutTicks = 1200)
-    public static void laBarriereRelitCeQuElleEcrit(final GameTestHelper helper)
-    {
-        essayer(helper, cas -> {
-            final MinecraftServer server = cas.banc.level.getServer();
-            final BlockPos temoin = cas.arrivee.above(3);
-            final ChunkPos chunk = new ChunkPos(temoin);
-            final Barriere.Portee portee = new Barriere.Portee(true, Map.of(Level.OVERWORLD, List.of(chunk, new ChunkPos(cas.maison.getPosition()))),
-              List.of(new Barriere.Batiment(Level.OVERWORLD, cas.ville.getID(), cas.maison.getPosition(), cas.arrivee)));
-            cas.banc.level.setBlockAndUpdate(temoin, Blocks.BRICKS.defaultBlockState());
-            // Un « save-off » de l'administrateur ne retient pas l'enregistrement, et il est rendu tel quel
-            final ServerLevel nether = server.getLevel(Level.NETHER);
-            final boolean avantMonde = cas.banc.level.noSave;
-            final boolean avantNether = nether.noSave;
-            cas.banc.level.noSave = true;
-            nether.noSave = false;
-            final List<String> echecs = new ArrayList<>(Barriere.DISQUE.franchir(server, portee));
-            final boolean rendus = cas.banc.level.noSave && !nether.noSave;
-            cas.banc.level.noSave = avantMonde;
-            nether.noSave = avantNether;
-            check(rendus, "l'arrêt des sauvegardes n'est pas rendu tel quel");
-            check(echecs.isEmpty(), "premier passage : " + echecs);
-            check(!Barriere.modifies(server).getOrDefault(Level.OVERWORLD, Set.of()).contains(chunk), "chunk encore à enregistrer");
-            check(Barriere.fichiers(server).contains("data/minecolonies.dat") || Barriere.fichiers(server).stream().anyMatch(f -> f.contains("minecolonies")),
-              "la ville manque : " + Barriere.fichiers(server));
-
-            final Barriere.Portee faux = new Barriere.Portee(false, Map.of(),
-              List.of(new Barriere.Batiment(Level.OVERWORLD, cas.ville.getID(), cas.arrivee, cas.maison.getPosition())));
-            check(!Barriere.DISQUE.franchir(server, faux).isEmpty(), "un bâtiment à la mauvaise place passe");
-
-            // Sous Linux, un verrou n'empêche pas d'écrire
-            if (System.getProperty("os.name").startsWith("Windows"))
-            {
-                cas.banc.level.setBlockAndUpdate(temoin, Blocks.STONE.defaultBlockState());
-                final Path region = CopieDeSecours.Famille.BLOCS.dossier(Barriere.monde(server), Level.OVERWORLD).resolve(LecteurRegion.fichier(chunk));
-                try (FileChannel autre = FileChannel.open(region, StandardOpenOption.WRITE); FileLock verrou = autre.lock())
-                {
-                    check(verrou.isValid() && !Barriere.DISQUE.franchir(server, portee).isEmpty(), "une région verrouillée passe inaperçue");
-                }
-                catch (final IOException e)
-                {
-                    throw new GameTestAssertException("verrou : " + e);
-                }
-                check(Barriere.modifies(server).getOrDefault(Level.OVERWORLD, Set.of()).contains(chunk), "chunk raté non remarqué");
-                final List<String> apres = Barriere.DISQUE.franchir(server, portee);
-                check(apres.isEmpty(), "après déverrouillage : " + apres);
-            }
-        });
     }
 }

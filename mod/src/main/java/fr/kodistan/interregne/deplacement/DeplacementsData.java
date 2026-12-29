@@ -17,15 +17,12 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
-import java.io.IOException;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -37,7 +34,7 @@ import java.util.List;
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class DeplacementsData extends SavedData
 {
-    private static final String NOM = "interregne_deplacements";
+    static final String NOM = "interregne_deplacements";
     private static final String JOUEUR = "interregne_deplacements";
     private static final String DEFAUT = "defaut";
     private static final String POSITIONS = "positions";
@@ -50,6 +47,8 @@ public final class DeplacementsData extends SavedData
 
     private int numero;
     private final List<Fait> faits = new ArrayList<>();
+    /** Coupés avant d'être écrits ; le monde n'a pas bougé. Relus dans leurs journaux à chaque démarrage. */
+    private final List<Journal.Contenu> annules = new ArrayList<>();
 
     public static DeplacementsData get(final MinecraftServer server)
     {
@@ -61,7 +60,13 @@ public final class DeplacementsData extends SavedData
         return numero;
     }
 
-    /** Le numéro du déplacement en cours, à écrire dans la copie de secours. */
+    /** 0 tant que le monde principal n'est pas là. */
+    static int numero(final MinecraftServer server)
+    {
+        return server.overworld() == null ? 0 : get(server).numero;
+    }
+
+    /** Le numéro que prendra le prochain déplacement. */
     public int prochain()
     {
         return numero + 1;
@@ -72,8 +77,6 @@ public final class DeplacementsData extends SavedData
      */
     public void enregistrer(final ServerLevel level, final Transformation t, final SousSol sousSol)
     {
-        // Le numéro d'un déplacement annulé est repris par celui-ci
-        effacerNote(level.getServer());
         numero++;
         faits.add(new Fait(numero, level.dimension(), t, List.copyOf(sousSol.anciennes())));
         setDirty();
@@ -90,6 +93,30 @@ public final class DeplacementsData extends SavedData
                 deplacerLit(joueur, t);
                 vu(vus, LITS, level.dimension(), numero);
             }
+        }
+    }
+
+    /** Au démarrage : note un déplacement que ce fichier n'a pas eu le temps d'enregistrer. */
+    void refaire(final Journal.Contenu c)
+    {
+        if (numero < c.numero())
+        {
+            numero = c.numero();
+            faits.add(new Fait(numero, c.dimension(), c.transformation(), c.comblees()));
+        }
+        setDirty();
+    }
+
+    /** Au démarrage. Un numéro déjà vu quelque part, même annulé, ne resservira pas : un joueur ou un chunk peut le porter. */
+    public void reprendre(final List<Journal.Contenu> ceuxLa, final int plusHaut)
+    {
+        annules.clear();
+        annules.addAll(ceuxLa);
+        if (plusHaut > numero)
+        {
+            // Au-dessus, pas égal : qui revient en arrière ne doit pas y revenir deux fois
+            numero = plusHaut + 1;
+            setDirty();
         }
     }
 
@@ -143,10 +170,7 @@ public final class DeplacementsData extends SavedData
         final ResourceKey<Level> chezLui = joueur.getRespawnDimension();
         final int positionVue = vue(vus, POSITIONS, ici);
         final int litVu = vue(vus, LITS, chezLui);
-        if (positionVue > numero || litVu > numero)
-        {
-            annuler(joueur, vus);
-        }
+        annules.forEach(c -> annuler(joueur, c, positionVue, litVu));
 
         Vec3 position = joueur.position();
         float angle = joueur.getYRot();
@@ -213,49 +237,21 @@ public final class DeplacementsData extends SavedData
     }
 
     /**
-     * Le serveur s'est coupé pendant un déplacement et le monde est revenu en arrière, pas ce joueur : l'hôte d'une partie solo
-     * est lu avant la restauration.
+     * Le serveur s'est coupé juste après un déplacement : le monde est resté comme avant, pas ce joueur, enregistré entre-temps.
+     * Seul celui qui porte exactement ce numéro l'a vu.
      */
-    private void annuler(final ServerPlayer joueur, final CompoundTag vus)
+    private static void annuler(final ServerPlayer joueur, final Journal.Contenu c, final int positionVue, final int litVu)
     {
-        final Path monde = joueur.server.getWorldPath(LevelResource.ROOT);
-        final CopieDeSecours.Note note = CopieDeSecours.note(monde);
-        if (note != null)
+        final Transformation retour = c.transformation().inverse();
+        if (joueur.level().dimension() == c.dimension() && positionVue == c.numero())
         {
-            final Transformation retour = note.transformation().inverse();
-            if (joueur.level().dimension() == note.dimension() && vue(vus, POSITIONS, note.dimension()) >= note.numero())
-            {
-                final boolean dedans = retour.contient(joueur.position());
-                poser(joueur, dedans ? retour.deplacer(joueur.position()) : joueur.position(), dedans ? retour.tourner(joueur.getYRot()) : joueur.getYRot(),
-                  dedans, false, List.of(retour.empriseArrivee()));
-            }
-            if (joueur.getRespawnDimension() == note.dimension() && vue(vus, LITS, note.dimension()) >= note.numero())
-            {
-                deplacerLit(joueur, retour);
-            }
-            effacerNote(joueur.server);
+            final boolean dedans = retour.contient(joueur.position());
+            poser(joueur, dedans ? retour.deplacer(joueur.position()) : joueur.position(), dedans ? retour.tourner(joueur.getYRot()) : joueur.getYRot(),
+              dedans, false, List.of(retour.empriseArrivee()));
         }
-        for (final String quoi : List.of(POSITIONS, LITS))
+        if (joueur.getRespawnDimension() == c.dimension() && litVu == c.numero())
         {
-            final CompoundTag numeros = vus.getCompound(quoi);
-            for (final String dimension : numeros.getAllKeys())
-            {
-                numeros.putInt(dimension, Math.min(numero, numeros.getInt(dimension)));
-            }
-            vus.put(quoi, numeros);
-        }
-        vus.putInt(DEFAUT, Math.min(numero, vus.getInt(DEFAUT)));
-    }
-
-    private static void effacerNote(final MinecraftServer server)
-    {
-        try
-        {
-            CopieDeSecours.effacerNote(server.getWorldPath(LevelResource.ROOT));
-        }
-        catch (final IOException e)
-        {
-            InterregneMod.LOGGER.error("Note de déplacement annulé impossible à effacer", e);
+            deplacerLit(joueur, retour);
         }
     }
 

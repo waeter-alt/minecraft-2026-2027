@@ -12,14 +12,12 @@ import com.minecolonies.core.entity.citizen.citizenhandlers.CitizenSleepHandler;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.region.BuildingDepotRegional;
 import fr.kodistan.interregne.region.DepotDecor;
+import fr.kodistan.interregne.walls.Terrain;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
@@ -32,15 +30,12 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.Rotation;
-import net.minecraft.world.level.chunk.ChunkAccess;
-import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.storage.EntityStorage;
-import net.minecraft.world.level.chunk.storage.IOWorker;
-import net.minecraft.world.level.chunk.storage.SimpleRegionStorage;
-import net.minecraft.world.level.entity.PersistentEntitySectionManager;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -50,7 +45,6 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -67,13 +61,15 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
-import java.util.stream.Collectors;
 
 /**
- * Le déplacement d'un bâtiment, de la demande du joueur à la réponse (conception, § 2) : une demande à la fois, ses chunks tenus
- * chargés, puis tout dans un seul tick. Avant l'étape 5 un échec se dit au joueur, rien n'a changé ; à partir de là il coupe le
- * serveur ({@link ArretNet}), qui redémarre dans l'état d'avant.
+ * Le déplacement d'un bâtiment, de la demande du joueur à la réponse, sans que les autres joueurs le sentent (conception sans arrêt,
+ * § 1) : préparé dans une {@link Ombre} du monde par {@link Tranches}, basculé en un tick, écrit ensuite par {@link Enregistrement}.
+ * Avant la bascule, un échec se dit au joueur et rien n'a changé ; pendant, il coupe le serveur ({@link ArretNet}), dont le disque
+ * est encore à l'ancienne place.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class Deplacement
@@ -84,12 +80,18 @@ public final class Deplacement
     /** Un cadre ou un habitant juste à côté compte aussi : un chunk de plus tout autour. */
     private static final int MARGE = 16;
     private static final long ATTENTE_MS = 10_000;
-    /** Des terres lointaines ou jamais vues ne font pas échouer la demande : elles se chargeront pendant le déplacement. */
-    private static final long TERRES_MS = 3_000;
-    /** Après un déplacement, dix fois sa durée de répit, pour que personne ne gèle le serveur en les enchaînant. */
-    private static final int REPIT = 10;
-    private static final long REPIT_MAX_MS = 5_000;
-    public static final int ETAPES = 11;
+    /** Des terres jamais vues doivent être créées ; sans elles, la bascule les attendrait en arrêtant tout le monde. */
+    private static final long TERRES_MS = 60_000;
+    private static final long BUDGET_NS = 5_000_000;
+    /** Quand le tick est déjà chargé, avancer quand même un peu. */
+    private static final long BUDGET_CHARGE_NS = 1_000_000;
+    private static final double CHARGE_MS = 35;
+    /** La bascule attend un tick léger, sans attendre toujours : un serveur peut être chargé en permanence. */
+    private static final int PATIENCE = 40;
+    private static final int ESSAIS = 3;
+    /** Règles, lecture, ancien sol, nouveau sol, pose, intention, bascule, puis les phases d'{@link Enregistrement}. */
+    public static final int ETAPES = 7 + Enregistrement.Phase.FINI.ordinal();
+    private static final int BASCULE = 7;
 
     /**
      * @param interieur les blocs du joueur trouvés dans le bâtiment
@@ -114,8 +116,6 @@ public final class Deplacement
         final UUID joueur;
         final DeplacementDemandePayload demande;
         long depuis = -1;
-        @Nullable
-        Avance avance;
 
         Attente(final UUID joueur, final DeplacementDemandePayload demande)
         {
@@ -124,12 +124,41 @@ public final class Deplacement
         }
     }
 
+    /** Un déplacement demandé et accepté, jusqu'à la bascule. */
+    private static final class Chantier
+    {
+        final Attente attente;
+        Tranches<Scene> calcul;
+        @Nullable
+        CompletableFuture<Void> intention;
+        int essais = 1;
+        int patience;
+
+        Chantier(final Attente attente)
+        {
+            this.attente = attente;
+        }
+    }
+
     private static final Deque<Attente> FILE = new ArrayDeque<>();
     /** Un contrôle ne bouge rien : hors de la file, le dernier de chaque joueur seulement. */
     private static final Map<UUID, Attente> CONTROLES = new LinkedHashMap<>();
-    private static long libreA;
+    @Nullable
+    private static Chantier chantier;
+    @Nullable
+    private static Attente controle;
+    @Nullable
+    private static Tranches<Resultat> calculDuControle;
+    /** Ce qui reste à écrire du déplacement précédent ; le suivant attend. */
+    @Nullable
+    private static Enregistrement ecriture;
+    private static long debutDuTick;
+    /** Pour les mesures ({@code ReleveTicks}). */
+    private static double dernierCout;
+    private static String derniereEtape = "";
 
-    private static Barriere barriere = Barriere.DISQUE;
+    /** Faux : rien n'est écrit, pour les tests de règles et de contenu. */
+    private static boolean disque = true;
     private static ArretNet arret = ArretNet.PROCESSUS;
     /** Prévenu à la fin de chaque étape : le scénario de coupure y tue le serveur. */
     private static IntConsumer temoin = etape -> { };
@@ -139,16 +168,16 @@ public final class Deplacement
     }
 
     /** Pour les tests ; {@link #vraisOutils} remet les vrais. */
-    public static void outils(final Barriere autreBarriere, final ArretNet autreArret, final IntConsumer autreTemoin)
+    public static void outils(final boolean surLeDisque, final ArretNet autreArret, final IntConsumer autreTemoin)
     {
-        barriere = autreBarriere;
+        disque = surLeDisque;
         arret = autreArret;
         temoin = autreTemoin;
     }
 
     public static void vraisOutils()
     {
-        outils(Barriere.DISQUE, ArretNet.PROCESSUS, etape -> { });
+        outils(true, ArretNet.PROCESSUS, etape -> { });
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -169,9 +198,11 @@ public final class Deplacement
 
     private static void vider()
     {
+        abandonner();
         FILE.clear();
         CONTROLES.clear();
-        libreA = 0;
+        ecriture = null;
+        Retenue.oublier();
         PlansLus.oublier();
         EtudesGardees.oublier();
     }
@@ -201,7 +232,7 @@ public final class Deplacement
         {
             CONTROLES.put(joueur.getUUID(), attente);
         }
-        else if (FILE.stream().anyMatch(a -> a.joueur.equals(joueur.getUUID())))
+        else if (FILE.stream().anyMatch(a -> a.joueur.equals(joueur.getUUID())) || chantier != null && chantier.attente.joueur.equals(joueur.getUUID()))
         {
             refuser(joueur, demande, IMPOSSIBLE);
         }
@@ -224,95 +255,208 @@ public final class Deplacement
     }
 
     @SubscribeEvent
+    public static void onTickPre(final ServerTickEvent.Pre event)
+    {
+        debutDuTick = System.nanoTime();
+    }
+
+    @SubscribeEvent
     public static void onTick(final ServerTickEvent.Post event)
     {
         final MinecraftServer server = event.getServer();
-        final long maintenant = Util.getMillis();
         PlansLus.oublierVieux();
-        if (!FILE.isEmpty())
+        dernierCout = 0;
+        derniereEtape = "";
+        if (ecriture == null && chantier == null && FILE.isEmpty() && controle == null && CONTROLES.isEmpty())
         {
-            final Attente premiere = FILE.peek();
-            if (avancer(server, premiere, maintenant, maintenant >= libreA))
-            {
-                FILE.poll();
-            }
             return;
         }
-        if (!CONTROLES.isEmpty())
+        final long debut = System.nanoTime();
+        final boolean charge = (debut - debutDuTick) / 1e6 > CHARGE_MS;
+        final long budget = charge ? BUDGET_CHARGE_NS : BUDGET_NS;
+        // Une seule chose par tick : leurs durées ne s'ajoutent pas
+        if (ecriture != null)
         {
-            // Un par tick : le relevé d'un grand bâtiment prend du temps
-            final Attente controle = CONTROLES.values().iterator().next();
-            CONTROLES.remove(controle.joueur);
-            if (!avancer(server, controle, maintenant, true))
+            derniereEtape = ecriture.phase().name();
+            if (ecriture.avancer(budget))
             {
-                CONTROLES.putIfAbsent(controle.joueur, controle);
+                ecriture = null;
             }
+        }
+        else if (chantier != null || !FILE.isEmpty())
+        {
+            if (chantier == null)
+            {
+                chantier = new Chantier(FILE.poll());
+            }
+            derniereEtape = chantier.intention == null ? "PREPARER" : "INTENTION";
+            if (avancer(server, chantier, budget, charge))
+            {
+                derniereEtape = ecriture == null ? "REFUS" : "BASCULE";
+                chantier = null;
+            }
+        }
+        else
+        {
+            derniereEtape = "CONTROLE";
+            controler(server, budget);
+        }
+        dernierCout = (System.nanoTime() - debut) / 1e6;
+    }
+
+    /** Ce que le dernier tick a passé ici, en millisecondes. */
+    public static double dernierCout()
+    {
+        return dernierCout;
+    }
+
+    /** Ce qu'il y a fait, ou vide. */
+    public static String derniereEtape()
+    {
+        return derniereEtape;
+    }
+
+    /** Avant tout déchargement, plantage compris : ce qui est basculé finit de s'écrire, le reste n'a pas eu lieu. */
+    public static void finirAvantArret()
+    {
+        abandonner();
+        if (ecriture != null)
+        {
+            ecriture.finir();
+            ecriture = null;
         }
     }
 
-    /** @return vrai si cette demande a eu sa réponse, ou n'en attend plus */
-    private static boolean avancer(final MinecraftServer server, final Attente attente, final long maintenant, final boolean libre)
+    private static void abandonner()
     {
-        final ServerPlayer joueur = server.getPlayerList().getPlayer(attente.joueur);
-        if (joueur == null)
+        if (chantier != null)
         {
-            return true;
+            if (chantier.calcul != null)
+            {
+                chantier.calcul.abandonner();
+            }
+            if (chantier.intention != null)
+            {
+                chantier.calcul.resultat().oublierIntention();
+            }
+            chantier = null;
         }
-        final DeplacementDemandePayload demande = attente.demande;
-        final ServerLevel level = joueur.serverLevel();
-        final IColony ville = IColonyManager.getInstance().getColonyByWorld(demande.ville(), level);
-        final IBuilding batiment = ville == null ? null : ville.getBuildingManager().getBuilding(demande.batiment());
-        if (batiment == null)
+        if (calculDuControle != null)
         {
-            refuser(joueur, demande, IMPOSSIBLE);
-            return true;
+            calculDuControle.abandonner();
+            calculDuControle = null;
         }
+        controle = null;
+        Suivi.fermer();
+    }
+
+    /** Qui demande, et quoi, si tout existe encore. */
+    private record Sujet(ServerPlayer joueur, ServerLevel level, IColony ville, IBuilding batiment)
+    {
+        @Nullable
+        static Sujet de(final MinecraftServer server, final Attente attente)
+        {
+            final ServerPlayer joueur = server.getPlayerList().getPlayer(attente.joueur);
+            if (joueur == null)
+            {
+                return null;
+            }
+            final IColony ville = IColonyManager.getInstance().getColonyByWorld(attente.demande.ville(), joueur.serverLevel());
+            final IBuilding batiment = ville == null ? null : ville.getBuildingManager().getBuilding(attente.demande.batiment());
+            if (batiment == null)
+            {
+                refuser(joueur, attente.demande, IMPOSSIBLE);
+                return null;
+            }
+            return new Sujet(joueur, joueur.serverLevel(), ville, batiment);
+        }
+    }
+
+    /** @return ce que l'attente des chunks a donné : prêt, pas encore (null), ou trop long (faux) */
+    @Nullable
+    private static Boolean chunksPrets(final Sujet s, final Attente attente)
+    {
+        final long maintenant = Util.getMillis();
         if (attente.depuis < 0)
         {
             attente.depuis = maintenant;
         }
-        boolean pret = pret(level, batiment, demande.ancre(), demande.rotation());
-        if (!demande.controle())
+        final DeplacementDemandePayload demande = attente.demande;
+        if (!pret(s.level(), s.batiment(), demande.ancre(), demande.rotation()))
         {
-            pret &= terresPretes(level, batiment, demande.ancre(), demande.rotation()) || maintenant - attente.depuis > TERRES_MS;
+            return maintenant - attente.depuis > ATTENTE_MS ? false : null;
         }
-        if (!pret || !libre)
+        if (!demande.controle() && !terresPretes(s.level(), s.batiment(), demande.ancre(), demande.rotation()))
         {
-            if (!pret && maintenant - attente.depuis > ATTENTE_MS)
+            return maintenant - attente.depuis > TERRES_MS ? false : null;
+        }
+        return true;
+    }
+
+    private static void controler(final MinecraftServer server, final long budget)
+    {
+        if (controle == null)
+        {
+            controle = CONTROLES.values().iterator().next();
+            CONTROLES.remove(controle.joueur);
+        }
+        final Attente attente = controle;
+        final Sujet s = Sujet.de(server, attente);
+        if (s == null)
+        {
+            if (calculDuControle != null)
             {
-                refuser(joueur, demande, IMPOSSIBLE);
-                return true;
+                calculDuControle.abandonner();
             }
-            return false;
+            calculDuControle = null;
+            controle = null;
+            return;
         }
-        final Resultat resultat;
+        final DeplacementDemandePayload demande = attente.demande;
+        if (calculDuControle == null)
+        {
+            final Boolean prets = chunksPrets(s, attente);
+            if (prets == null)
+            {
+                // Un autre joueur n'attend pas les chunks de celui-ci
+                controle = null;
+                CONTROLES.putIfAbsent(attente.joueur, attente);
+                return;
+            }
+            if (!prets)
+            {
+                refuser(s.joueur(), demande, IMPOSSIBLE);
+                controle = null;
+                return;
+            }
+            calculDuControle = new Tranches<>(server,
+              () -> controler(s.level(), s.joueur(), s.ville(), s.batiment(), demande.ancre(), demande.rotation(), demande.averti()));
+        }
+        if (!calculDuControle.avancer(budget))
+        {
+            return;
+        }
+        final Tranches<Resultat> fini = calculDuControle;
+        calculDuControle = null;
+        controle = null;
         try
         {
-            if (!demande.controle() && barriere != Barriere.SANS)
-            {
-                if (attente.avance == null)
-                {
-                    attente.avance = new Avance(server);
-                }
-                if (!attente.avance.continuer())
-                {
-                    return false;
-                }
-            }
-            resultat = demande.controle() ? controler(level, joueur, ville, batiment, demande.ancre(), demande.rotation(), demande.averti())
-                         : executer(level, joueur, ville, batiment, demande.ancre(), demande.rotation(), demande.averti());
+            repondre(s.joueur(), demande, fini.resultat());
         }
         catch (final RuntimeException e)
         {
-            // Avant l'étape 5 : rien n'a changé
-            InterregneMod.LOGGER.error("Déplacement de {} en {} impossible à préparer", batiment.getBuildingDisplayName(), demande.batiment().toShortString(), e);
-            refuser(joueur, demande, IMPOSSIBLE);
-            return true;
+            impossible(s, demande, e);
         }
-        if (!demande.controle())
-        {
-            libreA = Util.getMillis() + Math.min(REPIT_MAX_MS, Math.round(REPIT * resultat.total()));
-        }
+    }
+
+    private static void impossible(final Sujet s, final DeplacementDemandePayload demande, final RuntimeException e)
+    {
+        InterregneMod.LOGGER.error("Déplacement de {} en {} impossible à préparer", s.batiment().getBuildingDisplayName(), demande.batiment().toShortString(), e);
+        refuser(s.joueur(), demande, IMPOSSIBLE);
+    }
+
+    private static void repondre(final ServerPlayer joueur, final DeplacementDemandePayload demande, final Resultat resultat)
+    {
         DeplacementNetwork.repondre(joueur, switch (resultat.issue())
         {
             case ACCORD -> DeplacementReponsePayload.accord(demande, resultat.interieur());
@@ -321,99 +465,86 @@ public final class Deplacement
                                     : DeplacementReponsePayload.avertissement(demande, resultat.interieur());
             case REFUS, SUR_PLACE -> DeplacementReponsePayload.refus(demande, resultat.raison(), resultat.genants());
         });
-        return true;
     }
 
-    /**
-     * Le monde enregistré un peu à chaque tick avant le déplacement, comme le fait Minecraft tout seul : le déplacement, lui, doit
-     * tout enregistrer d'un coup, et des centaines de chunks en retard gèleraient le serveur près d'une seconde.
-     */
-    public static final class Avance
+    /** @return vrai si cette demande a eu sa réponse, ou n'en attend plus */
+    private static boolean avancer(final MinecraftServer server, final Chantier c, final long budget, final boolean charge)
     {
-        private static final long PAR_TICK_NS = 10_000_000;
-        /** Autour d'un joueur qui marche, il en part sans cesse. */
-        private static final long DECHARGEMENT_MS = 3_000;
-        private final long depuis = Util.getMillis();
-        private final MinecraftServer server;
-        private final Deque<Map.Entry<ResourceKey<Level>, ChunkPos>> restent = new ArrayDeque<>();
-        /** Les fils d'écriture finissent après nous : le déplacement attendrait leur retard. */
-        private final List<CompletableFuture<?>> fils = new ArrayList<>();
-        private final Deque<ServerLevel> mondes = new ArrayDeque<>();
-
-        public Avance(final MinecraftServer server)
+        final Sujet s = Sujet.de(server, c.attente);
+        if (s == null)
         {
-            this.server = server;
-            server.getAllLevels().forEach(mondes::add);
-            Barriere.modifies(server).forEach((dimension, chunks) -> chunks.forEach(c -> restent.add(Map.entry(dimension, c))));
+            // Déconnecté avant la bascule : rien n'a bougé
+            abandonner();
+            return true;
         }
-
-        /** @return vrai quand il ne reste rien ; un chunk modifié depuis attendra le déplacement */
-        public boolean continuer()
+        final DeplacementDemandePayload demande = c.attente.demande;
+        final Boolean prets = chunksPrets(s, c.attente);
+        if (c.calcul == null)
         {
-            final long debut = System.nanoTime();
-            while (!restent.isEmpty())
-            {
-                if (System.nanoTime() - debut > PAR_TICK_NS)
-                {
-                    return false;
-                }
-                final var suivant = restent.poll();
-                final ServerLevel level = server.getLevel(suivant.getKey());
-                final LevelChunk chunk = level == null ? null : level.getChunkSource().getChunkNow(suivant.getValue().x, suivant.getValue().z);
-                if (chunk != null)
-                {
-                    enregistrer(level, chunk);
-                }
-            }
-            if (!mondes.isEmpty())
-            {
-                // Entités et données d'un monde par tick : elles ne se découpent pas
-                final ServerLevel level = mondes.poll();
-                final PersistentEntitySectionManager<Entity> entites = ObfuscationReflectionHelper.getPrivateValue(ServerLevel.class, level, "entityManager");
-                entites.autoSave();
-                level.getDataStorage().save();
-                final EntityStorage disque = ObfuscationReflectionHelper.getPrivateValue(PersistentEntitySectionManager.class, entites, "permanentStorage");
-                final SimpleRegionStorage fil = ObfuscationReflectionHelper.getPrivateValue(EntityStorage.class, disque, "simpleRegionStorage");
-                fils.add(fil.synchronize(true));
-                fils.add(((IOWorker) level.getChunkSource().chunkMap.chunkScanner()).synchronize(true));
-                return false;
-            }
-            if (!fils.stream().allMatch(CompletableFuture::isDone))
+            if (prets == null)
             {
                 return false;
             }
-            if (Util.getMillis() - depuis > DECHARGEMENT_MS || dechargements() == 0)
+            if (!prets)
             {
+                refuser(s.joueur(), demande, IMPOSSIBLE);
                 return true;
             }
-            // Ceux qui viennent de partir ont encore à s'écrire
-            server.getAllLevels().forEach(l -> fils.add(((IOWorker) l.getChunkSource().chunkMap.chunkScanner()).synchronize(true)));
+            c.calcul = new Tranches<>(server, () -> Scene.preparer(s.level(), s.joueur(), s.ville(), s.batiment(), demande.ancre(), demande.rotation(), demande.averti()));
+        }
+        if (!c.calcul.avancer(budget))
+        {
             return false;
         }
-
-        /** Un chunk que plus personne ne regarde s'enregistre en partant, et tout enregistrer d'un coup les fait tous partir. */
-        private int dechargements()
+        final Scene scene;
+        try
         {
-            int n = 0;
-            for (final ServerLevel level : server.getAllLevels())
-            {
-                final Map<?, ?> partent = ObfuscationReflectionHelper.getPrivateValue(ChunkMap.class, level.getChunkSource().chunkMap, "pendingUnloads");
-                n += partent.size();
-            }
-            return n;
+            scene = c.calcul.resultat();
         }
-
-        private static void enregistrer(final ServerLevel level, final LevelChunk chunk)
+        catch (final RuntimeException e)
         {
-            try
-            {
-                ObfuscationReflectionHelper.findMethod(ChunkMap.class, "save", ChunkAccess.class).invoke(level.getChunkSource().chunkMap, chunk);
-            }
-            catch (final ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
+            Suivi.fermer();
+            impossible(s, demande, e);
+            return true;
         }
+        if (scene.refus != null)
+        {
+            Suivi.fermer();
+            repondre(s.joueur(), demande, scene.refus);
+            return true;
+        }
+        if (c.intention == null)
+        {
+            c.intention = scene.annoncer();
+        }
+        if (!c.intention.isDone() || !scene.entitesPretes() || charge && c.patience++ < PATIENCE)
+        {
+            return false;
+        }
+        if (c.intention.isCompletedExceptionally())
+        {
+            InterregneMod.LOGGER.error("Déplacement refusé : le journal ne s'écrit pas", c.intention.exceptionNow());
+            scene.remonter();
+            Suivi.fermer();
+            refuser(s.joueur(), demande, Component.literal("La sauvegarde du monde a échoué. Rien n'a bougé."));
+            return true;
+        }
+        if (!scene.actuelle(s.joueur(), s.ville(), s.batiment()))
+        {
+            scene.oublierIntention();
+            scene.remonter();
+            c.intention = null;
+            c.calcul = null;
+            if (++c.essais > ESSAIS)
+            {
+                refuser(s.joueur(), demande, IMPOSSIBLE);
+                return true;
+            }
+            return false;
+        }
+        ecriture = scene.basculer();
+        repondre(s.joueur(), demande, scene.resultat());
+        return true;
     }
 
     /** Demande les chunks des deux places et les plans ; vrai quand ils sont là, entités comprises, comme {@link #executer} l'exige. */
@@ -541,129 +672,57 @@ public final class Deplacement
         {
             return new Preparation(famille, t, new DeplacementRegles.Verdict(DeplacementRegles.Issue.SUR_PLACE, Component.empty()), List.of());
         }
-        final CaptureBatiment capture = CaptureBatiment.lire(level, famille, t);
+        // À travers une ombre qu'on n'écrit pas : lire le monde y rend la main au jeu
+        final Ombre lu = Ombre.de(level);
+        final CaptureBatiment capture = CaptureBatiment.lire(lu, famille, t);
         final Set<BlockPos> prises = capture.prises();
-        final SousSol sousSol = SousSol.lire(level, famille, t, prises);
+        final SousSol sousSol = SousSol.lire(lu, famille, t, prises);
         final Set<BlockPos> partent = new HashSet<>(prises);
         partent.addAll(sousSol.prises());
-        final List<BlockPos> occupees = capture.occupees(level);
+        final List<BlockPos> occupees = capture.occupees(lu);
         // Sans case occupée, les règles regardent encore toute l'emprise : le sol refait enterrerait ce qui est posé entre les murs
-        final DeplacementRegles.Releve releve = new DeplacementRegles.Releve(BlocsDuJoueur.chercher(level, famille), occupees.isEmpty() ? null : occupees,
-          sousSol.occupe(level, ville, famille, prises) ? Component.literal("Le sous-sol est occupé ici.") : null, partent::contains);
-        return new Preparation(famille, t, DeplacementRegles.examiner(level, joueur, ville, famille, t, releve, averti), releve.interieur());
+        final DeplacementRegles.Releve releve = new DeplacementRegles.Releve(BlocsDuJoueur.chercher(lu, famille), occupees.isEmpty() ? null : occupees,
+          sousSol.occupe(lu, ville, famille, prises) ? Component.literal("Le sous-sol est occupé ici.") : null, partent::contains);
+        return new Preparation(famille, t, DeplacementRegles.examiner(lu, joueur, ville, famille, t, releve, averti), releve.interieur());
     }
 
     // ---------------------------------------------------------------------------------------------------------------
     // L'exécution
 
-    /** Le temps passé, étape par étape. */
-    private static final class Chrono
-    {
-        final double[] durees = new double[ETAPES + 1];
-        private long debut = System.nanoTime();
-
-        void fin(final int etape)
-        {
-            final long maintenant = System.nanoTime();
-            durees[etape] += (maintenant - debut) / 1e6;
-            temoin.accept(etape);
-            debut = System.nanoTime();
-        }
-    }
-
     /**
-     * Déplace le bâtiment, en entier, dans le tick en cours. Les chunks doivent être chargés, entités comprises.
+     * Déplace le bâtiment d'un trait, disque compris, sans découper : pour les tests et les scénarios. Les chunks doivent être
+     * chargés, entités comprises.
      *
      * @param joueur null pour un essai sans joueur (droits non regardés)
      * @param ancre  où doit arriver la hutte de {@code batiment}
-     * @throws RuntimeException avant l'étape 5 : rien n'a changé. Après, l'appel ne revient pas, sauf dans les tests
+     * @throws RuntimeException avant la bascule : rien n'a changé. Pendant, l'appel ne revient pas, sauf dans les tests
      */
     public static Resultat executer(final ServerLevel level, @Nullable final ServerPlayer joueur, final IColony ville, final IBuilding batiment,
       final BlockPos ancre, final Rotation rotation, final boolean averti)
     {
-        final Chrono chrono = new Chrono();
-        final Preparation p = preparer(level, joueur, ville, batiment, ancre, rotation, averti);
-        if (p.verdict().issue() != DeplacementRegles.Issue.ACCORD)
-        {
-            return p.resultat();
-        }
-        final Transformation t = p.t();
-        final Colony colony = (Colony) ville;
-        final MinecraftServer server = level.getServer();
-        chrono.fin(1);
-
-        fermerMenus(level, ville, t);
-        chrono.fin(2);
-
-        final Set<ChunkPos> chunks = chunks(List.of(t.emprise(), t.empriseArrivee()));
-        completer(server, Map.of(level.dimension(), chunks));
-        final List<String> echecs = barriere.franchir(server, new Barriere.Portee(true, Map.of(level.dimension(), chunks),
-          p.famille().stream().map(b -> new Barriere.Batiment(level.dimension(), ville.getID(), b.getPosition(), null)).toList()));
-        if (!echecs.isEmpty())
-        {
-            return new Resultat(DeplacementRegles.Issue.REFUS, Component.literal("La sauvegarde du monde a échoué. Rien n'a bougé."), p.interieur(), new double[ETAPES + 1]);
-        }
-        chrono.fin(3);
-
-        // Démonter le moulin du Dépôt change déjà le monde : la suite va au bout, ou coupe net
-        int etape = 4;
         try
         {
-            final Scene scene = new Scene(level, colony, p.famille(), t);
-            scene.capturer();
-            chrono.fin(etape);
-            etape = 5;
-            scene.retirer();
-            chrono.fin(etape);
-            etape = 6;
-            scene.poser();
-            chrono.fin(etape);
-            etape = 7;
-            final int numero = DeplacementsData.get(server).prochain();
-            scene.remapper();
-            chrono.fin(etape);
-            etape = 8;
-            scene.occupants.placer(level);
-            chrono.fin(etape);
-            etape = 9;
-            scene.compter();
-            chrono.fin(etape);
-            etape = 10;
-            if (barriere != Barriere.SANS)
+            final Scene scene = Scene.preparer(level, joueur, ville, batiment, ancre, rotation, averti);
+            if (scene.refus != null)
             {
-                scene.enregistrer(numero);
+                return scene.refus;
             }
-            chrono.fin(etape);
-            etape = 11;
-            montrer(scene);
-            chrono.fin(etape);
+            try
+            {
+                scene.annoncer().join();
+            }
+            catch (final CompletionException e)
+            {
+                scene.remonter();
+                return new Resultat(DeplacementRegles.Issue.REFUS, Component.literal("La sauvegarde du monde a échoué. Rien n'a bougé."), scene.interieur, new double[ETAPES + 1]);
+            }
+            scene.basculer().finir();
+            return scene.resultat();
         }
-        catch (final Throwable e)
+        finally
         {
-            arret.couper("étape " + etape + ", " + batiment.getBuildingDisplayName() + " de " + t.ancienneAncre().toShortString() + " à " + t.nouvelleAncre().toShortString(), e);
-            throw new IllegalStateException("déplacement coupé à l'étape " + etape, e);
+            Suivi.fermer();
         }
-        final Resultat resultat = new Resultat(DeplacementRegles.Issue.ACCORD, Component.empty(), p.interieur(), chrono.durees);
-        InterregneMod.LOGGER.info("Déplacement : {} de {} à {}, {}, {} ms ({})", batiment.getBuildingDisplayName(), t.ancienneAncre().toShortString(),
-          t.nouvelleAncre().toShortString(), t.rotation().getSerializedName(), Math.round(resultat.total()), detail(resultat));
-        return resultat;
-    }
-
-    /**
-     * Accessories n'attache ses données à une entité qu'après sa première sauvegarde : un porte-armure qui n'en a pas encore eu
-     * différerait du disque, et la barrière verrait un échec. Cette première fois a donc lieu avant.
-     */
-    private static void completer(final MinecraftServer server, final Map<ResourceKey<Level>, Set<ChunkPos>> chunks)
-    {
-        chunks.forEach((dimension, ceux) -> {
-            for (final Entity e : server.getLevel(dimension).getAllEntities())
-            {
-                if (e.shouldBeSaved() && ceux.contains(e.chunkPosition()))
-                {
-                    e.save(new CompoundTag());
-                }
-            }
-        });
     }
 
     /** « 1: 12, 2: 0, … » : ce que chaque étape a pris, en millisecondes. */
@@ -751,42 +810,70 @@ public final class Deplacement
         }
     }
 
-    /** Ce qui se passe entre les deux barrières. */
+    /** Un bâtiment prêt à changer de place, puis sa bascule. */
     private static final class Scene
     {
         final ServerLevel level;
         final Colony colony;
-        final List<IBuilding> famille;
-        final Transformation t;
-
+        /** Ce qu'il faut répondre s'il ne peut pas bouger ; le reste est alors vide. */
+        @Nullable
+        Resultat refus;
+        List<IBuilding> famille;
+        List<Integer> niveaux;
+        List<BlockPos> interieur;
+        Transformation t;
+        Suivi suivi;
         CaptureBatiment capture;
         SousSol sousSol;
-        Occupants occupants;
-        RemappageColonie.Bilan bilan;
+        Ombre ombre;
         /** Anciennes cases et leur arrivée, bâtiment et sous-sol. */
         final Map<BlockPos, BlockPos> cases = new HashMap<>();
-        Map<CaptureBatiment.Objet, Long> contenu;
-        Map<CaptureBatiment.Objet, Long> parTerre;
-        Set<UUID> vivants;
-        /** Tourné sur place, le bâtiment reprendrait d'elle-même les coins de sa hutte à peine reposée, et ils tourneraient deux fois. */
-        final Map<IBuilding, Tuple<BlockPos, BlockPos>> coins = new HashMap<>();
+        int numero;
 
-        Scene(final ServerLevel level, final Colony colony, final List<IBuilding> famille, final Transformation t)
+        final double[] durees = new double[ETAPES + 1];
+        private long debut = System.nanoTime();
+
+        private Scene(final ServerLevel level, final IColony ville)
         {
             this.level = level;
-            this.colony = colony;
-            this.famille = famille;
-            this.t = t;
+            colony = (Colony) ville;
         }
 
-        void capturer()
+        private void fin(final int etape)
+        {
+            final long maintenant = System.nanoTime();
+            durees[etape] += (maintenant - debut) / 1e6;
+            temoin.accept(etape);
+            debut = System.nanoTime();
+        }
+
+        /** Tout calculer sans rien changer au vrai monde. */
+        static Scene preparer(final ServerLevel level, @Nullable final ServerPlayer joueur, final IColony ville, final IBuilding batiment, final BlockPos ancre,
+          final Rotation rotation, final boolean averti)
+        {
+            final Scene s = new Scene(level, ville);
+            final Preparation p = Deplacement.preparer(level, joueur, ville, batiment, ancre, rotation, averti);
+            if (p.verdict().issue() != DeplacementRegles.Issue.ACCORD)
+            {
+                s.refus = p.resultat();
+                return s;
+            }
+            s.famille = p.famille();
+            s.niveaux = p.famille().stream().map(IBuilding::getBuildingLevel).toList();
+            s.interieur = p.interieur();
+            s.t = p.t();
+            s.fin(1);
+            s.imaginer();
+            return s;
+        }
+
+        private void imaginer()
         {
             CaptureBatiment.preparer(level, famille, t.emprise());
-            famille.stream().filter(b -> !CaptureBatiment.seulBloc(b)).forEach(b -> coins.put(b, b.getCorners()));
-            reveiller(level, t);
-            capture = CaptureBatiment.lire(level, famille, t);
-            sousSol = SousSol.lire(level, famille, t, capture.prises());
-            occupants = Occupants.relever(level, t, sousSol);
+            suivi = Suivi.ouvrir(level);
+            ombre = Ombre.de(level);
+            capture = CaptureBatiment.lire(ombre, famille, t);
+            sousSol = SousSol.lire(ombre, famille, t, capture.prises());
             capture.prises().forEach(p -> cases.put(p, t.deplacer(p)));
             for (final BlockPos p : sousSol.prises())
             {
@@ -796,46 +883,238 @@ public final class Deplacement
                     cases.putIfAbsent(p, vers);
                 }
             }
-            contenu = CaptureBatiment.compter(level, cases.keySet(), List.of());
-            parTerre = CaptureBatiment.compter(level, List.of(), parTerre());
-            vivants = vivants();
-        }
+            fin(2);
 
-        void retirer()
-        {
-            capture.retirer(level);
-            sousSol.retirer(level);
+            CaptureBatiment.effacer(ombre, capture.prises());
+            sousSol.retirer(ombre);
             final Set<BlockPos> quittees = new HashSet<>(capture.prises());
             quittees.addAll(sousSol.prises());
-            final SolAncien.Rendu rendu = SolAncien.rendre(level, quittees, capture.plateau());
-            final List<String> defauts = SolAncien.controler(level, quittees, rendu);
+            final SolAncien.Rendu rendu = SolAncien.rendre(ombre, quittees, capture.plateau());
+            final List<String> defauts = SolAncien.controler(ombre, quittees, rendu);
             if (!defauts.isEmpty())
             {
-                // Un sol mal raccordé ne perd rien : ce n'est pas une raison de couper le serveur
+                // Un sol mal raccordé ne perd rien : ce n'est pas une raison de renoncer
                 InterregneMod.LOGGER.error("Déplacement : {} défauts de sol en {}, {}", defauts.size(), t.ancienneAncre().toShortString(),
                   defauts.subList(0, Math.min(8, defauts.size())));
             }
+            fin(3);
+            SolAncien.preparerArrivee(ombre, colony, famille, t);
+            fin(4);
+            sousSol.poser(ombre);
+            capture.poserBlocs(ombre);
+            fin(5);
         }
 
-        void poser()
+        private Journal.Contenu journal()
         {
-            SolAncien.preparerArrivee(level, colony, famille, t);
-            sousSol.poser(level);
-            capture.poser(level);
+            return new Journal.Contenu(numero, Journal.Etat.INTENTION, level.dimension(), colony.getID(), t,
+              colony.getBuildingManager().getBuildings().keySet().stream().filter(t::contient).map(BlockPos::immutable).toList(), List.copyOf(sousSol.anciennes()), List.of());
         }
 
-        void remapper()
+        /** Le disque sait qu'un déplacement va avoir lieu, et il a la place de l'écrire. */
+        CompletableFuture<Void> annoncer()
         {
+            debut = System.nanoTime();
+            numero = DeplacementsData.get(level.getServer()).prochain();
+            if (!disque)
+            {
+                return CompletableFuture.completedFuture(null);
+            }
+            final Path monde = level.getServer().getWorldPath(LevelResource.ROOT).normalize();
+            final Journal.Contenu contenu = journal();
+            return Enregistrement.surLeDisque(() -> {
+                Journal.intention(monde, contenu);
+                return null;
+            });
+        }
+
+        /** Le même numéro peut resservir : le fil du disque fait les choses dans l'ordre. */
+        void oublierIntention()
+        {
+            if (disque)
+            {
+                final Path monde = level.getServer().getWorldPath(LevelResource.ROOT).normalize();
+                final int n = numero;
+                Enregistrement.surLeDisque(() -> {
+                    Journal.retirer(monde, n);
+                    return null;
+                });
+            }
+        }
+
+        /** Le moulin du Dépôt a été démonté pour la lecture. */
+        void remonter()
+        {
+            for (final IBuilding b : famille)
+            {
+                if (b instanceof BuildingDepotRegional depot)
+                {
+                    DepotDecor.refresh(level, depot);
+                }
+            }
+        }
+
+        /** Sans leurs entités, ces chunks ne pourraient pas être photographiés après la bascule. */
+        boolean entitesPretes()
+        {
+            return ombre.cases().keySet().stream().mapToLong(ChunkPos::asLong).distinct().allMatch(level::areEntitiesLoaded);
+        }
+
+        /** Vrai si ce qui a changé depuis la lecture ne remet pas la préparation en cause. */
+        boolean actuelle(@Nullable final ServerPlayer joueur, final IColony ville, final IBuilding batiment)
+        {
+            if (!famille.contains(batiment) || !CaptureBatiment.ensemble(batiment).equals(famille)
+                  || !famille.stream().map(IBuilding::getBuildingLevel).toList().equals(niveaux)
+                  || DeplacementRegles.refusDepart(level, joueur, ville, famille) != null)
+            {
+                return false;
+            }
+            final BoundingBox abords = t.emprise().inflatedBy(1);
+            for (final BlockPos p : suivi.blocs())
+            {
+                if (cases.containsKey(p) || !abords.isInside(p) && !ombre.cases().containsKey(p))
+                {
+                    continue;
+                }
+                final BlockState s = level.getBlockState(p);
+                if (!Terrain.natural(s) && !Terrain.clearable(level, p, s))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /**
+         * Le bâtiment change de place, en entier, dans ce tick.
+         *
+         * @return ce qu'il reste à montrer et à écrire
+         */
+        Enregistrement basculer()
+        {
+            fin(6);
+            final Map<BlockPos, BlockState> etats = new LinkedHashMap<>(ombre.cases());
+            final Map<BlockPos, BlockEntity> neuves = new LinkedHashMap<>();
+            etats.forEach((p, etat) -> {
+                final BlockEntity be = etat.hasBlockEntity() ? ombre.neuve(p) : null;
+                if (be != null)
+                {
+                    neuves.put(p, be);
+                }
+            });
+            final Map<CaptureBatiment.Objet, Long> contenu = CaptureBatiment.compter(level, cases.keySet(), List.of());
+            final Set<BlockPos> changees = new HashSet<>(suivi.blocs());
+            changees.addAll(suivi.contenus());
+            Suivi.fermer();
+            changees.retainAll(cases.keySet());
+            relire(changees, etats, neuves);
+            List<String> ecarts = CaptureBatiment.ecarts(contenu, compterNeuves(neuves));
+            if (!ecarts.isEmpty())
+            {
+                // Un contenant change sans le dire : on relit tous ceux du bâtiment
+                InterregneMod.LOGGER.warn("Déplacement : contenu changé sans prévenir, tout est relu ({})", ecarts.subList(0, Math.min(8, ecarts.size())));
+                relire(cases.keySet().stream().filter(p -> level.getBlockState(p).hasBlockEntity()).toList(), etats, neuves);
+                ecarts = CaptureBatiment.ecarts(contenu, compterNeuves(neuves));
+            }
+            if (!ecarts.isEmpty())
+            {
+                oublierIntention();
+                remonter();
+                throw new IllegalStateException("contenu illisible, rien n'a bougé : " + ecarts.subList(0, Math.min(8, ecarts.size())));
+            }
+
+            try
+            {
+                return basculer(etats, neuves, contenu);
+            }
+            catch (final Throwable e)
+            {
+                arret.couper("bascule, " + famille.getFirst().getBuildingDisplayName() + " de " + t.ancienneAncre().toShortString() + " à " + t.nouvelleAncre().toShortString(), e);
+                throw new IllegalStateException("déplacement coupé pendant la bascule", e);
+            }
+        }
+
+        private void relire(final Collection<BlockPos> lesquelles, final Map<BlockPos, BlockState> etats, final Map<BlockPos, BlockEntity> neuves)
+        {
+            for (final BlockPos p : lesquelles)
+            {
+                final CaptureBatiment.Cellule lue = capture.relire(level, p);
+                final CaptureBatiment.Cellule c = lue != null ? lue : sousSol.relire(level, p);
+                if (c == null)
+                {
+                    continue;
+                }
+                etats.put(c.vers(), c.etat());
+                neuves.remove(c.vers());
+                if (c.etat().getBlock() instanceof EntityBlock bloc && bloc.newBlockEntity(c.vers(), c.etat()) instanceof BlockEntity be)
+                {
+                    if (c.nbt() != null)
+                    {
+                        CaptureBatiment.remplir(be, c, level.registryAccess());
+                    }
+                    neuves.put(c.vers(), be);
+                }
+            }
+        }
+
+        private Map<CaptureBatiment.Objet, Long> compterNeuves(final Map<BlockPos, BlockEntity> neuves)
+        {
+            final Map<CaptureBatiment.Objet, Long> total = new LinkedHashMap<>();
+            new HashSet<>(cases.values()).forEach(p -> CaptureBatiment.compter(level, p, neuves.get(p), total));
+            return total;
+        }
+
+        private Enregistrement basculer(final Map<BlockPos, BlockState> etats, final Map<BlockPos, BlockEntity> neuves, final Map<CaptureBatiment.Objet, Long> contenu)
+        {
+            final Retenue retenue = disque ? Retenue.ouvrir(level) : null;
+            final Consumer<ChunkPos> tenir = retenue == null ? c -> { } : retenue::tenir;
+            etats.keySet().forEach(p -> tenir.accept(new ChunkPos(p)));
+
+            fermerMenus(level, colony, t);
+            final Map<IBuilding, Tuple<BlockPos, BlockPos>> coins = new HashMap<>();
+            famille.stream().filter(b -> !CaptureBatiment.seulBloc(b)).forEach(b -> coins.put(b, b.getCorners()));
+            reveiller(level, t);
+            final Occupants occupants = Occupants.relever(level, t, sousSol);
+            capture.releverFixes(level);
+            final Map<CaptureBatiment.Objet, Long> parTerre = CaptureBatiment.compter(level, List.of(), parTerre());
+            final Set<UUID> vivants = vivants();
+
+            capture.decrocher();
+            final List<Enregistrement.Case> changees = new ArrayList<>();
+            CaptureBatiment.sansButin(() -> changees.addAll(Bascule.ecrire(level, etats, neuves)));
+            ombre.programmer();
+            capture.accrocher(level).forEach(e -> tenir.accept(e.chunkPosition()));
+
+            // Tourné sur place, le bâtiment reprendrait les coins de sa hutte à peine reposée, et ils tourneraient deux fois
             coins.forEach((b, c) -> b.setCorners(c.getA(), c.getB()));
-            bilan = RemappageColonie.appliquer(colony, t);
+            final RemappageColonie.Bilan bilan = RemappageColonie.appliquer(colony, t);
             RemappageMod.appliquer(level, colony, t, bilan.huttes());
             DeplacementsData.get(level.getServer()).enregistrer(level, t, sousSol);
+            occupants.placer(level);
+            occupants.chunks().forEach(tenir);
+            if (retenue != null)
+            {
+                retenue.chunks().forEach(c -> level.getChunk(c.x, c.z).setLightCorrect(false));
+            }
+            verifier(contenu, parTerre, vivants);
+            // Compté sans lui : son décor n'est pas au joueur, et ses ailes redeviennent une entité
+            remonter();
+            montrer(this, bilan);
+            fin(BASCULE);
+            InterregneMod.LOGGER.info("Déplacement {} : {} de {} à {}, {} ({})", numero, famille.getFirst().getBuildingDisplayName(), t.ancienneAncre().toShortString(),
+              t.nouvelleAncre().toShortString(), t.rotation().getSerializedName(), detail(resultat()));
+            return new Enregistrement(level, changees, t.nouvelleAncre(), retenue, journal(bilan), phase -> fin(BASCULE + 1 + phase.ordinal()));
         }
 
-        void compter()
+        /** Les huttes ont déjà bougé : leurs anciennes places viennent du remappage. */
+        private Journal.Contenu journal(final RemappageColonie.Bilan bilan)
         {
-            final List<String> ecarts = new ArrayList<>(RemappageColonie.controler(colony, t, bilan));
-            ecarts.addAll(CaptureBatiment.ecarts(contenu, CaptureBatiment.compter(level, cases.values(), List.of())));
+            return new Journal.Contenu(numero, Journal.Etat.INTENTION, level.dimension(), colony.getID(), t, bilan.huttes(), List.copyOf(sousSol.anciennes()), List.of());
+        }
+
+        private void verifier(final Map<CaptureBatiment.Objet, Long> contenu, final Map<CaptureBatiment.Objet, Long> parTerre, final Set<UUID> vivants)
+        {
+            final List<String> ecarts = new ArrayList<>(CaptureBatiment.ecarts(contenu, CaptureBatiment.compter(level, new HashSet<>(cases.values()), List.of())));
             CaptureBatiment.ecarts(parTerre, CaptureBatiment.compter(level, List.of(), parTerre())).forEach(e -> ecarts.add("par terre, " + e));
             final Set<UUID> apres = vivants();
             for (final UUID id : vivants)
@@ -857,14 +1136,11 @@ public final class Deplacement
             {
                 throw new IllegalStateException(ecarts.size() + " écarts après le déplacement : " + ecarts.subList(0, Math.min(8, ecarts.size())));
             }
-            // Compté sans lui : son décor n'est pas au joueur, et ses ailes redeviennent une entité
-            for (final IBuilding b : famille)
-            {
-                if (b instanceof BuildingDepotRegional depot)
-                {
-                    DepotDecor.refresh(level, depot);
-                }
-            }
+        }
+
+        Resultat resultat()
+        {
+            return new Resultat(DeplacementRegles.Issue.ACCORD, Component.empty(), interieur, durees);
         }
 
         private List<Entity> parTerre()
@@ -890,34 +1166,14 @@ public final class Deplacement
             });
             return ids;
         }
-
-        void enregistrer(final int numero) throws IOException
-        {
-            final MinecraftServer server = level.getServer();
-            final Path monde = Barriere.monde(server);
-            final Map<ResourceKey<Level>, Set<ChunkPos>> chunks = Barriere.modifies(server);
-            chunks.computeIfAbsent(level.dimension(), k -> new LinkedHashSet<>()).addAll(occupants.chunks());
-            chunks.get(level.dimension()).addAll(chunks(List.of(t.emprise(), t.empriseArrivee())));
-            CopieDeSecours.poser(monde, CopieDeSecours.relever(monde, numero, level.dimension(), t, chunks, Barriere.fichiers(server)));
-
-            completer(server, chunks);
-            final Set<BlockPos> arrivees = bilan.huttes().stream().map(t::deplacer).collect(Collectors.toSet());
-            final Barriere.Portee portee = new Barriere.Portee(false, chunks, bilan.huttes().stream()
-              .map(h -> new Barriere.Batiment(level.dimension(), colony.getID(), t.deplacer(h), arrivees.contains(h) ? null : h)).toList());
-            final List<String> echecs = CopieDeSecours.conclure(monde, () -> barriere.franchir(server, portee));
-            if (!echecs.isEmpty())
-            {
-                throw new IOException("nouvel état pas enregistré : " + echecs.subList(0, Math.min(8, echecs.size())));
-            }
-        }
     }
 
-    /** Le déplacement est fait et enregistré : ce qui échoue ici ne fait perdre qu'un effet. */
-    private static void montrer(final Scene scene)
+    /** Le déplacement est fait : ce qui échoue ici ne fait perdre qu'un effet. */
+    private static void montrer(final Scene scene, final RemappageColonie.Bilan bilan)
     {
         try
         {
-            RemappageColonie.envoyerVues(scene.colony, scene.bilan.huttes());
+            RemappageColonie.envoyerVues(scene.colony, bilan.huttes());
             final ServerLevel level = scene.level;
             poussiere(level, scene.t.emprise(), scene.t.ancienneAncre().getY());
             poussiere(level, scene.t.empriseArrivee(), scene.t.nouvelleAncre().getY());
@@ -938,6 +1194,6 @@ public final class Deplacement
     /** Pour les tests : quelque chose attend-il encore ? */
     public static boolean enAttente()
     {
-        return !FILE.isEmpty() || !CONTROLES.isEmpty();
+        return !FILE.isEmpty() || !CONTROLES.isEmpty() || chantier != null || controle != null || ecriture != null;
     }
 }

@@ -143,6 +143,12 @@ public final class Ombre extends ServerLevel
         }
     }
 
+    /** Le vrai monde, que celui-ci soit une ombre ou non. */
+    static ServerLevel vrai(final ServerLevel level)
+    {
+        return level instanceof Ombre o ? o.vrai : level;
+    }
+
     public ServerLevel vrai()
     {
         return vrai;
@@ -284,6 +290,8 @@ public final class Ombre extends ServerLevel
     @Override
     public ChunkAccess getChunk(final int x, final int z, final ChunkStatus status, final boolean exige)
     {
+        // Toute lecture de bloc passe ici : les longues boucles du sol, des règles et de Structurize se découpent sans le savoir
+        Tranches.souffler();
         return exige || vrai.getChunkSource().getChunkNow(x, z) != null ? morceau(x, z) : null;
     }
 

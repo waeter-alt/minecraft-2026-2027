@@ -19,7 +19,7 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.ConstructionSite;
 import fr.kodistan.interregne.deplacement.BlocsDuJoueur;
 import fr.kodistan.interregne.deplacement.CaptureBatiment;
-import fr.kodistan.interregne.deplacement.CopieDeSecours;
+import fr.kodistan.interregne.deplacement.Journal;
 import fr.kodistan.interregne.deplacement.DeplacementsData;
 import fr.kodistan.interregne.deplacement.Occupants;
 import fr.kodistan.interregne.deplacement.RemappageColonie;
@@ -68,14 +68,11 @@ import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-import java.lang.reflect.Method;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -1236,20 +1233,21 @@ public final class DeplacementMondeTests
             final DeplacementsData donnees = DeplacementsData.get(level.getServer());
             final Transformation rate = new Transformation(vers, vers.east(500), Rotation.COUNTERCLOCKWISE_90, t.empriseArrivee()).inverse();
             final Vec3 avantCoupure = rate.inverse().deplacer(a3.position());
-            final Path monde = level.getServer().getWorldPath(LevelResource.ROOT);
-            final Method ecrire = CopieDeSecours.class.getDeclaredMethod("ecrireNote", Path.class, CopieDeSecours.Note.class);
-            ecrire.setAccessible(true);
-            ecrire.invoke(null, monde, new CopieDeSecours.Note(donnees.prochain(), level.dimension(), rate));
+            final int annule = donnees.prochain();
             final CompoundTag vus = a3.getPersistentData().getCompound("PlayerPersisted").getCompound("interregne_deplacements");
             for (final String quoi : List.of("positions", "lits"))
             {
-                vus.getCompound(quoi).putInt(level.dimension().location().toString(), donnees.prochain());
+                vus.getCompound(quoi).putInt(level.dimension().location().toString(), annule);
             }
+            donnees.reprendre(List.of(new Journal.Contenu(annule, Journal.Etat.ANNULE, level.dimension(), banc.ville.getID(), rate, List.of(), List.of(), List.of())), annule);
             level.getChunkAt(BlockPos.containing(avantCoupure));
             banc.partir(a3);
             final ServerPlayer hote = banc.joueur(absent);
-            check(hote.position().distanceTo(avantCoupure) < 0.1, "l'hôte après restauration est en " + hote.position() + ", attendu " + avantCoupure);
-            check(CopieDeSecours.note(monde) == null, "la note de restauration n'est pas effacée");
+            check(hote.position().distanceTo(avantCoupure) < 0.1, "l'hôte après coupure est en " + hote.position() + ", attendu " + avantCoupure);
+            banc.partir(hote);
+            final ServerPlayer encore = banc.joueur(absent);
+            check(encore.position().distanceTo(avantCoupure) < 0.1, "revenu en arrière deux fois : " + encore.position());
+            donnees.reprendre(List.of(), 0);
         });
     }
 

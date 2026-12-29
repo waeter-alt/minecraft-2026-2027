@@ -2,8 +2,8 @@
 # Déplacer un bâtiment pendant que le serveur est tué (scénario deplacement-coupure). Crée lui-même un monde plat neuf dans
 # run/server/world, puis relance runServer tant que le scénario n'a pas écrit done.txt : chaque passage vérifie ce que le
 # précédent a laissé, rejoue le déplacement et tue le serveur à l'étape suivante. Depuis mod/, sous heavy.sh.
-#   ./tools/deplacement_coupure.sh                      toutes les étapes (ETAPES=4,7,solo pour en choisir)
-#   ./tools/deplacement_coupure.sh mesure <monde>       durée d'un déplacement sur une COPIE de ce dossier de monde (NOMBRE=4)
+#   ./tools/deplacement_coupure.sh                      toutes les étapes (ETAPES=7,12-chunks,fini pour en choisir)
+#   ./tools/deplacement_coupure.sh mesure <monde>       durée de chaque tick pendant un déplacement, sur une COPIE de ce dossier de monde (NOMBRE=4)
 set -u
 MODE="${1:-coupure}"
 MONDE=""
@@ -45,8 +45,8 @@ else
   mkdir -p "$S/world/serverconfig"
   printf '[arena]\nautoImport = false\n' > "$S/world/serverconfig/interregne-server.toml"
   printf 'scenario=deplacement-coupure\nticks=4000\nevery=4000\nstop=true\netapes=%s\n' \
-    "${ETAPES:-4,5,6,7,8,9,10-avant,10-chunks,10-donnees,10-apres,solo,10-fini}" > "$S/scenario/request.properties"
-  PASSAGES=20
+    "${ETAPES:-1,3,5,6,7,7-chunks,7-donnees,7-tout,8,9,10,11,11-tout,12,12-chunks,12-donnees,13,14,14-chunks,14-donnees,14-tout,fini}" > "$S/scenario/request.properties"
+  PASSAGES=40
 fi
 for i in $(seq 1 $PASSAGES); do
   ./gradlew runServer --console=plain -q > "run/deplacement-$MODE-$i.log" 2>&1

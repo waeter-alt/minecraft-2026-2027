@@ -16,7 +16,9 @@ import fr.kodistan.interregne.region.RegionData;
 import fr.kodistan.interregne.warehouse.MagicNetwork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 
 import java.lang.reflect.Field;
 import java.util.Collection;
@@ -37,8 +39,61 @@ public final class RemappageMod
      */
     private static final int ETAGE_PROVISOIRE = 1000;
 
+    private interface Transfert
+    {
+        void appliquer(ServerLevel level, IColony colony, BlockPos avant, BlockPos apres, UnaryOperator<BlockPos> cellules);
+    }
+
+    /** Les données gardées sur le disque, un fichier chacune : après une coupure, chacun peut en être à un déplacement différent. */
+    public enum Fichier
+    {
+        FERMES("interregne_farms", false, (l, c, avant, apres, cellules) -> Farms.transferer(l.getServer(), c.getID(), avant, apres)),
+        CHAMPS("interregne_farm_fields", true, (l, c, avant, apres, cellules) -> FarmFieldsData.get(l).transferer(avant, apres, cellules)),
+        MINES("interregne_mines", false, (l, c, avant, apres, cellules) -> MinesData.transferer(l.getServer(), c.getID(), avant, apres)),
+        BANQUE("interregne_regional_treasury", false, (l, c, avant, apres, cellules) -> transfererBanque(l.getServer(), c, avant, apres)),
+        COMPTOIR("interregne_regions", false, (l, c, avant, apres, cellules) -> transfererComptoir(l.getServer(), c, avant, apres));
+
+        final String nom;
+        private final boolean parDimension;
+        private final Transfert transfert;
+
+        Fichier(final String nom, final boolean parDimension, final Transfert transfert)
+        {
+            this.nom = nom;
+            this.parDimension = parDimension;
+            this.transfert = transfert;
+        }
+
+        ResourceKey<Level> dimension(final ResourceKey<Level> ville)
+        {
+            return parDimension ? ville : Level.OVERWORLD;
+        }
+
+        /** Ce fichier seul. Ne pas rappeler sur des données déjà déplacées : elles seraient prises pour un reste. */
+        void appliquer(final ServerLevel level, final IColony colony, final Transformation t, final Collection<BlockPos> huttes)
+        {
+            deuxTemps(t, huttes, (avant, apres, cellules) -> transfert.appliquer(level, colony, avant, apres, cellules));
+        }
+    }
+
+    private interface Passage
+    {
+        void transferer(BlockPos avant, BlockPos apres, UnaryOperator<BlockPos> cellules);
+    }
+
     private RemappageMod()
     {
+    }
+
+    /** Tous ces fichiers se réécriront au prochain enregistrement : le journal les attend. */
+    static void salir(final ServerLevel level)
+    {
+        final MinecraftServer server = level.getServer();
+        Farms.salir(server);
+        FarmFieldsData.get(level).setDirty();
+        MinesData.of(server).setDirty();
+        RegionalTreasury.get(server).setDirty();
+        RegionData.get(server).setDirty();
     }
 
     /**
@@ -46,33 +101,37 @@ public final class RemappageMod
      */
     public static void appliquer(final ServerLevel level, final IColony colony, final Transformation t, final Collection<BlockPos> huttes)
     {
+        for (final Fichier f : Fichier.values())
+        {
+            f.appliquer(level, colony, t, huttes);
+        }
+        deuxTemps(t, huttes, (avant, apres, cellules) -> transfererMemoire(level, colony, avant, apres));
+        salir(level);
+    }
+
+    private static void deuxTemps(final Transformation t, final Collection<BlockPos> huttes, final Passage passage)
+    {
         for (final BlockPos hutte : huttes)
         {
-            transferer(level, colony, hutte, hutte.above(ETAGE_PROVISOIRE), cellule -> cellule.above(ETAGE_PROVISOIRE));
+            passage.transferer(hutte, hutte.above(ETAGE_PROVISOIRE), cellule -> cellule.above(ETAGE_PROVISOIRE));
         }
         for (final BlockPos hutte : huttes)
         {
-            transferer(level, colony, hutte.above(ETAGE_PROVISOIRE), t.deplacer(hutte),
-              cellule -> t.appliquer(cellule.below(ETAGE_PROVISOIRE)));
+            passage.transferer(hutte.above(ETAGE_PROVISOIRE), t.deplacer(hutte), cellule -> t.appliquer(cellule.below(ETAGE_PROVISOIRE)));
         }
     }
 
-    private static void transferer(final ServerLevel level, final IColony colony, final BlockPos avant, final BlockPos apres, final UnaryOperator<BlockPos> cellules)
+    /** Ce que le disque ne garde pas. */
+    private static void transfererMemoire(final ServerLevel level, final IColony colony, final BlockPos avant, final BlockPos apres)
     {
-        final MinecraftServer server = level.getServer();
         final int id = colony.getID();
         ServiceHuts.transferer(id, avant, apres);
         Workshops.transferer(level, id, avant, apres);
-        Farms.transferer(server, id, avant, apres);
-        FarmFieldsData.get(level).transferer(avant, apres, cellules);
         FarmChoice.transferer(id, avant, apres);
         ArtisanRecipes.transferer(id, avant, apres);
-        MinesData.transferer(server, id, avant, apres);
         TourelleTirs.transferer(avant, apres);
         MineCollect.transferer(avant, apres);
         DepotCollect.transferer(avant, apres);
-        transfererBanque(server, colony, avant, apres);
-        transfererComptoir(server, colony, avant, apres);
         transfererReseau(colony, avant, apres);
     }
 

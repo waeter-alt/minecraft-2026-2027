@@ -19,11 +19,12 @@ import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.arena.ArenaState;
 import fr.kodistan.interregne.arena.Arenas;
 import fr.kodistan.interregne.deplacement.ArretNet;
-import fr.kodistan.interregne.deplacement.Barriere;
 import fr.kodistan.interregne.deplacement.CaptureBatiment;
-import fr.kodistan.interregne.deplacement.CopieDeSecours;
 import fr.kodistan.interregne.deplacement.Deplacement;
+import fr.kodistan.interregne.deplacement.DeplacementNetwork;
+import fr.kodistan.interregne.deplacement.DeplacementDemandePayload;
 import fr.kodistan.interregne.deplacement.DeplacementRegles;
+import fr.kodistan.interregne.deplacement.RetraitJournal;
 import fr.kodistan.interregne.deplacement.Transformation;
 import fr.kodistan.interregne.dev.gametest.DeplacementDerouleTests;
 import fr.kodistan.interregne.routes.RouteRegistry;
@@ -56,7 +57,6 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
@@ -68,7 +68,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -84,20 +83,19 @@ import java.util.UUID;
  * un autre à l'étage de l'entrepôt. Chaque passage vérifie ce que le précédent a laissé, puis rejoue le déplacement et tue la JVM
  * ({@link Runtime#halt}) à l'étape suivante de {@link #ETAPES} :
  * <ul>
- *   <li>{@code 4} à {@code 9} : à la fin de cette étape du déroulé ;</li>
- *   <li>{@code 10-avant}, {@code 10-chunks}, {@code 10-donnees}, {@code 10-apres} : la copie de secours est posée ; rien n'est
- *       encore écrit, les chunks seuls, les données seules, tout mais la copie est encore là ;</li>
- *   <li>{@code solo} : comme {@code 10-apres}, et le joueur à l'étage revient avec son fichier d'après le déplacement, comme
- *       l'hôte d'une partie solo, lu dans {@code level.dat} avant toute restauration ;</li>
- *   <li>{@code 10-fini} : la copie est retirée, le bâtiment doit être à la nouvelle place.</li>
+ *   <li>{@code 1} à {@code 14} : à la fin de cette étape ({@link Deplacement#ETAPES}) : 1 à 5 la préparation, 6 le journal annonce,
+ *       7 le bâtiment a changé de place en mémoire, 8 à 11 montré puis photographié, 12 le journal a tout, 13 les chunks sont à leur
+ *       place, 14 le journal n'attend plus que la ville ;</li>
+ *   <li>{@code -chunks}, {@code -donnees}, {@code -tout} : en plus, l'enregistrement automatique du jeu passe à ce moment-là, sur les
+ *       chunks seuls, sur les données et les joueurs seuls, ou sur tout ;</li>
+ *   <li>{@code fini} : tout est enregistré et le journal effacé.</li>
  * </ul>
  */
 public class DeplacementCoupureScenario implements ScenarioRunner.WithoutColony
 {
-    private static final String ETAPES = "4,5,6,7,8,9,10-avant,10-chunks,10-donnees,10-apres,solo,10-fini";
+    private static final String ETAPES = "1,3,5,6,7,7-chunks,7-donnees,7-tout,8,9,10,11,11-tout,12,12-chunks,12-donnees,13,14,14-chunks,14-donnees,14-tout,fini";
     private static final String ETAT = "deplacement-coupure.state";
     private static final String RELEVE = "deplacement-coupure.releve";
-    private static final String HOTE = "deplacement-coupure.hote";
     private static final String PACK = "Medieval Spruce";
     private static final String ENTREPOT = "craftsmanship/storage/warehouse1.blueprint";
     private static final Rotation TOUR = Rotation.CLOCKWISE_90;
@@ -198,6 +196,10 @@ public class DeplacementCoupureScenario implements ScenarioRunner.WithoutColony
             etat.setProperty("verdict." + verdicts.size(), verdict);
             verdicts.add(verdict);
             InterregneMod.LOGGER.info("[deplacement-coupure] {}", verdict);
+            if (arrive(level))
+            {
+                retourner(level);
+            }
         }
         if (suivante >= etapes.length)
         {
@@ -278,13 +280,41 @@ public class DeplacementCoupureScenario implements ScenarioRunner.WithoutColony
         etat.setProperty("objets", objets(level));
         final BlockPos vers = arrivee(b, e);
         etat.setProperty("vers", Long.toString(vers.asLong()));
-        etat.setProperty("emprise", e.minX() + "," + e.minY() + "," + e.minZ() + "," + e.maxX() + "," + e.maxY() + "," + e.maxZ());
-        Files.createDirectories(dossier(server(level)));
-        Files.write(dossier(server(level)).resolve(RELEVE), releve(level, transformation(), false));
-        // Le sol de l'arrivée aussi doit revenir : relevé à part
-        Files.write(dossier(server(level)).resolve(RELEVE + "-arrivee"), sol(level));
+        etat.setProperty("tour", TOUR.name());
+        noter(e);
+        relever(level);
         verdicts.add("entrepôt de " + n + " coffres et casiers");
         etat.setProperty("verdict.0", verdicts.getFirst());
+    }
+
+    private void noter(final BoundingBox e)
+    {
+        etat.setProperty("emprise", e.minX() + "," + e.minY() + "," + e.minZ() + "," + e.maxX() + "," + e.maxY() + "," + e.maxZ());
+    }
+
+    private void relever(final ServerLevel level) throws IOException
+    {
+        Files.createDirectories(dossier(server(level)));
+        Files.write(dossier(server(level)).resolve(RELEVE), releve(level, transformation(), false));
+        // Le sol de l'arrivée aussi doit rester : relevé à part
+        Files.write(dossier(server(level)).resolve(RELEVE + "-arrivee"), sol(level));
+    }
+
+    private boolean arrive(final ServerLevel level)
+    {
+        return ville(level).getBuildingManager().getBuilding(pos("vers")) != null;
+    }
+
+    /** Il est arrivé : la coupure suivante le ramènera. */
+    private void retourner(final ServerLevel level) throws IOException
+    {
+        final Transformation t = transformation();
+        etat.setProperty("ancre", Long.toString(t.nouvelleAncre().asLong()));
+        etat.setProperty("vers", Long.toString(t.ancienneAncre().asLong()));
+        etat.setProperty("etage", Long.toString(t.deplacer(pos("etage")).asLong()));
+        etat.setProperty("tour", t.inverse().rotation().name());
+        noter(t.empriseArrivee());
+        relever(level);
     }
 
     private static MinecraftServer server(final ServerLevel level)
@@ -313,7 +343,7 @@ public class DeplacementCoupureScenario implements ScenarioRunner.WithoutColony
     private Transformation transformation()
     {
         final String[] e = etat.getProperty("emprise").split(",");
-        return new Transformation(pos("ancre"), pos("vers"), TOUR, new BoundingBox(Integer.parseInt(e[0]), Integer.parseInt(e[1]), Integer.parseInt(e[2]),
+        return new Transformation(pos("ancre"), pos("vers"), Rotation.valueOf(etat.getProperty("tour")), new BoundingBox(Integer.parseInt(e[0]), Integer.parseInt(e[1]), Integer.parseInt(e[2]),
           Integer.parseInt(e[3]), Integer.parseInt(e[4]), Integer.parseInt(e[5])));
     }
 
@@ -421,60 +451,46 @@ public class DeplacementCoupureScenario implements ScenarioRunner.WithoutColony
         final ServerPlayer lutteur = present(server, "coupure_arene");
         entrerDansLArene(lutteur);
 
-        final int[] passages = new int[1];
-        final Barriere barriere = (s, portee) -> {
-            if (++passages[0] == 1 || !etape.startsWith("10-") && !etape.equals("solo") || etape.equals("10-fini"))
+        final String[] ou = etape.split("-");
+        Deplacement.outils(true, ArretNet.PROCESSUS, fin -> {
+            if (ou[0].equals(Integer.toString(fin)))
             {
-                return Barriere.DISQUE.franchir(s, portee);
-            }
-            if (!CopieDeSecours.presente(s.getWorldPath(LevelResource.ROOT)))
-            {
-                throw new IllegalStateException("pas de copie de secours avant le second enregistrement");
-            }
-            switch (etape)
-            {
-                case "10-chunks" -> s.getAllLevels().forEach(l -> l.getChunkSource().save(true));
-                case "10-donnees" ->
-                {
-                    s.getAllLevels().forEach(l -> l.getDataStorage().save());
-                    s.getPlayerList().saveAll();
-                }
-                case "10-apres", "solo" ->
-                {
-                    final List<String> echecs = Barriere.DISQUE.franchir(s, portee);
-                    if (!echecs.isEmpty())
-                    {
-                        throw new IllegalStateException("second enregistrement raté : " + echecs);
-                    }
-                }
-                default ->
-                {
-                }
-            }
-            if (etape.equals("solo"))
-            {
-                try
-                {
-                    Files.copy(fichierJoueur(hote), dossier(s).resolve(HOTE), StandardCopyOption.REPLACE_EXISTING);
-                }
-                catch (final IOException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            }
-            tuer(etape);
-            return List.of();
-        };
-        Deplacement.outils(barriere, ArretNet.PROCESSUS, fin -> {
-            if (Integer.toString(fin).equals(etape) || fin == 10 && etape.equals("10-fini"))
-            {
+                enregistrer(server, ou.length > 1 ? ou[1] : "");
                 tuer(etape);
             }
         });
         final IColony ville = ville(level);
         final IBuilding b = ville.getBuildingManager().getBuilding(pos("ancre"));
-        final Deplacement.Resultat r = Deplacement.executer(level, null, ville, b, pos("vers"), TOUR, true);
-        throw new IllegalStateException("déplacement pas joué : " + r.issue() + " « " + r.raison().getString() + " »");
+        final Deplacement.Resultat r = Deplacement.executer(level, null, ville, b, pos("vers"), transformation().rotation(), true);
+        if (r.issue() != DeplacementRegles.Issue.ACCORD || !etape.equals("fini"))
+        {
+            throw new IllegalStateException("déplacement pas joué : " + r.issue() + " « " + r.raison().getString() + " »");
+        }
+        enregistrer(server, "tout");
+        RetraitJournal.conclureMaintenant(server);
+        if (RetraitJournal.enAttente() > 0)
+        {
+            throw new IllegalStateException("tout est enregistré et le journal attend encore");
+        }
+        tuer(etape);
+    }
+
+    /** L'enregistrement automatique du jeu, en entier ou coupé en route. */
+    private static void enregistrer(final MinecraftServer server, final String quoi)
+    {
+        switch (quoi)
+        {
+            case "chunks" -> server.getAllLevels().forEach(l -> l.getChunkSource().save(true));
+            case "donnees" ->
+            {
+                server.getAllLevels().forEach(l -> l.getDataStorage().save());
+                server.getPlayerList().saveAll();
+            }
+            case "tout" -> server.saveEverything(true, true, true);
+            default ->
+            {
+            }
+        }
     }
 
     private static void tuer(final String etape)
@@ -482,11 +498,6 @@ public class DeplacementCoupureScenario implements ScenarioRunner.WithoutColony
         InterregneMod.LOGGER.info("[deplacement-coupure] étape {} : serveur tué", etape);
         LogManager.shutdown();
         Runtime.getRuntime().halt(3);
-    }
-
-    private static Path fichierJoueur(final ServerPlayer joueur)
-    {
-        return joueur.server.getWorldPath(LevelResource.PLAYER_DATA_DIR).resolve(joueur.getStringUUID() + ".dat");
     }
 
     private static ServerPlayer present(final MinecraftServer server, final String nom)
@@ -511,8 +522,14 @@ public class DeplacementCoupureScenario implements ScenarioRunner.WithoutColony
     {
         final MinecraftServer server = level.getServer();
         final Transformation t = transformation();
-        final boolean parti = etape.equals("10-fini");
+        final boolean parti = arrive(level);
         final List<String> faux = new ArrayList<>();
+        // Pendant la 11, le journal s'écrit déjà : les deux issues sont bonnes, une seule à la fois
+        final int numero = etape.equals("fini") ? 15 : Integer.parseInt(etape.split("-")[0]);
+        if (numero != 11 && parti != numero > 11)
+        {
+            faux.add(parti ? "il a bougé sans journal complet" : "le journal était complet et il n'a pas bougé");
+        }
 
         final BlockPos attendu = parti ? t.nouvelleAncre() : t.ancienneAncre();
         final BlockPos vide = parti ? t.ancienneAncre() : t.nouvelleAncre();
@@ -542,17 +559,9 @@ public class DeplacementCoupureScenario implements ScenarioRunner.WithoutColony
         {
             faux.add("mannequins : " + mannequins.stream().map(Entity::blockPosition).toList() + ", attendu " + etage.toShortString());
         }
-        final Path racine = server.getWorldPath(LevelResource.ROOT);
-        if (CopieDeSecours.presente(racine))
+        if (etape.equals("fini") && RetraitJournal.enAttente() > 0)
         {
-            faux.add("la copie de secours est encore là");
-        }
-
-        if (etape.equals("solo"))
-        {
-            // L'hôte d'une partie solo n'est pas dans la restauration : il revient avec son état d'après
-            final Path hote = server.getWorldPath(LevelResource.PLAYER_DATA_DIR).resolve(UUID.nameUUIDFromBytes("coupure_hote".getBytes(StandardCharsets.UTF_8)) + ".dat");
-            Files.copy(dossier(server).resolve(HOTE), hote, StandardCopyOption.REPLACE_EXISTING);
+            faux.add("un journal effacé est revenu");
         }
         final ServerPlayer hote = joueur(server, "coupure_hote");
         if (hote.level() != level || !hote.blockPosition().equals(etage) || !sac(hote).equals(SAC))
@@ -681,26 +690,25 @@ public class DeplacementCoupureScenario implements ScenarioRunner.WithoutColony
     // ---------------------------------------------------------------------------------------------------------------
 
     /**
-     * Combien de temps le serveur s'arrête pendant un déplacement ({@code scenario=deplacement-mesure}), sur la copie d'un vrai
-     * monde : ses plus grands bâtiments, chacun à la première place voisine que les règles acceptent, vrai enregistrement compris,
-     * un joueur à côté pour que le monde soit chargé comme en jeu. {@code nombre=} bâtiments (4 par défaut). Puis les deux plus lourds
-     * du jeu, l'entrepôt niveau 5 et la carrière moyenne, dans une ville fondée exprès au milieu d'un chunk vierge de ville.
+     * Ce qu'un déplacement coûte à chaque tick ({@code scenario=deplacement-mesure}), sur la copie d'un vrai monde : ses plus grands
+     * bâtiments, chacun à la première place voisine que les règles acceptent, demandé par un joueur comme en jeu, vrai enregistrement
+     * compris. {@code nombre=} bâtiments (4 par défaut). Puis les deux plus lourds du jeu, l'entrepôt niveau 5 et la carrière moyenne,
+     * dans une ville fondée exprès au milieu d'un chunk vierge de ville.
      */
     public static final class Mesure implements ScenarioRunner.WithoutColony
     {
         private static final int ENTRE = 100;
-        /** Le reste de la fiche : au-delà, le gel se remarque. */
-        private static final int LIMITE_MS = 500;
+        /** Un tick entier : au-delà, tout le monde le sent. */
+        private static final int LIMITE_MS = 50;
+        private static final int PATIENCE = 2400;
 
         private static final String STYLE_CARRIERE = "Minecolonies Original";
         private static final String CARRIERE = "infrastructure/mineshafts/mediumquarry1.blueprint";
 
         private final List<IBuilding> choisis = new ArrayList<>();
-        private Deplacement.Avance avance;
-        private int ticksAvance;
-        private double pireAvance;
         private BlockPos vers;
-        private int modifies;
+        private long demande = -1;
+        private String sans = "";
         private final Map<String, String> bilan = new LinkedHashMap<>();
         private IColony ville;
         private ServerPlayer passant;
@@ -726,6 +734,7 @@ public class DeplacementCoupureScenario implements ScenarioRunner.WithoutColony
             choisis.subList(vieux, choisis.size()).clear();
             choisis.addAll(grands(level));
             placer();
+            ReleveTicks.commencer();
             return List.of(existante);
         }
 
@@ -832,18 +841,11 @@ public class DeplacementCoupureScenario implements ScenarioRunner.WithoutColony
             {
                 level.getServer().tickRateManager().stopSprinting();
             }
-            if (avance != null)
+            if (demande >= 0)
             {
-                ticksAvance++;
-                final long debut = System.nanoTime();
-                final IBuilding suivi = choisis.get(rang);
-                final boolean fait = Deplacement.pret((ServerLevel) suivi.getColony().getWorld(), suivi, vers, Rotation.NONE)
-                                       & Deplacement.terresPretes((ServerLevel) suivi.getColony().getWorld(), suivi, vers, Rotation.NONE) & avance.continuer();
-                pireAvance = Math.max(pireAvance, (System.nanoTime() - debut) / 1e6);
-                if (fait)
+                if (!Deplacement.enAttente() || tick - demande > PATIENCE)
                 {
-                    avance = null;
-                    executer(tick);
+                    conclure(tick);
                 }
                 return;
             }
@@ -863,10 +865,11 @@ public class DeplacementCoupureScenario implements ScenarioRunner.WithoutColony
             }
             else
             {
-                modifies = Barriere.modifies(la.getServer()).values().stream().mapToInt(java.util.Set::size).sum();
-                avance = new Deplacement.Avance(la.getServer());
-                ticksAvance = 0;
-                pireAvance = 0;
+                b.getColony().getPermissions().addPlayer(passant.getGameProfile(), b.getColony().getPermissions().getRankOfficer());
+                sans = resume(ReleveTicks.finir());
+                ReleveTicks.commencer();
+                demande = tick;
+                DeplacementNetwork.recevoir(passant, new DeplacementDemandePayload(b.getColony().getID(), b.getPosition(), vers, Rotation.NONE, true, false));
             }
         }
 
@@ -875,22 +878,27 @@ public class DeplacementCoupureScenario implements ScenarioRunner.WithoutColony
             return b.getBuildingDisplayName() + " niveau " + b.getBuildingLevel() + " en " + b.getPosition().toShortString();
         }
 
-        /** Comme la vraie file : l'enregistrement par petits bouts d'abord, puis tout d'un coup. */
-        private void executer(final long tick)
+        private static String resume(final List<ReleveTicks.Tick> ticks)
+        {
+            // La recherche d'une place tombe dans le dernier
+            final List<ReleveTicks.Tick> utiles = ticks.subList(0, Math.max(0, ticks.size() - 1));
+            return String.format(java.util.Locale.ROOT, "%d ticks, %.1f ms en moyenne, %.1f au plus", utiles.size(),
+              utiles.stream().mapToDouble(ReleveTicks.Tick::total).average().orElse(0), utiles.stream().mapToDouble(ReleveTicks.Tick::total).max().orElse(0));
+        }
+
+        private void conclure(final long tick)
         {
             final IBuilding b = choisis.get(rang);
-            final String nom = nom(b);
-            final Deplacement.Resultat r = Deplacement.executer((ServerLevel) b.getColony().getWorld(), null, b.getColony(), b, vers, Rotation.NONE, true);
-            if (r.issue() == DeplacementRegles.Issue.ACCORD)
+            final List<ReleveTicks.Tick> ticks = ReleveTicks.finir();
+            final double part = ticks.stream().mapToDouble(ReleveTicks.Tick::deplacement).max().orElse(0);
+            if (b.getPosition().equals(vers))
             {
                 faits++;
-                pire = Math.max(pire, r.total());
-                bilan.put(nom, Math.round(r.total()) + " ms, " + modifies + " chunks à enregistrer étalés sur " + ticksAvance + " ticks avant, " + Math.round(pireAvance) + " ms au plus par tick (" + Deplacement.detail(r) + ")");
+                pire = Math.max(pire, part);
             }
-            else
-            {
-                bilan.put(nom, "refusé au dernier moment : " + r.raison().getString());
-            }
+            bilan.put(nom(b), (b.getPosition().equals(vers) ? "" : "PAS DÉPLACÉ, ") + String.format(java.util.Locale.ROOT, "%.1f ms ajoutées au plus, %d ticks au-dessus de 10 ms (",
+              part, ticks.stream().filter(t -> t.deplacement() > 10).count()) + ReleveTicks.parEtape(ticks) + ") ; avec : " + resume(ticks) + " ; sans : " + sans);
+            demande = -1;
             suivant(tick);
         }
 
@@ -898,6 +906,7 @@ public class DeplacementCoupureScenario implements ScenarioRunner.WithoutColony
         {
             rang++;
             depuis = tick;
+            ReleveTicks.commencer();
             placer();
         }
 

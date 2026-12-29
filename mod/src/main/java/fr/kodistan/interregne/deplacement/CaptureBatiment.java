@@ -21,6 +21,7 @@ import fr.kodistan.interregne.walls.Terrain;
 import fr.kodistan.interregne.terrain.RegleBrosse;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -121,16 +122,18 @@ public final class CaptureBatiment
 
     private final Masque masque;
     private final Transformation t;
+    private final BoundingBox boite;
     private final List<Cellule> cellules;
     private final Set<BlockPos> prises;
     private final List<Fixe> fixes;
     private final Map<Objet, Long> avant;
 
-    private CaptureBatiment(final Masque masque, final Transformation t, final List<Cellule> cellules, final Set<BlockPos> prises,
+    private CaptureBatiment(final Masque masque, final Transformation t, final BoundingBox boite, final List<Cellule> cellules, final Set<BlockPos> prises,
       final List<Fixe> fixes, final Map<Objet, Long> avant)
     {
         this.masque = masque;
         this.t = t;
+        this.boite = boite;
         this.cellules = cellules;
         this.prises = prises;
         this.fixes = fixes;
@@ -255,6 +258,7 @@ public final class CaptureBatiment
             int max = haut;
             while (!file.isEmpty())
             {
+                Tranches.souffler();
                 final BlockPos p = file.poll();
                 for (final Direction d : Direction.values())
                 {
@@ -364,6 +368,7 @@ public final class CaptureBatiment
             final List<BlockPos> feuilles = new ArrayList<>();
             for (final BlockPos m : BlockPos.betweenClosed(emprise.minX(), emprise.minY(), emprise.minZ(), emprise.maxX(), emprise.maxY(), emprise.maxZ()))
             {
+                Tranches.souffler();
                 final BlockState prevu = prevu(m);
                 final BlockState monde = level.getBlockState(m);
                 if (prevu != null && !laisse(prevu))
@@ -432,6 +437,7 @@ public final class CaptureBatiment
             final Deque<BlockPos> file = new ArrayDeque<>(prises);
             while (!file.isEmpty())
             {
+                Tranches.souffler();
                 final BlockPos p = file.poll();
                 for (final Direction d : Direction.values())
                 {
@@ -554,15 +560,17 @@ public final class CaptureBatiment
                 DepotDecor.retirer(level, depot);
             }
         }
-        sansButin(() -> {
-            for (final BlockPos p : BlockPos.betweenClosed(emprise.minX(), emprise.minY(), emprise.minZ(), emprise.maxX(), emprise.maxY(), emprise.maxZ()))
+        final List<BlockEntity> pieces = new ArrayList<>();
+        for (final BlockPos p : BlockPos.betweenClosed(emprise.minX(), emprise.minY(), emprise.minZ(), emprise.maxX(), emprise.maxY(), emprise.maxZ()))
+        {
+            Tranches.souffler();
+            final BlockState s = level.getBlockState(p);
+            if (s.hasBlockEntity() && create(s) && level.getBlockEntity(p) instanceof BlockEntity be)
             {
-                if (create(level.getBlockState(p)) && level.getBlockEntity(p) instanceof BlockEntity be)
-                {
-                    demonter(be);
-                }
+                pieces.add(be);
             }
-        });
+        }
+        sansButin(() -> pieces.stream().filter(be -> !be.isRemoved()).forEach(CaptureBatiment::demonter));
     }
 
     /** Create n'est pas une dépendance du mod : ses paliers sont démontés par leur méthode publique, si elle existe. */
@@ -615,6 +623,7 @@ public final class CaptureBatiment
         final List<Cellule> cellules = new ArrayList<>(prises.size());
         for (final BlockPos de : prises)
         {
+            Tranches.souffler();
             final BlockState monde = level.getBlockState(de);
             final BlockPos vers = t.deplacer(de);
             if (monde.is(Blocks.STRUCTURE_VOID) || monde.is(ModTags.BLUEPRINT_BLACKLIST))
@@ -630,8 +639,18 @@ public final class CaptureBatiment
         }
         cellules.sort(Comparator.comparingInt((Cellule c) -> c.vers().getY()).thenComparing(Cellule::vers));
 
-        final List<Fixe> fixes = new ArrayList<>();
-        for (final Entity e : level.getEntities((Entity) null, AABB.of(boite).inflate(1.5), CaptureBatiment::fixe))
+        final CaptureBatiment capture = new CaptureBatiment(masque, t, boite, cellules, prises, new ArrayList<>(), new LinkedHashMap<>());
+        capture.avant.putAll(compter(level, prises, List.of()));
+        capture.releverFixes(level);
+        capture.fixes.forEach(f -> compter(f.entite(), capture.avant));
+        return capture;
+    }
+
+    /** Cadres et supports tels qu'ils sont maintenant : un joueur a pu y toucher depuis la lecture. */
+    void releverFixes(final ServerLevel level)
+    {
+        fixes.clear();
+        for (final Entity e : Ombre.vrai(level).getEntities((Entity) null, AABB.of(boite).inflate(1.5), CaptureBatiment::fixe))
         {
             if (tient(e, prises))
             {
@@ -643,7 +662,27 @@ public final class CaptureBatiment
                 fixes.add(new Fixe(e.getUUID(), e, nbt));
             }
         }
-        return new CaptureBatiment(masque, t, cellules, prises, fixes, compter(level, prises, fixes.stream().map(Fixe::entite).toList()));
+    }
+
+    /** Une case du bâtiment qui a changé depuis la lecture, ou null si elle n'est pas à lui. */
+    @Nullable
+    Cellule relire(final ServerLevel level, final BlockPos de)
+    {
+        if (!prises.contains(de))
+        {
+            return null;
+        }
+        final RotationMirror tour = RotationMirror.of(t.rotation(), Mirror.NONE);
+        final BlockState monde = level.getBlockState(de);
+        if (monde.is(Blocks.STRUCTURE_VOID) || monde.is(ModTags.BLUEPRINT_BLACKLIST))
+        {
+            return saisir(level, de, t.deplacer(de), tour, t, masque.huttes);
+        }
+        final Blueprint bloc = photographier(level, de, new BoundingBox(de), de);
+        bloc.setRotationMirrorRelative(tour, level);
+        final CompoundTag nbt = bloc.getTileEntities()[0][0][0];
+        return new Cellule(de, t.deplacer(de), bloc.getBlockState(BlockPos.ZERO), nbt == null ? null : adapter(nbt.copy(), t, tour, masque.huttes),
+          level.getBlockTicks().hasScheduledTick(de, monde.getBlock()));
     }
 
     /** La photo de Structurize, sans qu'il change la hutte : il réécrit les coins de l'entité de bloc qu'il photographie. */
@@ -775,17 +814,23 @@ public final class CaptureBatiment
     /** Enlève le bâtiment sans rien lâcher. Il reste un trou : {@link SolAncien#rendre} le comble. */
     public void retirer(final ServerLevel level)
     {
-        fixes.forEach(f -> f.entite().discard());
+        decrocher();
         effacer(level, prises);
+    }
+
+    void decrocher()
+    {
+        fixes.forEach(f -> f.entite().discard());
     }
 
     static void effacer(final ServerLevel level, final Collection<BlockPos> cases)
     {
         final List<BlockPos> duHaut = cases.stream().sorted(Comparator.comparingInt((BlockPos p) -> p.getY()).reversed()).toList();
-        sansButin(() -> {
+        sansButin(level, () -> {
             // Toutes les entités de bloc d'abord : une courroie ou un coffre retiré vide ses voisins par terre
             duHaut.forEach(level::removeBlockEntity);
             duHaut.forEach(p -> {
+                Tranches.souffler();
                 level.removeBlockEntity(p);
                 level.setBlock(p, Blocks.AIR.defaultBlockState(), DRAPEAUX);
             });
@@ -799,20 +844,28 @@ public final class CaptureBatiment
      */
     public void poser(final ServerLevel level)
     {
-        final Map<Long, BlockState> peaux = new HashMap<>();
-        final Transformation retour = t.inverse();
-        solDuPlan(level, retour, peaux);
-        ecrire(level, cellules);
-        final List<Entity> remises = accrocher(level);
+        poserBlocs(level);
+        final Map<Objet, Long> apres = compter(level, cellules.stream().map(Cellule::vers).toList(), accrocher(level));
+        exiger(ecarts(avant, apres));
+    }
 
-        final List<String> manques = verifier(level, cellules);
-        final Map<Objet, Long> apres = compter(level, cellules.stream().map(Cellule::vers).toList(), remises);
-        manques.addAll(ecarts(avant, apres));
+    private void exiger(final List<String> manques)
+    {
         if (!manques.isEmpty())
         {
             throw new IllegalStateException("bâtiment mal reposé en " + t.nouvelleAncre().toShortString() + " : " + manques.size() + " écarts, "
                                               + manques.subList(0, Math.min(8, manques.size())));
         }
+    }
+
+    /** Sans les cadres ni les supports, ni le compte des objets. */
+    void poserBlocs(final ServerLevel level)
+    {
+        final Map<Long, BlockState> peaux = new HashMap<>();
+        final Transformation retour = t.inverse();
+        solDuPlan(level, retour, peaux);
+        ecrire(level, cellules);
+        exiger(verifier(level, cellules));
         for (final Masque.Pose p : masque.poses)
         {
             InstantBuildHandler.habiller(level, p.plan(), c -> t.deplacer(p.origine().offset(c)), peaux);
@@ -829,6 +882,7 @@ public final class CaptureBatiment
             {
                 for (int z = 0; z < plan.getSizeZ(); z++)
                 {
+                    Tranches.souffler();
                     for (int x = 0; x < plan.getSizeX(); x++)
                     {
                         final BlockPos de = pose.origine().offset(x, y, z);
@@ -851,8 +905,11 @@ public final class CaptureBatiment
 
     static void ecrire(final ServerLevel level, final List<Cellule> cellules)
     {
-        sansButin(() -> {
-            cellules.forEach(c -> ecrire(level, c));
+        sansButin(level, () -> {
+            cellules.forEach(c -> {
+                Tranches.souffler();
+                ecrire(level, c);
+            });
             // Certains blocs regardent leurs voisins en arrivant (rail, redstone) : on remet ce qu'ils ont changé
             for (final Cellule c : cellules)
             {
@@ -884,13 +941,18 @@ public final class CaptureBatiment
         {
             throw new IllegalStateException("pas d'entité de bloc pour " + c.etat() + " en " + c.vers().toShortString());
         }
+        remplir(be, c, level.registryAccess());
+        be.setChanged();
+        level.sendBlockUpdated(c.vers(), c.etat(), c.etat(), Block.UPDATE_CLIENTS);
+    }
+
+    static void remplir(final BlockEntity be, final Cellule c, final HolderLookup.Provider registres)
+    {
         final CompoundTag nbt = c.nbt().copy();
         nbt.putInt("x", c.vers().getX());
         nbt.putInt("y", c.vers().getY());
         nbt.putInt("z", c.vers().getZ());
-        be.loadWithComponents(nbt, level.registryAccess());
-        be.setChanged();
-        level.sendBlockUpdated(c.vers(), c.etat(), c.etat(), Block.UPDATE_CLIENTS);
+        be.loadWithComponents(nbt, registres);
     }
 
     /** Un bloc absent est une perte ; un simple réglage recalculé par le jeu (courant d'un fil) ne l'est pas. */
@@ -899,6 +961,7 @@ public final class CaptureBatiment
         final List<String> manques = new ArrayList<>();
         for (final Cellule c : cellules)
         {
+            Tranches.souffler();
             final BlockState s = level.getBlockState(c.vers());
             if (!s.is(c.etat().getBlock()))
             {
@@ -916,7 +979,7 @@ public final class CaptureBatiment
         return manques;
     }
 
-    private List<Entity> accrocher(final ServerLevel level)
+    List<Entity> accrocher(final ServerLevel level)
     {
         final List<Entity> remises = new ArrayList<>();
         for (final Fixe f : fixes)
@@ -963,55 +1026,62 @@ public final class CaptureBatiment
         final Map<Objet, Long> total = new LinkedHashMap<>();
         for (final BlockPos p : blocs)
         {
-            final BlockEntity be = level.getBlockEntity(p);
-            if (be instanceof AbstractTileEntityRack casier)
-            {
-                compter(casier.getInventory(), total);
-            }
-            else if (be instanceof RandomizableContainer scelle && scelle.getLootTable() != null)
-            {
-                continue;
-            }
-            else if (be instanceof Container coffre)
-            {
-                for (int i = 0; i < coffre.getContainerSize(); i++)
-                {
-                    ajouter(coffre.getItem(i), total);
-                }
-            }
-            else if (be instanceof CampfireBlockEntity feu)
-            {
-                feu.getItems().forEach(s -> ajouter(s, total));
-            }
-            else if (be instanceof LecternBlockEntity pupitre)
-            {
-                ajouter(pupitre.getBook(), total);
-            }
-            else if (be != null && !(be instanceof IBlueprintDataProviderBE))
-            {
-                final IItemHandler contenu = level.getCapability(Capabilities.ItemHandler.BLOCK, p, level.getBlockState(p), be, null);
-                if (contenu != null)
-                {
-                    compter(contenu, total);
-                }
-            }
+            compter(level, p, level.getBlockEntity(p), total);
         }
-        for (final Entity e : entites)
-        {
-            if (e instanceof ItemFrame cadre)
-            {
-                ajouter(cadre.getItem(), total);
-            }
-            else if (e instanceof ArmorStand support)
-            {
-                support.getAllSlots().forEach(s -> ajouter(s, total));
-            }
-            else if (e instanceof ItemEntity objet)
-            {
-                ajouter(objet.getItem(), total);
-            }
-        }
+        entites.forEach(e -> compter(e, total));
         return total;
+    }
+
+    /** @param be peut ne pas être encore dans le monde */
+    static void compter(final ServerLevel level, final BlockPos p, @Nullable final BlockEntity be, final Map<Objet, Long> total)
+    {
+        if (be instanceof AbstractTileEntityRack casier)
+        {
+            compter(casier.getInventory(), total);
+        }
+        else if (be == null || be instanceof RandomizableContainer scelle && scelle.getLootTable() != null)
+        {
+            return;
+        }
+        else if (be instanceof Container coffre)
+        {
+            for (int i = 0; i < coffre.getContainerSize(); i++)
+            {
+                ajouter(coffre.getItem(i), total);
+            }
+        }
+        else if (be instanceof CampfireBlockEntity feu)
+        {
+            feu.getItems().forEach(s -> ajouter(s, total));
+        }
+        else if (be instanceof LecternBlockEntity pupitre)
+        {
+            ajouter(pupitre.getBook(), total);
+        }
+        else if (!(be instanceof IBlueprintDataProviderBE))
+        {
+            final IItemHandler contenu = level.getCapability(Capabilities.ItemHandler.BLOCK, p, be.getBlockState(), be, null);
+            if (contenu != null)
+            {
+                compter(contenu, total);
+            }
+        }
+    }
+
+    private static void compter(final Entity e, final Map<Objet, Long> total)
+    {
+        if (e instanceof ItemFrame cadre)
+        {
+            ajouter(cadre.getItem(), total);
+        }
+        else if (e instanceof ArmorStand support)
+        {
+            support.getAllSlots().forEach(s -> ajouter(s, total));
+        }
+        else if (e instanceof ItemEntity objet)
+        {
+            ajouter(objet.getItem(), total);
+        }
     }
 
     private static void compter(final IItemHandler contenu, final Map<Objet, Long> total)
@@ -1064,6 +1134,19 @@ public final class CaptureBatiment
         finally
         {
             sansButin--;
+        }
+    }
+
+    /** Dans une ombre rien ne tombe, et le calcul y rend la main au jeu : le reste du monde garderait son butin. */
+    static void sansButin(final ServerLevel level, final Runnable action)
+    {
+        if (level instanceof Ombre)
+        {
+            action.run();
+        }
+        else
+        {
+            sansButin(action);
         }
     }
 

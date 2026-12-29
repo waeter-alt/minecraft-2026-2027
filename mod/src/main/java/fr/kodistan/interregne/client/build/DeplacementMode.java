@@ -100,7 +100,7 @@ public final class DeplacementMode
         }
 
         /** Passé ce délai sans réponse, les boutons reviennent : une réponse perdue enfermerait le joueur dans la vue. */
-        static final long ATTENTE_MS = 20_000;
+        static final long ATTENTE_MS = 90_000;
         /** Un refus de contrôle peut tomber de lui-même (fin d'un assaut) : redemandé de temps en temps. */
         static final long RECONTROLE_MS = 5000;
 
@@ -544,13 +544,17 @@ public final class DeplacementMode
         return GESTES.surPlace();
     }
 
-    /** « Déplacer ici » peut partir : posé ailleurs, sans refus connu, et rien en route. */
     /** Le bouton de validation, ou ce qui lui manque pour servir. */
     static String libelleValider()
     {
+        if (GESTES.phase == Gestes.Phase.ATTENTE)
+        {
+            return "Déplacement…";
+        }
         return GESTES.phase != Gestes.Phase.EN_MAIN || validable() ? "Déplacer ici" : !GESTES.pose ? "Clique où le poser" : GESTES.surPlace() ? "Déjà ici" : "Déplacer ici";
     }
 
+    /** « Déplacer ici » peut partir : posé ailleurs, sans refus connu, et rien en route. */
     static boolean validable()
     {
         return GESTES.phase == Gestes.Phase.EN_MAIN && GESTES.pose && !GESTES.surPlace() && lecture == null && PlacementCheck.refus(lignes) == null;

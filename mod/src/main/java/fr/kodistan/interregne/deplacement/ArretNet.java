@@ -7,7 +7,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Couper le serveur quand un déplacement a échoué à mi-chemin. Un arrêt normal enregistrerait le monde à moitié déplacé et
  * ferait sortir les joueurs d'arène en supprimant leur inventaire rangé : ici, ni événement, ni sauvegarde. Au redémarrage le
- * monde est celui d'avant ({@link CopieDeSecours}). Les tests donnent leur propre version.
+ * monde est celui d'avant ({@link Journal}). Les tests donnent leur propre version.
  */
 @FunctionalInterface
 public interface ArretNet

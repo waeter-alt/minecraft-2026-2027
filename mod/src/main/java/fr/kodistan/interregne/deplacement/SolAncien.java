@@ -756,7 +756,7 @@ public final class SolAncien
             }
         }
         colonnes.values().forEach(c -> bords.add(new BlockPos(c.x, c.sommet + 1, c.z)));
-        CaptureBatiment.sansButin(() -> bords.stream().sorted(Comparator.comparingInt(BlockPos::getY)).forEach(p -> {
+        CaptureBatiment.sansButin(level, () -> bords.stream().sorted(Comparator.comparingInt(BlockPos::getY)).forEach(p -> {
             final BlockState s = level.getBlockState(p);
             if (s.isAir() || !s.getFluidState().isEmpty() && s.canBeReplaced())
             {
@@ -865,7 +865,7 @@ public final class SolAncien
                 Terrassier.appliquer(level, sol.cibles(), sol.hauteur(), colony.getID(), null);
             }
         }
-        CaptureBatiment.sansButin(() -> Terrassier.abattre(level, ArbresEmprise.aAbattre(level, plan, t.nouvelleAncre())));
+        CaptureBatiment.sansButin(level, () -> Terrassier.abattre(level, ArbresEmprise.aAbattre(level, plan, t.nouvelleAncre())));
     }
 
     /**

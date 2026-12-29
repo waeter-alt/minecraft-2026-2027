@@ -121,11 +121,14 @@ public final class RemappageColonie
         final List<IBuildingExtension> champs = gestion.getBuildingExtensions(e -> e instanceof FarmField && t.contient(e.getPosition()));
 
         final Marcheur marcheur = new Marcheur(t);
-        batiments.forEach(marcheur::racine);
+        final Set<IBuilding> touches = new LinkedHashSet<>(deplaces.values());
+        batiments.stream().filter(marcheur::change).forEach(touches::add);
         marcheur.racine(gestion);
         marcheur.racine(colony.getRequestManager().getDataStoreManager());
-        colony.getCitizenManager().getCitizens().forEach(marcheur::racine);
-        colony.getVisitorManager().getCivilianDataMap().values().forEach(marcheur::racine);
+        final Set<ICivilianData> gens = new HashSet<>();
+        colony.getCitizenManager().getCitizens().stream()
+          .filter(h -> marcheur.change(h) || touches.contains(h.getHomeBuilding()) || touches.contains(h.getWorkBuilding())).forEach(gens::add);
+        colony.getVisitorManager().getCivilianDataMap().values().stream().filter(marcheur::change).forEach(gens::add);
         marcheur.racine(colony.getWorkManager());
         marcheur.racine(colony.getTravelingManager());
         marcheur.racine(colony.getGraveManager());
@@ -133,7 +136,7 @@ public final class RemappageColonie
         marcheur.champ(colony, "wayPoints");
         marcheur.champ(colony, "freePositions");
 
-        batiments.stream().filter(BuildingLumberjack.class::isInstance).forEach(b -> deplacerCoupe((BuildingLumberjack) b, marcheur));
+        batiments.stream().filter(BuildingLumberjack.class::isInstance).filter(b -> deplacerCoupe((BuildingLumberjack) b, marcheur)).forEach(touches::add);
         deplaces.values().forEach(b -> replacer((AbstractBuilding) b, marcheur));
         champs.forEach(champ -> tournerChamp(champ, t));
         recalculerBornes(gestion, colony);
@@ -141,7 +144,7 @@ public final class RemappageColonie
         deplaces.values().stream().filter(BuildingMiner.class::isInstance).forEach(b -> refaireNiveaux((BuildingMiner) b, marcheur));
         revendiquer(colony, terres, deplaces);
         batiments.forEach(b -> purger((AbstractBuilding) b));
-        marquer(colony, batiments);
+        marquer(colony, touches, gens);
         final Set<BlockPos> reprises = new HashSet<>(deplaces.keySet());
         reprises.retainAll(marcheur.arrivees);
         return new Bilan(List.copyOf(deplaces.keySet()), Set.copyOf(reprises));
@@ -219,7 +222,7 @@ public final class RemappageColonie
     }
 
     /** Une zone de coupe à moitié déplacée deviendrait immense : elle suit entière, ou pas du tout. */
-    private static void deplacerCoupe(final BuildingLumberjack bucheron, final Marcheur marcheur)
+    private static boolean deplacerCoupe(final BuildingLumberjack bucheron, final Marcheur marcheur)
     {
         final Transformation t = marcheur.t;
         final BlockPos debut = bucheron.getStartRestriction();
@@ -228,7 +231,9 @@ public final class RemappageColonie
         {
             ecrire(BuildingLumberjack.class, "startRestriction", bucheron, marcheur.arrivee(t.deplacer(debut)));
             ecrire(BuildingLumberjack.class, "endRestriction", bucheron, marcheur.arrivee(t.deplacer(fin)));
+            return true;
         }
+        return false;
     }
 
     /** Un champ à épouvantail a une largeur par point cardinal : elle tourne avec lui. */
@@ -427,7 +432,8 @@ public final class RemappageColonie
      * <p>{@code resetAI} ne remet que l'état : le mineur garderait sa galerie, le garde son poste, le carrier son plan. Une IA
      * neuve, comme au chargement de l'habitant, relit tout ; ce qui doit durer est dans le métier et le bâtiment.
      */
-    private static void marquer(final Colony colony, final List<IBuilding> batiments)
+    /** Une fiche marquée repart chez tous les joueurs proches : seulement celles qui changent. */
+    private static void marquer(final Colony colony, final Set<IBuilding> batiments, final Set<ICivilianData> gens)
     {
         batiments.forEach(IBuilding::markDirty);
         colony.getBuildingManager().markBuildingsDirty();
@@ -441,9 +447,8 @@ public final class RemappageColonie
                     habitant.getJob().createAI();
                 }
             }
-            habitant.markDirty(0);
         });
-        colony.getVisitorManager().getCivilianDataMap().values().forEach(visiteur -> visiteur.markDirty(0));
+        gens.forEach(quelquun -> quelquun.markDirty(0));
         colony.getCitizenManager().markDirty();
         colony.getVisitorManager().markDirty();
         colony.getWorkManager().setDirty(true);
@@ -560,6 +565,7 @@ public final class RemappageColonie
         private final Transformation t;
         private final Set<Object> vus = Collections.newSetFromMap(new IdentityHashMap<>());
         private final Set<BlockPos> arrivees = new HashSet<>();
+        private int changements;
 
         private Marcheur(final Transformation t)
         {
@@ -570,7 +576,16 @@ public final class RemappageColonie
         private BlockPos arrivee(final BlockPos pos)
         {
             arrivees.add(pos);
+            changements++;
             return pos;
+        }
+
+        /** Suit cet objet. @return vrai s'il citait une position qui a bougé */
+        private boolean change(final Object objet)
+        {
+            final int avant = changements;
+            racine(objet);
+            return changements != avant;
         }
 
         private void racine(final Object objet)

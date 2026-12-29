@@ -220,6 +220,12 @@ public final class Farms
         }
     }
 
+    /** À réécrire au prochain enregistrement, même inchangé. */
+    public static void salir(final MinecraftServer server)
+    {
+        Data.get(server).setDirty();
+    }
+
     private static String key(final IBuilding farm)
     {
         return farm.getColony().getID() + ":" + farm.getPosition().asLong();
