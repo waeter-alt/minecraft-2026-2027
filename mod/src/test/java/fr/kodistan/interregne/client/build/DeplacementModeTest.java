@@ -231,4 +231,14 @@ class DeplacementModeTest
         }
         assertEquals(ICI, DeplacementMode.ancrePour(ICI, emprise, Rotation.NONE, x, 64, z));
     }
+
+    @Test
+    void unBatimentFixeDitPourquoi()
+    {
+        assertEquals("L'hôtel de ville ne se déplace pas.", DeplacementMode.fixe("townhall", 3, 5));
+        assertEquals("Ce bâtiment n'est pas encore construit.", DeplacementMode.fixe("tavern", 0, 3));
+        assertNull(DeplacementMode.fixe("tavern", 1, 3));
+        // Une boîte aux lettres n'a pas de niveau
+        assertNull(DeplacementMode.fixe("postbox", 0, 0));
+    }
 }

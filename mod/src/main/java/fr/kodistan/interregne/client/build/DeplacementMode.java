@@ -270,7 +270,22 @@ public final class DeplacementMode
      */
     static boolean deplacable(final String type, final int niveau, final int maximum)
     {
-        return !type.equals("townhall") && (niveau > 0 || maximum == 0);
+        return fixe(type, niveau, maximum) == null;
+    }
+
+    /** Pourquoi ce bâtiment ne se prend pas, dans les mots du serveur, ou null. */
+    @Nullable
+    static String fixe(final String type, final int niveau, final int maximum)
+    {
+        return type.equals("townhall") ? "L'hôtel de ville ne se déplace pas."
+                 : niveau == 0 && maximum > 0 ? "Ce bâtiment n'est pas encore construit." : null;
+    }
+
+    @Nullable
+    private static String fixe(final IBuildingView batiment)
+    {
+        final String raison = fixe(type(batiment), batiment.getBuildingLevel(), batiment.getBuildingMaxLevel());
+        return raison != null && type(batiment).equals("townhall") || !enChantier(batiment) ? raison : "Ce bâtiment est en chantier.";
     }
 
     static Bouton bouton(final String type, final int niveau, final int maximum, final boolean charge)
@@ -350,6 +365,9 @@ public final class DeplacementMode
     private static boolean solMontre;
     @Nullable
     private static IBuildingView survole;
+    /** Ce qui empêche de prendre le bâtiment cliqué mains vides. */
+    @Nullable
+    private static String refusClic;
 
     private static List<PlacementCheck.Row> lignes = List.of();
     @Nullable
@@ -417,6 +435,7 @@ public final class DeplacementMode
             return;
         }
         activer();
+        refusClic = null;
         origine = ecranDOrigine;
         tenu = batiment;
         type = type(batiment);
@@ -467,6 +486,7 @@ public final class DeplacementMode
         poser();
         survole = null;
         bandeau = null;
+        refusClic = null;
     }
 
     /** Les mains vides : plus rien de ce qu'on tenait. */
@@ -550,7 +570,8 @@ public final class DeplacementMode
     @Nullable
     static String message()
     {
-        return GESTES.message != null && Util.getMillis() - messageA < MESSAGE_MS ? GESTES.message : null;
+        final String texte = refusClic != null ? refusClic : GESTES.message;
+        return texte != null && Util.getMillis() - messageA < MESSAGE_MS ? texte : null;
     }
 
     @Nullable
@@ -597,7 +618,8 @@ public final class DeplacementMode
             return;
         }
         final BlockHitResult hit = ailleurs ? null : AerialCamera.pick(fx, fy);
-        survole = hit == null ? null : sous(hit.getBlockPos());
+        final IBuildingView dessous = hit == null ? null : sous(hit.getBlockPos());
+        survole = dessous == null || fixe(dessous) != null ? null : dessous;
     }
 
     @Nullable
@@ -606,7 +628,7 @@ public final class DeplacementMode
         return mainsLibres() ? survole : null;
     }
 
-    /** Le bâtiment déplaçable dont le terrain contient ce bloc ; une annexe mène à celui qui l'a posée et l'emmène. */
+    /** Le bâtiment dont le terrain contient ce bloc ; une annexe mène à celui qui l'a posée et l'emmène. */
     @Nullable
     private static IBuildingView sous(final BlockPos bloc)
     {
@@ -621,7 +643,7 @@ public final class DeplacementMode
             final BoundingBox place = batiment.getBuildingType() == null || parent(ville, batiment) != null ? null : empriseDe(level, batiment);
             if (place != null && place.intersects(bloc.getX(), bloc.getZ(), bloc.getX(), bloc.getZ()))
             {
-                return deplacable(type(batiment), batiment.getBuildingLevel(), batiment.getBuildingMaxLevel()) && !enChantier(batiment) ? batiment : null;
+                return batiment;
             }
         }
         return null;
@@ -677,6 +699,14 @@ public final class DeplacementMode
             {
                 prendre(survole, null);
                 return true;
+            }
+            final BlockHitResult hit = actif ? AerialCamera.pick(fx, fy) : null;
+            final IBuildingView dessous = hit == null ? null : sous(hit.getBlockPos());
+            refusClic = dessous == null ? null : fixe(dessous);
+            if (refusClic != null)
+            {
+                messageA = Util.getMillis();
+                bandeau = null;
             }
             return actif;
         }
@@ -788,7 +818,11 @@ public final class DeplacementMode
                 bandeau = parti == null ? null : parti.bandeau();
                 bandeauA = Util.getMillis();
             }
-            case REFUSE -> messageA = Util.getMillis();
+            case REFUSE ->
+            {
+                refusClic = null;
+                messageA = Util.getMillis();
+            }
             default ->
             {
                 if (parti != null && reponse.accord())

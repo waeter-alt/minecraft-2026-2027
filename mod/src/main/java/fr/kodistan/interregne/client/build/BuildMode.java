@@ -1629,11 +1629,11 @@ public final class BuildMode
 
     /**
      * Nothing can be set down as things are, and the dock says why: the server would refuse the spot, or the hands are empty.
-     * The tutorial then keeps quiet (« Choisis l'endroit, puis clique »).
+     * The tutorial then keeps quiet (« Choisis l'endroit, puis clique »), as it does while a building is being moved.
      */
     public static boolean refuse()
     {
-        return mainsVides || hasBuilding() && hasPosition() && worst() == Ui.State.BAD;
+        return mainsVides || DeplacementMode.actif() || hasBuilding() && hasPosition() && worst() == Ui.State.BAD;
     }
 
     /**
