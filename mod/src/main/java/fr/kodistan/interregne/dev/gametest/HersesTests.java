@@ -308,6 +308,7 @@ public final class HersesTests
                 helper.assertTrue(herse.hauteur() == rangs[niveau - 1] && herse.selonX() == selonX && herse.interieur() == -1, "niveau " + niveau + " : " + herse);
                 blocs(s, niveau, true);
                 libre(s, niveau, true);
+                facade(s, niveau);
                 if (niveau == 5)
                 {
                     final BlockState dessus = s.level().getBlockState(herse.pied().above(herse.hauteur()));
@@ -323,6 +324,23 @@ public final class HersesTests
             });
         }
         derouler(s, etapes);
+    }
+
+    /** One block behind the outer face: the turrets stand beside it and one further out, the open ground begins at the next. */
+    private static void facade(final Scene s, final int niveau)
+    {
+        for (final int cote : new int[] {-2, 2})
+        {
+            for (int dehors = 0; dehors <= 2; dehors++)
+            {
+                final BlockState state = s.level().getBlockState(BlockPos.containing(s.passage(cote, dehors)));
+                s.helper().assertTrue(WallBlocks.isWallBlock(state) == (dehors < 2), "niveau " + niveau + ", à " + dehors + " blocs devant la herse, côté " + cote + " : " + state);
+            }
+        }
+        // The assault still breaks in at the middle of the wall
+        final BlockPos breche = Herses.viser(s.level(), s.ville(), s.en(3, 0, 0), java.util.function.Function.<BlockPos>identity(), (centre, ax, az, ox, oz) -> centre);
+        final BlockPos milieu = s.en(0, 0, 1);
+        s.helper().assertTrue(breche.getX() == milieu.getX() && breche.getZ() == milieu.getZ(), "niveau " + niveau + " : l'assaut vise " + breche.subtract(milieu).toShortString() + " à côté");
     }
 
     private static void blocs(final Scene s, final int niveau, final boolean ouverte)
@@ -373,6 +391,45 @@ public final class HersesTests
             s.clic(s.maire());
             s.etat(true, "second clic d'un membre");
         }, 5 * FERME, () -> s.etat(true, "un peu après")));
+    }
+
+    /** The click sent from further than the hand reaches: as far as the hint shows it, not further, not through a wall, not a stranger's. */
+    @GameTest(template = "empty", batch = "herses_loin", timeoutTicks = 200)
+    public static void unMembreLActionneAHuitBlocs(final GameTestHelper helper)
+    {
+        final Scene s = scene(helper, false);
+        final ServerLevel level = helper.getLevel();
+        derouler(s, Map.of(0, () -> {
+            s.batir(2);
+            s.etranger().setGameMode(GameType.SURVIVAL);
+            deLoin(s, s.etranger(), 7.5);
+            deLoin(s, s.maire(), 10);
+        }, FERME, () -> {
+            s.etat(true, "clic d'un étranger, puis d'un membre à 10 blocs");
+            deLoin(s, s.maire(), 7.5);
+        }, 2 * FERME, () -> {
+            s.etat(false, "clic d'un membre à 7,5 blocs");
+            for (int y = 0; y < 3; y++)
+            {
+                level.setBlock(BlockPos.containing(s.passage(0, 4)).above(y), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+            deLoin(s, s.maire(), 7.5);
+            s.etat(false, "clic à travers un bloc");
+            for (int y = 0; y < 3; y++)
+            {
+                level.setBlock(BlockPos.containing(s.passage(0, 4)).above(y), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+            deLoin(s, s.maire(), -7.5);
+            s.etat(true, "clic du dedans, à 7,5 blocs");
+        }));
+    }
+
+    private static void deLoin(final Scene s, final ServerPlayer player, final double across)
+    {
+        final Vec3 at = s.passage(0, across);
+        player.teleportTo(s.level(), at.x, at.y, at.z, 0, 0);
+        final BlockPos vise = s.herse().pied().above();
+        Herses.deLoin(player, new BlockHitResult(vise.getCenter(), s.selonX() ? Direction.SOUTH : Direction.EAST, vise, false));
     }
 
     /** The wall is being raised a level, its gate shut: its member is not locked in for the length of the works. */
@@ -590,7 +647,7 @@ public final class HersesTests
         final Vec3 depart = s.passage(0, 6);
         mob.setPos(depart.x, depart.y, depart.z);
         mob.setOnGround(true);
-        final PathJobMoveToLocation job = new PathJobMoveToLocation(s.level(), BlockPos.containing(depart), BlockPos.containing(s.passage(0, -7)), 100, mob);
+        final PathJobMoveToLocation job = new PathJobMoveToLocation(s.level(), BlockPos.containing(depart), BlockPos.containing(s.passage(0, -10)), 100, mob);
         // Its own: whether it opens doors is one of them
         job.setPathingOptions(((AbstractAdvancedPathNavigate) mob.getNavigation()).getPathingOptions());
         return job.call();

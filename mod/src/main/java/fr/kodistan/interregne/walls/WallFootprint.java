@@ -53,6 +53,7 @@ public final class WallFootprint
 
     private void abords(final Herses.Herse herse, final int depth, final boolean ferme)
     {
+        final BlockPos milieu = herse.milieu();
         final int loin = depth + WallApproach.DEHORS + TALUS;
         for (int across = -loin; across <= loin; across++)
         {
@@ -64,7 +65,7 @@ public final class WallFootprint
             }
             for (int along = -WallLayout.PASSAGE_HALF - 1; along <= WallLayout.PASSAGE_HALF + 1; along++)
             {
-                final long column = BlockPos.asLong(herse.pied().getX() + (herse.selonX() ? along : across), 0, herse.pied().getZ() + (herse.selonX() ? across : along));
+                final long column = BlockPos.asLong(milieu.getX() + (herse.selonX() ? along : across), 0, milieu.getZ() + (herse.selonX() ? across : along));
                 final int known = abords.get(column);
                 if (known < 0 || (known & 15) > marge)
                 {

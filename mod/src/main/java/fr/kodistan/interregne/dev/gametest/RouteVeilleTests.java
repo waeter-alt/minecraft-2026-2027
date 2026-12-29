@@ -296,7 +296,7 @@ public final class RouteVeilleTests
             batir(banc, maire, villes[1], 40);
             final Herses.Herse herse = passage(banc, villes[1], "muraille bâtie");
             final List<BlockPos> creuse = BancRoutes.ecarts(avant, banc.releve(7)).stream().filter(pos -> pos.getY() >= herse.pied().getY()
-              && Math.abs(pos.getZ() - herse.pied().getZ()) <= 1 && pos.getX() > herse.pied().getX() + 3 && pos.getX() <= herse.pied().getX() + 8
+              && Math.abs(pos.getZ() - herse.pied().getZ()) <= 1 && pos.getX() > herse.milieu().getX() + 3 && pos.getX() <= herse.milieu().getX() + 8
               && banc.level.getBlockState(pos).isAir()).toList();
             helper.assertTrue(creuse.stream().anyMatch(pos -> avant.get(pos.asLong()).is(Blocks.DIRT)) && creuse.stream().anyMatch(pos -> avant.get(pos.asLong()).is(Blocks.OAK_LOG)),
               "mise en place : la route n'a coupé ni terre ni tronc derrière la porte en " + herse.pied().subtract(banc.at(0, 0, 0)).toShortString());
@@ -351,7 +351,7 @@ public final class RouteVeilleTests
         for (final int[] cote : new int[][] {{herse.interieur(), 10}, {-herse.interieur(), 16}})
         {
             int loin = 0;
-            final java.util.Set<BlockPos> vus = new java.util.HashSet<>(List.of(herse.pied()));
+            final java.util.Set<BlockPos> vus = new java.util.HashSet<>(List.of(herse.milieu()));
             final java.util.Deque<BlockPos> file = new java.util.ArrayDeque<>(vus);
             while (!file.isEmpty() && loin < cote[1])
             {
@@ -361,7 +361,7 @@ public final class RouteVeilleTests
                     for (int dy = -1; dy <= 1; dy++)
                     {
                         final BlockPos la = ici.relative(pas).above(dy);
-                        final BlockPos ecart = la.subtract(herse.pied());
+                        final BlockPos ecart = la.subtract(herse.milieu());
                         final int along = herse.selonX() ? ecart.getX() : ecart.getZ();
                         final int across = (herse.selonX() ? ecart.getZ() : ecart.getX()) * cote[0];
                         if (Math.abs(along) <= 1 && across >= 0 && libre(banc, la) && libre(banc, la.above()) && !libre(banc, la.below()) && vus.add(la))

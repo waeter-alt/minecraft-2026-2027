@@ -160,8 +160,9 @@ public final class WallBlocks
         final java.util.Map<Long, Step> overrides = new java.util.HashMap<>();
         for (final WallLayout.Gate gate : buildableGates)
         {
-            gate(level, steps, gate, style, ground, Herses.bois(wallLevel));
-            wayUp(overrides, gate, wallLevel, columns, faces, inside);
+            final int interieur = layout.interieur(gate, inside);
+            gate(level, steps, gate, style, ground, Herses.bois(wallLevel), interieur);
+            wayUp(overrides, gate, wallLevel, columns, faces, interieur);
         }
         // The ways up are carved into the wall: they replace what was laid there — every step at that position, not
         // just the first, since clear() lays an air step before the body block wherever grass or a tree stood: replacing
@@ -362,15 +363,10 @@ public final class WallBlocks
      * first levels, a flight of stairs carved into it from level 3.
      */
     private static void wayUp(final java.util.Map<Long, Step> overrides, final WallLayout.Gate gate, final int wallLevel,
-      final java.util.Map<Long, WallLayout.Column> columns, final java.util.Set<Long> faces, @org.jetbrains.annotations.Nullable final BlockPos inside)
+      final java.util.Map<Long, WallLayout.Column> columns, final java.util.Set<Long> faces, final int in)
     {
         final int ax = -gate.uz();
         final int az = gate.ux();
-        int in = 1;
-        if (inside != null && (long) (inside.getX() - gate.x()) * ax + (long) (inside.getZ() - gate.z()) * az < 0)
-        {
-            in = -1;
-        }
         final Direction outward = Direction.fromDelta(ax * in, 0, az * in);
         if (outward == null)
         {
@@ -466,11 +462,11 @@ public final class WallBlocks
     }
 
     /**
-     * A gatehouse: a passage floored and cleared to the lintel, a portcullis across its middle, and a turret on each
+     * A gatehouse: a passage floored and cleared to the lintel, a portcullis one block behind its outer face, and a turret on each
      * side with the colony's banners on both faces and a lantern on top.
      */
     private static void gate(final LevelReader level, final List<Step> steps, final WallLayout.Gate gate, final Style style, final WallLayout.Ground ground,
-      final boolean bois)
+      final boolean bois, final int interieur)
     {
         final int order = gate.index() * 2;
         final int depth = gate.depth();
@@ -502,7 +498,7 @@ public final class WallBlocks
                             steps.add(new Step(pos, Blocks.AIR.defaultBlockState(), order));
                         }
                     }
-                    if (across == 0)
+                    if (across == -interieur * gate.recul())
                     {
                         // The portcullis, raised: only its teeth show at the top; in a passage taller than it, wall above
                         final int haut = gate.floor() + HerseRegles.hauteur(gate.floor(), gate.crest(), bois);

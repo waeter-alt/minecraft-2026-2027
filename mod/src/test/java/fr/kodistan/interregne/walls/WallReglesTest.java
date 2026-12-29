@@ -639,4 +639,27 @@ class WallReglesTest
         assertEquals(1, WallEnclos.coupable(boites, 1, tour, mur, 7, 4), "avec les voisins, l'hôtel de ville était accusé");
         assertEquals(-1, WallEnclos.coupable(boites, 1, limite, mur, 7, 4));
     }
+
+    @Test
+    void theTownIsInsideAClosedTraceWhateverItsCentre()
+    {
+        final List<WallTrace.Point> carre = List.of(p(0, 0), p(40, 0), p(40, 40), p(0, 40));
+        final int[][] cotes = {{20, 0, 0, 1}, {40, 20, -1, 0}, {20, 40, 0, -1}, {0, 20, 1, 0}};
+        for (final int[] cote : cotes)
+        {
+            final WallLayout layout = WallLayout.of(carre, true, List.of(p(cote[0], cote[1])), LEVEL, flat(), ALWAYS);
+            final WallLayout.Gate gate = layout.gates().getFirst();
+            for (final BlockPos centre : new BlockPos[] {null, new BlockPos(20, 70, 20), new BlockPos(-300, 70, -300), new BlockPos(300, 70, 300)})
+            {
+                final int across = layout.interieur(gate, centre);
+                assertEquals(cote[2], -across * gate.uz(), "x, " + centre);
+                assertEquals(cote[3], across * gate.ux(), "z, " + centre);
+            }
+            assertEquals(gate.depth() - 1, gate.recul());
+        }
+        final WallLayout ouvert = WallLayout.of(List.of(p(0, 0), p(40, 0)), false, List.of(p(20, 0)), LEVEL, flat(), ALWAYS);
+        final WallLayout.Gate gate = ouvert.gates().getFirst();
+        assertEquals(1, ouvert.interieur(gate, new BlockPos(20, 70, 50)) * gate.ux());
+        assertEquals(-1, ouvert.interieur(gate, new BlockPos(20, 70, -50)) * gate.ux());
+    }
 }

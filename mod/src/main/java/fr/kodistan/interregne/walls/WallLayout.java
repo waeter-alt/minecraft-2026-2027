@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.walls;
 
+import net.minecraft.core.BlockPos;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -72,6 +73,12 @@ public final class WallLayout
         public boolean passage(final int along)
         {
             return Math.abs(along) <= PASSAGE_HALF;
+        }
+
+        /** How far from the gatehouse's middle, towards the outside, its portcullis hangs: one block behind the outer face. */
+        int recul()
+        {
+            return depth - 1;
         }
     }
 
@@ -381,6 +388,17 @@ public final class WallLayout
     int dehors(final WallTrace.Point at, final int[] u, final int depth)
     {
         return !closed ? 0 : enclos(at.x() - (depth + 1) * u[1], at.z() + (depth + 1) * u[0]) ? -1 : 1;
+    }
+
+    /** Which way the town lies through this gate, as {@code across} counts it: a closed trace tells, the town's centre for an open one. */
+    int interieur(final Gate gate, @Nullable final BlockPos centre)
+    {
+        final int dehors = dehors(new WallTrace.Point(gate.x(), gate.z()), new int[] {gate.ux(), gate.uz()}, gate.depth());
+        if (dehors != 0)
+        {
+            return -dehors;
+        }
+        return centre != null && (long) (centre.getX() - gate.x()) * -gate.uz() + (long) (centre.getZ() - gate.z()) * gate.ux() < 0 ? -1 : 1;
     }
 
     private boolean enclos(final int x, final int z)
