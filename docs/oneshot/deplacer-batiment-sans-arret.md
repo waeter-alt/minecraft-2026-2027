@@ -89,3 +89,16 @@ Tests existants rejoués ; ombre : vrai monde, entités et ville inchangés apr�
 10. **Lumière** : « correcte » seulement une fois le calcul fini sur son fil.
 11. Une hutte de l'ombre n'est jamais interrogée ; ses entités de bloc n'ont pas de monde avant la bascule.
 12. Hauteurs et lumière du ciel sont tenues à jour colonne par colonne dans le vrai chunk ; aucune section n'est remplacée.
+
+## 12. Écarts, après mesures et relecture du code
+
+1. **Le suivi s'ouvre avant la première lecture**, contrôle des règles compris : un coffre posé à l'arrivée pendant l'étude la fait recommencer, il n'est plus détruit.
+2. **La bascule est répétée à blanc** pendant la préparation (chargement des classes, parcours de la ville), et attend un tick peu rempli, 40 ticks au plus. Le tout premier déplacement après un démarrage reste le plus long.
+3. **Menus fermés et dormeurs réveillés avant la relecture**, sinon un lit arrive « occupé ».
+4. **L'ancien chunk des cadres et des supports** est retenu comme les autres.
+5. **La retenue s'arrête après la version courte**, pas avant. Les données que l'enregistrement automatique voulait écrire repartent ensuite, un fichier par tick.
+6. **L'effacement du journal** relit les données dans la file d'écriture de NeoForge : sous Windows, un fichier en cours de lecture ne peut pas être remplacé.
+7. **Arrêt avec un disque qui refuse** : 30 s d'essais, puis les joueurs sont enregistrés et le processus est coupé ; la reprise décide au démarrage.
+8. **Attente des entités bornée** à 10 s, chunks tenus par un ticket.
+9. **`DechargementMixin`** : Minecraft réessayait sans fin, dans le même tick, un chunk qu'on lui interdit d'enregistrer (jusqu'à 64 ms). Un seul essai par tick.
+10. Seuls les habitants que le déplacement concerne reprennent leur tâche à zéro.
