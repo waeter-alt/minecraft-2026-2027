@@ -754,7 +754,8 @@ public final class RelaisBody implements HutBody
             tile(kit, graphics, mouseX, mouseY, tx, ty, good, pris);
             if (i == 0 && chosen.isEmpty())
             {
-                kit.anchor(Anchors.RELAIS_OBJET, tx, ty, TILE, TILE + 10);
+                // The whole first row: any of them does, and the arrow at its end hides no tile
+                kit.anchor(Anchors.RELAIS_OBJET, tx, ty, Math.min(columns, goods.size()) * (TILE + 2) - 2, TILE + 10);
             }
         }
         y += ((goods.size() + columns - 1) / columns) * (TILE + 12) + 2;

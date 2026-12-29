@@ -193,7 +193,9 @@ public final class Anchors
       BUILD_PATH_CONFIRM, BUILD_TERRA_CONFIRM, WALL_PLAN_BUILD, HUB_REBUILD, DIPLO_WAR, DIPLO_ASSAULT);
     /** The counters top right, during their visit ({@code InterregneHud.Compteur} name follows). */
     public static final String PREFIX_COMPTEUR = "compteur.";
-    private static final Set<String> PREFIXES = Set.of(PREFIX_COMPTEUR, CATALOGUE_CATEGORY, CATALOGUE_CARD, HUB_PAGE, PREFIX_BANQUE, PREFIX_RELAIS, PREFIX_CASERNE,
+    /** What an arrow must not cover, though nothing ever points at it. */
+    public static final String PREFIX_VOISIN = "voisin.";
+    private static final Set<String> PREFIXES = Set.of(PREFIX_COMPTEUR, PREFIX_VOISIN, CATALOGUE_CATEGORY, CATALOGUE_CARD, HUB_PAGE, PREFIX_BANQUE, PREFIX_RELAIS, PREFIX_CASERNE,
       PREFIX_TOUR, PREFIX_TAVERNE, PREFIX_CUISINE);
     /** Targets that are text fields: keys reach the screen while one of them is the target of an action. */
     private static final Set<String> TYPING = Set.of(WAREHOUSE_SEARCH, TOWN_NAME_FIELD);

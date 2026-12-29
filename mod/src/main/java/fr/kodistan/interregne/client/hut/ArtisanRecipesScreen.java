@@ -165,7 +165,9 @@ public final class ArtisanRecipesScreen extends ModuleScreen
         }
         if (selected == null && !parsed.isEmpty())
         {
-            selected = parsed.get(0).key();
+            // One that is on, first the one that lacks something: of two dishes of the same name, the other read as his, cut
+            selected = parsed.stream().filter(entry -> entry.state() == RecipeLevels.State.ON)
+              .min(java.util.Comparator.comparing(entry -> entry.missing().isEmpty())).orElse(parsed.get(0)).key();
         }
     }
 

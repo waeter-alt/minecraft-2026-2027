@@ -113,7 +113,7 @@ class ParcoursTest
     {
         assertEquals(List.of("fonder", "diriger", "stock", "binome", "loger", "terraformation", "chemins", "or", "nourrir", "niveau2", "ameliorer", "doleances", "garnison", "murailles", "caisses",
           "decoration", "defense", "vengeance", "fin",
-          "relais", "route_imperiale", "achat_caisse", "vente_caisse", "vente_objet", "ferme", "bucheron", "tour_de_garde", "taverne", "cuisine"), ids(Parcours.objectifs()));
+          "relais", "route_imperiale", "achat_caisse", "vente_caisse", "vente_objet", "cuisine", "ferme", "bucheron", "tour_de_garde", "taverne"), ids(Parcours.objectifs()));
         for (final Parcours.Objectif objectif : Parcours.objectifs())
         {
             assertFalse(objectif.taches().isEmpty(), objectif.id());
@@ -523,6 +523,8 @@ class ParcoursTest
         ville.ameliorer("townhall", 3);
         assertTrue(Parcours.ouvert(o("cuisine"), ville.etat()));
         assertEquals("kitchen", Parcours.tache(o("cuisine"), ville.etat()).cle());
+        final java.util.List<String> ordre = Parcours.ouverts(ville.etat()).stream().map(Parcours.Objectif::id).toList();
+        assertTrue(ordre.indexOf("cuisine") < ordre.indexOf("ferme"), "avant les autres facultatifs : " + ordre);
         ville.batir("kitchen", 1).payer();
         assertEquals(Parcours.PLAT, Parcours.tache(o("cuisine"), ville.etat()).cle());
         ville.agir(Parcours.PLAT);

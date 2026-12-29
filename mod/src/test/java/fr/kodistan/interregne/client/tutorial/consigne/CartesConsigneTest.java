@@ -593,6 +593,8 @@ class CartesConsigneTest
         assertEquals(Cartes.ALLIES, toutFait().fait(Cartes.AUTRE_VILLE, "oui").consigne().pas().get(1).texte());
         assertTrue(ConsigneMise.calculer(POLICE, Style.A, c, new Place(388, 252, 0, 347), false).blocs().stream().noneMatch(b -> b.genre() == ConsigneMise.Genre.PIED));
         assertEquals(Cartes.FIN_NOTE, c.note());
+        assertEquals("Vise le niveau 3 : la cuisine.", c.pas().get(0).texte());
+        assertEquals(Cartes.CUISINE, toutFait().bati("townhall", 3).consigne().pas().get(0).texte(), "le niveau 3 est atteint");
         assertEquals(4, toutFait().fait("classe", "non").fait(Cartes.AUTRE_VILLE, "oui").consigne().pas().size());
         // Seven lines at Duncan's scale 4, the class line included: title, four ideas, the note on two
         final Consigne classe = toutFait().fait("classe", "non").fait(Cartes.AUTRE_VILLE, "oui").consigne();

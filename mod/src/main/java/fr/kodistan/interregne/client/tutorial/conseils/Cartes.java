@@ -68,6 +68,8 @@ public final class Cartes
     public static final List<String> FIN = List.of(
       "Vise le niveau 3 : la cuisine.",
       "Cité impériale : boutiques, arène.");
+    /** In place of the first, once the town hall is at that level. */
+    public static final String CUISINE = "Construis une cuisine.";
     /** One more idea, until the trade with the Empire has been tried. */
     public static final String COMMERCE = "Relais : vends à l'Empire.";
     /** One more idea, when there is a town to ally with (fact {@link #AUTRE_VILLE}); the tutorial's rival is none. */
@@ -250,9 +252,18 @@ public final class Cartes
         {
             final List<Consigne.Pas> idees = new ArrayList<>();
             FIN.forEach(each -> idees.add(new Consigne.Pas(each, Consigne.Etat.IDEE)));
+            if (etat.niveau("townhall") >= Parcours.NIVEAU_CUISINE)
+            {
+                // The level is there: the kitchen itself, or nothing once it cooks
+                idees.remove(0);
+                if (!Parcours.fait(Parcours.byId(Parcours.CUISINE), etat))
+                {
+                    idees.add(0, new Consigne.Pas(CUISINE, Consigne.Etat.IDEE));
+                }
+            }
             if (ctx.oui(AUTRE_VILLE))
             {
-                idees.add(1, new Consigne.Pas(ALLIES, Consigne.Etat.IDEE));
+                idees.add(idees.size() - 1, new Consigne.Pas(ALLIES, Consigne.Etat.IDEE));
             }
             if (!Parcours.fait(Parcours.byId(Parcours.VENTE_OBJET), etat) && !etat.actions().contains(Parcours.ROUTE_IMPOSSIBLE))
             {

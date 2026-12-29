@@ -274,6 +274,9 @@ public final class Parcours
           List.of(action(VENTE_CAISSE, "Vends une caisse")), List.of(ACHAT_CAISSE), true));
         add(new Objectif(VENTE_OBJET, Acte.DECOUVRIR, "Vends un objet", "Choisis dans ton entrepôt.",
           List.of(action(VENTE_OBJET, "Vends un objet")), List.of(VENTE_CAISSE), true));
+        // Before the other optional ones: level 3 has just unlocked it, it was proposed four buildings later
+        add(new Objectif(CUISINE, Acte.DECOUVRIR, "Cuisine un plat", "",
+          List.of(batir("kitchen", 1, 1, "Construis une cuisine"), action(PLAT, "Active un plat")), List.of(NIVEAU2), true));
         add(new Objectif(FERME, Acte.DECOUVRIR, "Construis une ferme", "",
           List.of(batir("farmer", 1, 1, "Construis une ferme")), List.of(STOCK), true));
         add(new Objectif(BUCHERON, Acte.DECOUVRIR, "Construis un bûcheron", "",
@@ -282,8 +285,6 @@ public final class Parcours
           List.of(batir("guardtower", 1, 1, "Construis une tour")), List.of(NIVEAU2), true));
         add(new Objectif(TAVERNE, Acte.DECOUVRIR, "Construis une taverne", "",
           List.of(batir("tavern", 1, 1, "Construis une taverne")), List.of(NIVEAU2), true));
-        add(new Objectif(CUISINE, Acte.DECOUVRIR, "Cuisine un plat", "",
-          List.of(batir("kitchen", 1, 1, "Construis une cuisine"), action(PLAT, "Active un plat")), List.of(NIVEAU2), true));
     }
 
     private Parcours()

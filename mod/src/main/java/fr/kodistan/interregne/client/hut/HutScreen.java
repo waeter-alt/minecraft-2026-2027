@@ -1197,6 +1197,65 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         return new ArrayList<>(found.values());
     }
 
+    /** A dish ordered from this kitchen that it cannot cook, and the page of its recipes. */
+    private record Attente(String plat, String module)
+    {
+    }
+
+    @Nullable
+    private Attente attente;
+    private long attenteLue = Long.MIN_VALUE / 2;
+
+    /**
+     * The first dish on here that the restaurant ordered and that nobody can make: its order waits for the player, under the
+     * restaurant's name only, while the kitchen said « Tout va bien ». Read once a second.
+     */
+    @Nullable
+    private Attente platEnAttente()
+    {
+        final long now = net.minecraft.Util.getMillis();
+        if (now - attenteLue < 1000)
+        {
+            return attente;
+        }
+        attenteLue = now;
+        attente = null;
+        try
+        {
+            final var manager = building.getColony().getRequestManager();
+            final List<com.minecolonies.api.colony.requestsystem.token.IToken<?>> tokens = new ArrayList<>(manager.getPlayerResolver().getAllAssignedRequests());
+            tokens.addAll(manager.getRetryingRequestResolver().getAllAssignedRequests());
+            for (final var token : tokens)
+            {
+                IRequest<?> request = manager.getRequestForToken(token);
+                while (request != null && request.hasParent())
+                {
+                    request = manager.getRequestForToken(request.getParent());
+                }
+                if (request == null || !(request.getRequest() instanceof com.minecolonies.api.colony.requestsystem.requestable.IDeliverable voulu))
+                {
+                    continue;
+                }
+                for (final var module : building.getModuleViews(com.minecolonies.core.colony.buildings.moduleviews.CraftingModuleView.class))
+                {
+                    for (final var recipe : module.getRecipes())
+                    {
+                        if (!module.isDisabled(recipe) && voulu.matches(recipe.getPrimaryOutput()))
+                        {
+                            attente = new Attente(recipe.getPrimaryOutput().getHoverName().getString(), module.getId());
+                            return attente;
+                        }
+                    }
+                }
+            }
+        }
+        catch (final RuntimeException e)
+        {
+            // The colony's request system is not synced yet: nothing to show
+        }
+        return attente;
+    }
+
     /**
      * The building's state in one line, worst first.
      */
@@ -1252,6 +1311,12 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
               : Malus.starving(citizen.getSaturation()) ? "mourant de faim" : "affamé";
             return new Banner(Ui.State.BAD, "Ralenti", citizen.getName() + " est " + why + " : " + Malus.times(worst) + " moins vite. "
               + (citizen.isSick() ? "L'hôpital le soigne, ou l'Intendance contre de l'or." : "L'Intendance le nourrit contre de l'or."), null, null);
+        }
+        final Attente attente = "kitchen".equals(idOf(building)) ? platEnAttente() : null;
+        if (attente != null)
+        {
+            return new Banner(Ui.State.WAIT, "Ingrédients manquants", attente.plat(), "Recettes ›",
+              () -> ArtisanRecipesScreen.open(building, attente.module(), this));
         }
         if (!requests.isEmpty())
         {
@@ -1309,6 +1374,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         y = levelHeading(graphics, x, y, width, heading, target);
 
         final UpgradeOffer offer = UpgradeOffer.of(building);
+        final int gainsTop = y;
         if (offer.refusal() != null)
         {
             y = Ui.wrapped(graphics, font, Component.literal(offer.refusal()), x, y, width, Palette.RED, 9) + 3;
@@ -1358,6 +1424,8 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             }
         }
 
+        Anchors.mark(Anchors.PREFIX_VOISIN + "debloque", x, gainsTop, width, y - gainsTop);
+        final int priceTop = y;
         Ui.label(graphics, font, "PRIX", x, y);
         y += 11;
         y = Ui.priceLine(graphics, font, x, y, width, offer.price(), offer.affordable());
@@ -1365,6 +1433,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         {
             y = Ui.crateLine(graphics, font, x, y, width, row);
         }
+        Anchors.mark(Anchors.PREFIX_VOISIN + "prix", x, priceTop, width, y - priceTop);
 
         Anchors.mark(Anchors.HUT_REPAIR, x, secondaryY, width, Ui.BUTTON_H);
         sideButton(graphics, mouseX, mouseY, x, secondaryY, width, secondary, Ui.ButtonStyle.SECONDARY, true, this::openBuildWindow);
