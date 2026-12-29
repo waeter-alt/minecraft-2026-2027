@@ -147,19 +147,39 @@ public final class Occupants
         interdites.add(arrivee);
         final Occupants o = new Occupants(t, interdites, occupants, libres);
         final AABB cave = boite(t.emprise()).inflate(CAVE);
-        libres.stream().filter(e -> e instanceof LivingEntity && cave.intersects(e.getBoundingBox().expandTowards(0, 2 * CAVE, 0)) && !enferme(level, e))
+        final Cavites cavites = new Cavites();
+        libres.stream().filter(e -> e instanceof LivingEntity && cave.intersects(e.getBoundingBox().expandTowards(0, 2 * CAVE, 0)) && !enferme(level, e, cavites))
           .forEach(o.souterrains::add);
         return o;
     }
 
     /** Vrai si aucun passage, porte comprise, ne mène de cette entité au ciel. */
-    private static boolean enferme(final ServerLevel level, final Entity e)
+    private static boolean enferme(final ServerLevel level, final Entity e, final Cavites cavites)
     {
-        final Deque<BlockPos> file = new ArrayDeque<>(List.of(e.blockPosition()));
-        final Set<BlockPos> vus = new HashSet<>(file);
+        final Set<BlockPos> vus = new HashSet<>();
+        final boolean ferme = explorer(level, e.blockPosition(), vus, cavites);
+        (ferme ? cavites.fermees : cavites.ouvertes).addAll(vus);
+        return ferme;
+    }
+
+    /** Un troupeau dans la même grotte ne la fait explorer qu'une fois. */
+    private static final class Cavites
+    {
+        private final Set<BlockPos> ouvertes = new HashSet<>();
+        private final Set<BlockPos> fermees = new HashSet<>();
+    }
+
+    private static boolean explorer(final ServerLevel level, final BlockPos depart, final Set<BlockPos> vus, final Cavites cavites)
+    {
+        final Deque<BlockPos> file = new ArrayDeque<>(List.of(depart));
+        vus.add(depart);
         while (!file.isEmpty() && vus.size() < CELLULE)
         {
             final BlockPos p = file.poll();
+            if (cavites.ouvertes.contains(p) || cavites.fermees.contains(p))
+            {
+                return cavites.fermees.contains(p);
+            }
             if (p.getY() >= level.getHeight(Heightmap.Types.MOTION_BLOCKING, p.getX(), p.getZ()))
             {
                 return false;
@@ -204,9 +224,10 @@ public final class Occupants
             chunks.add(e.chunkPosition());
         }
         // Le sol a pu monter autour des deux emprises, ou refermer la seule sortie d'une cave
+        final Cavites cavites = new Cavites();
         for (final Entity e : libres)
         {
-            if (e.isAlive() && (!tient(level, e, e.position()) || souterrains.contains(e) && enferme(level, e)))
+            if (e.isAlive() && (!tient(level, e, e.position()) || souterrains.contains(e) && enferme(level, e, cavites)))
             {
                 chunks.add(e.chunkPosition());
                 degager(level, e, e.position(), interdites);

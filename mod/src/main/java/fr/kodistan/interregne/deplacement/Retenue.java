@@ -1,5 +1,13 @@
 package fr.kodistan.interregne.deplacement;
 
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.fml.util.ObfuscationReflectionHelper;
+import net.minecraft.world.level.storage.DimensionDataStorage;
+import net.minecraft.world.level.saveddata.SavedData;
+import java.util.Deque;
+import java.util.ArrayDeque;
+import java.io.File;
 import fr.kodistan.interregne.InterregneMod;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
@@ -29,6 +37,13 @@ public final class Retenue
     public static final String MARQUE = "interregne_deplacement";
     /** Sans fin : retiré à la main. Un chunk déchargé pendant la retenue perdrait son contenu. */
     private static final TicketType<ChunkPos> TENUE = TicketType.create("interregne_retenue", Comparator.comparingLong(ChunkPos::toLong));
+
+    /** Un fichier que l'enregistrement automatique voulait écrire pendant la retenue. */
+    private record Sautee(DimensionDataStorage rangement, String nom, ServerLevel level)
+    {
+    }
+
+    private static final Deque<Sautee> SAUTEES = new ArrayDeque<>();
 
     @Nullable
     private static Retenue active;
@@ -75,7 +90,16 @@ public final class Retenue
         donnees = false;
         if (donneesSautees)
         {
-            level.getServer().getAllLevels().forEach(l -> l.getDataStorage().save());
+            level.getServer().getAllLevels().forEach(l -> {
+                final DimensionDataStorage rangement = l.getDataStorage();
+                final Map<String, SavedData> tous = ObfuscationReflectionHelper.getPrivateValue(DimensionDataStorage.class, rangement, "cache");
+                tous.forEach((nom, donnee) -> {
+                    if (donnee != null && donnee.isDirty())
+                    {
+                        SAUTEES.add(new Sautee(rangement, nom, l));
+                    }
+                });
+            });
         }
     }
 
@@ -110,6 +134,29 @@ public final class Retenue
         {
             photo = null;
         }
+    }
+
+    /** Un seul fichier par tick : tous ensemble, c'est la secousse de l'enregistrement automatique. */
+    @SubscribeEvent
+    public static void onTick(final ServerTickEvent.Post event)
+    {
+        if (SAUTEES.isEmpty() || active != null && active.donnees)
+        {
+            return;
+        }
+        final Sautee s = SAUTEES.poll();
+        final Map<String, SavedData> tous = ObfuscationReflectionHelper.getPrivateValue(DimensionDataStorage.class, s.rangement(), "cache");
+        final File dossier = ObfuscationReflectionHelper.getPrivateValue(DimensionDataStorage.class, s.rangement(), "dataFolder");
+        if (tous.get(s.nom()) instanceof SavedData donnee)
+        {
+            donnee.save(new File(dossier, s.nom() + ".dat"), s.level().registryAccess());
+        }
+    }
+
+    @SubscribeEvent
+    public static void onStopped(final ServerStoppedEvent event)
+    {
+        SAUTEES.clear();
     }
 
     // ---- Appelé par le jeu

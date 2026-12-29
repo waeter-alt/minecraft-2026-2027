@@ -174,11 +174,22 @@ final class Enregistrement
         return true;
     }
 
-    /** Jusqu'au bout, en attendant le disque : à l'arrêt du serveur et dans les tests. */
+    /** Jusqu'au bout, en attendant le disque : pour les tests. */
     void finir()
     {
+        finir(Long.MAX_VALUE / 4);
+    }
+
+    /** À l'arrêt du serveur. @return faux si le disque n'a pas tout pris à temps */
+    boolean finir(final long limiteMs)
+    {
+        final long debut = Util.getMillis();
         while (!avancerSansCompter())
         {
+            if (Util.getMillis() - debut > limiteMs)
+            {
+                return false;
+            }
             try
             {
                 Thread.sleep(1);
@@ -189,6 +200,7 @@ final class Enregistrement
                 throw new IllegalStateException(e);
             }
         }
+        return true;
     }
 
     private boolean avancerSansCompter()
@@ -251,13 +263,14 @@ final class Enregistrement
             }
             case PLACES ->
             {
-                retenue.relacher();
                 images.clear();
                 attendu = journal(Journal.Etat.COURT, List.of());
                 phase = Phase.COURT;
             }
             case COURT ->
             {
+                // Pas avant : jusque-là une coupure recopie les images, et un chunk vidé entre-temps retrouverait ses entités
+                retenue.relacher();
                 RetraitJournal.attendre(intention.devenu(Journal.Etat.COURT, List.of()));
                 phase = Phase.FINI;
             }
@@ -322,7 +335,8 @@ final class Enregistrement
                 ecrits.add(entites.write(image.pos(), image.nbt()));
             }
         }
-        interets.forEach(c -> level.onBlockStateChange(c.pos(), c.avant(), c.apres()));
+        // Un lit a pu être cassé depuis la bascule
+        interets.forEach(c -> level.onBlockStateChange(c.pos(), c.avant(), level.getBlockState(c.pos())));
         interets.clear();
         retenue.chunks().forEach(level.getPoiManager()::flush);
         final SimpleRegionStorage lieux = ObfuscationReflectionHelper.getPrivateValue(SectionStorage.class, level.getPoiManager(), "simpleRegionStorage");

@@ -13,6 +13,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.common.IOUtilities;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
@@ -126,7 +127,21 @@ public final class RetraitJournal
         {
             final Path monde = racine(event.getServer());
             final List<Journal.Contenu> tous = List.copyOf(ATTENTE);
-            relecture = Enregistrement.surLeDisque(() -> conclure(monde, tous));
+            final CompletableFuture<List<Journal.Contenu>> finis = new CompletableFuture<>();
+            relecture = finis;
+            // Dans la file des écritures : Windows refuse de remplacer un fichier qu'on est en train de lire, et il resterait ancien
+            IOUtilities.withIOWorker(() -> {
+                try
+                {
+                    finis.complete(conclure(monde, tous));
+                }
+                catch (final Throwable e)
+                {
+                    // Une erreur qui sortirait d'ici bloquerait toutes les écritures suivantes
+                    InterregneMod.LOGGER.error("Journaux de déplacement gardés", e);
+                    finis.complete(List.of());
+                }
+            });
         }
     }
 

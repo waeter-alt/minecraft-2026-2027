@@ -80,6 +80,7 @@ public final class Deplacement
     /** Un cadre ou un habitant juste à côté compte aussi : un chunk de plus tout autour. */
     private static final int MARGE = 16;
     private static final long ATTENTE_MS = 10_000;
+    private static final long ARRET_MS = 30_000;
     /** Des terres jamais vues doivent être créées ; sans elles, la bascule les attendrait en arrêtant tout le monde. */
     private static final long TERRES_MS = 60_000;
     private static final long BUDGET_NS = 5_000_000;
@@ -297,6 +298,7 @@ public final class Deplacement
             {
                 derniereEtape = ecriture == null ? "REFUS" : "BASCULE";
                 chantier = null;
+                Suivi.fermer();
             }
         }
         else
@@ -320,13 +322,29 @@ public final class Deplacement
     }
 
     /** Avant tout déchargement, plantage compris : ce qui est basculé finit de s'écrire, le reste n'a pas eu lieu. */
-    public static void finirAvantArret()
+    public static void finirAvantArret(final MinecraftServer server)
     {
         abandonner();
         if (ecriture != null)
         {
-            ecriture.finir();
+            final Enregistrement derniere = ecriture;
             ecriture = null;
+            boolean ecrit = false;
+            Throwable cause = null;
+            try
+            {
+                ecrit = derniere.finir(ARRET_MS);
+            }
+            catch (final RuntimeException e)
+            {
+                cause = e;
+            }
+            if (!ecrit)
+            {
+                // Le disque refuse : les joueurs gardent au moins ce qu'ils ont sur eux, et le reste est à l'état du dernier enregistrement
+                server.getPlayerList().saveAll();
+                arret.couper("le disque ne prend pas la fin du déplacement", cause);
+            }
         }
     }
 
@@ -521,7 +539,15 @@ public final class Deplacement
         {
             c.intention = scene.annoncer();
         }
-        if (!c.intention.isDone() || !scene.entitesPretes() || (System.nanoTime() - debutDuTick) / 1e6 > CALME_MS && c.patience++ < PATIENCE)
+        final boolean entites = scene.entitesPretes();
+        if (!entites && c.intention.isDone() && scene.tropLong())
+        {
+            scene.oublierIntention();
+            scene.remonter();
+            refuser(s.joueur(), demande, IMPOSSIBLE);
+            return true;
+        }
+        if (!c.intention.isDone() || !entites || (System.nanoTime() - debutDuTick) / 1e6 > CALME_MS && c.patience++ < PATIENCE)
         {
             return false;
         }
@@ -839,6 +865,9 @@ public final class Deplacement
         CaptureBatiment capture;
         SousSol sousSol;
         Ombre ombre;
+        /** Moulins et autres machines de Create, démontés pour la lecture. */
+        private List<BlockPos> arretees = List.of();
+        private long attendDepuis = -1;
         /** Anciennes cases et leur arrivée, bâtiment et sous-sol. */
         final Map<BlockPos, BlockPos> cases = new HashMap<>();
         int numero;
@@ -867,6 +896,8 @@ public final class Deplacement
           final Rotation rotation, final boolean averti)
         {
             final Scene s = new Scene(level, ville);
+            // Avant la première lecture : ce qu'on pose à l'arrivée pendant l'étude serait détruit sans que personne le voie
+            s.suivi = Suivi.ouvrir(level);
             final Preparation p = Deplacement.preparer(level, joueur, ville, batiment, ancre, rotation, averti);
             if (p.verdict().issue() != DeplacementRegles.Issue.ACCORD)
             {
@@ -892,8 +923,7 @@ public final class Deplacement
 
         private void imaginer()
         {
-            CaptureBatiment.preparer(level, famille, t.emprise());
-            suivi = Suivi.ouvrir(level);
+            arretees = CaptureBatiment.preparer(level, famille, t.emprise());
             ombre = Ombre.de(level);
             capture = CaptureBatiment.lire(ombre, famille, t);
             sousSol = SousSol.lire(ombre, famille, t, capture.prises());
@@ -995,9 +1025,15 @@ public final class Deplacement
             }
         }
 
-        /** Le moulin du Dépôt a été démonté pour la lecture. */
         void remonter()
         {
+            remonter(false);
+        }
+
+        /** Le moulin du Dépôt et les machines du joueur ont été démontés pour la lecture. */
+        private void remonter(final boolean arrive)
+        {
+            arretees.forEach(p -> CaptureBatiment.relancer(level, arrive ? t.deplacer(p) : p));
             for (final IBuilding b : famille)
             {
                 if (b instanceof BuildingDepotRegional depot)
@@ -1010,7 +1046,16 @@ public final class Deplacement
         /** Sans leurs entités, ces chunks ne pourraient pas être photographiés après la bascule. */
         boolean entitesPretes()
         {
-            return ombre.cases().keySet().stream().mapToLong(ChunkPos::asLong).distinct().allMatch(level::areEntitiesLoaded);
+            final Set<ChunkPos> chunks = new HashSet<>();
+            ombre.cases().keySet().forEach(p -> chunks.add(new ChunkPos(p)));
+            chunks.forEach(c -> level.getChunkSource().addRegionTicket(TICKET, c, 0, c));
+            return chunks.stream().allMatch(c -> level.getChunkSource().getChunkNow(c.x, c.z) != null && level.areEntitiesLoaded(c.toLong()));
+        }
+
+        boolean tropLong()
+        {
+            attendDepuis = attendDepuis < 0 ? Util.getMillis() : attendDepuis;
+            return Util.getMillis() - attendDepuis > ATTENTE_MS;
         }
 
         /** Vrai si ce qui a changé depuis la lecture ne remet pas la préparation en cause. */
@@ -1023,9 +1068,10 @@ public final class Deplacement
                 return false;
             }
             final BoundingBox abords = t.emprise().inflatedBy(1);
+            final BoundingBox arrivee = t.empriseArrivee();
             for (final BlockPos p : suivi.blocs())
             {
-                if (cases.containsKey(p) || !abords.isInside(p) && !ombre.cases().containsKey(p))
+                if (cases.containsKey(p) || !abords.isInside(p) && !arrivee.isInside(p) && !ombre.cases().containsKey(p))
                 {
                     continue;
                 }
@@ -1047,6 +1093,9 @@ public final class Deplacement
         {
             fin(6);
             chrono = System.nanoTime();
+            // Tant que le suivi est ouvert : un lit quitté ou un menu fermé change le bâtiment
+            fermerMenus(level, colony, t);
+            reveiller(level, t);
             final Map<BlockPos, BlockState> etats = new LinkedHashMap<>(ombre.cases());
             final Map<BlockPos, BlockEntity> neuves = new LinkedHashMap<>();
             etats.forEach((p, etat) -> {
@@ -1132,15 +1181,14 @@ public final class Deplacement
             final Consumer<ChunkPos> tenir = retenue == null ? c -> { } : retenue::tenir;
             etats.keySet().forEach(p -> tenir.accept(new ChunkPos(p)));
 
-            fermerMenus(level, colony, t);
             final Map<IBuilding, Tuple<BlockPos, BlockPos>> coins = new HashMap<>();
             famille.stream().filter(b -> !CaptureBatiment.seulBloc(b)).forEach(b -> coins.put(b, b.getCorners()));
-            reveiller(level, t);
             final Occupants occupants = Occupants.relever(level, t, sousSol);
             capture.releverFixes(level);
             final Map<CaptureBatiment.Objet, Long> parTerre = CaptureBatiment.compter(level, List.of(), parTerre());
             final Set<UUID> vivants = vivants();
 
+            capture.chunksDesFixes().forEach(tenir);
             morceau("relever");
             capture.decrocher();
             final List<Enregistrement.Case> changees = new ArrayList<>();
@@ -1165,7 +1213,7 @@ public final class Deplacement
             verifier(contenu, parTerre, vivants);
             morceau("contrôle");
             // Compté sans lui : son décor n'est pas au joueur, et ses ailes redeviennent une entité
-            remonter();
+            remonter(true);
             montrer(this, bilan);
             morceau("effets");
             fin(BASCULE);

@@ -144,7 +144,11 @@ public final class RemappageColonie
         deplaces.values().stream().filter(BuildingMiner.class::isInstance).forEach(b -> refaireNiveaux((BuildingMiner) b, marcheur));
         revendiquer(colony, terres, deplaces);
         batiments.forEach(b -> purger((AbstractBuilding) b));
-        marquer(colony, touches, gens);
+        final Set<Integer> chantiers = new HashSet<>();
+        ordres.keySet().forEach(o -> chantiers.add(o.getID()));
+        final List<ICitizenData> aRefaire = colony.getCitizenManager().getCitizens().stream()
+          .filter(h -> gens.contains(h) || h.getJob() instanceof AbstractJobStructure<?, ?> m && chantiers.contains(m.getWorkOrderId()) || iaConcernee(h, t)).toList();
+        marquer(colony, touches, gens, aRefaire);
         final Set<BlockPos> reprises = new HashSet<>(deplaces.keySet());
         reprises.retainAll(marcheur.arrivees);
         return new Bilan(List.copyOf(deplaces.keySet()), Set.copyOf(reprises));
@@ -210,6 +214,34 @@ public final class RemappageColonie
                 joueurs.forEach(joueur -> new ColonyViewRemoveBuildingMessage(colony, ancienne).sendToPlayer(joueur));
             }
         }
+    }
+
+    /** L'IA d'un habitant d'ailleurs vise-t-elle l'ancienne place ? Les autres gardent leur tâche en cours. */
+    private static boolean iaConcernee(final ICitizenData habitant, final Transformation t)
+    {
+        final Object ia = habitant.getJob() == null ? null : habitant.getJob().getWorkerAI();
+        if (ia == null)
+        {
+            return false;
+        }
+        for (final Field champ : champs(ia.getClass()))
+        {
+            try
+            {
+                final Object valeur = champ.get(ia);
+                if (valeur instanceof BlockPos p && t.contient(p)
+                      || valeur instanceof IBuilding b && t.empriseArrivee().isInside(b.getPosition())
+                      || valeur instanceof Collection<?> c && c.stream().anyMatch(o -> o instanceof BlockPos p && t.contient(p)))
+                {
+                    return true;
+                }
+            }
+            catch (final IllegalAccessException e)
+            {
+                throw new IllegalStateException(champ.toString(), e);
+            }
+        }
+        return false;
     }
 
     private static void replacer(final AbstractBuilding batiment, final Marcheur marcheur)
@@ -452,12 +484,12 @@ public final class RemappageColonie
      * neuve, comme au chargement de l'habitant, relit tout ; ce qui doit durer est dans le métier et le bâtiment.
      */
     /** Une fiche marquée repart chez tous les joueurs proches : seulement celles qui changent. */
-    private static void marquer(final Colony colony, final Set<IBuilding> batiments, final Set<ICivilianData> gens)
+    private static void marquer(final Colony colony, final Set<IBuilding> batiments, final Set<ICivilianData> gens, final List<ICitizenData> aRefaire)
     {
         batiments.forEach(IBuilding::markDirty);
         colony.getBuildingManager().markBuildingsDirty();
         ((RegisteredStructureManager) colony.getBuildingManager()).markBuildingExtensionsDirty();
-        colony.getCitizenManager().getCitizens().forEach(habitant -> {
+        aRefaire.forEach(habitant -> {
             if (habitant.getJob() != null)
             {
                 habitant.getJob().resetAI();

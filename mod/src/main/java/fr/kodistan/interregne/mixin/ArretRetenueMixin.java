@@ -17,6 +17,6 @@ public abstract class ArretRetenueMixin
     @Inject(method = "stopServer", at = @At("HEAD"))
     private void interregne$finir(final CallbackInfo ci)
     {
-        Deplacement.finirAvantArret();
+        Deplacement.finirAvantArret((MinecraftServer) (Object) this);
     }
 }

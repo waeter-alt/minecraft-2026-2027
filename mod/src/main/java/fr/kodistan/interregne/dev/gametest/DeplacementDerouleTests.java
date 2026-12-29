@@ -1056,6 +1056,34 @@ public final class DeplacementDerouleTests
         });
     }
 
+    /** L'étude dure plusieurs ticks : un coffre posé pendant ce temps là où le bâtiment arrive ne disparaît pas dessous. */
+    @GameTest(template = "empty", batch = "depl_deroule_pendant", timeoutTicks = 400_000)
+    public static void unCoffrePosePendantLEtudeResteEntier(final GameTestHelper helper)
+    {
+        final Banc banc = new Banc(helper);
+        final IBuilding[] maison = new IBuilding[1];
+        final BlockPos[] avant = new BlockPos[1];
+        final BlockPos[] coffre = new BlockPos[1];
+        banc.apres(0, () -> {
+            banc.ouvrir();
+            maison[0] = banc.batir(ModBlocks.blockHutHome, PACK, MAISON, 1);
+            avant[0] = maison[0].getPosition();
+            coffre[0] = avant[0].east(40);
+            banc.sansDisque();
+            DeplacementNetwork.recevoir(banc.maire, new DeplacementDemandePayload(banc.ville.getID(), avant[0], avant[0].east(40), Rotation.NONE, true, false));
+        });
+        banc.quand(1, 200_000, "le début de l'étude", () -> Deplacement.derniereEtape().equals("PREPARER"), () -> {
+            banc.level.setBlock(coffre[0], net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState(), Block.UPDATE_ALL);
+            ((net.minecraft.world.level.block.entity.ChestBlockEntity) banc.level.getBlockEntity(coffre[0])).setItem(3, new ItemStack(net.minecraft.world.item.Items.DIAMOND, 7));
+            banc.guetter(200_000, () -> "la réponse", () -> !Deplacement.enAttente(), () -> {
+                check(maison[0].getPosition().equals(avant[0]), "la maison est venue sur le coffre");
+                check(banc.level.getBlockEntity(coffre[0]) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity c && c.getItem(3).getCount() == 7, "le coffre a perdu son contenu");
+                banc.fermer();
+                helper.succeed();
+            });
+        });
+    }
+
     /** Ce qu'on écrit dans l'ombre n'atteint pas le vrai monde, même quand une section y reçoit bien plus de sortes de blocs. */
     @GameTest(template = "empty", batch = "depl_deroule_ombre", timeoutTicks = 400)
     public static void lOmbreNeTouchePasLeVraiMonde(final GameTestHelper helper)

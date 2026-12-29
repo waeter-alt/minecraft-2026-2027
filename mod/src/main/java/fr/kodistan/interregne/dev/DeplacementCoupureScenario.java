@@ -451,6 +451,8 @@ public class DeplacementCoupureScenario implements ScenarioRunner.WithoutColony
         final ServerPlayer lutteur = present(server, "coupure_arene");
         entrerDansLArene(lutteur);
 
+        // Le point de départ est sur le disque ; ensuite, seul le journal protège
+        enregistrer(server, "tout");
         final String[] ou = etape.split("-");
         Deplacement.outils(true, ArretNet.PROCESSUS, fin -> {
             if (ou[0].equals(Integer.toString(fin)))
@@ -773,6 +775,18 @@ public class DeplacementCoupureScenario implements ScenarioRunner.WithoutColony
             neuve.getBuildingManager().addNewBuilding((AbstractTileEntityColonyBuilding) level.getBlockEntity(hall), level);
             Tutorial.exempt(neuve);
             DeplacementDerouleTests.terres(level, neuve, 8);
+            // Une grande ville : ce que la bascule parcourt grandit avec elle
+            for (int i = 0; i < 30; i++)
+            {
+                final BlockPos p2 = o.offset(-64 + 4 * i, 1, r - 6);
+                DeplacementDerouleTests.poserHutte(level, p2, ModBlocks.blockHutFarmer, PACK, "agriculture/horticulture/farmer1.blueprint");
+                // Posée, la hutte s'est inscrite seule
+                final IBuilding ferme = neuve.getBuildingManager().getBuilding(p2);
+                ferme.setBuildingLevel(1);
+                final com.minecolonies.api.colony.ICitizenData habitant = neuve.getCitizenManager().createAndRegisterCivilianData();
+                neuve.getCitizenManager().spawnOrCreateCivilian(habitant, level, o.offset(-30 + 2 * i, 1, -20), true);
+                ferme.getFirstModuleOccurance(com.minecolonies.core.colony.buildings.modules.WorkerBuildingModule.class).assignCitizen(habitant);
+            }
             final AABB zone = new AABB(o).inflate(r + 16);
             final String entrepot = "craftsmanship/storage/warehouse5.blueprint";
             return List.of(

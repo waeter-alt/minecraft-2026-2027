@@ -510,7 +510,8 @@ public final class Journal
             for (final Image image : images)
             {
                 final CompoundTag la = lecteur.nbt(image.pos());
-                if (image.nbt() == null ? la != null : !image.nbt().equals(la))
+                // Le texte ensuite : un nombre invalide (NaN) n'est jamais égal à lui-même
+                if (image.nbt() == null ? la != null : !image.nbt().equals(la) && !image.nbt().toString().equals(String.valueOf(la)))
                 {
                     throw new IOException("le chunk " + image.pos() + " (" + image.famille().dossier + ") n'a pas été recopié");
                 }

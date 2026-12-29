@@ -551,7 +551,7 @@ public final class CaptureBatiment
      * Remet en blocs ce qui est devenu une structure mobile de Create (ailes de moulin), pour que la capture le voie. Le décor
      * du Dépôt régional est retiré : {@link DepotDecor#refresh} le remonte à la nouvelle place.
      */
-    public static void preparer(final ServerLevel level, final List<IBuilding> ensemble, final BoundingBox emprise)
+    public static List<BlockPos> preparer(final ServerLevel level, final List<IBuilding> ensemble, final BoundingBox emprise)
     {
         for (final IBuilding b : ensemble)
         {
@@ -570,7 +570,46 @@ public final class CaptureBatiment
                 pieces.add(be);
             }
         }
+        final List<BlockPos> tournaient = pieces.stream().filter(be -> Boolean.TRUE.equals(champ(be, "running", null))).map(be -> be.getBlockPos().immutable()).toList();
         sansButin(() -> pieces.stream().filter(be -> !be.isRemoved()).forEach(CaptureBatiment::demonter));
+        return tournaient;
+    }
+
+    /** Une machine de Create démontée par {@link #preparer} se remonte d'elle-même au tick suivant. */
+    static void relancer(final ServerLevel level, final BlockPos p)
+    {
+        if (level.getBlockEntity(p) instanceof BlockEntity be)
+        {
+            champ(be, "assembleNextTick", true);
+        }
+    }
+
+    /** Lit un champ de Create, ou l'écrit si une valeur est donnée ; null s'il n'existe pas. */
+    @Nullable
+    private static Object champ(final BlockEntity be, final String nom, @Nullable final Object valeur)
+    {
+        for (Class<?> c = be.getClass(); c != null; c = c.getSuperclass())
+        {
+            try
+            {
+                final java.lang.reflect.Field f = c.getDeclaredField(nom);
+                f.setAccessible(true);
+                if (valeur != null)
+                {
+                    f.set(be, valeur);
+                }
+                return f.get(be);
+            }
+            catch (final NoSuchFieldException e)
+            {
+                // Dans une classe parente, peut-être
+            }
+            catch (final ReflectiveOperationException e)
+            {
+                throw new IllegalStateException(e);
+            }
+        }
+        return null;
     }
 
     /** Create n'est pas une dépendance du mod : ses paliers sont démontés par leur méthode publique, si elle existe. */
@@ -816,6 +855,11 @@ public final class CaptureBatiment
     {
         decrocher();
         effacer(level, prises);
+    }
+
+    List<net.minecraft.world.level.ChunkPos> chunksDesFixes()
+    {
+        return fixes.stream().map(f -> f.entite().chunkPosition()).toList();
     }
 
     void decrocher()
