@@ -448,11 +448,11 @@ public final class CarteHud
             final List<int[]> obstacles = ZonesReservees.toutes(minecraft, width, height);
             final String type = GesteHud.cibleType();
             final String sortie = libelleSortie(cible);
-            // Along the war road the arrow shows the next steps, its label the town at the end
-            final boolean route = repere == null && ClientTutorial.surLaRoute(cible);
-            final int distance = WorldArrows.distance(route ? ClientTutorial.cibleMonde() : cible);
-            final boolean porte = repere == null && !route && !cible.equals(ClientTutorial.cibleMonde());
-            final String libelle = porte ? nomEtBlocs("Porte", WorldArrows.distance(cible)) : repere != null ? nomEtBlocs(ClientTutorial.repereNom(), WorldArrows.distance(cible))
+            // Along the war road the arrow shows the next steps, its label the town or the gate at the end
+            final BlockPos but = repere != null ? cible : ClientTutorial.but(cible);
+            final int distance = WorldArrows.distance(but);
+            final boolean porte = repere == null && !but.equals(ClientTutorial.cibleMonde());
+            final String libelle = porte ? nomEtBlocs("Porte", distance) : repere != null ? nomEtBlocs(ClientTutorial.repereNom(), WorldArrows.distance(cible))
               : sortie != null ? sortie : type == null ? blocs(WorldArrows.distance(cible))
                 : nomEtBlocs(Cartes.RIVALE.equals(type) ? ClientTutorial.nomRivale() : fr.kodistan.interregne.client.tutorial.conseils.Monde.titre(type), distance);
             // Somebody whose own name floats over his head: close by, the distance is enough, and his name stays readable

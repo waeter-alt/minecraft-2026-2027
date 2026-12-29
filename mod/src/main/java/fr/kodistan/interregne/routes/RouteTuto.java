@@ -5,6 +5,8 @@ import com.minecolonies.api.colony.IColonyManager;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.politics.Wars;
 import fr.kodistan.interregne.tutorial.Rivale;
+import fr.kodistan.interregne.walls.WallRegistry;
+import fr.kodistan.interregne.walls.WallTrace;
 import fr.kodistan.interregne.war.WarAssaults;
 import fr.kodistan.interregne.war.WarMarches;
 import net.minecraft.core.BlockPos;
@@ -23,13 +25,15 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
 /**
- * The war road to the tutorial's rival goes once the war is over: when everyone who fought there is back on the town's land,
+ * The war road to the tutorial's rival goes once the war is over: when everyone who fought there is back in the town,
  * it is taken out and the ground is as it was. Until then an arrow leads them home. The road of a war between players stays.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
@@ -37,6 +41,11 @@ public final class RouteTuto extends SavedData
 {
     private static final String NAME = "interregne_route_tuto";
     private static final int EVERY = 20;
+    /** Back home: this close to a gate of the wall, or to the town hall of a town without one. */
+    private static final int PRES_PORTE = 12;
+    private static final int PRES_HOTEL = 40;
+    /** Ticks on the town's land without coming in after which he no longer needs the road. */
+    private static final int PATIENCE = 5 * 60 * 20;
 
     private static final class Suivi
     {
@@ -48,6 +57,8 @@ public final class RouteTuto extends SavedData
         private int route = -1;
         /** Members of the town who came before the rival. */
         private final Set<UUID> combattants = new HashSet<>();
+        /** For how many ticks each of them has been on the town's land; starts again with the server. */
+        private final Map<UUID, Integer> surSesTerres = new HashMap<>();
 
         private Suivi(final int memoire, final int ville, final int rivale, final BlockPos centre)
         {
@@ -144,8 +155,7 @@ public final class RouteTuto extends SavedData
                 final ServerPlayer player = ville == null ? null : server.getPlayerList().getPlayer(id);
                 if (player != null && ville.getPermissions().isColonyMember(player))
                 {
-                    final boolean chezLui = player.isAlive() && player.serverLevel() == level
-                                              && TerresRoutes.terres(level).de(player.getBlockX(), player.getBlockZ()) == suivi.ville;
+                    final boolean chezLui = player.isAlive() && player.serverLevel() == level && rentre(level, suivi, ville, player);
                     PacketDistributor.sendToPlayer(player, new RetourRoutePayload(!chezLui));
                     rentres &= chezLui;
                 }
@@ -157,6 +167,36 @@ public final class RouteTuto extends SavedData
                 InterregneMod.LOGGER.info("Route de guerre du tuto {} : effacée, les combattants de la ville {} sont rentrés", suivi.route, suivi.ville);
             }
         }
+    }
+
+    private static boolean rentre(final ServerLevel level, final Suivi suivi, final IColony ville, final ServerPlayer player)
+    {
+        final int x = player.getBlockX();
+        final int z = player.getBlockZ();
+        if (TerresRoutes.terres(level).de(x, z) != suivi.ville)
+        {
+            suivi.surSesTerres.remove(player.getUUID());
+        }
+        else if (suivi.surSesTerres.merge(player.getUUID(), EVERY, Integer::sum) > PATIENCE)
+        {
+            return true;
+        }
+        final WallRegistry.Wall mur = WallRegistry.get(level.getServer()).of(ville);
+        final boolean close = mur != null && mur.closed() && mur.level() >= 1;
+        return rentre(close ? mur.points() : List.of(), close ? mur.gates() : List.of(), ville.getCenter(), x, z);
+    }
+
+    /** @param mur the corners of the town's closed wall, empty without one */
+    static boolean rentre(final List<WallTrace.Point> mur, final List<WallTrace.Point> portes, final BlockPos hotel, final int x, final int z)
+    {
+        return mur.isEmpty() ? Math.hypot(x - hotel.getX(), z - hotel.getZ()) <= PRES_HOTEL
+                 : RouteEnds.inside(mur, x, z) || portes.stream().anyMatch(porte -> Math.hypot(x - porte.x(), z - porte.z()) <= PRES_PORTE);
+    }
+
+    /** Tests: whoever stands on this town's land has been there for as long as it takes. */
+    public void debugPatienceEcoulee(final int ville)
+    {
+        suivis.stream().filter(suivi -> suivi.ville == ville).forEach(suivi -> suivi.surSesTerres.replaceAll((id, ticks) -> PATIENCE));
     }
 
     private void compter(final ServerLevel level, final Suivi suivi, final IColony ville)

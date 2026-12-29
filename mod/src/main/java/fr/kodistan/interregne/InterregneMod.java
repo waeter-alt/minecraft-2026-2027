@@ -78,6 +78,7 @@ public class InterregneMod
         fr.kodistan.interregne.war.WarItems.register(modEventBus);
         fr.kodistan.interregne.war.WarSounds.register(modEventBus);
         fr.kodistan.interregne.routes.Routes.register(modEventBus);
+        fr.kodistan.interregne.routes.BlocsPoses.register(modEventBus);
         fr.kodistan.interregne.commerce.Commerce.register(modEventBus);
         fr.kodistan.interregne.arena.ArenaRegistries.register(modEventBus);
         fr.kodistan.interregne.admin.tablette.Tablette.register(modEventBus);
