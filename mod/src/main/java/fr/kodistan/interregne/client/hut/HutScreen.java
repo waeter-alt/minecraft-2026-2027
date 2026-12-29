@@ -1204,54 +1204,32 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
 
     @Nullable
     private Attente attente;
-    private long attenteLue = Long.MIN_VALUE / 2;
+    private long attenteDemandee = Long.MIN_VALUE / 2;
+
+    /** The server's answer to {@link #platEnAttente}. */
+    void platBloque(final net.minecraft.nbt.CompoundTag tag)
+    {
+        if (tag.getLong("pos") == building.getPosition().asLong())
+        {
+            final String plat = tag.getString("bloque");
+            attente = plat.isEmpty() ? null : new Attente(net.minecraft.core.registries.BuiltInRegistries.ITEM
+              .get(net.minecraft.resources.ResourceLocation.parse(plat)).getDescription().getString(), tag.getString("module"));
+        }
+    }
 
     /**
-     * The first dish on here that the restaurant ordered and that nobody can make: its order waits for the player, under the
-     * restaurant's name only, while the kitchen said « Tout va bien ». Read once a second.
+     * The dish on here that the restaurant ordered and that waits for ingredients: the kitchen said « Tout va bien », the order
+     * showing at the restaurant only. Asked of the server every three seconds while the window is open.
      */
     @Nullable
     private Attente platEnAttente()
     {
         final long now = net.minecraft.Util.getMillis();
-        if (now - attenteLue < 1000)
+        if (now - attenteDemandee > 3000)
         {
-            return attente;
-        }
-        attenteLue = now;
-        attente = null;
-        try
-        {
-            final var manager = building.getColony().getRequestManager();
-            final List<com.minecolonies.api.colony.requestsystem.token.IToken<?>> tokens = new ArrayList<>(manager.getPlayerResolver().getAllAssignedRequests());
-            tokens.addAll(manager.getRetryingRequestResolver().getAllAssignedRequests());
-            for (final var token : tokens)
-            {
-                IRequest<?> request = manager.getRequestForToken(token);
-                while (request != null && request.hasParent())
-                {
-                    request = manager.getRequestForToken(request.getParent());
-                }
-                if (request == null || !(request.getRequest() instanceof com.minecolonies.api.colony.requestsystem.requestable.IDeliverable voulu))
-                {
-                    continue;
-                }
-                for (final var module : building.getModuleViews(com.minecolonies.core.colony.buildings.moduleviews.CraftingModuleView.class))
-                {
-                    for (final var recipe : module.getRecipes())
-                    {
-                        if (!module.isDisabled(recipe) && voulu.matches(recipe.getPrimaryOutput()))
-                        {
-                            attente = new Attente(recipe.getPrimaryOutput().getHoverName().getString(), module.getId());
-                            return attente;
-                        }
-                    }
-                }
-            }
-        }
-        catch (final RuntimeException e)
-        {
-            // The colony's request system is not synced yet: nothing to show
+            attenteDemandee = now;
+            PacketDistributor.sendToServer(new fr.kodistan.interregne.production.ArtisanNetwork.Action(building.getColony().getID(), building.getPosition(), "",
+              fr.kodistan.interregne.production.ArtisanNetwork.Action.BLOQUE, ""));
         }
         return attente;
     }
@@ -1321,7 +1299,10 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         if (!requests.isEmpty())
         {
             final String missing = requests.get(0).getShortDisplayString().getString();
-            return new Banner(Ui.State.WAIT, "En attente", "il manque " + missing, null, null);
+            // A minimum stock is ordered again as long as it is not full: « il manque 16 » stood over 48 of them
+            return requests.get(0).getRequest() instanceof com.minecolonies.api.colony.requestsystem.requestable.MinimumStack
+              ? new Banner(Ui.State.WAIT, "Réassort", missing, null, null)
+              : new Banner(Ui.State.WAIT, "En attente", "il manque " + missing, null, null);
         }
         for (final Worker worker : workers)
         {

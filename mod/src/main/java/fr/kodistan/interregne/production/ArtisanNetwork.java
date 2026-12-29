@@ -52,6 +52,8 @@ public final class ArtisanNetwork
         public static final int OPEN = 0;
         public static final int ON = 1;
         public static final int OFF = 2;
+        /** Asked by the kitchen's own window: is a dish it was ordered stuck for want of ingredients ({@code bloque}). */
+        public static final int BLOQUE = 3;
 
         public static final Type<Action> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "artisan_recette"));
 
@@ -139,6 +141,14 @@ public final class ArtisanNetwork
         {
             return;
         }
+        if (payload.action() == Action.BLOQUE)
+        {
+            if (Huts.id(building).equals(ArtisanRecipes.KITCHEN))
+            {
+                PacketDistributor.sendToPlayer(player, new State(bloque(level, building)));
+            }
+            return;
+        }
         final AbstractCraftingBuildingModule module = module(building, payload.module());
         if (module == null)
         {
@@ -164,6 +174,25 @@ public final class ArtisanNetwork
             }
         }
         PacketDistributor.sendToPlayer(player, new State(state(level, building, module, player.registryAccess())));
+    }
+
+    /** The dish ordered from this kitchen that waits for ingredients nobody has ({@code bloque}, empty for none), and its page. */
+    public static CompoundTag bloque(final ServerLevel level, final IBuilding cuisine)
+    {
+        final CompoundTag tag = new CompoundTag();
+        tag.putLong("pos", cuisine.getPosition().asLong());
+        tag.putString("bloque", "");
+        for (final AbstractCraftingBuildingModule module : ArtisanRecipes.modules(cuisine))
+        {
+            final String plat = MenuCuisine.bloque(level, cuisine, module);
+            if (!plat.isEmpty())
+            {
+                tag.putString("bloque", plat);
+                tag.putString("module", module.getId());
+                break;
+            }
+        }
+        return tag;
     }
 
     private static void onMenu(final MenuAction payload, final IPayloadContext context)

@@ -103,6 +103,14 @@ public final class ArtisanRecipesScreen extends ModuleScreen
      */
     public static void receive(final CompoundTag state)
     {
+        if (state.contains("bloque"))
+        {
+            if (Minecraft.getInstance().screen instanceof HutScreen hutte)
+            {
+                hutte.platBloque(state);
+            }
+            return;
+        }
         if (Minecraft.getInstance().screen instanceof ArtisanRecipesScreen open && !open.previewing
               && open.building.getColony().getID() == state.getInt("colony") && open.building.getPosition().asLong() == state.getLong("pos")
               && open.moduleId.equals(state.getString("module")))
@@ -159,7 +167,9 @@ public final class ArtisanRecipesScreen extends ModuleScreen
             parsed.stream().filter(Entry::waiting).findFirst().ifPresent(entry -> selected = entry.key());
         }
         // The dish the tutorial proposes is on the card already: its arrow goes to the button, not over the grid
-        if (selected == null && parsed.stream().anyMatch(entry -> entry.key().equals(target)))
+        final var suivi = fr.kodistan.interregne.client.tutorial.ClientTutorial.suivi();
+        final boolean propose = previewing || suivi != null && suivi.id().equals(fr.kodistan.interregne.tutorial.Parcours.CUISINE);
+        if (selected == null && propose && parsed.stream().anyMatch(entry -> entry.key().equals(target)))
         {
             selected = target;
         }

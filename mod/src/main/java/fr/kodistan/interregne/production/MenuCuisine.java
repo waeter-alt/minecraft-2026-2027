@@ -465,6 +465,59 @@ public final class MenuCuisine extends SavedData
         }
     }
 
+    /**
+     * The first dish on in this kitchen that a restaurant ordered and whose ingredients nobody can bring; empty for none. The
+     * order itself reads as taken in charge by the kitchen: it is what the kitchen asks for in turn that waits.
+     */
+    static String bloque(final ServerLevel level, final IBuilding cuisine, final AbstractCraftingBuildingModule module)
+    {
+        final Set<String> bloques = new HashSet<>();
+        final var requetes = cuisine.getColony().getRequestManager();
+        for (final Carte carte : restaurants(cuisine.getColony()))
+        {
+            for (final var jeton : List.copyOf(carte.restaurant().getOpenRequestsByRequestableType().getOrDefault(
+              com.google.common.reflect.TypeToken.of(com.minecolonies.api.colony.requestsystem.requestable.MinimumStack.class), List.of())))
+            {
+                final var requete = requetes.getRequestForToken(jeton);
+                if (requete != null && requete.getRequest() instanceof com.minecolonies.api.colony.requestsystem.requestable.MinimumStack voulu
+                      && coincee(requetes, requete, 0))
+                {
+                    bloques.add(nom(voulu.getStack()));
+                }
+            }
+        }
+        if (bloques.isEmpty())
+        {
+            return "";
+        }
+        return ArtisanRecipes.catalogue(level, module).stream()
+          .filter(r -> bloques.contains(plat(r)) && ArtisanRecipes.state(cuisine, module, r) == RecipeLevels.State.ON)
+          .map(MenuCuisine::plat).findFirst().orElse("");
+    }
+
+    /** Whether this request, or one it depends on, waits for a player. */
+    private static boolean coincee(final com.minecolonies.api.colony.requestsystem.manager.IRequestManager requetes,
+      final com.minecolonies.api.colony.requestsystem.request.IRequest<?> requete, final int profondeur)
+    {
+        final var attendu = requete.getId();
+        if (requetes.getPlayerResolver().getAllAssignedRequests().contains(attendu) || requetes.getRetryingRequestResolver().getAllAssignedRequests().contains(attendu))
+        {
+            return true;
+        }
+        if (profondeur < 10)
+        {
+            for (final var enfant : List.copyOf(requete.getChildren()))
+            {
+                final var suite = requetes.getRequestForToken(enfant);
+                if (suite != null && coincee(requetes, suite, profondeur + 1))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     static String nom(final ItemStack plat)
     {
         return BuiltInRegistries.ITEM.getKey(plat.getItem()).toString();

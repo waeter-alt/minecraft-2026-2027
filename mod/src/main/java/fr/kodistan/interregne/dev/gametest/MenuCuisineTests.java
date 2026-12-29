@@ -416,6 +416,60 @@ public final class MenuCuisineTests
         helper.succeed();
     }
 
+    /** The kitchen's own window: the dish the restaurant ordered and whose ingredients nobody has. */
+    @GameTest(template = "empty", batch = "menuCuisine3d")
+    public static void laCuisineDitLePlatBloque(final GameTestHelper helper)
+    {
+        try (Scene s = new Scene(helper, "PlatBloque"))
+        {
+            final IBuilding restaurant = s.restaurant();
+            final IBuilding cuisine = s.cuisine();
+            ok(cuisine.getFirstModuleOccurance(com.minecolonies.core.colony.buildings.modules.WorkerBuildingModule.class)
+              .assignCitizen(s.town.getCitizenManager().createAndRegisterCivilianData()), "un chef");
+            ok(ArtisanNetwork.bloque(s.level, cuisine).getString("bloque").isEmpty(), "rien de commandé");
+            final ArtisanRecipes.Entry plat = s.plats(cuisine).getFirst();
+            s.clic(s.player, cuisine, plat, true);
+            for (int i = 0; i < 40 && !commande(restaurant, plat(plat)); i++)
+            {
+                carte(restaurant).onColonyTick(s.town);
+            }
+            ok(commande(restaurant, plat(plat)), "le restaurant commande le plat");
+            final CompoundTag dit = ArtisanNetwork.bloque(s.level, cuisine);
+            ok(dit.getString("bloque").equals(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(plat(plat)).toString())
+              && dit.getString("module").equals("crafting"), "la cuisine nomme son plat : " + dit + arbre(s.town, restaurant));
+            s.clic(s.player, cuisine, plat, false);
+            ok(ArtisanNetwork.bloque(s.level, cuisine).getString("bloque").isEmpty(), "coupé, il n'attend plus rien");
+        }
+        helper.succeed();
+    }
+
+    /** The restaurant's orders and all they depend on, with who has each: what a failure says. */
+    private static String arbre(final IColony ville, final IBuilding restaurant)
+    {
+        final StringBuilder texte = new StringBuilder();
+        restaurant.getOpenRequestsByRequestableType().values().forEach(jetons -> jetons.forEach(jeton -> branche(ville, jeton, 1, texte)));
+        return texte.toString();
+    }
+
+    private static void branche(final IColony ville, final com.minecolonies.api.colony.requestsystem.token.IToken<?> jeton, final int marge, final StringBuilder texte)
+    {
+        final var manager = ville.getRequestManager();
+        final var requete = manager.getRequestForToken(jeton);
+        if (requete != null && marge < 8)
+        {
+            texte.append(" | ").append(">".repeat(marge)).append(requete.getShortDisplayString().getString()).append(' ').append(requete.getState());
+            try
+            {
+                texte.append(' ').append(manager.getResolverForRequest(jeton).getClass().getSimpleName());
+            }
+            catch (final RuntimeException e)
+            {
+                texte.append(" personne");
+            }
+            List.copyOf(requete.getChildren()).forEach(enfant -> branche(ville, enfant, marge + 1, texte));
+        }
+    }
+
     private static boolean commande(final IBuilding restaurant, final Item plat)
     {
         return restaurant.getOpenRequestsByRequestableType().values().stream().flatMap(java.util.Collection::stream)
