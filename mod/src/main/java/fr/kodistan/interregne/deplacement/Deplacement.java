@@ -331,13 +331,14 @@ public final class Deplacement
     {
         if (chantier != null)
         {
-            if (chantier.calcul != null)
-            {
-                chantier.calcul.abandonner();
-            }
             if (chantier.intention != null)
             {
                 chantier.calcul.resultat().oublierIntention();
+                chantier.calcul.resultat().remonter();
+            }
+            else if (chantier.calcul != null)
+            {
+                chantier.calcul.abandonner();
             }
             chantier = null;
         }
@@ -542,7 +543,16 @@ public final class Deplacement
             }
             return false;
         }
-        ecriture = scene.basculer();
+        try
+        {
+            ecriture = scene.basculer();
+        }
+        catch (final RuntimeException e)
+        {
+            // Rien n'a bougé : une panne en pleine bascule, elle, ne revient pas ici
+            impossible(s, demande, e);
+            return true;
+        }
         repondre(s.joueur(), demande, scene.resultat());
         return true;
     }
@@ -863,7 +873,15 @@ public final class Deplacement
             s.interieur = p.interieur();
             s.t = p.t();
             s.fin(1);
-            s.imaginer();
+            try
+            {
+                s.imaginer();
+            }
+            catch (final Throwable e)
+            {
+                s.remonter();
+                throw e;
+            }
             return s;
         }
 

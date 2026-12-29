@@ -19,6 +19,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.UpgradeData;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.entity.EntityTypeTest;
@@ -207,6 +208,23 @@ public final class Ombre extends ServerLevel
             });
         }
 
+        /** Pas par {@code copy()} : la palette copiée resterait liée à l'original, et l'agrandirait lui, dans le vrai monde. */
+        private static PalettedContainer<BlockState> copier(final PalettedContainer<BlockState> de)
+        {
+            final PalettedContainer<BlockState> vers = de.recreate();
+            for (int y = 0; y < 16; y++)
+            {
+                for (int z = 0; z < 16; z++)
+                {
+                    for (int x = 0; x < 16; x++)
+                    {
+                        vers.getAndSetUnchecked(x, y, z, de.get(x, y, z));
+                    }
+                }
+            }
+            return vers;
+        }
+
         @Nullable
         BlockState ecrire(final BlockPos pos, final BlockState etat)
         {
@@ -214,7 +232,7 @@ public final class Ombre extends ServerLevel
             if (!copiees[i])
             {
                 final LevelChunkSection s = getSection(i);
-                getSections()[i] = new LevelChunkSection(s.getStates().copy(), s.getBiomes());
+                getSections()[i] = new LevelChunkSection(copier(s.getStates()), s.getBiomes());
                 copiees[i] = true;
             }
             final int x = pos.getX() & 15;

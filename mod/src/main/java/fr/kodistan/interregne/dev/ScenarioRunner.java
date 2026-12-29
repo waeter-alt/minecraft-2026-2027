@@ -57,6 +57,7 @@ public final class ScenarioRunner
       Map.entry("garnison-crash", GarnisonCrashScenario::new),
       Map.entry("deplacement-coupure", DeplacementCoupureScenario::new),
       Map.entry("deplacement-mesure", DeplacementCoupureScenario.Mesure::new),
+      Map.entry("deplacement-multi", DeplacementMultiScenario::new),
       Map.entry("guerre-correctifs", GuerreCorrectifsScenario::new),
       Map.entry("cite", CiteScenario::new),
       Map.entry("citemap", CiteMapScenario::new),

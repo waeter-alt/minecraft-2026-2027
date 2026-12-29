@@ -43,8 +43,8 @@ import java.util.regex.Pattern;
  */
 final class RemappeurTemoin
 {
-    /** L'histoire garde ses positions, et les terres se comparent à part : elles dépendent des chunks, pas d'une rotation. */
-    private static final Set<String> RACINES_IGNOREES = Set.of("event_desc_manager", "colonyclaimdata");
+    /** Le numéro du dernier déplacement doit changer, l'histoire garde ses positions, et les terres se comparent à part : elles dépendent des chunks, pas d'une rotation. */
+    private static final Set<String> RACINES_IGNOREES = Set.of("event_desc_manager", "colonyclaimdata", "interregne_deplacement");
     /** Les galeries repartent à neuf : contrôlées à part. */
     private static final Set<String> GALERIES = Set.of("levels", "activeNodeNode", "oldNodeNode");
     /** Des coordonnées de plan ou un décalage, pas des positions du monde. */

@@ -1,0 +1,13 @@
+# Deux joueurs, deux villes : le scénario serveur « deplacement-multi » bâtit, fait combattre Luca et déplace pour Duncan.
+== Départ
+depart monde
+serveur-start
+client-start 1
+client-start 2
+1: connect localhost:$PORT
+ok connecté :: Duncan rejoint le serveur
+2: connect localhost:$PORT
+ok connecté :: Luca rejoint le serveur
+dors 330
+capture 2 luca-de-loin
+dors 90

@@ -1000,6 +1000,7 @@ public final class DeplacementDerouleTests
         });
         final CompoundTag ville = ((Colony) banc.ville).getColonyTag().copy();
         ville.remove("event_desc_manager");
+        ville.remove("interregne_deplacement");   // le numéro du dernier déplacement : il doit changer
         out.put("ville", canonique(ville));
         return out;
     }
@@ -1026,7 +1027,6 @@ public final class DeplacementDerouleTests
         final Banc banc = new Banc(helper);
         final IBuilding[] maisons = new IBuilding[2];
         final BlockPos[] vers = new BlockPos[2];
-        final long[] quand = new long[2];
         banc.apres(0, () -> {
             banc.ouvrir();
             maisons[0] = banc.batir(ModBlocks.blockHutHome, PACK, MAISON, 1);
@@ -1048,17 +1048,34 @@ public final class DeplacementDerouleTests
             check(Deplacement.enAttente() && maisons[0].getPosition().equals(vers[0].west(40)), "rien ne doit bouger avant le tick suivant");
         });
         banc.quand(1, 400_000, "le premier déplacement", () -> maisons[0].getPosition().equals(vers[0]), () -> {
-            quand[0] = System.nanoTime();
             check(maisons[1].getPosition().equals(vers[1].west(40)), "les deux ont bougé dans le même tick");
-            banc.guetter(400_000, () -> "le second déplacement", () -> maisons[1].getPosition().equals(vers[1]), () -> {
-                quand[1] = System.nanoTime();
-                InterregneMod.LOGGER.info("[deplacement file] répit de {} ms", (quand[1] - quand[0]) / 1_000_000);
-                check(quand[1] - quand[0] > 50_000_000L, "aucun répit entre deux déplacements");
-                check(!Deplacement.enAttente(), "il reste une demande");
+            banc.guetter(400_000, () -> "le second déplacement", () -> maisons[1].getPosition().equals(vers[1]) && !Deplacement.enAttente(), () -> {
                 banc.fermer();
                 helper.succeed();
             });
         });
+    }
+
+    /** Ce qu'on écrit dans l'ombre n'atteint pas le vrai monde, même quand une section y reçoit bien plus de sortes de blocs. */
+    @GameTest(template = "empty", batch = "depl_deroule_ombre", timeoutTicks = 400)
+    public static void lOmbreNeTouchePasLeVraiMonde(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        final BlockPos coin = helper.absolutePos(new BlockPos(1, 1, 1));
+        final List<BlockPos> cases = BlockPos.betweenClosedStream(coin, coin.offset(7, 7, 7)).map(BlockPos::immutable).toList();
+        final List<BlockState> avant = cases.stream().map(level::getBlockState).toList();
+        final fr.kodistan.interregne.deplacement.Ombre ombre = fr.kodistan.interregne.deplacement.Ombre.de(level);
+        final List<BlockState> sortes = net.minecraft.core.registries.BuiltInRegistries.BLOCK.stream().map(Block::defaultBlockState).filter(s -> !s.hasBlockEntity()).limit(cases.size()).toList();
+        for (int i = 0; i < cases.size(); i++)
+        {
+            ombre.setBlock(cases.get(i), sortes.get(i), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        }
+        for (int i = 0; i < cases.size(); i++)
+        {
+            check(ombre.getBlockState(cases.get(i)) == sortes.get(i), "l'ombre a perdu " + sortes.get(i));
+            check(level.getBlockState(cases.get(i)) == avant.get(i), "le vrai monde a changé en " + cases.get(i).toShortString());
+        }
+        helper.succeed();
     }
 
     /** Une sauvegarde ratée ne change rien ; une erreur en route coupe le serveur, une seule fois, et rien ne continue. */

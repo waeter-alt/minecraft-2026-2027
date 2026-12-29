@@ -1,5 +1,7 @@
 # Déplacer un bâtiment (R54) : conception, version 2
 
+> **Les § 2 et 4 sont remplacés** (décision de Duncan du 29/12 : aucun arrêt du serveur) par [deplacer-batiment-sans-arret.md](deplacer-batiment-sans-arret.md). Le reste vaut toujours.
+
 Révisée après deux critiques indépendantes (§ 11 : ce qui a été retenu, corrigé, écarté). Lecture seule faite sur le mod, MineColonies 1.1.1041, Structurize 1.0.793 et Minecraft 1.21.1 / NeoForge 21.1.268 (sources décompilées). Rien n'a encore tourné : ce qui reste à démontrer est marqué **[à prouver]**.
 
 ## 0. Choix à confirmer

@@ -172,6 +172,7 @@ public final class Journal
         final byte[] octets = ecrire(contenu);
         final Path cible = fichier(monde, contenu.numero());
         final Path temporaire = cible.resolveSibling(cible.getFileName() + TEMPORAIRE);
+        Files.createDirectories(cible.getParent());
         try
         {
             ecrireForce(temporaire, octets);
