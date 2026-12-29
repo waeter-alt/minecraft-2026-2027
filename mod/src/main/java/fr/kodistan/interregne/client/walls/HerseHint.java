@@ -22,8 +22,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.DiggerItem;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.TieredItem;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -136,11 +136,11 @@ public final class HerseHint
         return hit != null && hit.getType() == HitResult.Type.BLOCK && minecraft.level.getBlockState(hit.getBlockPos()).getBlock() instanceof AbstractBlockGate ? hit : null;
     }
 
-    /** Past the hand's reach, the click of bread, a block or a bow stays theirs ({@code ClicMurs.personne} rules likewise). */
+    /** Past the hand's reach, the click of bread, a block or a bow stays theirs, and a parry before the gate must not open it ({@code ClicMurs.personne} rules likewise). */
     private static boolean deLoin(final LocalPlayer player)
     {
         final Item item = player.getMainHandItem().getItem();
-        return player.getMainHandItem().isEmpty() || item instanceof ItemBuildTool || item instanceof TieredItem;
+        return player.getMainHandItem().isEmpty() || item instanceof ItemBuildTool || item instanceof DiggerItem;
     }
 
     /** Before anything else hears of the click: the wand's would open the catalogue. */
