@@ -112,8 +112,6 @@ public final class Rivale
     {
         return ARCHERES_ATTAQUE;
     }
-    /** Share of their health the rival's troops keep: at 0.35 a single legionnaire felled all three in five seconds, the player far away. */
-    public static final double VIE = 0.7;
     /** Troops offered to the player's assault on it, on top of his own. */
     public static final List<Integer> RENFORTS_LEGION = Collections.nCopies(6, 2);
     public static final List<Integer> RENFORTS_ARCHERES = Collections.nCopies(3, 2);
@@ -1227,15 +1225,6 @@ public final class Rivale
         e.pret = false;
         e.aRelever = true;
         RivaleData.get(server).changer();
-        for (final AssaultTroop troop : WarAssaults.troopsOf(ville))
-        {
-            final var health = troop.getAttribute(Attributes.MAX_HEALTH);
-            if (health != null)
-            {
-                health.setBaseValue(Math.max(2, health.getBaseValue() * VIE));
-                troop.setHealth(troop.getMaxHealth());
-            }
-        }
         envoyer(server, ville, e);
         return null;
     }
