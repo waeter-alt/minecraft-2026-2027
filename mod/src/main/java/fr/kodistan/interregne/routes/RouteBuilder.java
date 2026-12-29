@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.routes;
 
+import fr.kodistan.interregne.routes.plan.HeightField;
 import fr.kodistan.interregne.routes.plan.RoutePlan;
 import fr.kodistan.interregne.walls.Terrain;
 import fr.kodistan.interregne.walls.WallFootprint;
@@ -353,7 +354,7 @@ public final class RouteBuilder implements RouteWork
             decor.portal(out, i);
         }
         final WallFootprint murs = WallRegistry.get(level.getServer()).emprise(level);
-        out.removeIf(step -> !permise(murs, i, step.pos().getX(), step.pos().getZ()));
+        out.removeIf(step -> !permise(murs, i, step.pos().getX(), step.pos().getZ()) || style == RoadStyle.WAR && BlocsPoses.tient(level, step.pos()));
         registry.lay(out);
         return out;
     }
@@ -374,11 +375,14 @@ public final class RouteBuilder implements RouteWork
 
     /**
      * The column as the road sees it; when rebuilding, the blocks the road laid itself are looked through, so its old
-     * surface and decor read as the ground they stand on and not as something a player built.
+     * surface and decor read as the ground they stand on and not as something a player built. Nobody asked for a war road
+     * where he had dug and filled: it goes round every block a player placed.
      */
     RouteProbe.Column probe(final int x, final int z)
     {
-        return rebuilding < 0 ? RouteProbe.of(level, x, z) : RouteProbe.ofIgnoring(level, x, z, RouteBuilder::laid);
+        final RouteProbe.Column column = rebuilding < 0 ? RouteProbe.of(level, x, z) : RouteProbe.ofIgnoring(level, x, z, RouteBuilder::laid);
+        return style == RoadStyle.WAR && !column.blocked() && BlocsPoses.dansLaColonne(level, x, z, column.base())
+                 ? new RouteProbe.Column(column.ground(), column.bed(), column.flags() | HeightField.BLOCKED) : column;
     }
 
     /** A block of an earlier style of this road (not ground that happens to share its material). */

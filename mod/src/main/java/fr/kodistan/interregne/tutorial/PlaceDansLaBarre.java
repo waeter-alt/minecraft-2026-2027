@@ -2,13 +2,14 @@ package fr.kodistan.interregne.tutorial;
 
 /**
  * Which slot of the hotbar a sword handed to the player takes. In the bag of a full hotbar, it was never found. Pure:
- * {@code PlaceDansLaBarreTest}.
+ * {@code PlaceDansLaBarreTest}. The first slot is kept free (R56): only a lesser sword already there gives its place, or
+ * nothing else in the hotbar may be moved.
  */
 final class PlaceDansLaBarre
 {
-    static final int VIDE = 0;
-    /** A sword worth less than the one given. */
-    static final int MOINS_BONNE = 1;
+    /** A sword worth less than the one given: replaced where it is. */
+    static final int MOINS_BONNE = 0;
+    static final int VIDE = 1;
     static final int DIVERS = 2;
     /** A tool, food. */
     static final int UTILE = 3;
@@ -24,11 +25,11 @@ final class PlaceDansLaBarre
         int mieux = -1;
         for (int i = 0; i < rangs.length; i++)
         {
-            if (rangs[i] < INTOUCHABLE && (mieux < 0 || rangs[i] < rangs[mieux]))
+            if ((i > 0 || rangs[i] == MOINS_BONNE) && rangs[i] < INTOUCHABLE && (mieux < 0 || rangs[i] < rangs[mieux]))
             {
                 mieux = i;
             }
         }
-        return mieux;
+        return mieux < 0 && rangs[0] < INTOUCHABLE ? 0 : mieux;
     }
 }

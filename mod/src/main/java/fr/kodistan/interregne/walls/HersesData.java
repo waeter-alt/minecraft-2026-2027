@@ -63,7 +63,8 @@ final class HersesData extends SavedData
             {
                 final CompoundTag herse = (CompoundTag) each;
                 final BlockPos pied = BlockPos.of(herse.getLong("pied"));
-                herses.add(new Herses.Herse(key, ville.colonie, pied, herse.getBoolean("selonX"), herse.getInt("hauteur"), herse.getBoolean("bois"), herse.getInt("interieur")));
+                herses.add(new Herses.Herse(key, ville.colonie, pied, herse.getBoolean("selonX"), herse.getInt("hauteur"), herse.getBoolean("bois"), herse.getInt("interieur"),
+                  herse.getInt("recul")));
                 if (herse.getBoolean("fermee"))
                 {
                     ville.fermees.add(pied);
@@ -91,6 +92,7 @@ final class HersesData extends SavedData
                 herse.putInt("hauteur", each.hauteur());
                 herse.putBoolean("bois", each.bois());
                 herse.putInt("interieur", each.interieur());
+                herse.putInt("recul", each.recul());
                 herse.putBoolean("fermee", ville.fermees.contains(each.pied()));
                 herses.add(herse);
             }

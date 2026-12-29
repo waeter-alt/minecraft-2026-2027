@@ -446,6 +446,7 @@ public final class ClientTutorial
     static BlockPos cibleFleche()
     {
         etapeRoute = null;
+        boutRoute = null;
         final BlockPos cible = CarteHud.annoncee() ? cibleMonde() : null;
         final Minecraft minecraft = Minecraft.getInstance();
         final IColonyView ville = cible == null ? null : colony();
@@ -454,13 +455,41 @@ public final class ClientTutorial
         {
             return parLaRoute(cible);
         }
-        final fr.kodistan.interregne.walls.WallTrace.Point porte = PorteMuraille.porte(fr.kodistan.interregne.walls.WallTrace.unflat(mur.points()),
-          fr.kodistan.interregne.walls.WallTrace.unflat(mur.gates()), minecraft.player.getX(), minecraft.player.getZ(), cible.getX() + 0.5, cible.getZ() + 0.5);
-        return porte == null ? parLaRoute(cible) : auSol(porte.x(), porte.z());
+        final List<fr.kodistan.interregne.walls.WallTrace.Point> coins = fr.kodistan.interregne.walls.WallTrace.unflat(mur.points());
+        final List<fr.kodistan.interregne.walls.WallTrace.Point> portes = fr.kodistan.interregne.walls.WallTrace.unflat(mur.gates());
+        final fr.kodistan.interregne.walls.WallTrace.Point porte = PorteMuraille.porte(coins, portes, minecraft.player.getX(), minecraft.player.getZ(), cible.getX() + 0.5, cible.getZ() + 0.5);
+        if (porte == null)
+        {
+            return parLaRoute(cible);
+        }
+        if (fr.kodistan.interregne.client.routes.RetourRoute.attendu())
+        {
+            for (final fr.kodistan.interregne.client.walls.ClientRoads.Ligne each : fr.kodistan.interregne.client.walls.ClientRoads.lignes())
+            {
+                final fr.kodistan.interregne.walls.WallTrace.Point[] retour = each.a() == ville.getID() || each.b() == ville.getID()
+                  ? RouteGuide.versLaPorte(coins, portes, each.x(), each.z(), minecraft.player.getX(), minecraft.player.getZ()) : null;
+                if (retour != null)
+                {
+                    boutRoute = auSol(retour[0].x(), retour[0].z());
+                    etapeRoute = auSol(retour[1].x(), retour[1].z());
+                    return etapeRoute;
+                }
+            }
+        }
+        return auSol(porte.x(), porte.z());
     }
 
     @Nullable
     private static BlockPos etapeRoute;
+    /** On the way home, the gate this road leads to; null for a goal without a gate. */
+    @Nullable
+    private static BlockPos boutRoute;
+
+    /** What the arrow leads to in the end: this goal itself, or the end of the road it follows. */
+    static BlockPos but(final BlockPos cible)
+    {
+        return !surLaRoute(cible) ? cible : boutRoute != null ? boutRoute : cibleMonde();
+    }
 
     /** Whether the arrow shows a step of the war road, not its goal. */
     static boolean surLaRoute(final BlockPos cible)
@@ -468,13 +497,14 @@ public final class ClientTutorial
         return cible.equals(etapeRoute);
     }
 
-    /** To the rival's town, the next steps of the road that leads there, once built: straight on, the arrow left it for the woods. */
+    /** To the rival's town, or home from it, the next steps of the road that leads there, once built: straight on, the arrow left it for the woods. */
     @Nullable
     private static BlockPos parLaRoute(@Nullable final BlockPos cible)
     {
         final IColonyView ville = colony();
         final net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
-        if (cible == null || ville == null || player == null || !fr.kodistan.interregne.client.tutorial.conseils.Cartes.RIVALE.equals(GesteHud.cibleType()))
+        if (cible == null || ville == null || player == null
+              || !fr.kodistan.interregne.client.tutorial.conseils.Cartes.RIVALE.equals(GesteHud.cibleType()) && !fr.kodistan.interregne.client.routes.RetourRoute.attendu())
         {
             return cible;
         }
@@ -559,6 +589,12 @@ public final class ClientTutorial
             pos.move(net.minecraft.core.Direction.DOWN);
         }
         return pos.getY() + 1;
+    }
+
+    /** UiShot: see {@link TerrainLibre#forcerArrive}. */
+    public static void forcerTerrainAtteint()
+    {
+        TerrainLibre.forcerArrive();
     }
 
     /** The clear ground the arrow leads to while the player looks for where to found (G3), or null. */
@@ -783,6 +819,47 @@ public final class ClientTutorial
         return auSol(p.x(), p.z());
     }
 
+    /** He must have been able to found here this long: the arrow to a clear ground may still come. */
+    private static final long FONDER_MS = 3000;
+    private static long fonderLu;
+    /** Since when he may found where he stands, 0 when he may not. */
+    private static long fonderDepuis;
+
+    /**
+     * Whether the moment has come to found the town: allowed where he stands, and no arrow left to lead him elsewhere (the
+     * clear ground is reached, or there is none). The card, the arrow over the hotbar and the gesture all read it here. Read
+     * at most every 250 ms: it is asked several times a frame.
+     */
+    static boolean fonderIci()
+    {
+        final long now = net.minecraft.Util.getMillis();
+        if (now - fonderLu >= 250 || now < fonderLu)
+        {
+            fonderLu = now;
+            fonderDepuis = !peutFonderIci() ? 0 : fonderDepuis == 0 ? now : fonderDepuis;
+        }
+        return fonderDepuis != 0 && now - fonderDepuis >= FONDER_MS;
+    }
+
+    private static boolean peutFonderIci()
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        final Parcours.Objectif suivi = actif() && !villeFondee() ? suivi() : null;
+        return suivi != null && suivi.id().equals(Parcours.FONDER) && minecraft.player != null && minecraft.level != null
+                 && PremierChevalClient.etape() == fr.kodistan.interregne.ecurie.PremierCheval.RIEN
+                 && fr.kodistan.interregne.client.hut.membres.ClientMembres.attente() <= 0 && sortieCite() <= 0
+                 && ClientFondation.refus(minecraft.level, minecraft.player.getBlockX(), minecraft.player.getBlockZ()) == null && terrain() == null;
+    }
+
+    /** {@code Cartes.SCEPTRE}, for the card and the gesture: empty until {@link #fonderIci}, or with the wand out of the hotbar. */
+    static Map<String, String> faitsFondation()
+    {
+        final int place = fonderIci() && Minecraft.getInstance().player != null ? GesteHud.caseDuSceptre(Minecraft.getInstance()) : -1;
+        return place < 0 ? Map.of() : Map.of(fr.kodistan.interregne.client.tutorial.conseils.Cartes.SCEPTRE,
+          place == Minecraft.getInstance().player.getInventory().selected ? fr.kodistan.interregne.client.tutorial.conseils.Cartes.EN_MAIN
+            : fr.kodistan.interregne.client.tutorial.conseils.Cartes.DANS_LA_BARRE);
+    }
+
     // --- What the player did ---
 
     /**
@@ -1001,6 +1078,7 @@ public final class ClientTutorial
         public static void onLogout(final ClientPlayerNetworkEvent.LoggingOut event)
         {
             state = null;
+            fonderDepuis = 0;
             TutorialSyncPayload.lastReceived = null;
             RivaleSyncPayload.lastReceived = RivaleSyncPayload.VIDE;
             PremierChevalClient.receive(null);

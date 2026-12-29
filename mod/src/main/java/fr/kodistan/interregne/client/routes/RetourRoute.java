@@ -27,6 +27,12 @@ public final class RetourRoute
         attendu = value;
     }
 
+    /** Whether the war road waits for this player to come home. */
+    public static boolean attendu()
+    {
+        return attendu;
+    }
+
     /** The town hall while the war road waits for this player, else null. */
     @Nullable
     public static BlockPos cible()

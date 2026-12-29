@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.client.tutorial;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.dev.PlayDriver;
 import fr.kodistan.interregne.client.dev.TutoShots;
 import fr.kodistan.interregne.client.hud.InterregneHud;
@@ -12,21 +13,26 @@ import fr.kodistan.interregne.region.Crate;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.PlayerFaceRenderer;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * A pause of the tutorial that explains ({@link Explication}): a drawing and a sentence or two at the middle of the screen,
- * the rest darkened. As for the counters' visit ({@link VisiteScreen}), the game goes on behind: a blow closes it, and it
- * comes back at the same bubble.
+ * A pause of the tutorial that explains ({@link Explication}), at the middle of the screen, the rest darkened: a drawing and a
+ * sentence or two per bubble, or one page of its own for the depot and the war (mock-ups of 2026-12-28). As for the counters'
+ * visit ({@link VisiteScreen}), the game goes on behind: a blow closes it, and it comes back at the same bubble.
  */
 public final class ExplicationScreen extends Screen
 {
@@ -40,6 +46,23 @@ public final class ExplicationScreen extends Screen
     private static final int BOUTON_H = 14;
     /** The drawing's top, under the title. */
     private static final int DESSIN_Y = 21;
+
+    // The pages: the mock-ups' measures, three pixels of theirs to one of the interface
+    private static final int PAGE_W = 271;
+    private static final int PAGE_MARGE = 13;
+    private static final int PAGE_DEDANS = PAGE_W - 2 * PAGE_MARGE;
+    private static final int DEPOT_H = 223;
+    private static final int GUERRE_H = 201;
+    /** Between two lines of the bold announce. */
+    private static final int ANNONCE_LIGNE = 11;
+    private static final int BLEU_ENCRE = 0xFF1C54AA;
+    private static final int ROUGE_ENCRE = 0xFFAA1E1A;
+    private static final ResourceLocation IMAGE_DEPOT = image("depot");
+    private static final ResourceLocation IMAGE_ALLIES = image("guerre_allies");
+    private static final ResourceLocation IMAGE_ENNEMIS = image("guerre_ennemis");
+    private static final ResourceLocation IMAGE_ETENDARD = image("guerre_etendard");
+    private static final ResourceLocation STEVE = ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png");
+    private static final ResourceLocation ALEX = ResourceLocation.withDefaultNamespace("textures/entity/player/wide/alex.png");
 
     private static final int BRUN = 0xFF5B3820;
     private static final int BRUN_CLAIR = 0xFF8A5A24;
@@ -67,6 +90,11 @@ public final class ExplicationScreen extends Screen
         super(Component.literal(quoi.titre()));
         this.quoi = quoi;
         this.parent = parent;
+    }
+
+    private static ResourceLocation image(final String nom)
+    {
+        return ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "textures/gui/tutoriel/" + nom + ".png");
     }
 
     static Visite position(final Explication quoi)
@@ -108,7 +136,7 @@ public final class ExplicationScreen extends Screen
     {
         if (mc.screen instanceof ExplicationScreen screen)
         {
-            if (!TutoShots.enCours() && VisiteScreen.moment(mc, player, screen.quoi.id(), true, true, false).danger())
+            if (!TutoShots.enCours() && moment(mc, player, screen.quoi).danger())
             {
                 Explication.fermee(screen.quoi.id(), net.minecraft.Util.getMillis());
                 mc.setScreen(null);
@@ -117,14 +145,20 @@ public final class ExplicationScreen extends Screen
         }
         for (final Explication each : Explication.values())
         {
-            // The card's task does not hold it back, as it does the counters' visit: it tells what he has just done. Each one
-            // counts its own quiet; the gap between two makes the others wait
-            if (position(each).tick(VisiteScreen.moment(mc, player, each.id(), each.due(), true, false)))
+            // Each one counts its own quiet
+            if (position(each).tick(moment(mc, player, each)))
             {
                 mc.setScreen(new ExplicationScreen(each, null));
                 return;
             }
         }
+    }
+
+    private static Visite.Moment moment(final Minecraft mc, final LocalPlayer player, final Explication quoi)
+    {
+        // The assault on the rival does not hold back the war's page as long as he is not in the fight himself: it is about it
+        return VisiteScreen.moment(mc, player, quoi.id(), quoi.due(), true, VisiteScreen.assaut(mc, quoi == Explication.GUERRE ? ClientTutorial.nomRivale() : ""),
+          quoi.retenue(ClientTutorial.suivi(), net.minecraft.Util.getMillis()));
     }
 
     // --- Drawing ---
@@ -139,74 +173,59 @@ public final class ExplicationScreen extends Screen
     public void render(final GuiGraphics g, final int mouseX, final int mouseY, final float delta)
     {
         final long now = net.minecraft.Util.getMillis();
+        g.fill(0, 0, width, height, Dessin.alpha(VOILE, Dessin.doux((now - ouverte) / 250f)));
+        if (quoi.page())
+        {
+            page(g, now);
+            return;
+        }
         final int etape = position(quoi).etape();
-        final List<String> textes = quoi.textes(ClientTutorial.region());
+        final List<String> textes = quoi.textes();
         final int w = Math.min(LARGEUR, width - 8);
         final int dedans = w - 2 * MARGE;
         // As tall as the tallest of its bubbles: « Suivant » stays under the pointer
         int lignes = 0;
-        for (int i = 0; i < textes.size(); i++)
+        for (final String texte : textes)
         {
-            lignes = Math.max(lignes, font.split(texte(textes.get(i), i), dedans).size());
+            lignes = Math.max(lignes, font.split(texte(texte), dedans).size());
         }
-        final int dessinH = switch (quoi)
-        {
-            case MINE -> 42;
-            case CAISSES -> 44;
-            case AMELIORER -> 70;
-        };
+        final int dessinH = quoi == Explication.MINE ? 42 : 70;
         final int h = DESSIN_Y + dessinH + 8 + lignes * LIGNE + 5 + BOUTON_H + 6;
         final int x = (width - w) / 2;
         final int y = Math.max(2, (height - h) / 2);
-        g.fill(0, 0, width, height, Dessin.alpha(VOILE, Dessin.doux((now - ouverte) / 250f)));
 
         Dessin.parchemin(g, x, y, x + w, y + h, false);
         g.fill(x + 2, y + 1, x + w - 2, y + 2, Dessin.alpha(Dessin.GOLD_DARK, 0.55f));
         g.drawString(font, quoi.titre() + " · " + (etape + 1) + "/" + textes.size(), x + MARGE, y + 8, Palette.MUTED, false);
-        croix = new Box(x + w - MARGE - 7, y + 8, 7, 7).grow(3);
-        for (int i = 0; i < 7; i++)
-        {
-            g.fill(x + w - MARGE - 7 + i, y + 8 + i, x + w - MARGE - 6 + i, y + 9 + i, Palette.MUTED);
-            g.fill(x + w - MARGE - 1 - i, y + 8 + i, x + w - MARGE - i, y + 9 + i, Palette.MUTED);
-        }
+        croix = croix(g, x + w - MARGE - 7, y + 8);
 
         final int dx = x + MARGE;
         final int dy = y + DESSIN_Y;
         InterregneHud.roundedPlate(g, dx, dy, dx + dedans, dy + dessinH, BRUN, Palette.EDGE, BRUN);
-        switch (quoi)
+        if (quoi == Explication.MINE)
         {
-            case MINE -> mine(g, etape, dx, dy, dedans, dessinH);
-            case CAISSES -> caisses(g, etape, now - depuis, dx, dy, dedans, dessinH);
-            case AMELIORER ->
-            {
-                if (etape == 0)
-                {
-                    maisons(g, dx, dy, dedans, dessinH);
-                }
-                else
-                {
-                    niveaux(g, dx, dy, dedans);
-                }
-            }
+            mine(g, etape, dx, dy, dedans, dessinH);
+        }
+        else if (etape == 0)
+        {
+            maisons(g, dx, dy, dedans, dessinH);
+        }
+        else
+        {
+            niveaux(g, dx, dy, dedans);
         }
 
         int ty = dy + dessinH + 8;
-        if (!tourne(now))
+        for (final FormattedCharSequence ligne : font.split(texte(textes.get(etape)), dedans))
         {
-            for (final FormattedCharSequence ligne : font.split(texte(textes.get(etape), etape), dedans))
-            {
-                g.drawString(font, ligne, annonce(etape) ? x + (w - font.width(ligne)) / 2 : dx, ty, Palette.INK, false);
-                ty += LIGNE;
-            }
+            g.drawString(font, ligne, dx, ty, Palette.INK, false);
+            ty += LIGNE;
         }
 
         final boolean derniere = etape == textes.size() - 1;
         final int by = y + h - 6 - BOUTON_H;
         final String label = derniere ? Bulle.COMPRIS : SUIVANT;
-        final int bw = font.width(label) + 12;
-        bouton = new Box(dx + dedans - bw, by, bw, BOUTON_H);
-        InterregneHud.roundedPlate(g, bouton.x(), by, bouton.right(), bouton.bottom(), Palette.GREEN, Palette.EDGE, Palette.GREEN_LIGHT);
-        g.drawString(font, label, bouton.x() + 6, by + 3, Palette.GREEN_TEXT, false);
+        bouton = bouton(g, label, dx + dedans, by);
         vu(label, bouton);
         lien = null;
         if (!derniere)
@@ -219,22 +238,185 @@ public final class ExplicationScreen extends Screen
         }
     }
 
-    /** The town's crate is announced: bold, centred. */
-    private boolean annonce(final int etape)
+    private static Component texte(final String texte)
     {
-        return quoi == Explication.CAISSES && etape == 0;
+        return Component.literal(Dessin.insecables(texte));
     }
 
-    /** The light still turns over the crates: what it will stop on is not said yet. */
-    private boolean tourne(final long now)
+    private static Component gras(final String texte)
     {
-        return annonce(position(quoi).etape()) && now - depuis < Explication.TOUR_MS;
+        return Component.literal(texte).withStyle(ChatFormatting.BOLD);
     }
 
-    private Component texte(final String texte, final int etape)
+    /** The cross, 7 by 7, and where it answers. */
+    private static Box croix(final GuiGraphics g, final int x, final int y)
     {
-        final Component c = Component.literal(Dessin.insecables(texte));
-        return annonce(etape) ? c.copy().withStyle(ChatFormatting.BOLD) : c;
+        for (int i = 0; i < 7; i++)
+        {
+            g.fill(x + i, y + i, x + 1 + i, y + 1 + i, Palette.MUTED);
+            g.fill(x + 6 - i, y + i, x + 7 - i, y + 1 + i, Palette.MUTED);
+        }
+        return new Box(x, y, 7, 7).grow(3);
+    }
+
+    /** The green button, its right side at {@code droite}. */
+    private Box bouton(final GuiGraphics g, final String label, final int droite, final int y)
+    {
+        final Box b = new Box(droite - font.width(label) - 12, y, font.width(label) + 12, BOUTON_H);
+        InterregneHud.roundedPlate(g, b.x(), y, b.right(), b.bottom(), Palette.GREEN, Palette.EDGE, Palette.GREEN_LIGHT);
+        g.drawString(font, label, b.x() + 6, y + 3, Palette.GREEN_TEXT, false);
+        return b;
+    }
+
+    // --- The pages: the depot and the war ---
+
+    /** Laid out from its own corner; made smaller as a whole when the window is too small for it, never cut. */
+    private void page(final GuiGraphics g, final long now)
+    {
+        final List<FormattedCharSequence> annonce = new ArrayList<>();
+        for (final String ligne : quoi.annonce(ClientTutorial.region(), ClientTutorial.nomRivale()))
+        {
+            // Two lines, more only for a town's name too long for one
+            annonce.addAll(font.split(gras(ligne.replace(" !", "\u00A0!")), PAGE_DEDANS));
+        }
+        final boolean depot = quoi == Explication.DEPOT;
+        final int plus = (annonce.size() - 2) * ANNONCE_LIGNE;
+        final int h = (depot ? DEPOT_H : GUERRE_H) + plus;
+        final float k = Math.min(1, Math.min((width - 6) / (float) PAGE_W, (height - 6) / (float) h));
+        final int ox = Math.round((width - PAGE_W * k) / 2);
+        final int oy = Math.round((height - h * k) / 2);
+        g.pose().pushPose();
+        g.pose().translate(ox, oy, 0);
+        g.pose().scale(k, k, 1);
+
+        Dessin.parchemin(g, 0, 0, PAGE_W, h, false);
+        g.fill(2, 1, PAGE_W - 2, 2, Dessin.alpha(Dessin.GOLD_DARK, 0.55f));
+        g.drawString(font, quoi.titre(), PAGE_MARGE, 9, Palette.MUTED, false);
+        croix = ecran(croix(g, PAGE_W - PAGE_MARGE - 8, 9), ox, oy, k);
+        int ty = depot ? 79 : 26;
+        for (final FormattedCharSequence ligne : annonce)
+        {
+            g.drawString(font, ligne, (PAGE_W - font.width(ligne)) / 2, ty, Palette.INK, false);
+            ty += ANNONCE_LIGNE;
+        }
+        if (depot)
+        {
+            depot(g, now - depuis, plus);
+        }
+        else
+        {
+            guerre(g, plus);
+        }
+        bouton = ecran(bouton(g, Bulle.COMPRIS, PAGE_W - PAGE_MARGE, (depot ? 197 : 177) + plus), ox, oy, k);
+        lien = null;
+        g.pose().popPose();
+        vu(Bulle.COMPRIS, bouton);
+    }
+
+    /** A box of the page, where it is on the screen. */
+    private static Box ecran(final Box b, final int ox, final int oy, final float k)
+    {
+        final int x = ox + (int) Math.floor(b.x() * k);
+        final int y = oy + (int) Math.floor(b.y() * k);
+        return new Box(x, y, ox + (int) Math.ceil(b.right() * k) - x, oy + (int) Math.ceil(b.bottom() * k) - y);
+    }
+
+    private void depot(final GuiGraphics g, final long t, final int plus)
+    {
+        final int x = PAGE_MARGE;
+        InterregneHud.roundedPlate(g, x - 1, 24, x + PAGE_DEDANS + 1, 70, BRUN, Palette.EDGE, BRUN);
+        g.blit(IMAGE_DEPOT, x + 2, 27, 48, 40, 0, 0, 144, 120, 144, 120);
+        // The small arrow to the crates
+        g.fill(x + 55, 46, x + 59, 48, OR);
+        for (int i = 0; i < 4; i++)
+        {
+            g.fill(x + 59 + i, 43 + i, x + 60 + i, 51 - i, OR);
+        }
+        caisses(g, t, x + 65, 47);
+
+        int y = 109 + plus;
+        g.drawString(font, "Il t'en faut d'autres pour améliorer", x, y, Palette.INK, false);
+        g.drawString(font, "tes bâtiments au niveau 2 :", x, y + 12, Palette.INK, false);
+
+        final int tx = x + 39;
+        y = 138 + plus;
+        tete(g, STEVE, x + 2, y + 1);
+        tete(g, ALEX, x + 18, y + 1);
+        ligne(g, "Échange-les ", "avec des joueurs.", tx, y + 4);
+
+        y = 163 + plus;
+        g.blit(Ui.COIN, x + 9, y + 2, 16, 16, 0, 0, 16, 16, 16, 16);
+        ligne(g, "Achète-les ", "au prix fort à l'Empire,", tx, y);
+        g.drawString(font, "par une route commerciale.", tx, y + 12, Palette.INK, false);
+
+        y = 194 + plus;
+        g.fill(x, y - 6, x + PAGE_DEDANS, y - 5, Dessin.mix(Palette.PAPER, Palette.MUTED, 0.5f));
+        g.renderItem(new ItemStack(Items.IRON_SWORD), x + 9, y + 2);
+        g.drawString(font, "En guerre, l'ennemi", tx, y + 1, Palette.INK, false);
+        g.drawString(font, "peut piller ta réserve.", tx, y + 12, Palette.INK, false);
+    }
+
+    /** The verb in bold, what goes with it plain. */
+    private void ligne(final GuiGraphics g, final String verbe, final String suite, final int x, final int y)
+    {
+        g.drawString(font, Component.empty().append(gras(verbe)).append(Component.literal(suite)), x, y, Palette.INK, false);
+    }
+
+    /** A player's face, 13 pixels and a third: each of its texels keeps the same size at the interface scale of the mock-up. */
+    private static void tete(final GuiGraphics g, final ResourceLocation peau, final int x, final int y)
+    {
+        g.pose().pushPose();
+        g.pose().translate(x, y + 1 / 3f, 0);
+        g.pose().scale(5 / 3f, 5 / 3f, 1);
+        PlayerFaceRenderer.draw(g, peau, 0, 0, 8);
+        g.pose().popPose();
+    }
+
+    /** The five crates: the light turns, slows down and stops on the town's. */
+    private static void caisses(final GuiGraphics g, final long t, final int x, final int cy)
+    {
+        final Crate[] toutes = Crate.values();
+        final Crate region = ClientTutorial.region();
+        final int allumee = Explication.allumee(t, region == null ? 0 : region.ordinal(), toutes.length);
+        for (int i = 0; i < toutes.length; i++)
+        {
+            final int cx = x + 17 + i * 106 / 3;
+            if (i == allumee)
+            {
+                g.fill(cx - 16, cy - 19, cx + 16, cy + 19, OR);
+                g.fill(cx - 15, cy - 18, cx + 15, cy + 18, BRUN_CLAIR);
+            }
+            g.pose().pushPose();
+            g.pose().translate(cx - 14, cy - 14, 0);
+            g.pose().scale(28 / 16f, 28 / 16f, 1);
+            g.renderItem(toutes[i].stack(1), 0, 0);
+            g.pose().popPose();
+            if (i != allumee)
+            {
+                // An item drawn as a block takes no transparency: the box's own colour over it
+                g.pose().pushPose();
+                g.pose().translate(0, 0, 300);
+                g.fill(cx - 15, cy - 15, cx + 15, cy + 15, Dessin.alpha(BRUN, 0.78f));
+                g.pose().popPose();
+            }
+        }
+    }
+
+    private void guerre(final GuiGraphics g, final int plus)
+    {
+        carte(g, IMAGE_ALLIES, "Alliés", BLEU_ENCRE, "toujours", "en bleu", PAGE_MARGE, 57 + plus);
+        carte(g, IMAGE_ENNEMIS, "Ennemis", ROUGE_ENCRE, "toujours", "en rouge", PAGE_MARGE + 84, 57 + plus);
+        carte(g, IMAGE_ETENDARD, "Étendard", Palette.INK, "Si tu meurs,", "tu reviens ici.", PAGE_MARGE + 168, 57 + plus);
+    }
+
+    private void carte(final GuiGraphics g, final ResourceLocation image, final String nom, final int couleur, final String un, final String deux, final int x, final int y)
+    {
+        g.blit(image, x, y, 77, 72, 0, 0, 231, 216, 231, 216);
+        final Component titre = gras(nom);
+        final int cx = x + 39;
+        g.drawString(font, titre, cx - font.width(titre) / 2, y + 78, couleur, false);
+        g.drawString(font, un, cx - font.width(un) / 2, y + 90, Palette.INK, false);
+        g.drawString(font, deux, cx - font.width(deux) / 2, y + 100, Palette.INK, false);
     }
 
     private static void vu(final String label, final Box b)
@@ -288,42 +470,6 @@ public final class ExplicationScreen extends Screen
         for (int i = 0; i < 7; i++)
         {
             g.fill(x1 - 7 + i, cy - 7 + i, x1 - 6 + i, cy + 7 - i, OR);
-        }
-    }
-
-    // --- The crates ---
-
-    private void caisses(final GuiGraphics g, final int etape, final long t, final int x, final int y, final int w, final int h)
-    {
-        final Crate[] toutes = Crate.values();
-        final Crate region = ClientTutorial.region();
-        final int cible = region == null ? 0 : region.ordinal();
-        final boolean arretee = etape > 0 || t >= Explication.TOUR_MS;
-        final int allumee = arretee ? cible : Explication.allumee(t, cible, toutes.length);
-        final int pas = (w - 8) / toutes.length;
-        for (int i = 0; i < toutes.length; i++)
-        {
-            final int cx = x + w / 2 + (i - toutes.length / 2) * pas;
-            final int cy = y + h / 2;
-            final boolean claire = etape == 1 ? i != cible : i == allumee;
-            if (etape != 1 && arretee && i == cible)
-            {
-                g.fill(cx - 20, cy - 19, cx + 20, cy + 19, OR);
-                g.fill(cx - 19, cy - 18, cx + 19, cy + 18, BRUN_CLAIR);
-            }
-            g.pose().pushPose();
-            g.pose().translate(cx - 14, cy - 14, 0);
-            g.pose().scale(28 / 16f, 28 / 16f, 1);
-            g.renderItem(toutes[i].stack(1), 0, 0);
-            g.pose().popPose();
-            if (!claire)
-            {
-                // An item drawn as a block takes no transparency: the box's own colour over it
-                g.pose().pushPose();
-                g.pose().translate(0, 0, 300);
-                g.fill(cx - 15, cy - 15, cx + 15, cy + 15, Dessin.alpha(BRUN, 0.78f));
-                g.pose().popPose();
-            }
         }
     }
 
@@ -462,18 +608,8 @@ public final class ExplicationScreen extends Screen
 
     private void avancer()
     {
-        final long now = net.minecraft.Util.getMillis();
         minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1));
-        if (tourne(now))
-        {
-            // In a hurry: the light stops at once, the town's crate is not skipped unseen
-            depuis = now - Explication.TOUR_MS;
-        }
-        else if (position(quoi).suivant())
-        {
-            depuis = now;
-        }
-        else
+        if (!position(quoi).suivant())
         {
             finir();
         }

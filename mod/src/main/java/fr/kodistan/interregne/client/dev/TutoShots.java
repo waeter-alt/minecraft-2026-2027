@@ -397,7 +397,7 @@ public final class TutoShots
         // A banner the server still sends while the card shows: it goes under the card, never over it
         carte(targets, "tuto-carte-bandeau", () -> {
             apres(key, Set.of(), Parcours.DOLEANCES);
-            carteApres = () -> Bandeaux.montrer("Aldric est malade", "", false);
+            carteApres = () -> Bandeaux.montrer("Récompense", "+15 Couronnes", false);
         });
         // The card with a site's bar at the top
         carte(targets, "tuto-carte-barre", () -> {
@@ -617,18 +617,22 @@ public final class TutoShots
                 VisiteScreen.montrer(etape);
             }));
         }
-        // The three pauses that explain, bubble by bubble: the crates with two regions, the longest crate name included; upgrading
-        // with the levels after « Améliore une habitation », and with a town hall above level 3
+        // The pauses that explain, bubble by bubble: the depot with three regions, the longest crate name included; upgrading with
+        // the levels after « Améliore une habitation », and with a town hall above level 3; the war against the rival
         for (final Explication quoi : Explication.values())
         {
             for (int i = 0; i < quoi.nombre(); i++)
             {
                 final int etape = i;
-                final List<String> regions = quoi == Explication.CAISSES ? List.of("ble", "minerai", "brique") : List.of("ble");
+                final List<String> regions = quoi == Explication.DEPOT ? List.of("pierre", "minerai", "brique") : List.of("ble");
                 for (final String region : regions)
                 {
                     targets.add(new UiScenarios.Target("tuto-" + quoi.id().replace('.', '-') + "-" + (i + 1) + (regions.size() > 1 ? "-" + region : ""), SETTLE, () -> {
                         explication(key, region, 2);
+                        if (quoi == Explication.GUERRE)
+                        {
+                            rivale(sombreval(fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE), null);
+                        }
                         ExplicationScreen.montrer(quoi, etape);
                     }));
                 }
@@ -638,10 +642,19 @@ public final class TutoShots
             explication(key, "ble", 4);
             ExplicationScreen.montrer(Explication.AMELIORER, 1);
         }));
+        // A name that takes « d' » and does not fit on one line, then none: the rival gone since, read again from the hub
+        for (final String nom : List.of("Aubeclaire-les-Trois-Fontaines d'Émeraude", ""))
+        {
+            targets.add(new UiScenarios.Target("tuto-pause-guerre-1-" + (nom.isEmpty() ? "sans-nom" : "nom-long"), SETTLE, () -> {
+                explication(key, "ble", 2);
+                rivale(new fr.kodistan.interregne.network.RivaleSyncPayload(nom, 0L, fr.kodistan.interregne.network.RivaleSyncPayload.DETRUITE, 0L), null);
+                ExplicationScreen.montrer(Explication.GUERRE, 0);
+            }));
+        }
         // The light still turning over the crates
-        targets.add(new UiScenarios.Target("tuto-pause-caisses-tour", 30, () -> {
+        targets.add(new UiScenarios.Target("tuto-pause-depot-tour", 30, () -> {
             explication(key, "pierre", 2);
-            ExplicationScreen.montrer(Explication.CAISSES, 0);
+            ExplicationScreen.montrer(Explication.DEPOT, 0);
             ExplicationScreen.rejouer();
         }));
         for (final boolean equipe : new boolean[] {true, false})
@@ -920,7 +933,7 @@ public final class TutoShots
         etat(key, batiments, faites, Set.of("townhall", "warehouse"), payes, suivi);
     }
 
-    /** Everything the three pauses tell has happened, in a town of this region and this level; one habitation upgraded. */
+    /** Everything the pauses of peace tell has happened, in a town of this region and this level; one habitation upgraded. */
     private static void explication(final String key, final String region, final int hotel)
     {
         apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE), Parcours.DECORATION);
@@ -928,6 +941,7 @@ public final class TutoShots
         batiments.put("townhall", List.of(hotel));
         appliquer(new TutorialSyncPayload(key, "Bourg-Épine", true, false, false, batiments, force.actions(), force.ouverts(), force.payes(), Set.of(),
           Parcours.DECORATION, 0, region));
+        rivale(null, null);
         Bandeaux.vider();
     }
 

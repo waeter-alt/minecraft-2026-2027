@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.client.tutorial;
 
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
+import fr.kodistan.interregne.client.hut.DiplomacyKey;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.CrateRows;
 import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
@@ -448,11 +449,11 @@ public final class CarteHud
             final List<int[]> obstacles = ZonesReservees.toutes(minecraft, width, height);
             final String type = GesteHud.cibleType();
             final String sortie = libelleSortie(cible);
-            // Along the war road the arrow shows the next steps, its label the town at the end
-            final boolean route = repere == null && ClientTutorial.surLaRoute(cible);
-            final int distance = WorldArrows.distance(route ? ClientTutorial.cibleMonde() : cible);
-            final boolean porte = repere == null && !route && !cible.equals(ClientTutorial.cibleMonde());
-            final String libelle = porte ? nomEtBlocs("Porte", WorldArrows.distance(cible)) : repere != null ? nomEtBlocs(ClientTutorial.repereNom(), WorldArrows.distance(cible))
+            // Along the war road the arrow shows the next steps, its label the town or the gate at the end
+            final BlockPos but = repere != null ? cible : ClientTutorial.but(cible);
+            final int distance = WorldArrows.distance(but);
+            final boolean porte = repere == null && !but.equals(ClientTutorial.cibleMonde());
+            final String libelle = porte ? nomEtBlocs("Porte", distance) : repere != null ? nomEtBlocs(ClientTutorial.repereNom(), WorldArrows.distance(cible))
               : sortie != null ? sortie : type == null ? blocs(WorldArrows.distance(cible))
                 : nomEtBlocs(Cartes.RIVALE.equals(type) ? ClientTutorial.nomRivale() : fr.kodistan.interregne.client.tutorial.conseils.Monde.titre(type), distance);
             // Somebody whose own name floats over his head: close by, the distance is enough, and his name stays readable
@@ -546,6 +547,10 @@ public final class CarteHud
         // Out of the town the wand stays closed: the card does not offer it
         plus.put("horsDeSaVille", GesteHud.horsDeSaVille() ? "oui" : "non");
         plus.put("chantierNiveau2", chantierNiveau2() ? "oui" : "non");
+        if (!DiplomacyKey.MAPPING.isUnbound() && DiplomacyKey.ouvreIntendance(minecraft))
+        {
+            plus.put(Cartes.TOUCHE_INTENDANCE, DiplomacyKey.MAPPING.getTranslatedKeyMessage().getString().toUpperCase(java.util.Locale.ROOT));
+        }
         if (!ClientTutorial.villeFondee() && minecraft.player != null && minecraft.level != null)
         {
             final long attente = fr.kodistan.interregne.client.hut.membres.ClientMembres.attente();
@@ -562,6 +567,7 @@ public final class CarteHud
             {
                 plus.put("horsEmpire", "oui");
             }
+            plus.putAll(ClientTutorial.faitsFondation());
         }
         if (fr.kodistan.interregne.client.rpg.classes.ClientClasses.connu())
         {

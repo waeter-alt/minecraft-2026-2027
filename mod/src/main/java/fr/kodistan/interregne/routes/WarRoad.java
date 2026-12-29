@@ -109,7 +109,12 @@ public final class WarRoad
                 registry.record(chantier, endA, endB, true);
                 RouteTuto.get(level.getServer()).batie(chantier.memoire(), registry.roadCount() - 1);
                 registry.broadcast();
-                tell(level, a, "⚔ La route de guerre est achevée : les troupes peuvent marcher.");
+                // The tutorial's troops take no road: they already stand before the rival
+                if (!fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(level.getServer(), a, b)
+                      || !fr.kodistan.interregne.war.WarMarches.marching(a, b) && !fr.kodistan.interregne.war.WarAssaults.assaulting(a, b))
+                {
+                    tell(level, a, "⚔ La route de guerre est achevée : les troupes peuvent marcher.");
+                }
                 tell(level, b, "⚔ La route de guerre de l'ennemi atteint tes terres.");
             });
             tell(level, a, "⚒ Chantier de la route de guerre : " + seconds + " s.");

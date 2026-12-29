@@ -143,6 +143,14 @@ final class TerrainLibre
         return cible;
     }
 
+    /** UiShot: he stands on the clear ground, the arrow is gone. */
+    static void forcerArrive()
+    {
+        cible();
+        cible = null;
+        atteint = Minecraft.getInstance().player.blockPosition();
+    }
+
     /**
      * The ground shown stays until it proves bad or is left far behind. Traded for a nearer one, it was given up for the clearing
      * he was crossing, « reached » at once: no arrow any more for 150 blocks (G3).

@@ -10,6 +10,7 @@ import fr.kodistan.interregne.commerce.Contracts;
 import fr.kodistan.interregne.region.Crate;
 import fr.kodistan.interregne.commerce.ImperialRoutes;
 import fr.kodistan.interregne.economy.RegionalTreasury;
+import fr.kodistan.interregne.network.CampsPayload;
 import fr.kodistan.interregne.network.WallBuildPayload;
 import fr.kodistan.interregne.politics.Alliances;
 import fr.kodistan.interregne.politics.Wars;
@@ -23,6 +24,9 @@ import fr.kodistan.interregne.routes.WarRoad;
 import fr.kodistan.interregne.routes.plan.RoutePlan;
 import fr.kodistan.interregne.tutorial.RivaleData;
 import fr.kodistan.interregne.walls.Herses;
+import fr.kodistan.interregne.war.AssaultTroop;
+import fr.kodistan.interregne.war.CampsSync;
+import fr.kodistan.interregne.war.WarMarches;
 import fr.kodistan.interregne.walls.WallRegistry;
 import fr.kodistan.interregne.walls.WallTrace;
 import fr.kodistan.interregne.walls.Walls;
@@ -296,7 +300,7 @@ public final class RouteVeilleTests
             batir(banc, maire, villes[1], 40);
             final Herses.Herse herse = passage(banc, villes[1], "muraille bâtie");
             final List<BlockPos> creuse = BancRoutes.ecarts(avant, banc.releve(7)).stream().filter(pos -> pos.getY() >= herse.pied().getY()
-              && Math.abs(pos.getZ() - herse.pied().getZ()) <= 1 && pos.getX() > herse.pied().getX() + 3 && pos.getX() <= herse.pied().getX() + 8
+              && Math.abs(pos.getZ() - herse.pied().getZ()) <= 1 && pos.getX() > herse.milieu().getX() + 3 && pos.getX() <= herse.milieu().getX() + 8
               && banc.level.getBlockState(pos).isAir()).toList();
             helper.assertTrue(creuse.stream().anyMatch(pos -> avant.get(pos.asLong()).is(Blocks.DIRT)) && creuse.stream().anyMatch(pos -> avant.get(pos.asLong()).is(Blocks.OAK_LOG)),
               "mise en place : la route n'a coupé ni terre ni tronc derrière la porte en " + herse.pied().subtract(banc.at(0, 0, 0)).toShortString());
@@ -351,7 +355,7 @@ public final class RouteVeilleTests
         for (final int[] cote : new int[][] {{herse.interieur(), 10}, {-herse.interieur(), 16}})
         {
             int loin = 0;
-            final java.util.Set<BlockPos> vus = new java.util.HashSet<>(List.of(herse.pied()));
+            final java.util.Set<BlockPos> vus = new java.util.HashSet<>(List.of(herse.milieu()));
             final java.util.Deque<BlockPos> file = new java.util.ArrayDeque<>(vus);
             while (!file.isEmpty() && loin < cote[1])
             {
@@ -361,7 +365,7 @@ public final class RouteVeilleTests
                     for (int dy = -1; dy <= 1; dy++)
                     {
                         final BlockPos la = ici.relative(pas).above(dy);
-                        final BlockPos ecart = la.subtract(herse.pied());
+                        final BlockPos ecart = la.subtract(herse.milieu());
                         final int along = herse.selonX() ? ecart.getX() : ecart.getZ();
                         final int across = (herse.selonX() ? ecart.getZ() : ecart.getX()) * cote[0];
                         if (Math.abs(along) <= 1 && across >= 0 && libre(banc, la) && libre(banc, la.above()) && !libre(banc, la.below()) && vus.add(la))
@@ -791,16 +795,108 @@ public final class RouteVeilleTests
     @GameTest(template = "empty", batch = "route_veille_8", timeoutTicks = TICKS)
     public static void laRouteDeGuerreDuTutoRendLeTerrainAuRetourDesCombattants(final GameTestHelper helper)
     {
-        guerre(helper, true);
+        guerre(helper, true, false);
     }
 
     @GameTest(template = "empty", batch = "route_veille_9", timeoutTicks = TICKS)
     public static void laRouteDeGuerreEntreJoueursReste(final GameTestHelper helper)
     {
-        guerre(helper, false);
+        guerre(helper, false, false);
     }
 
-    private static void guerre(final GameTestHelper helper, final boolean tuto)
+    /** A fighter who stays on the town's land without coming in does not keep the road for good. */
+    @GameTest(template = "empty", batch = "route_veille_15", timeoutTicks = TICKS)
+    public static void laRouteDeGuerreDuTutoNAttendPasPourToujours(final GameTestHelper helper)
+    {
+        guerre(helper, true, true);
+    }
+
+    private static boolean annoncee(final ServerPlayer player)
+    {
+        return ((io.netty.channel.embedded.EmbeddedChannel) player.connection.getConnection().channel()).outboundMessages().stream()
+          .anyMatch(p -> p instanceof final net.minecraft.network.protocol.game.ClientboundSystemChatPacket chat && chat.content().getString().contains("les troupes peuvent marcher"));
+    }
+
+    /** What players put on the track is there during the war and after it, the road laid around it. */
+    @GameTest(template = "empty", batch = "route_veille_16", timeoutTicks = TICKS)
+    public static void laRouteDeGuerreLaisseLesBlocsDesJoueurs(final GameTestHelper helper)
+    {
+        final BancRoutes banc = new BancRoutes(helper, 400, 96, 8);
+        final IColony[] villes = new IColony[2];
+        final Map<Long, BlockState> avant = new java.util.HashMap<>();
+        final Map<BlockPos, BlockState> poses = new java.util.LinkedHashMap<>();
+        final BlockPos[][] cells = new BlockPos[1][];
+        final int[][] memoires = new int[1][];
+        final int[] route = {-1};
+        banc.etape(() -> {
+            villes[0] = banc.ville("Blocs A", 40, 40, 1);
+            villes[1] = banc.ville("Blocs B", 344, 40, 1);
+        });
+        final ServerPlayer joueur = banc.joueurs.get(0);
+        new Suite(banc, quand("le terrain posé", () -> helper.getTick() > 40, () -> WarRoad.start(banc.level, villes[0], villes[1], null)),
+          quand("première route", () -> banc.route() >= 0, () -> {
+              cells[0] = registre(banc).path(banc.route());
+              memoires[0] = memoires(banc, banc.route()).clone();
+              TerresVeille.effacer(banc.level, banc.route());
+          }), quand("terrain rendu", () -> rendu(banc, memoires[0]), () -> {
+              final int milieu = cells[0].length / 2;
+              // Earth on the ground, a flower, a hole filled, and a hut of earth five blocks wide
+              final BlockPos motte = cells[0][milieu - 60].atY(BancRoutes.SOL);
+              poser(banc, joueur, poses, motte, net.minecraft.world.item.Items.COARSE_DIRT);
+              poser(banc, joueur, poses, cells[0][milieu - 45].atY(BancRoutes.SOL), net.minecraft.world.item.Items.DANDELION);
+              final BlockPos trou = cells[0][milieu - 30].atY(BancRoutes.SOL);
+              banc.level.setBlock(trou, Blocks.AIR.defaultBlockState(), 3);
+              poser(banc, joueur, poses, trou.below(), net.minecraft.world.item.Items.GRAVEL);
+              final BlockPos cabane = cells[0][milieu].atY(BancRoutes.SOL);
+              for (int y = 0; y < 4; y++)
+              {
+                  for (int dx = -2; dx <= 2; dx++)
+                  {
+                      for (int dz = -2; dz <= 2; dz++)
+                      {
+                          poser(banc, joueur, poses, cabane.offset(dx, y, dz), net.minecraft.world.item.Items.COARSE_DIRT);
+                      }
+                  }
+              }
+              // Read back as the chunk is saved, the survey off the server's thread reads it so
+              final CompoundTag sauve = net.minecraft.world.level.chunk.storage.ChunkSerializer.write(banc.level, banc.level.getChunk(motte));
+              helper.assertTrue(sauve.getCompound(net.neoforged.neoforge.attachment.AttachmentHolder.ATTACHMENTS_NBT_KEY).contains("interregne:blocs_poses"),
+                "les blocs posés ne sont pas sauvés avec leur chunk");
+              avant.putAll(banc.releve(7));
+              WarRoad.start(banc.level, villes[0], villes[1], null);
+          }), quand("seconde route", () -> banc.route() >= 0, () -> {
+              route[0] = banc.route();
+              memoires[0] = memoires(banc, route[0]).clone();
+              final int changes = BancRoutes.ecarts(avant, banc.releve(7)).size();
+              helper.assertTrue(changes > 1200, "la route n'a changé que " + changes + " blocs");
+              poses.forEach((pos, state) -> {
+                  helper.assertTrue(banc.level.getBlockState(pos) == state, "la route de guerre a pris le bloc du joueur en " + pos.toShortString() + " : " + banc.level.getBlockState(pos));
+                  helper.assertTrue(poses.containsKey(pos.above()) || banc.level.getBlockState(pos.above()).isAir(), "le bloc du joueur en " + pos.toShortString() + " est recouvert");
+              });
+              final BlockPos cabane = cells[0][cells[0].length / 2].atY(BancRoutes.SOL);
+              for (int dx = -3; dx <= 3; dx += 6)
+              {
+                  helper.assertTrue(banc.level.getBlockState(cabane.offset(dx, 3, 0)).isAir(), "la cabane du joueur est enterrée");
+              }
+              TerresVeille.effacer(banc.level, route[0]);
+          }), quand("terrain rendu après la seconde", () -> rendu(banc, memoires[0]), () -> {
+              final List<BlockPos> traces = traces(banc, avant, null, List.of());
+              vide(banc, traces, "le terrain n'est pas revenu");
+          }));
+    }
+
+    /** The player clicks on the top of {@code sur} with this block. */
+    private static void poser(final BancRoutes banc, final ServerPlayer joueur, final Map<BlockPos, BlockState> poses, final BlockPos sur, final net.minecraft.world.item.Item item)
+    {
+        joueur.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(item));
+        joueur.gameMode.useItemOn(joueur, banc.level, joueur.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND,
+          new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(sur).add(0, 0.5, 0), net.minecraft.core.Direction.UP, sur, false));
+        final BlockState state = banc.level.getBlockState(sur.above());
+        banc.helper.assertTrue(!state.isAir(), "le joueur n'a rien posé en " + sur.above().toShortString());
+        poses.put(sur.above(), state);
+    }
+
+    private static void guerre(final GameTestHelper helper, final boolean tuto, final boolean repli)
     {
         final BancRoutes banc = new BancRoutes(helper, 400, 96, 8);
         final MinecraftServer server = banc.level.getServer();
@@ -813,7 +909,7 @@ public final class RouteVeilleTests
         final BlockPos[] hutte = new BlockPos[1];
         final long[] tick = {0};
         banc.etape(() -> {
-            villes[0] = banc.ville("Guerre A", 40, 40, 1);
+            villes[0] = banc.ville("Guerre A", 40, 40, 3);
             villes[1] = banc.ville("Guerre B", 344, 40, 1);
             // A wood, a hill and a pond across the way
             for (int x = 100; x < 180; x += 7)
@@ -845,15 +941,27 @@ public final class RouteVeilleTests
                 e.centre = villes[1].getCenter();
                 e.phase = RivaleData.VENGEANCE;
                 e.batie = true;
+                // Its country is loaded already
+                e.forces.add(new long[] {e.centre.getX() >> 4, e.centre.getZ() >> 4});
             }
         });
         final ServerPlayer combattant = banc.joueurs.get(0);
         // The leaves settle their distance to the trunk first
         new Suite(banc, quand("les arbres posés", () -> helper.getTick() > 60, () -> {
             avant.putAll(banc.releve(7));
-            Wars.get(server).declare(villes[0].getID(), villes[1].getID(), banc.level.getGameTime());
+            Wars.get(server).declare(villes[0].getID(), villes[1].getID(), banc.level.getGameTime() - fr.kodistan.interregne.politics.Diplomacy.noticeTicks());
             WarRoad.start(banc.level, villes[0], villes[1], null);
+            if (tuto)
+            {
+                final String refus = fr.kodistan.interregne.war.WarMarches.start(server, villes[0], villes[1], 0, 0);
+                helper.assertTrue(refus == null, "départ refusé : " + refus);
+            }
         }), quand("route de guerre construite", () -> banc.route() >= 0, () -> {
+            helper.assertTrue(annoncee(combattant) != tuto, tuto ? "« les troupes peuvent marcher », et elles attendent déjà devant la rivale" : "la fin du chantier n'est pas dite");
+            if (tuto)
+            {
+                fr.kodistan.interregne.war.WarMarches.recall(server, villes[0], villes[1].getID());
+            }
             route[0] = banc.route();
             memoires[0] = memoires(banc, route[0]).clone();
             final BlockPos[] cells = registre(banc).path(route[0]);
@@ -888,7 +996,19 @@ public final class RouteVeilleTests
             tick[0] = helper.getTick();
         }), quand("guerre finie, combattant loin de chez lui", () -> helper.getTick() > tick[0] + 200, () -> {
             helper.assertTrue(registre(banc).standing(route[0]), "la route s'efface avant le retour du combattant");
-            banc.placer(combattant, 40, 44);
+            banc.placer(combattant, 92, 40);
+            helper.assertTrue(banc.ville(combattant.blockPosition()) == villes[0].getID(), "le combattant n'est pas sur ses terres");
+            tick[0] = helper.getTick();
+        }), quand("combattant sur ses terres, loin de l'hôtel de ville", () -> helper.getTick() > tick[0] + 200, () -> {
+            helper.assertTrue(registre(banc).standing(route[0]), "la route s'efface dès l'entrée sur les terres");
+            if (repli)
+            {
+                fr.kodistan.interregne.routes.RouteTuto.get(server).debugPatienceEcoulee(villes[0].getID());
+            }
+            else
+            {
+                banc.placer(combattant, 40, 44);
+            }
             tick[0] = helper.getTick();
         }), quand("retour du combattant", () -> tuto ? !registre(banc).standing(route[0]) && rendu(banc, memoires[0]) : helper.getTick() > tick[0] + 400, () -> {
             if (!tuto)
@@ -919,6 +1039,145 @@ public final class RouteVeilleTests
             vide(banc, traces(banc, avant, null, List.of(pose)).stream().filter(pos -> Math.max(Math.abs(pos.getX() - hutte[0].getX()), Math.abs(pos.getZ() - hutte[0].getZ())) > 3 && Math.max(Math.abs(pos.getX() - abri[0].getX()), Math.abs(pos.getZ() - abri[0].getZ())) > 2).toList(),
               "le terrain n'est pas revenu");
         }));
+    }
+
+    // --- What an assault leaves of a wall ---
+
+    /** The gate breached at the end of the war road: its floor and the road stay, or its passage would be a trench. */
+    @GameTest(template = "empty", batch = "route_veille_17", timeoutTicks = TICKS)
+    public static void unePortePerceeGardeSonPlancher(final GameTestHelper helper)
+    {
+        final BancRoutes banc = new BancRoutes(helper, 400, 96, 8);
+        final MinecraftServer server = banc.level.getServer();
+        final IColony[] villes = new IColony[2];
+        final Map<Long, BlockState> avant = new java.util.HashMap<>();
+        final Herses.Herse[] herse = new Herses.Herse[1];
+        banc.etape(() -> {
+            villes[0] = banc.ville("Assiège", 40, 40, 1);
+            villes[1] = banc.ville("Percée", 344, 40, 3);
+        });
+        new Suite(banc, quand("le terrain posé", () -> helper.getTick() > 40, () -> {
+            final BlockPos centre = villes[1].getCenter();
+            batir(banc, banc.joueurs.get(1), villes[1], 24, new WallTrace.Point(centre.getX() - 24, centre.getZ()));
+            herse[0] = passage(banc, villes[1], "muraille bâtie");
+            Wars.get(server).declare(villes[0].getID(), villes[1].getID(), banc.level.getGameTime() - fr.kodistan.interregne.politics.Diplomacy.noticeTicks() - 1);
+            WarRoad.start(banc.level, villes[0], villes[1], null);
+        }), quand("route de guerre construite", () -> banc.route() >= 0, () -> {
+            avant.putAll(banc.releve(7));
+            final String refus = fr.kodistan.interregne.war.WarAssaults.launch(banc.level, villes[0], villes[1], null, java.util.Collections.nCopies(8, 2),
+              java.util.Collections.nCopies(3, 2), herse[0].pied().offset(-12, 0, 0), false);
+            helper.assertTrue(refus == null, "assaut refusé : " + refus);
+        }), quand("la porte percée", () -> percee(banc, herse[0].blocs()), () -> {
+            fr.kodistan.interregne.war.WarAssaults.recall(villes[0], villes[1].getID());
+            vide(banc, BancRoutes.ecarts(avant, banc.releve(7)).stream().filter(pos -> pos.getY() < herse[0].pied().getY()).toList(), "la brèche a creusé le sol");
+        }));
+    }
+
+    /** A wall without a gate there, on a slope: the breach gives the ground back as it was before the wall. Troops rallied over deep water still come. */
+    @GameTest(template = "empty", batch = "route_veille_18", timeoutTicks = TICKS)
+    public static void unMurPerceEnPenteRendLeTerrain(final GameTestHelper helper)
+    {
+        final BancRoutes banc = new BancRoutes(helper, 400, 96, 8);
+        final MinecraftServer server = banc.level.getServer();
+        final IColony[] villes = new IColony[2];
+        final Map<Long, BlockState> avant = new java.util.HashMap<>();
+        final List<BlockPos> mur = new java.util.ArrayList<>();
+        banc.etape(() -> {
+            villes[0] = banc.ville("Assiège", 40, 40, 1);
+            villes[1] = banc.ville("Pente", 344, 40, 3);
+            for (int x = 312; x <= 328; x++)
+            {
+                for (int z = 28; z <= 52; z++)
+                {
+                    for (int y = 1; y <= Math.min(4, (z - 28) / 4); y++)
+                    {
+                        banc.level.setBlock(banc.at(x, y, z), Blocks.DIRT.defaultBlockState(), 2 | 16);
+                    }
+                }
+            }
+            for (int x = 270; x <= 294; x++)
+            {
+                for (int z = 28; z <= 52; z++)
+                {
+                    for (int y = -5; y <= 0; y++)
+                    {
+                        banc.level.setBlock(banc.at(x, y, z), Blocks.WATER.defaultBlockState(), 2 | 16);
+                    }
+                }
+            }
+        });
+        new Suite(banc, quand("le terrain posé", () -> helper.getTick() > 40, () -> {
+            avant.putAll(banc.releve(7));
+            final BlockPos centre = villes[1].getCenter();
+            batir(banc, banc.joueurs.get(1), villes[1], 24, new WallTrace.Point(centre.getX() + 24, centre.getZ()));
+            Wars.get(server).declare(villes[0].getID(), villes[1].getID(), banc.level.getGameTime() - fr.kodistan.interregne.politics.Diplomacy.noticeTicks() - 1);
+            final String surLEau = fr.kodistan.interregne.war.WarAssaults.launch(banc.level, villes[0], villes[1], null, List.of(2, 2), List.of(2), banc.at(282, 1, 40), false);
+            helper.assertTrue(surLEau == null && fr.kodistan.interregne.war.WarAssaults.troopsOf(villes[1]).size() == 3, "ralliement au milieu de l'eau : " + surLEau);
+            fr.kodistan.interregne.war.WarAssaults.recall(villes[0], villes[1].getID());
+            for (int y = 6; y <= 7; y++)
+            {
+                mur.add(banc.at(320, y, 40));
+            }
+            helper.assertTrue(mur.stream().noneMatch(pos -> banc.level.getBlockState(pos).isAir()), "pas de mur en travers de la pente");
+            final String refus = fr.kodistan.interregne.war.WarAssaults.launch(banc.level, villes[0], villes[1], null, java.util.Collections.nCopies(8, 2),
+              java.util.Collections.nCopies(3, 2), banc.at(306, 1, 40), false);
+            helper.assertTrue(refus == null, "assaut refusé : " + refus);
+        }), quand("le mur percé", () -> percee(banc, mur), () -> {
+            fr.kodistan.interregne.war.WarAssaults.recall(villes[0], villes[1].getID());
+            vide(banc, BancRoutes.ecarts(avant, banc.releve(7)).stream().filter(pos -> Math.abs(pos.getX() - banc.at(320, 0, 0).getX()) <= 8
+              && Math.abs(pos.getZ() - banc.at(0, 0, 40).getZ()) <= 3).toList(), "le terrain sous le mur n'est pas celui d'avant");
+        }));
+    }
+
+    private static boolean percee(final BancRoutes banc, final List<BlockPos> blocs)
+    {
+        return blocs.stream().allMatch(pos -> banc.level.getBlockState(pos).isAir()) && !fr.kodistan.interregne.war.WarAssaults.sweeping();
+    }
+
+    // --- Troops on the march ---
+
+    /** On the war road, the soldiers are blue to the town that sends them and red to the one they march on, before any assault. */
+    @GameTest(template = "empty", batch = "route_veille_19", timeoutTicks = TICKS)
+    public static void lesTroupesEnMarcheSontBleuesOuRouges(final GameTestHelper helper)
+    {
+        final BancRoutes banc = new BancRoutes(helper, 400, 96, 8);
+        final MinecraftServer server = banc.level.getServer();
+        final IColony[] villes = new IColony[2];
+        final ServerPlayer[] neutre = new ServerPlayer[1];
+        banc.etape(() -> {
+            villes[0] = banc.ville("En marche", 40, 40, 1);
+            villes[1] = banc.ville("Visée", 344, 40, 1);
+            neutre[0] = banc.joueur("neutre_", 60, 44);
+        });
+        new Suite(banc, quand("le terrain posé", () -> helper.getTick() > 40, () -> {
+            Wars.get(server).declare(villes[0].getID(), villes[1].getID(), banc.level.getGameTime() - fr.kodistan.interregne.politics.Diplomacy.noticeTicks() - 1);
+            WarRoad.start(banc.level, villes[0], villes[1], null);
+        }), quand("route de guerre construite", () -> banc.route() >= 0, () -> {
+            banc.placer(banc.joueurs.get(0), 60, 44);
+            banc.placer(banc.joueurs.get(1), 62, 44);
+            helper.assertTrue(CampsSync.vue(banc.joueurs.get(0)).vide(), "des camps avant la marche");
+            WarMarches.lancerEssai(villes[0], villes[1], List.of(2, 2), List.of(2));
+        }), quand("les troupes sur la route", () -> soldats(banc).size() == 3 && !CampsSync.envoye(banc.joueurs.get(0)).vide(), () -> {
+            final CampsPayload envoi = CampsSync.envoye(banc.joueurs.get(0));
+            final CampsPayload cible = CampsSync.envoye(banc.joueurs.get(1));
+            for (final AssaultTroop soldat : soldats(banc))
+            {
+                helper.assertTrue(soldat.isCurrentlyGlowing(), "un soldat en marche n'a pas de contour");
+                helper.assertTrue(envoi.allies().contains(soldat.getId()) && !envoi.ennemis().contains(soldat.getId()), "la ville qui l'envoie ne voit pas son soldat en bleu");
+                helper.assertTrue(cible.ennemis().contains(soldat.getId()) && !cible.allies().contains(soldat.getId()), "la ville visée ne voit pas le soldat en rouge");
+            }
+            helper.assertTrue(envoi.etendards().isEmpty() && cible.etendards().isEmpty(), "un étendard avant l'assaut");
+            helper.assertTrue(!envoi.ennemis().contains(banc.joueurs.get(1).getId()) && !cible.ennemis().contains(banc.joueurs.get(0).getId()), "un joueur a un contour avant l'assaut");
+            helper.assertTrue(CampsSync.vue(neutre[0]).vide(), "un neutre a un camp");
+            helper.assertTrue(WarMarches.recall(server, villes[0], villes[1].getID()) == null, "rappel refusé");
+            helper.assertTrue(CampsSync.vue(banc.joueurs.get(0)).vide() && CampsSync.vue(banc.joueurs.get(1)).vide(), "des camps après le rappel");
+        }));
+    }
+
+    private static List<AssaultTroop> soldats(final BancRoutes banc)
+    {
+        return banc.level.getEntitiesOfClass(AssaultTroop.class, new net.minecraft.world.phys.AABB(banc.x0, BancRoutes.SOL - 10, banc.z0, banc.x0 + banc.w, BancRoutes.SOL + 20, banc.z0 + banc.h),
+          WarMarches::isPuppet);
     }
 
     /** An oak on the grass at this height. */

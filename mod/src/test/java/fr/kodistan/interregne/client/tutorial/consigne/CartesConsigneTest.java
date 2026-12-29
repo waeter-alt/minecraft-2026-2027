@@ -154,6 +154,22 @@ class CartesConsigneTest
         assertNull(c.ou());
     }
 
+    /** R56: the moment to found, words of the validated mock-up; before it the card keeps leading him. */
+    @Test
+    void auMomentDeFonderPrendsTonSceptre()
+    {
+        final Consigne prendre = new E().fait(Cartes.SCEPTRE, Cartes.DANS_LA_BARRE).fait(Cartes.TERRAIN, "non").consigne(false);
+        assertEquals("Fonde ta ville", prendre.texte());
+        assertEquals("Prends ton sceptre.", prendre.raison());
+        assertEquals("", prendre.chapitre());
+        final Consigne enMain = new E().fait(Cartes.SCEPTRE, Cartes.EN_MAIN).consigne(false);
+        assertEquals("Fonde ta ville", enMain.texte());
+        assertEquals("Clic droit : le catalogue", enMain.raison());
+        assertEquals("Sors de la cité", new E().fait(Cartes.SCEPTRE, Cartes.DANS_LA_BARRE).fait(Cartes.SORTIE, "480").fait("dansLesMurs", "oui").consigne(false).texte());
+        assertEquals("Trouve où fonder ta ville", new E().fait(Cartes.SCEPTRE, Cartes.DANS_LA_BARRE).fait(Cartes.TERRAIN, "oui").consigne(false).texte());
+        assertEquals("Nomme ta ville", new E().fait(Cartes.SCEPTRE, Cartes.EN_MAIN).fait("vise", "nom").consigne(false).texte());
+    }
+
     @Test
     void chevalEnTroisPas()
     {
@@ -434,6 +450,7 @@ class CartesConsigneTest
         assertEquals("Règle une doléance", doleance.texte());
         assertEquals("Un habitant est malade.", doleance.raison());
         assertEquals(Cartes.INTENDANCE, ou(doleance));
+        assertEquals("Appuie sur G", ou(niveau2().fait(Cartes.TOUCHE_INTENDANCE, "G").consigne()));
         assertEquals(Cartes.GRANDIR, doleance.chapitre());
         assertEquals(6, doleance.total());
 

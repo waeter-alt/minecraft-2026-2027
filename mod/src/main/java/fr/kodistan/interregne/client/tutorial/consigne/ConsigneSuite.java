@@ -116,7 +116,7 @@ public final class ConsigneSuite
     }
 
     /**
-     * A banner or a window delays the pause waited for: its time starts over, or a « … est malade » used it up and the next
+     * A banner or a window delays the pause waited for: its time starts over, or a « Récompense » used it up and the next
      * task was announced before the pause.
      */
     public void retenir(final long maintenant)
