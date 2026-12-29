@@ -158,6 +158,7 @@ public final class ColonyGone
         RegionalTreasury.get(server).forget(treasuryKey);
         RegionData.get(server).forget(Level.OVERWORLD.location() + "#" + colony);
         ImperialRoutes.get(server).forget(colony);
+        Contracts.get(server).oublierOffre(colony);
         if (!founding)
         {
             ColonyColors.get(server).forget(colony);
@@ -217,7 +218,8 @@ public final class ColonyGone
      */
     private static boolean hasOwnData(final MinecraftServer server, final int colony)
     {
-        return WarRuinsData.marked(server, RegionalTreasury.keyOf(Level.OVERWORLD, colony))
+        return Contracts.get(server).offrePrise(colony)
+                 || WarRuinsData.marked(server, RegionalTreasury.keyOf(Level.OVERWORLD, colony))
                  || fr.kodistan.interregne.tutorial.RivaleData.get(server).entreeSiPresente(colony) != null
                  || Empire.get(server).hasDelivered(Level.OVERWORLD.location() + ":" + colony);
     }

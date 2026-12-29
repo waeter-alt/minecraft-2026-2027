@@ -11,7 +11,9 @@ import fr.kodistan.interregne.routes.RouteBuilder;
 import fr.kodistan.interregne.routes.RouteEnds;
 import fr.kodistan.interregne.routes.RoutePlanning;
 import fr.kodistan.interregne.routes.RouteRegistry;
+import fr.kodistan.interregne.routes.plan.RoutePlan;
 import fr.kodistan.interregne.rpg.xp.XpColonie;
+import fr.kodistan.interregne.tutorial.Tutorial;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -72,7 +74,7 @@ public final class ImperialRoutes extends SavedData
     /**
      * A road's key: the south gate is one destination whatever its point (no road is orphaned if it is recomputed).
      */
-    private static String key(final int colony, final BlockPos market)
+    static String cle(final int colony, final BlockPos market)
     {
         return colony + "|" + (ImperialGate.estPorteSud(market) ? "porte_sud" : String.valueOf(market.asLong()));
     }
@@ -129,13 +131,13 @@ public final class ImperialRoutes extends SavedData
 
     public static boolean isBuilding(final int colony, final BlockPos market)
     {
-        return BUILDING.contains(key(colony, market));
+        return BUILDING.contains(cle(colony, market));
     }
 
     /** Whether the last attempt at this road found no way (its price was given back). */
     public static boolean failed(final int colony, final BlockPos market)
     {
-        return FAILED.contains(key(colony, market));
+        return FAILED.contains(cle(colony, market));
     }
 
     /** A deleted colony's imperial roads are forgotten: they would serve a town founded later under the same id. */
@@ -158,6 +160,7 @@ public final class ImperialRoutes extends SavedData
             return true;
         });
         FAILED.removeIf(key -> key.startsWith(prefix));
+        ChantierRoute.oublier(colony);
     }
 
     /** The colonies with an imperial road open. */
@@ -173,8 +176,9 @@ public final class ImperialRoutes extends SavedData
      */
     public void complete(final int colony, final BlockPos market, final long[] path)
     {
-        BUILDING.remove(key(colony, market));
-        STUDYING.remove(key(colony, market));
+        BUILDING.remove(cle(colony, market));
+        STUDYING.remove(cle(colony, market));
+        ChantierRoute.fermer(cle(colony, market));
         if (!isOpen(colony, market))
         {
             routes.add(new Route(colony, destination(market), path));
@@ -206,9 +210,9 @@ public final class ImperialRoutes extends SavedData
         {
             return PaiementVille.manque(server, player, colony, cost, "ouvrir la route impériale");
         }
-        BUILDING.add(key(colony.getID(), market));
-        STUDYING.put(key(colony.getID(), market), paid);
-        FAILED.remove(key(colony.getID(), market));
+        BUILDING.add(cle(colony.getID(), market));
+        STUDYING.put(cle(colony.getID(), market), paid);
+        FAILED.remove(cle(colony.getID(), market));
         return null;
     }
 
@@ -219,8 +223,9 @@ public final class ImperialRoutes extends SavedData
      */
     public String abandon(final MinecraftServer server, final int colony, final BlockPos market)
     {
-        final String key = key(colony, market);
+        final String key = cle(colony, market);
         BUILDING.remove(key);
+        ChantierRoute.fermer(key);
         FAILED.add(key);
         final PaiementVille paid = STUDYING.remove(key);
         return paid == null ? "" : paid.rendre(server);
@@ -258,64 +263,88 @@ public final class ImperialRoutes extends SavedData
         {
             return refusal;
         }
-        final int id = colony.getID();
-        final String key = key(id, market);
         // Reach of the kingdom, not of a road between towns: a town founded at the edge must reach the south gate
         final int portee = RoutePlanning.porteeImperiale(level);
-        final boolean started = RoutePlanning.study(level, endA, endB, null, portee, RoutePlanning.IMPERIAL_BUDGET_MILLIS, plan -> {
-            if (!STUDYING.containsKey(key))
-            {
-                // Already refunded (server stopping) or abandoned: no site for a road nobody pays for any more
-                return;
-            }
-            if (plan == null)
-            {
-                fail(level, id, market);
-                return;
-            }
-            final PaiementVille paid = STUDYING.remove(key);
-            if (plan.joined)
-            {
-                joined(level, id, paid);
-            }
-            final int seconds = Config.IMPERIAL_ROAD_SECONDS.get();
-            RouteSite.launch(level, new RouteBuilder(level, plan), seconds, Component.literal("⚒ Route impériale"), () -> {
-                final RouteRegistry registry = RouteRegistry.get(level.getServer());
-                registry.record(plan, endA, endB);
-                registry.broadcast();
-                // Frozen once: the branch, then the road it ends on up to the gate (the caravans never read the registry live)
-                final int recorded = registry.roadCount() - 1;
-                final BlockPos[] through = registry.pathThrough(recorded);
-                final BlockPos[] cells = through != null ? through : registry.path(recorded);
-                final long[] path = new long[cells.length];
-                for (int i = 0; i < cells.length; i++)
-                {
-                    path[i] = cells[i].asLong();
-                }
-                get(level.getServer()).complete(id, market, path);
-                // A failing tutorial hook must not abort the road: the site would rerun this callback outside any guard and
-                // stop the server (GameTests: fake colonies without a building manager)
-                try
-                {
-                    fr.kodistan.interregne.tutorial.Tutorial.onRoute(colony, null);
-                }
-                catch (final RuntimeException e)
-                {
-                    InterregneMod.LOGGER.warn("[route impériale] #{} : étape du tutoriel ignorée", colony.getID(), e);
-                }
-                tell(level, id, "⚒ La route impériale est achevée : tes caravanes peuvent partir vendre à l'Empire.");
-                XpColonie.gagner(level.getServer(), XpColonie.Source.ROUTE, 0, colony);
-            });
-            tell(level, id, "⚒ Chantier de la route impériale : " + plan.length() + " blocs, " + seconds + " s.");
-        });
+        final boolean started = RoutePlanning.study(level, endA, endB, null, portee, RoutePlanning.IMPERIAL_BUDGET_MILLIS,
+          plan -> etudiee(level, colony, market, endA, endB, plan));
         if (!started)
         {
-            fail(level, id, market);
+            fail(level, colony, market);
             final String nom = ImperialGate.nom(market);
             return Character.toUpperCase(nom.charAt(0)) + nom.substring(1) + (ImperialGate.estPorteSud(market) ? " est" : " sont") + " trop loin (plus de "
                      + portee + " blocs) : aucune route possible.";
         }
+        tuto(colony, () -> Tutorial.onRouteImpossible(colony, false));
         return null;
+    }
+
+    /**
+     * The study of a paid road is over: its site starts, or its price goes back. Public for the GameTests, which give a
+     * plan of their own.
+     *
+     * @param plan null when no way was found
+     */
+    public static void etudiee(final ServerLevel level, final IColony colony, final BlockPos market, final RouteEnds.End endA, final RouteEnds.End endB,
+      @Nullable final RoutePlan plan)
+    {
+        final int id = colony.getID();
+        final String key = cle(id, market);
+        if (!STUDYING.containsKey(key))
+        {
+            // Already refunded (server stopping) or abandoned: no site for a road nobody pays for any more
+            return;
+        }
+        if (plan == null)
+        {
+            fail(level, colony, market);
+            return;
+        }
+        final PaiementVille paid = STUDYING.remove(key);
+        if (plan.joined)
+        {
+            joined(level, id, paid);
+        }
+        final int seconds = Config.IMPERIAL_ROAD_SECONDS.get();
+        final ChantierRoute chantier = ChantierRoute.ouvrir(id, market, new RouteBuilder(level, plan), seconds);
+        RouteSite.launch(level, chantier, seconds, Component.literal("⚒ Route impériale"), () -> {
+            if (chantier.oublie())
+            {
+                return;
+            }
+            final RouteRegistry registry = RouteRegistry.get(level.getServer());
+            registry.record(plan, endA, endB);
+            registry.broadcast();
+            // Frozen once: the branch, then the road it ends on up to the gate (the caravans never read the registry live)
+            final int recorded = registry.roadCount() - 1;
+            final BlockPos[] through = registry.pathThrough(recorded);
+            final BlockPos[] cells = through != null ? through : registry.path(recorded);
+            final long[] path = new long[cells.length];
+            for (int i = 0; i < cells.length; i++)
+            {
+                path[i] = cells[i].asLong();
+            }
+            get(level.getServer()).complete(id, market, path);
+            tuto(colony, () -> Tutorial.onRoute(colony, null));
+            tell(level, id, "⚒ La route impériale est achevée : tes caravanes peuvent partir vendre à l'Empire.");
+            XpColonie.gagner(level.getServer(), XpColonie.Source.ROUTE, 0, colony);
+        });
+        tell(level, id, "⚒ Chantier de la route impériale : " + plan.length() + " blocs, " + seconds + " s.");
+    }
+
+    /**
+     * Runs a tutorial hook: failing, it must undo neither a road (the site would rerun its callback outside any guard and
+     * stop the server) nor a caravan already paid.
+     */
+    static void tuto(final IColony colony, final Runnable crochet)
+    {
+        try
+        {
+            crochet.run();
+        }
+        catch (final RuntimeException e)
+        {
+            InterregneMod.LOGGER.warn("[commerce] #{} : étape du tutoriel ignorée", colony.getID(), e);
+        }
     }
 
     /**
@@ -339,10 +368,11 @@ public final class ImperialRoutes extends SavedData
         return Math.round(cost * Math.clamp(share, 0.0, 1.0));
     }
 
-    private static void fail(final ServerLevel level, final int colony, final BlockPos market)
+    private static void fail(final ServerLevel level, final IColony colony, final BlockPos market)
     {
-        final String rendu = get(level.getServer()).abandon(level.getServer(), colony, market);
-        tell(level, colony, "Aucune route possible jusqu'" + (ImperialGate.estPorteSud(market) ? "à la porte sud de la Cité impériale" : "aux Entrepôts de la Couronne")
+        final String rendu = get(level.getServer()).abandon(level.getServer(), colony.getID(), market);
+        tuto(colony, () -> Tutorial.onRouteImpossible(colony, true));
+        tell(level, colony.getID(), "Aucune route possible jusqu'" + (ImperialGate.estPorteSud(market) ? "à la porte sud de la Cité impériale" : "aux Entrepôts de la Couronne")
                               + " (relief, eau, autres villes, ou terres de la cité impériale, qu'aucune route ne traverse)" + (rendu.isEmpty() ? "." : " : " + rendu + "."));
     }
 
@@ -371,6 +401,7 @@ public final class ImperialRoutes extends SavedData
         STUDYING.clear();
         BUILDING.clear();
         FAILED.clear();
+        ChantierRoute.toutFermer();
     }
 
     @Override

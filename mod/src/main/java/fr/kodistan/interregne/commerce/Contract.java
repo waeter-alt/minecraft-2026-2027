@@ -91,6 +91,11 @@ public final class Contract
     /** Who ordered the purchase or accepted the contract, null when the treasury alone paid. */
     @Nullable
     public UUID payeur;
+    /**
+     * The crate the Empire offers each town once: free, it takes no place at the Relais and never comes from the Empire's
+     * stock, so it never goes back to it either.
+     */
+    public boolean offerte;
 
     public Contract(final long id, final int seller, final int buyer, final String crate, final int quantity, final long unitPrice)
     {
@@ -217,6 +222,7 @@ public final class Contract
         {
             tag.putUUID("payeur", payeur);
         }
+        tag.putBoolean("offerte", offerte);
         return tag;
     }
 
@@ -240,6 +246,7 @@ public final class Contract
         contract.prix = tag.getLong("prix");
         contract.prixBourse = tag.getLong("prixBourse");
         contract.payeur = tag.hasUUID("payeur") ? tag.getUUID("payeur") : null;
+        contract.offerte = tag.getBoolean("offerte");
         return contract;
     }
 }
