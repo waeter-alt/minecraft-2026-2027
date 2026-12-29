@@ -7,24 +7,35 @@ import com.minecolonies.api.colony.ICitizenData;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.buildings.IBuilding;
+import com.minecolonies.api.colony.buildings.registry.BuildingEntry;
 import com.minecolonies.api.colony.requestsystem.requestable.deliveryman.Delivery;
 import com.minecolonies.api.colony.requestsystem.token.IToken;
+import com.minecolonies.api.entity.ai.statemachine.states.AIWorkerState;
 import com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding;
+import com.minecolonies.api.util.Vec2i;
 import com.minecolonies.core.colony.Colony;
 import com.minecolonies.core.colony.buildingextensions.FarmField;
 import com.minecolonies.core.colony.buildings.AbstractBuildingGuards;
 import com.minecolonies.core.colony.buildings.AbstractBuildingStructureBuilder;
 import com.minecolonies.core.colony.buildings.AbstractSchematicProvider;
 import com.minecolonies.core.colony.buildings.modules.BedHandlingModule;
+import com.minecolonies.core.colony.buildings.modules.BuildingModules;
 import com.minecolonies.core.colony.buildings.modules.EnchanterStationsModule;
 import com.minecolonies.core.colony.buildings.modules.LivingBuildingModule;
+import com.minecolonies.core.colony.buildings.modules.MinerBuildingModule;
 import com.minecolonies.core.colony.buildings.modules.MinerLevelManagementModule;
+import com.minecolonies.core.colony.buildings.modules.QuarryModule;
 import com.minecolonies.core.colony.buildings.workerbuildings.BuildingBarracksTower;
 import com.minecolonies.core.colony.buildings.workerbuildings.BuildingLumberjack;
 import com.minecolonies.core.colony.buildings.workerbuildings.BuildingMiner;
+import com.minecolonies.core.colony.jobs.JobMiner;
+import com.minecolonies.core.colony.jobs.JobQuarrier;
 import com.minecolonies.core.colony.requestsystem.locations.StaticLocation;
 import com.minecolonies.core.colony.workorders.WorkOrderMiner;
+import com.minecolonies.core.entity.ai.workers.AbstractEntityAIStructure;
+import com.minecolonies.core.entity.ai.workers.production.EntityAIStructureMiner;
 import com.minecolonies.core.entity.ai.workers.util.BuildingProgressStage;
+import com.minecolonies.core.entity.ai.workers.util.MineNode;
 import com.minecolonies.core.entity.ai.workers.util.MinerLevel;
 import com.minecolonies.core.util.ChunkDataHelper;
 import com.mojang.authlib.GameProfile;
@@ -74,6 +85,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 
 /**
  * Déplacer un bâtiment : toutes les positions suivent, rien d'autre ne change. Chaque scène fonde sa ville, déplace, et compare la
@@ -134,6 +146,33 @@ public final class DeplacementPositionsTests
             check(champ.getRadius(Direction.EAST) == 1 && champ.getRadius(Direction.SOUTH) == 2, "les largeurs du champ doivent tourner avec lui");
             check(colony.getBuildingManager().getMatchingBuildingExtension(champ.getId()) == champ, "le champ doit se retrouver par sa nouvelle position");
             check(bucheron.getStartRestriction().equals(ancre.offset(1, 0, 1)), "une zone de coupe qui déborde doit rester entière où elle est");
+        });
+    }
+
+    /** Un coffre, puis un lit, prend l'ancienne place exacte de la hutte : le contrôle ne doit pas y voir un oubli, et en voir un vrai. */
+    @GameTest(template = "empty", batch = "deplacement_un_bloc", timeoutTicks = 200)
+    public static void unDecalageDUnBlocPoseUnCoffreSurLAnciennePlace(final GameTestHelper helper)
+    {
+        scene(helper, "DeplUnBloc", (level, colony, o) -> {
+            final BlockPos ancre = o.offset(24, 0, 0);
+            final IBuilding maison = hutte(level, colony, ancre, ModBlocks.blockHutHome, "fundamentals/residence1.blueprint", 2);
+            maison.addContainerPosition(ancre.west());
+            lits(maison).add(ancre.south());
+
+            final Transformation t = transformation(ancre, ancre.east(), Rotation.NONE);
+            check(deplacerEtComparer(level, colony, t).reprises().equals(Set.of(ancre)), "l'étagère arrive sur l'ancienne place de la hutte");
+            check(maison.getContainers().contains(ancre), "l'étagère doit suivre d'un bloc : " + maison.getContainers());
+
+            // Demi-tour et un bloc au sud : le lit posé au sud de la hutte revient sur elle
+            final Transformation t2 = transformation(ancre.east(), ancre.east().south(), Rotation.CLOCKWISE_180);
+            final RemappageColonie.Bilan bilan = deplacerEtComparer(level, colony, t2);
+            check(bilan.reprises().equals(Set.of(ancre.east())), "le lit arrive sur l'ancienne place de la hutte : " + bilan);
+            check(lits(maison).equals(Set.of(ancre.east())), "le lit doit suivre : " + lits(maison));
+
+            // Un bâtiment resté à une place reprise se voit toujours
+            hutte(level, colony, ancre.east(), ModBlocks.blockHutHome, "fundamentals/residence1.blueprint", 1);
+            colony.markDirty();
+            check(!RemappageColonie.controler(colony, t2, bilan).isEmpty(), "un bâtiment enregistré à l'ancienne place doit être refusé");
         });
     }
 
@@ -313,6 +352,176 @@ public final class DeplacementPositionsTests
         });
     }
 
+    @GameTest(template = "empty", batch = "deplacement_mineur", timeoutTicks = 200)
+    public static void unMineurEnGalerieRepartSousLaNouvellePlace(final GameTestHelper helper)
+    {
+        scene(helper, "DeplMineur", (level, colony, o) -> mineurEnGalerie(level, colony, o, false));
+    }
+
+    @GameTest(template = "empty", batch = "deplacement_mineur_carriere", timeoutTicks = 200)
+    public static void unMineurEnGalerieNEffacePasLaCarriereEnCours(final GameTestHelper helper)
+    {
+        scene(helper, "DeplCarrier", (level, colony, o) -> mineurEnGalerie(level, colony, o, true));
+    }
+
+    /**
+     * Un vrai mineur, avec sa vraie IA avancée à la main, commence une galerie ; la mine part. Il doit en rouvrir une au nouvel
+     * endroit, sans creuser le puits plus bas. Avec une fosse de carrière en cours, l'avancement, rangé dans la mine, doit rester.
+     */
+    private static void mineurEnGalerie(final ServerLevel level, final Colony colony, final BlockPos o, final boolean avecCarriere) throws ReflectiveOperationException
+    {
+        final BlockPos ancre = o.offset(24, 0, 0);
+        final BuildingMiner mine = (BuildingMiner) hutte(level, colony, ancre, ModBlocks.blockHutMiner, "fundamentals/miner3.blueprint", 3);
+        // Le puits descend déjà jusqu'en bas, et le niveau est en l'air : rien du sol des tests n'est creusé
+        final BlockPos echelle = ancre.offset(2, 0, 4).atY(level.getMinBuildHeight() + 2);
+        ecrire(BuildingMiner.class, "ladderLocation", mine, echelle);
+        ecrire(BuildingMiner.class, "cobbleLocation", mine, echelle.south());
+        final int profondeur = ancre.getY() + 16;
+        final MinerLevelManagementModule niveaux = mine.getModulesByType(MinerLevelManagementModule.class).getFirst();
+        niveaux.addLevel(new MinerLevel(mine, profondeur, null));
+        final List<ICitizenData> ouvriers = new ArrayList<>();
+        final Transformation t = new Transformation(ancre, ancre.offset(-9, 0, 22), Rotation.CLOCKWISE_90,
+          BoundingBox.fromCorners(ancre.offset(-6, 0, -6).atY(level.getMinBuildHeight()), ancre.offset(6, 8, 6)));
+        try
+        {
+            final ICitizenData mineur = ouvrier(level, colony, mine, BuildingModules.MINER_WORK, ouvriers);
+            final JobMiner metier = (JobMiner) mineur.getJob();
+            final EntityAIStructureMiner avant = metier.getWorkerAI();
+            avancer(level, mine, metier, () -> RemappeurTemoin.lire(AbstractEntityAIStructure.class, "structurePlacer", metier.getWorkerAI()) != null, "ouvrir une galerie");
+            final int ancienOrdre = metier.getWorkOrderId();
+            check(estUneGalerie(niveaux, metier, profondeur), "préparation : la première galerie est celle du niveau : " + metier.getWorkOrder().getLocation());
+
+            final BlockPos avancement = new BlockPos(3, 2, 1);
+            WorkOrderMiner creusement = null;
+            IBuilding carriere = null;
+            if (avecCarriere)
+            {
+                carriere = hutte(level, colony, o.offset(0, 0, 40), ModBlocks.blockSimpleQuarry, "", 1);
+                creusement = new WorkOrderMiner(PACK, "y.blueprint", "y", RotationMirror.NONE, carriere.getID().below(2), false, ancre);
+                creusement.setClaimedBy(ancre);
+                colony.getWorkManager().addWorkOrder(creusement, true);
+            }
+            mine.setProgressPos(avancement, BuildingProgressStage.CLEAR);
+            mineur.setStatusPosition(ancre);
+
+            final RemappageColonie.Bilan bilan = RemappageColonie.appliquer(colony, t);
+            final List<String> ecarts = RemappageColonie.controler(colony, t, bilan);
+            check(ecarts.isEmpty(), "contrôle : " + ecarts);
+            check(metier.getWorkerAI() != avant, "le mineur doit avoir une IA neuve, l'ancienne garde sa galerie");
+            check(colony.getWorkManager().getWorkOrder(ancienOrdre) == null && !metier.hasWorkOrder() && mineur.getStatusPosition() == null, "l'ancienne galerie doit être oubliée");
+
+            if (avecCarriere)
+            {
+                // Le contrôle « ordre annulé ? » de MineColonies passe à chaque tour : c'est lui qui effaçait l'avancement
+                check(!annule(metier.getWorkerAI()), "le mineur ne doit pas croire son ordre annulé");
+                check(mine.getProgress() != null && avancement.equals(mine.getProgress().getA()), "l'avancement de la fosse doit rester : " + mine.getProgress());
+                check(colony.getWorkManager().getWorkOrder(creusement.getID()) == creusement && creusement.getClaimedBy().equals(t.nouvelleAncre()),
+                  "l'ordre de la fosse doit rester à la mine");
+
+                // Une mine n'a qu'un ouvrier : un carrier prend la suite, puis la fosse part, et lui avec
+                mine.getModule(BuildingModules.MINER_WORK).removeCitizen(mineur);
+                final ICitizenData carrier = ouvrier(level, colony, mine, BuildingModules.QUARRIER_WORK, ouvriers);
+                final JobQuarrier fosseur = (JobQuarrier) carrier.getJob();
+                check(carriere.getModulesByType(QuarryModule.class).getFirst().assignCitizen(carrier), "préparation : la carrière prend le carrier");
+                fosseur.setWorkOrder(creusement);
+                mine.setProgressPos(avancement, BuildingProgressStage.CLEAR);
+                final Object iaAvant = fosseur.getWorkerAI();
+                final BlockPos base = carriere.getID();
+                final Transformation t2 = transformation(base, base.offset(-3, 0, 1), Rotation.CLOCKWISE_90);
+                final List<String> ecarts2 = RemappageColonie.controler(colony, t2, RemappageColonie.appliquer(colony, t2));
+                check(ecarts2.isEmpty(), "contrôle de la carrière : " + ecarts2);
+                check(fosseur.getWorkerAI() != iaAvant && !annule(fosseur.getWorkerAI()), "le carrier doit avoir une IA neuve, et garder son ordre");
+                check(fosseur.getWorkOrder() == creusement && creusement.getLocation().equals(t2.nouvelleAncre().below(2)), "la fosse doit suivre sa carrière");
+                check(mine.getProgress() != null && avancement.equals(mine.getProgress().getA()), "l'avancement doit rester quand la carrière part");
+                return;
+            }
+            check(mine.getProgress() == null, "l'avancement d'une galerie annulée ne sert plus");
+            avancer(level, mine, metier, () -> metier.hasWorkOrder()
+              && RemappeurTemoin.lire(AbstractEntityAIStructure.class, "structurePlacer", metier.getWorkerAI()) != null, "rouvrir une galerie");
+            check(metier.getWorkOrderId() != ancienOrdre && estUneGalerie(niveaux, metier, profondeur),
+              "la nouvelle galerie doit partir du nouveau puits : " + metier.getWorkOrder().getLocation());
+            check(metier.getWorkOrder().getClaimedBy().equals(t.nouvelleAncre()), "la galerie doit être à la mine, à sa nouvelle adresse");
+            avancer(level, mine, metier, () -> mine.getProgress() != null, "avancer dans la nouvelle galerie");
+            check(niveaux.getNumberOfLevels() == 1, "aucun niveau ne doit s'ouvrir plus bas");
+        }
+        finally
+        {
+            ouvriers.forEach(ouvrier -> ouvrier.getEntity().ifPresent(net.minecraft.world.entity.Entity::discard));
+            for (final BlockPos centre : List.of(ancre, t.nouvelleAncre()))
+            {
+                BlockPos.betweenClosed(centre.offset(-22, 12, -22), centre.offset(22, 24, 22)).forEach(pos -> {
+                    if (!level.getBlockState(pos).isAir())
+                    {
+                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                    }
+                });
+            }
+        }
+    }
+
+    private static ICitizenData ouvrier(final ServerLevel level, final Colony colony, final BuildingMiner mine,
+      final BuildingEntry.ModuleProducer<MinerBuildingModule, ?> metier, final List<ICitizenData> ouvriers)
+    {
+        final ICitizenData ouvrier = colony.getCitizenManager().createAndRegisterCivilianData();
+        // Loin de l'emprise : seules les positions de la mine sont en cause
+        colony.getCitizenManager().spawnOrCreateCivilian(ouvrier, level, colony.getCenter().offset(3, 1, 3), true);
+        check(ouvrier.getEntity().isPresent(), "aucun habitant n'est apparu");
+        ouvriers.add(ouvrier);
+        check(mine.getModule(metier).assignCitizen(ouvrier) && ouvrier.getJob() != null && ouvrier.getJob().getWorkerAI() != null, "l'habitant n'a pas pris son métier");
+        return ouvrier;
+    }
+
+    /** Fait tourner l'IA dans le même tick, en posant le mineur là où il devrait marcher et en chargeant son plan d'avance. */
+    private static void avancer(final ServerLevel level, final BuildingMiner mine, final JobMiner metier, final BooleanSupplier jusqua, final String quoi)
+    {
+        final Set<Object> etats = new java.util.LinkedHashSet<>();
+        for (int tour = 0; tour < 3000 && !jusqua.getAsBoolean(); tour++)
+        {
+            final EntityAIStructureMiner ia = metier.getWorkerAI();
+            etats.add(ia.getState());
+            final Object debout = RemappeurTemoin.lire(EntityAIStructureMiner.class, "currentStandingPosition", ia);
+            final BlockPos ici = ia.getState() == AIWorkerState.START_WORKING || debout == null ? mine.getPosition() : (BlockPos) debout;
+            ia.getWorker().setPos(ici.getX() + 0.5, ici.getY(), ici.getZ() + 0.5);
+            if (metier.hasWorkOrder() && metier.getWorkOrder().getBlueprint() == null)
+            {
+                metier.getWorkOrder().setBlueprint(StructurePacks.getBlueprint(metier.getWorkOrder().getStructurePack(), metier.getWorkOrder().getStructurePath(), level.registryAccess()), level);
+            }
+            // Le mod ne demande aucun matériau au mineur, et l'ordre reste alors « pas encore demandé » : l'IA attendrait sans fin ici
+            if (ia.getState() == AIWorkerState.LOAD_STRUCTURE && metier.hasWorkOrder())
+            {
+                metier.getWorkOrder().setRequested(true);
+            }
+            ia.tick();
+        }
+        final net.minecraft.world.entity.Entity mineur = metier.getWorkerAI().getWorker();
+        mineur.setPos(metier.getColony().getCenter().getX() + 3.5, metier.getColony().getCenter().getY() + 1, metier.getColony().getCenter().getZ() + 3.5);
+        check(jusqua.getAsBoolean(), "le mineur n'arrive pas à " + quoi + ", états vus : " + etats);
+    }
+
+    /** Une galerie part toujours d'un des côtés du puits, à la profondeur du niveau. */
+    private static boolean estUneGalerie(final MinerLevelManagementModule niveaux, final JobMiner metier, final int profondeur)
+    {
+        final BlockPos lieu = metier.getWorkOrder().getLocation();
+        final MineNode noeud = niveaux.getCurrentLevel().getNode(new Vec2i(lieu.getX(), lieu.getZ()));
+        return lieu.getY() == profondeur && noeud != null && noeud.getStatus() == MineNode.NodeStatus.IN_PROGRESS;
+    }
+
+    private static boolean annule(final Object ia) throws ReflectiveOperationException
+    {
+        for (Class<?> classe = ia.getClass(); classe != null; classe = classe.getSuperclass())
+        {
+            for (final java.lang.reflect.Method methode : classe.getDeclaredMethods())
+            {
+                if (methode.getName().equals("checkIfCanceled") && !java.lang.reflect.Modifier.isAbstract(methode.getModifiers()))
+                {
+                    methode.setAccessible(true);
+                    return (boolean) methode.invoke(ia);
+                }
+            }
+        }
+        throw new GameTestAssertException("MineColonies a changé : checkIfCanceled");
+    }
+
     /** Prendre le tamis, déplacer la hutte, recommencer : aucun tamis neuf ne doit sortir. */
     @GameTest(template = "empty", batch = "deplacement_tamis", timeoutTicks = 200)
     public static void dixDeplacementsNeDonnentAucunTamis(final GameTestHelper helper)
@@ -357,11 +566,11 @@ public final class DeplacementPositionsTests
             colony.markDirty();
             final CompoundTag ancienne = colony.getColonyTag();
             check(colony.getColonyTag() == ancienne, "préparation : la version enregistrée est gardée en mémoire");
-            check(!RemappageColonie.controler(colony, t, List.of(ancre)).isEmpty(), "préparation : le contrôle doit refuser une colonie pas encore déplacée");
-            final List<BlockPos> huttes = RemappageColonie.appliquer(colony, t);
-            check(huttes.equals(List.of(ancre)), "une seule hutte est dans l'emprise : " + huttes);
+            check(!RemappageColonie.controler(colony, t, new RemappageColonie.Bilan(List.of(ancre), Set.of())).isEmpty(), "préparation : le contrôle doit refuser une colonie pas encore déplacée");
+            final RemappageColonie.Bilan bilan = RemappageColonie.appliquer(colony, t);
+            check(bilan.huttes().equals(List.of(ancre)) && bilan.reprises().isEmpty(), "une seule hutte est dans l'emprise : " + bilan);
             check(colony.getColonyTag() != ancienne, "la version enregistrée doit être refaite");
-            final List<String> ecarts = RemappageColonie.controler(colony, t, huttes);
+            final List<String> ecarts = RemappageColonie.controler(colony, t, bilan);
             check(ecarts.isEmpty(), "la colonie enregistrée n'est pas à jour : " + ecarts);
         });
     }
@@ -373,7 +582,7 @@ public final class DeplacementPositionsTests
         return new Transformation(avant, apres, rotation, BoundingBox.fromCorners(avant.offset(-6, -1, -6), avant.offset(6, 8, 6)));
     }
 
-    private static void deplacerEtComparer(final ServerLevel level, final Colony colony, final Transformation t)
+    private static RemappageColonie.Bilan deplacerEtComparer(final ServerLevel level, final Colony colony, final Transformation t)
     {
         final RemappeurTemoin temoin = new RemappeurTemoin(t.ancienneAncre(), t.nouvelleAncre(), t.rotation().ordinal(),
           new BlockPos(t.emprise().minX(), t.emprise().minY(), t.emprise().minZ()), new BlockPos(t.emprise().maxX(), t.emprise().maxY(), t.emprise().maxZ()));
@@ -384,16 +593,18 @@ public final class DeplacementPositionsTests
         check(!RemappeurTemoin.comparer(attendue, avant).isEmpty(), "préparation : le témoin doit voir une colonie qui n'a pas bougé");
         final Map<BlockPos, Set<ChunkPos>> terres = terres(colony);
 
-        final List<BlockPos> huttes = RemappageColonie.appliquer(colony, t);
+        final RemappageColonie.Bilan bilan = RemappageColonie.appliquer(colony, t);
+        final List<BlockPos> huttes = bilan.huttes();
         RemappageMod.appliquer(level, colony, t, huttes);
 
         final List<String> ecarts = RemappeurTemoin.comparer(attendue, colony.getColonyTag());
         check(ecarts.isEmpty(), ecarts.size() + " écart(s) avec le témoin : " + ecarts.stream().limit(6).toList());
         final Map<String, String> cartes = RemappeurTemoin.cartes(level);
         cartesAttendues.forEach((nom, attendu) -> check(attendu.equals(cartes.get(nom)), nom + " : attendu " + attendu + ", obtenu " + cartes.get(nom)));
-        final List<String> controle = RemappageColonie.controler(colony, t, huttes);
+        final List<String> controle = RemappageColonie.controler(colony, t, bilan);
         check(controle.isEmpty(), "contrôle : " + controle);
         verifierTerres(colony, t, huttes, terres);
+        return bilan;
     }
 
     /** Les terres du bâtiment sont autour de lui, celles des autres n'ont pas bougé. */
@@ -415,7 +626,7 @@ public final class DeplacementPositionsTests
                     {
                         final ChunkPos chunk = new ChunkPos((ici.getX() >> 4) + x, (ici.getZ() >> 4) + z);
                         check(terres.contains(chunk), "la nouvelle place doit revendiquer le chunk " + chunk);
-                        check(colony.getClaimData().get(chunk.toLong()).getOwningColony() == colony.getID(), "le chunk " + chunk + " doit être à la ville");
+                        check(IColonyManager.getInstance().getClaimData(colony.getDimension(), chunk).getOwningColony() == colony.getID(), "le chunk " + chunk + " doit être à la ville");
                     }
                 }
             }
@@ -426,8 +637,8 @@ public final class DeplacementPositionsTests
     private static Map<BlockPos, Set<ChunkPos>> terres(final Colony colony)
     {
         final Map<BlockPos, Set<ChunkPos>> terres = new java.util.HashMap<>();
-        colony.getClaimData().forEach((chunk, terre) -> terre.getAllClaimingBuildings().getOrDefault(colony.getID(), Set.of())
-          .forEach(hutte -> terres.computeIfAbsent(hutte, h -> new HashSet<>()).add(new ChunkPos(chunk))));
+        IColonyManager.getInstance().getClaimData(colony.getDimension()).forEach((chunk, terre) -> terre.getAllClaimingBuildings().getOrDefault(colony.getID(), Set.of())
+          .forEach(hutte -> terres.computeIfAbsent(hutte, h -> new HashSet<>()).add(chunk)));
         return terres;
     }
 

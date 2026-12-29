@@ -8,6 +8,7 @@ import com.google.common.collect.ImmutableSet;
 import com.minecolonies.api.colony.ICitizenData;
 import com.minecolonies.api.colony.ICivilianData;
 import com.minecolonies.api.colony.IColony;
+import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.IColonyView;
 import com.minecolonies.api.colony.buildingextensions.IBuildingExtension;
 import com.minecolonies.api.colony.buildings.IBuilding;
@@ -88,6 +89,16 @@ public final class RemappageColonie
 
     private static final Map<Class<?>, List<Field>> CHAMPS = new HashMap<>();
 
+    /**
+     * Ce qui a bougé.
+     *
+     * @param huttes   anciennes positions des huttes déplacées
+     * @param reprises celles où arrive autre chose du bâtiment, un coffre ou un lit : le bâtiment décalé d'un bloc
+     */
+    public record Bilan(List<BlockPos> huttes, Set<BlockPos> reprises)
+    {
+    }
+
     private RemappageColonie()
     {
     }
@@ -95,10 +106,8 @@ public final class RemappageColonie
     /**
      * Déplace en mémoire toutes les huttes dont le bloc est dans l'emprise (le bâtiment, les tours d'une caserne…), et tout ce qui
      * cite une position de l'emprise. À appeler une fois les blocs à leur nouvelle place.
-     *
-     * @return les anciennes positions des huttes déplacées
      */
-    public static List<BlockPos> appliquer(final Colony colony, final Transformation t)
+    public static Bilan appliquer(final Colony colony, final Transformation t)
     {
         final RegisteredStructureManager gestion = (RegisteredStructureManager) colony.getBuildingManager();
         final List<IBuilding> batiments = List.copyOf(gestion.getBuildings().values());
@@ -124,16 +133,18 @@ public final class RemappageColonie
         marcheur.champ(colony, "wayPoints");
         marcheur.champ(colony, "freePositions");
 
-        batiments.stream().filter(BuildingLumberjack.class::isInstance).forEach(b -> deplacerCoupe((BuildingLumberjack) b, t));
-        deplaces.values().forEach(b -> replacer((AbstractBuilding) b, t));
+        batiments.stream().filter(BuildingLumberjack.class::isInstance).forEach(b -> deplacerCoupe((BuildingLumberjack) b, marcheur));
+        deplaces.values().forEach(b -> replacer((AbstractBuilding) b, marcheur));
         champs.forEach(champ -> tournerChamp(champ, t));
         recalculerBornes(gestion, colony);
-        ordres.forEach((ordre, position) -> deplacerOrdre(ordre, position, t));
-        deplaces.values().stream().filter(BuildingMiner.class::isInstance).forEach(b -> refaireNiveaux((BuildingMiner) b, t));
+        ordres.forEach((ordre, position) -> deplacerOrdre(ordre, position, marcheur));
+        deplaces.values().stream().filter(BuildingMiner.class::isInstance).forEach(b -> refaireNiveaux((BuildingMiner) b, marcheur));
         revendiquer(colony, terres, deplaces);
         batiments.forEach(b -> purger((AbstractBuilding) b));
         marquer(colony, batiments);
-        return List.copyOf(deplaces.keySet());
+        final Set<BlockPos> reprises = new HashSet<>(deplaces.keySet());
+        reprises.retainAll(marcheur.arrivees);
+        return new Bilan(List.copyOf(deplaces.keySet()), Set.copyOf(reprises));
     }
 
     /**
@@ -142,7 +153,7 @@ public final class RemappageColonie
      *
      * @return ce qui ne va pas ; vide si la colonie est prête à être enregistrée
      */
-    public static List<String> controler(final Colony colony, final Transformation t, final Collection<BlockPos> anciennes)
+    public static List<String> controler(final Colony colony, final Transformation t, final Bilan bilan)
     {
         final CompoundTag tag = colony.getColonyTag();
         final List<String> ecarts = new ArrayList<>();
@@ -151,16 +162,16 @@ public final class RemappageColonie
         {
             enregistrees.add(position(((CompoundTag) batiment).getCompound("location")));
         }
-        final Set<BlockPos> perimees = new HashSet<>(anciennes);
-        for (final BlockPos ancienne : anciennes)
-        {
-            final BlockPos nouvelle = t.deplacer(ancienne);
-            perimees.remove(nouvelle);
-            if (!enregistrees.contains(nouvelle))
-            {
-                ecarts.add("bâtiment absent en " + nouvelle.toShortString());
-            }
-        }
+        final Set<BlockPos> nouvelles = new HashSet<>();
+        bilan.huttes().forEach(ancienne -> nouvelles.add(t.deplacer(ancienne)));
+        final Set<BlockPos> perimees = new HashSet<>(bilan.huttes());
+        perimees.removeAll(nouvelles);
+        nouvelles.stream().filter(nouvelle -> !enregistrees.contains(nouvelle))
+          .forEach(nouvelle -> ecarts.add("bâtiment absent en " + nouvelle.toShortString()));
+        perimees.stream().filter(enregistrees::contains)
+          .forEach(ancienne -> ecarts.add("bâtiment encore en " + ancienne.toShortString()));
+        // Un coffre arrivé là s'écrit comme la hutte qui y était : plus rien ne les distingue, seule la place des bâtiments compte
+        perimees.removeAll(bilan.reprises());
         chercher(tag, "", perimees, ecarts);
         return ecarts;
     }
@@ -179,16 +190,17 @@ public final class RemappageColonie
         }
     }
 
-    private static void replacer(final AbstractBuilding batiment, final Transformation t)
+    private static void replacer(final AbstractBuilding batiment, final Marcheur marcheur)
     {
+        final Transformation t = marcheur.t;
         batiment.setRotationMirror(batiment.getRotationMirror().rotate(t.rotation()));
         final BlockPos bas = lire(AbstractSchematicProvider.class, "lowerCorner", batiment);
         final BlockPos haut = lire(AbstractSchematicProvider.class, "higherCorner", batiment);
         if (!bas.equals(BlockPos.ZERO) && !haut.equals(BlockPos.ZERO))
         {
             final BoundingBox boite = t.deplacer(BoundingBox.fromCorners(bas, haut));
-            ecrire(AbstractSchematicProvider.class, "lowerCorner", batiment, new BlockPos(boite.minX(), boite.minY(), boite.minZ()));
-            ecrire(AbstractSchematicProvider.class, "higherCorner", batiment, new BlockPos(boite.maxX(), boite.maxY(), boite.maxZ()));
+            ecrire(AbstractSchematicProvider.class, "lowerCorner", batiment, marcheur.arrivee(new BlockPos(boite.minX(), boite.minY(), boite.minZ())));
+            ecrire(AbstractSchematicProvider.class, "higherCorner", batiment, marcheur.arrivee(new BlockPos(boite.maxX(), boite.maxY(), boite.maxZ())));
         }
         // Le plan gardé en mémoire est tourné à l'ancienne ; l'entité de bloc est celle de l'ancienne place. Les deux se retrouvent seuls
         ecrire(AbstractSchematicProvider.class, "blueprintFuture", batiment, null);
@@ -207,14 +219,15 @@ public final class RemappageColonie
     }
 
     /** Une zone de coupe à moitié déplacée deviendrait immense : elle suit entière, ou pas du tout. */
-    private static void deplacerCoupe(final BuildingLumberjack bucheron, final Transformation t)
+    private static void deplacerCoupe(final BuildingLumberjack bucheron, final Marcheur marcheur)
     {
+        final Transformation t = marcheur.t;
         final BlockPos debut = bucheron.getStartRestriction();
         final BlockPos fin = bucheron.getEndRestriction();
         if (debut != null && fin != null && t.contient(debut) && t.contient(fin))
         {
-            ecrire(BuildingLumberjack.class, "startRestriction", bucheron, t.deplacer(debut));
-            ecrire(BuildingLumberjack.class, "endRestriction", bucheron, t.deplacer(fin));
+            ecrire(BuildingLumberjack.class, "startRestriction", bucheron, marcheur.arrivee(t.deplacer(debut)));
+            ecrire(BuildingLumberjack.class, "endRestriction", bucheron, marcheur.arrivee(t.deplacer(fin)));
         }
     }
 
@@ -286,6 +299,7 @@ public final class RemappageColonie
             if (habitant.getJob() instanceof AbstractJobStructure<?, ?> metier && annules.containsKey(metier.getWorkOrderId()))
             {
                 metier.setWorkOrder(null);
+                habitant.setStatusPosition(null);
             }
         }
         annules.forEach((ordre, mine) -> {
@@ -317,9 +331,10 @@ public final class RemappageColonie
         return ordres;
     }
 
-    private static void deplacerOrdre(final AbstractWorkOrder ordre, final BlockPos position, final Transformation t)
+    private static void deplacerOrdre(final AbstractWorkOrder ordre, final BlockPos position, final Marcheur marcheur)
     {
-        ecrire(AbstractWorkOrder.class, "location", ordre, t.deplacer(position));
+        final Transformation t = marcheur.t;
+        ecrire(AbstractWorkOrder.class, "location", ordre, marcheur.arrivee(t.deplacer(position)));
         ecrire(AbstractWorkOrder.class, "rotationMirror", ordre, ordre.getRotationMirror().rotate(t.rotation()));
         final AABB boite = lire(AbstractWorkOrder.class, "box", ordre);
         if (boite != Constants.EMPTY_AABB)
@@ -339,7 +354,7 @@ public final class RemappageColonie
      * Les galeries restent sous l'ancienne place : chaque niveau repart à neuf autour du nouveau puits, à la même altitude, qui
      * décide du minerai. Appelé une fois l'échelle et le pilier remappés.
      */
-    private static void refaireNiveaux(final BuildingMiner mine, final Transformation t)
+    private static void refaireNiveaux(final BuildingMiner mine, final Marcheur marcheur)
     {
         for (final MinerLevelManagementModule module : mine.getModulesByType(MinerLevelManagementModule.class))
         {
@@ -347,7 +362,7 @@ public final class RemappageColonie
             final int courant = lire(MinerLevelManagementModule.class, "currentLevel", module);
             niveaux.replaceAll(niveau -> {
                 final BlockPos panneau = lire(MinerLevel.class, "levelSign", niveau);
-                return new MinerLevel(mine, niveau.getDepth(), panneau == null ? null : t.deplacer(panneau).atY(panneau.getY()));
+                return new MinerLevel(mine, niveau.getDepth(), panneau == null ? null : marcheur.arrivee(marcheur.t.deplacer(panneau).atY(panneau.getY())));
             });
             module.setCurrentLevel(courant);
         }
@@ -355,14 +370,18 @@ public final class RemappageColonie
 
     // ---- Terres
 
-    /** Les chunks que chaque hutte revendique aujourd'hui. */
+    /**
+     * Les chunks que chaque hutte revendique aujourd'hui. Lus dans la carte du monde : celle de la colonie ignore un chunk qu'une
+     * autre ville a tenu avant elle, et l'ancienne place y resterait revendiquée.
+     */
     private static Map<BlockPos, Set<ChunkPos>> terres(final Colony colony, final Set<BlockPos> huttes)
     {
         final Map<BlockPos, Set<ChunkPos>> terres = new HashMap<>();
-        colony.getClaimData().forEach((chunk, terre) -> terre.getAllClaimingBuildings().getOrDefault(colony.getID(), Set.of()).forEach(hutte -> {
+        IColonyManager.getInstance().getClaimData(colony.getDimension()).forEach((chunk, terre) ->
+          terre.getAllClaimingBuildings().getOrDefault(colony.getID(), Set.of()).forEach(hutte -> {
             if (huttes.contains(hutte))
             {
-                terres.computeIfAbsent(hutte, h -> new HashSet<>()).add(new ChunkPos(chunk));
+                terres.computeIfAbsent(hutte, h -> new HashSet<>()).add(chunk);
             }
         }));
         return terres;
@@ -402,7 +421,12 @@ public final class RemappageColonie
 
     // ---- Marquage et contrôle
 
-    /** {@code getColonyTag} rend une version gardée en mémoire tant que rien n'est marqué. */
+    /**
+     * {@code getColonyTag} rend une version gardée en mémoire tant que rien n'est marqué.
+     *
+     * <p>{@code resetAI} ne remet que l'état : le mineur garderait sa galerie, le garde son poste, le carrier son plan. Une IA
+     * neuve, comme au chargement de l'habitant, relit tout ; ce qui doit durer est dans le métier et le bâtiment.
+     */
     private static void marquer(final Colony colony, final List<IBuilding> batiments)
     {
         batiments.forEach(IBuilding::markDirty);
@@ -412,6 +436,10 @@ public final class RemappageColonie
             if (habitant.getJob() != null)
             {
                 habitant.getJob().resetAI();
+                if (habitant.getEntity().isPresent())
+                {
+                    habitant.getJob().createAI();
+                }
             }
             habitant.markDirty(0);
         });
@@ -531,10 +559,18 @@ public final class RemappageColonie
     {
         private final Transformation t;
         private final Set<Object> vus = Collections.newSetFromMap(new IdentityHashMap<>());
+        private final Set<BlockPos> arrivees = new HashSet<>();
 
         private Marcheur(final Transformation t)
         {
             this.t = t;
+        }
+
+        /** Note où arrive une position suivie. */
+        private BlockPos arrivee(final BlockPos pos)
+        {
+            arrivees.add(pos);
+            return pos;
         }
 
         private void racine(final Object objet)
@@ -573,7 +609,7 @@ public final class RemappageColonie
             if (avant instanceof BlockPos pos)
             {
                 // Chez MineColonies, zéro veut dire « aucune »
-                return pos.equals(BlockPos.ZERO) || !t.contient(pos) ? pos : t.deplacer(pos);
+                return pos.equals(BlockPos.ZERO) || !t.contient(pos) ? pos : arrivee(t.deplacer(pos));
             }
             if (avant instanceof StaticLocation lieu)
             {
@@ -639,7 +675,7 @@ public final class RemappageColonie
             {
                 return false;
             }
-            // Le reste de core.entity est l'IA, refaite par resetAI, et les galeries de mine, refaites à part
+            // Le reste de core.entity est l'IA, recréée par marquer, et les galeries de mine, refaites à part
             return !(objet instanceof IBuilding || objet instanceof ICivilianData || objet instanceof IColony || objet instanceof IColonyView
               || objet instanceof IRequestManager || objet instanceof Level || objet instanceof Entity || objet instanceof BlockEntity)
               && !objet.getClass().getName().startsWith("com.minecolonies.core.entity.")
