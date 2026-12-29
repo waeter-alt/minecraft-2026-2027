@@ -54,6 +54,38 @@ final class PlaceFleche
         return mieux == null ? new float[] {cx, cy} : mieux;
     }
 
+    /**
+     * A small arrow for a goal the screen hides at (px, py): the free place nearest to it, clear of the crosshair, pointing at
+     * it. {x, y, angle}, or null when there is none close enough.
+     */
+    @Nullable
+    static double[] vers(final double px, final double py, final int dw, final int width, final int height, final List<int[]> obstacles)
+    {
+        final int[] viseur = {width / 2 - 6, height / 2 - 6, width / 2 + 6, height / 2 + 6};
+        double[] mieux = null;
+        double court = 2 * LOIN;
+        for (int x = MARGE; x <= width - MARGE; x += PAS)
+        {
+            for (int y = MARGE; y <= height - MARGE; y += PAS)
+            {
+                final double d = Math.hypot(x - px, y - py);
+                if (d >= court || d < FLECHE / 2.0)
+                {
+                    continue;
+                }
+                final double angle = Math.atan2(py - y, px - x);
+                final int[] fleche = boite(x, y);
+                final int[] texte = texte(x, y, Math.cos(angle), Math.sin(angle), dw, width, height);
+                if (libre(fleche, obstacles) && libre(texte, obstacles) && !touche(fleche, viseur) && !touche(texte, viseur))
+                {
+                    court = d;
+                    mieux = new double[] {x, y, angle};
+                }
+            }
+        }
+        return mieux;
+    }
+
     /** The label of an arrow seen in the world, its tip at (px, py): under it, else the nearest free place, else none. */
     @Nullable
     static int[] sous(final double px, final double py, final int dw, final int width, final int height, final List<int[]> obstacles)

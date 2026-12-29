@@ -785,7 +785,7 @@ public final class CarteHud
                 }
                 if (py < box[3])
                 {
-                    remplacee = versLaBoite(graphics, font, width, height, px, py, box, distance, obstacles);
+                    remplacee = versLaBoite(graphics, font, width, height, px, py, box, distance, obstacles) || aCote(graphics, font, width, height, px, py, distance, obstacles);
                     return;
                 }
                 // Its lower part comes out below: the arrow whole, under the box, in its place
@@ -797,10 +797,10 @@ public final class CarteHud
                     remplacee = true;
                     pied = cy + PlaceFleche.FLECHE / 2f;
                 }
-                else if (fr.kodistan.interregne.client.hud.ColonyBanner.boite() != null || fr.kodistan.interregne.client.zone.PanneauZone.boite() != null)
+                else if (aCote(graphics, font, width, height, px, py, distance, obstacles))
                 {
-                    // Behind the bars and the town's sign hung under them: its label alone, the time of the sign
                     remplacee = true;
+                    return;
                 }
                 break;
             }
@@ -832,6 +832,18 @@ public final class CarteHud
         final float[] place = PlaceFleche.fleche((float) (width / 2.0 + cos * t), (float) (height / 2.0 + sin * t), cos, sin, font.width(distance), width, height,
           obstacles);
         petiteFleche(graphics, font, width, height, place[0], place[1], angle, distance);
+    }
+
+    /** No room right beside the box (the bars, the card and the town's sign together): the nearest free place, or only its label showed. */
+    private static boolean aCote(final GuiGraphics graphics, final Font font, final int width, final int height, final double px, final double py,
+      final String distance, final List<int[]> obstacles)
+    {
+        final double[] place = PlaceFleche.vers(px, py, font.width(distance), width, height, obstacles);
+        if (place != null)
+        {
+            petiteFleche(graphics, font, width, height, (float) place[0], (float) place[1], place[2], distance);
+        }
+        return place != null;
     }
 
     /** The world arrow is under this box of the HUD: a small arrow outside it, on the side nearest to it, points at it. */
