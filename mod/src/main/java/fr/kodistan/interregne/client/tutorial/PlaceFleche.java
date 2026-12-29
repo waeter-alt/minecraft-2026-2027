@@ -75,7 +75,7 @@ final class PlaceFleche
                 final double angle = Math.atan2(py - y, px - x);
                 final int[] fleche = boite(x, y);
                 final int[] texte = texte(x, y, Math.cos(angle), Math.sin(angle), dw, width, height);
-                if (libre(fleche, obstacles) && libre(texte, obstacles))
+                if (libre(fleche, obstacles) && libre(texte, obstacles) && !barre(x, y, texte))
                 {
                     court = d;
                     mieux = new double[] {x, y, angle};
@@ -118,7 +118,9 @@ final class PlaceFleche
      */
     static boolean couverte(final double px, final double py, final double haut, final int[] box, final boolean deja)
     {
-        return px > box[0] - 4 && px < box[2] + 4
+        // Its head is 0.6 of its height wide: its side cut by the card's edge hides it too (cv9, 054)
+        final double demi = Math.max(4, haut * (deja ? 0.45 : 0.25));
+        return px > box[0] - demi && px < box[2] + demi
                  && (py > box[1] - 4 && py < box[3] + 4 || Math.min(py, box[3]) - Math.max(py - haut, box[1]) > haut * (deja ? 0.05 : 0.15));
     }
 
@@ -132,6 +134,13 @@ final class PlaceFleche
         final int lx = Mth.clamp((int) Math.round(cx - cos * k) - dw / 2, 2, width - dw - 2);
         final int ly = Mth.clamp((int) Math.round(cy - sin * k) - 4, 2, height - 10);
         return new int[] {lx - 2, ly - 2, lx + dw + 2, ly + 9};
+    }
+
+    /** Whether the label, pushed back inside the screen, covers its own arrow. */
+    static boolean barre(final double cx, final double cy, final int[] texte)
+    {
+        final double r = FLECHE / 2.0;
+        return texte[0] < cx + r && texte[2] > cx - r && texte[1] < cy + r && texte[3] > cy - r;
     }
 
     static int[] boite(final float cx, final float cy)

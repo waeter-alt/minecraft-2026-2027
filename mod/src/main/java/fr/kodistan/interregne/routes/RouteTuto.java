@@ -123,6 +123,12 @@ public final class RouteTuto extends SavedData
         final MinecraftServer server = level.getServer();
         for (final Suivi suivi : List.copyOf(suivis))
         {
+            final IColony ville = IColonyManager.getInstance().getColonyByWorld(suivi.ville, level);
+            // From the site on: gone before the road was finished, he had no arrow home and the road went under his feet (cv9c)
+            if (ville != null)
+            {
+                compter(level, suivi, ville);
+            }
             if (suivi.route < 0)
             {
                 if (!WarRoad.building(suivi.ville, suivi.rivale))
@@ -139,11 +145,6 @@ public final class RouteTuto extends SavedData
                   .forEach(player -> PacketDistributor.sendToPlayer(player, new RetourRoutePayload(false)));
                 oublier(suivi.memoire);
                 continue;
-            }
-            final IColony ville = IColonyManager.getInstance().getColonyByWorld(suivi.ville, level);
-            if (ville != null)
-            {
-                compter(level, suivi, ville);
             }
             if (enGuerre(level, suivi, ville) || TerresVeille.coud(suivi.route))
             {

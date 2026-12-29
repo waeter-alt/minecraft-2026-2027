@@ -881,7 +881,7 @@ public final class CarteHud
             final float cy = (float) side[2];
             final boolean fits = cx >= PlaceFleche.MARGE / 2f && cx <= width - PlaceFleche.MARGE / 2f && cy >= PlaceFleche.MARGE / 2f && cy <= height - PlaceFleche.MARGE / 2f;
             // Out of this box is not into the next one: under the action bar line, « 281 blocs » was written on the hotbar
-            if (fits && (best < 0 || rang(i, side) < rang(best, sides[best])) && PlaceFleche.libre(PlaceFleche.boite(cx, cy), obstacles)
+            if (fits && !PlaceFleche.barre(cx, cy, PlaceFleche.texte(cx, cy, Math.cos(side[3]), Math.sin(side[3]), font.width(distance), width, height)) && (best < 0 || rang(i, side) < rang(best, sides[best])) && PlaceFleche.libre(PlaceFleche.boite(cx, cy), obstacles)
                   && PlaceFleche.libre(PlaceFleche.texte(cx, cy, Math.cos(side[3]), Math.sin(side[3]), font.width(distance), width, height), obstacles))
             {
                 best = i;

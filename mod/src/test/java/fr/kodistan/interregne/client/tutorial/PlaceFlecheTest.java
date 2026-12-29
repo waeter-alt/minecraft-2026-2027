@@ -7,6 +7,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -68,6 +69,7 @@ class PlaceFlecheTest
             final double[] p = PlaceFleche.vers(px, 75, 106, 426, 240, zones);
             assertNotNull(p, "sans flèche en " + px);
             assertTrue(PlaceFleche.libre(PlaceFleche.boite((float) p[0], (float) p[1]), zones), "sur une zone prise en " + px);
+            assertFalse(PlaceFleche.barre(p[0], p[1], PlaceFleche.texte((float) p[0], (float) p[1], Math.cos(p[2]), Math.sin(p[2]), 106, 426, 240)), "barrée par son étiquette en " + px);
             final double loin = Math.hypot(px - p[0], 75 - p[1]);
             assertEquals(px, p[0] + Math.cos(p[2]) * loin, 0.01, "ne montre pas le but");
             assertEquals(75, p[1] + Math.sin(p[2]) * loin, 0.01, "ne montre pas le but");
