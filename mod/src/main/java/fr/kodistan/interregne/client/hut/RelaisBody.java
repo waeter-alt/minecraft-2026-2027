@@ -4,6 +4,7 @@ import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import fr.kodistan.interregne.client.ClientCrateStock;
 import fr.kodistan.interregne.client.commerce.KingdomMapScreen;
 import fr.kodistan.interregne.client.tutorial.Anchors;
+import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
@@ -59,6 +60,8 @@ public final class RelaisBody implements HutBody
     private static int empireQuantity = 5;
     /** The side was just opened: if there is none of the crate chosen, take the first there is. */
     private static boolean empireNeuf = true;
+    /** A crate was clicked since the window opened or the side changed: the tutorial's frame moves on to the button. */
+    private static boolean caisseChoisie;
     private static final SuiviCaravane SUIVI = new SuiviCaravane();
     /** The server's last refusal, kept on screen: the state asked again twice a second carries none. */
     private static String refus = "";
@@ -90,6 +93,11 @@ public final class RelaisBody implements HutBody
             }
         }
         SUIVI.garder(payload.contracts().stream().map(RelaisStatePayload.Row::id).collect(java.util.stream.Collectors.toSet()));
+        final List<RelaisStatePayload.Dock> docks = payload.imperial().docks();
+        if (!docks.isEmpty())
+        {
+            PageRoute.recu(payload.colony(), docks.get(Math.clamp(dock, 0, docks.size() - 1)), now);
+        }
     }
 
     private static boolean imperiale(final RelaisStatePayload.Row row)
@@ -106,6 +114,8 @@ public final class RelaisBody implements HutBody
         live = false;
         refus = "";
         SUIVI.garder(java.util.Set.of());
+        PageRoute.previewRecu();
+        caisseChoisie = false;
         suivre(payload);
         escort = escortTier;
     }
@@ -125,8 +135,10 @@ public final class RelaisBody implements HutBody
         empireCrate = 1;
         empireQuantity = 5;
         empireNeuf = true;
+        caisseChoisie = false;
         refus = "";
         chosen.clear();
+        PageRoute.live();
     }
 
     /**
@@ -155,6 +167,27 @@ public final class RelaisBody implements HutBody
         return List.of(new Tab(OFFER, "Nouvelle offre", Icon.of(Crate.values()[0].stack(1))),
           new Tab(IMPERIAL, "Empire", Icon.of(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLD_INGOT))),
           new Tab(HDV, "Ventes", Icon.of(new ItemStack(fr.kodistan.interregne.economy.Couronnes.BOURSE.get()))));
+    }
+
+    /**
+     * The tutorial's target on a page of the left column, or null.
+     */
+    @Nullable
+    static String ancreOnglet(final String tab)
+    {
+        return IMPERIAL.equals(tab) ? Anchors.RELAIS_ONGLET_EMPIRE : HDV.equals(tab) ? Anchors.RELAIS_ONGLET_VENTES : null;
+    }
+
+    @Override
+    public void opened(final IBuildingView building)
+    {
+        caisseChoisie = false;
+    }
+
+    @Override
+    public void removed()
+    {
+        PageRoute.fermee();
     }
 
     @Override
@@ -214,7 +247,7 @@ public final class RelaisBody implements HutBody
         }
         if (IMPERIAL.equals(tab))
         {
-            return empire(kit, graphics, mouseX, mouseY, relais, x, y, width);
+            return empire(kit, graphics, mouseX, mouseY, relais, building, x, y, width);
         }
         return OFFER.equals(tab) ? form(kit, graphics, mouseX, mouseY, relais, x, y, width) : contracts(kit, graphics, mouseX, mouseY, relais, x, y, width);
     }
@@ -224,10 +257,11 @@ public final class RelaisBody implements HutBody
      * Couronne in a world without one), paid by the treasury; then send caravans of crates along it, to sell them or to
      * fetch crates bought from the Empire.
      */
-    private static int empire(final BodyKit kit, final GuiGraphics graphics, final int mouseX, final int mouseY, final RelaisStatePayload relais, final int x, int y,
-      final int width)
+    private static int empire(final BodyKit kit, final GuiGraphics graphics, final int mouseX, final int mouseY, final RelaisStatePayload relais,
+      final IBuildingView building, final int x, int y, final int width)
     {
         final var font = kit.font();
+        final int haut = y;
         final RelaisStatePayload.Imperial imperial = relais.imperial();
         final List<RelaisStatePayload.Dock> docks = imperial.docks();
         if (docks.isEmpty())
@@ -253,7 +287,7 @@ public final class RelaisBody implements HutBody
         {
             if (target.state() == RelaisStatePayload.Dock.BUILDING)
             {
-                return kit.note(graphics, x + 2, y, width - 4, "La route impériale est en chantier.", Palette.MUTED) + 4;
+                return PageRoute.chantier(kit, graphics, target, x, y, width, y - haut);
             }
             if (target.state() == RelaisStatePayload.Dock.TOO_FAR)
             {
@@ -266,12 +300,36 @@ public final class RelaisBody implements HutBody
               : "Il faut une route pour envoyer des caravanes. Elle reste ouverte pour toujours.",
               failed ? Palette.RED : Palette.MUTED) + 4;
             final long missing = imperial.routeCost() - relais.available();
-            kit.anchor(ANCHOR_ROUTE, x, y, width, 20);
+            if (missing <= 0)
+            {
+                kit.anchor(ANCHOR_ROUTE, x, y, width, 20);
+            }
             return kit.priceButton(graphics, mouseX, mouseY, x, y, width, failed ? "Réessayer la route impériale" : "Ouvrir la route impériale", imperial.routeCost(),
               relais.available(), missing > 0 ? "Il manque " + BodyKit.couronnes(missing) + "." : null,
               () -> send(relais.colony(), RelaisActionPayload.OPEN_ROUTE, 0, target.pos(), 0, 0, 0, 0));
         }
-        return comptoir(kit, graphics, mouseX, mouseY, relais, target, x, y, width);
+        if (PageRoute.ouverteAMontrer(relais.colony(), building.getColony().getCenter(), target, live))
+        {
+            return PageRoute.ouverte(kit, graphics, mouseX, mouseY, relais.colony(), building.getColony().getCenter(), target, x, y, width, y - haut, () -> {
+                empireBuy = true;
+                empireNeuf = true;
+                caisseChoisie = false;
+            });
+        }
+        return comptoir(kit, graphics, mouseX, mouseY, relais, target, !live || entrepot(building), x, y, width);
+    }
+
+    /** Whether the town has a warehouse to receive what it buys. */
+    private static boolean entrepot(final IBuildingView building)
+    {
+        for (final IBuildingView view : building.getColony().getBuildings())
+        {
+            if (view.getBuildingLevel() > 0 && view.getBuildingType() != null && "warehouse".equals(view.getBuildingType().getRegistryName().getPath()))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static final String[] NOMS = {"Bois", "Briques", "Blé", "Pierre", "Minerai"};
@@ -294,11 +352,13 @@ public final class RelaisBody implements HutBody
 
     /** The open road's page: buy or sell, the crate, how many, the caravans on the road, the button. */
     private static int comptoir(final BodyKit kit, final GuiGraphics graphics, final int mouseX, final int mouseY, final RelaisStatePayload relais,
-      final RelaisStatePayload.Dock target, final int x, final int y, final int width)
+      final RelaisStatePayload.Dock target, final boolean entrepot, final int x, final int y, final int width)
     {
         final var font = kit.font();
         final RelaisStatePayload.Imperial imperial = relais.imperial();
         final Crate[] crates = Crate.values();
+        // The Empire's gift: one crate of any kind, whatever its stock, the purse and the contracts under way
+        final boolean offre = empireBuy && imperial.offre();
         final int[] tuiles = largeurs(kit.font(), width - 4);
         // « Tu as 23 » on one line, or on two as soon as one tile is too narrow: a chest and 23 read as the Empire's stock
         final boolean court = java.util.Arrays.stream(tuiles).anyMatch(t -> kit.font().width("Tu as 999") > t - 6);
@@ -310,7 +370,7 @@ public final class RelaisBody implements HutBody
         final int[] dispo = new int[crates.length];
         for (int i = 0; i < crates.length; i++)
         {
-            dispo[i] = !empireBuy ? ClientCrateStock.get(crates[i]) : i < imperial.stock().length ? imperial.stock()[i] : 0;
+            dispo[i] = offre ? 1 : !empireBuy ? ClientCrateStock.get(crates[i]) : i < imperial.stock().length ? imperial.stock()[i] : 0;
         }
         empireCrate = Math.clamp(empireCrate, 0, crates.length - 1);
         for (int i = 0; empireNeuf && dispo[empireCrate] <= 0 && i < crates.length; i++)
@@ -321,9 +381,13 @@ public final class RelaisBody implements HutBody
         for (int i = 0, gauche = x; i < crates.length; gauche += tuiles[i] + 1, i++)
         {
             caisse(kit, graphics, mouseX, mouseY, gauche, y + m.tuiles, tuiles[i], i, dispo[i], m, court);
+            if (!caisseChoisie && i == empireCrate && dispo[i] > 0)
+            {
+                kit.anchor(Anchors.RELAIS_CAISSE, gauche, y + m.tuiles, tuiles[i], m.tuile);
+            }
         }
 
-        final int max = Math.max(1, Math.min(imperial.maxCrates(), dispo[empireCrate]));
+        final int max = offre ? 1 : Math.max(1, Math.min(imperial.maxCrates(), dispo[empireCrate]));
         empireQuantity = Math.clamp(empireQuantity, 1, max);
         final int dix = width < 198 ? 28 : 40;
         final int un = width < 198 ? 22 : 34;
@@ -343,19 +407,30 @@ public final class RelaisBody implements HutBody
         route(kit, graphics, relais, target, x, y + m.route, width, m.suivi);
 
         final Crate crate = crates[empireCrate];
-        final long prix = empireBuy ? imperial.prixAchat(empireCrate, empireQuantity) : estimate(imperial, crate, empireQuantity);
+        final long prix = offre ? 0 : empireBuy ? imperial.prixAchat(empireCrate, empireQuantity) : estimate(imperial, crate, empireQuantity);
         final boolean vide = dispo[empireCrate] <= 0;
         final boolean pauvre = empireBuy && !vide && prix > relais.available();
-        final String manque = relais.complet() ? "Trop de contrats : améliore le Relais." : pauvre ? "Il manque " + Wallet.format(prix - relais.available()) + "." : null;
+        final String manque = empireBuy && !entrepot ? "Il faut un Entrepôt construit." : relais.complet() && !offre ? "Trop de contrats : améliore le Relais."
+          : pauvre ? "Il manque " + Wallet.format(prix - relais.available()) + "." : null;
+        final boolean ok = manque == null && !vide;
         final int achat = empireCrate;
         final int nombreEnvoye = empireQuantity;
         final String verbe = empireBuy ? "Acheter " : "Vendre ";
+        if (ok)
+        {
+            kit.anchor(Anchors.RELAIS_ENVOYER, x, y + m.bouton, width, 22);
+        }
         envoyer(kit, graphics, mouseX, mouseY, x, y + m.bouton, width,
-          List.of(verbe + crate.count(empireQuantity), verbe + empireQuantity + (empireQuantity > 1 ? " caisses" : " caisse"), verbe.trim()),
-          (empireBuy ? "" : "environ ") + Wallet.format(prix), manque == null && !vide, pauvre,
-          empireBuy ? () -> send(relais.colony(), RelaisActionPayload.BUY_IMPERIAL, 0, target.pos(), achat, nombreEnvoye, prix, 0)
-                    : () -> send(relais.colony(), RelaisActionPayload.SELL_IMPERIAL, 0, target.pos(), achat, nombreEnvoye, 0, 0));
-        final String ligne = manque != null ? manque : empireBuy && !vide ? Wallet.format(imperial.prixComptoir(empireCrate, empireQuantity)) + " si tu vas les chercher à la cité." : "";
+          offre ? List.of("Acheter · Offerte")
+                : List.of(verbe + crate.count(empireQuantity), verbe + empireQuantity + (empireQuantity > 1 ? " caisses" : " caisse"), verbe.trim()),
+          offre ? "" : (empireBuy ? "" : "environ ") + Wallet.format(prix), ok, pauvre, () -> {
+              ClientTutorial.caravaneEnvoyee();
+              refus = "";
+              PacketDistributor.sendToServer(new RelaisActionPayload(empireBuy ? RelaisActionPayload.BUY_IMPERIAL : RelaisActionPayload.SELL_IMPERIAL,
+                relais.colony(), 0, target.pos(), achat, nombreEnvoye, empireBuy ? prix : 0, 0, offre));
+          });
+        final String ligne = manque != null ? manque
+          : empireBuy && !vide && !offre ? Wallet.format(imperial.prixComptoir(empireCrate, empireQuantity)) + " si tu vas les chercher à la cité." : "";
         graphics.drawString(font, ligne, x + (width - font.width(ligne)) / 2, y + m.ligne, manque != null ? Palette.RED : Palette.MUTED, false);
         return y + m.fin;
     }
@@ -369,8 +444,13 @@ public final class RelaisBody implements HutBody
         final Component texte = on ? Component.literal(nom).withStyle(net.minecraft.ChatFormatting.BOLD) : Component.literal(nom);
         graphics.drawString(kit.font(), texte, x + (width - kit.font().width(texte)) / 2, y + 5, on ? Palette.GREEN_TEXT : Palette.INK, false);
         fr.kodistan.interregne.client.dev.PlayDriver.seen(nom, x, y, width, 18, true);
+        if (!on)
+        {
+            kit.anchor(achat ? Anchors.RELAIS_VOLET_ACHETER : Anchors.RELAIS_VOLET_VENDRE, x, y, width, 18);
+        }
         kit.hit(x, y, width, 18, () -> {
             empireNeuf = empireBuy != achat;
+            caisseChoisie = caisseChoisie && !empireNeuf;
             empireBuy = achat;
         });
     }
@@ -455,7 +535,10 @@ public final class RelaisBody implements HutBody
         fr.kodistan.interregne.client.dev.PlayDriver.seen(NOMS[i], x, y, width, m.tuile, ok);
         if (ok)
         {
-            kit.hit(x, y, width, m.tuile, () -> empireCrate = i);
+            kit.hit(x, y, width, m.tuile, () -> {
+                empireCrate = i;
+                caisseChoisie = true;
+            });
         }
     }
 
@@ -562,7 +645,7 @@ public final class RelaisBody implements HutBody
         graphics.setColor(1, 1, 1, 1);
     }
 
-    /** The page's one action, what it costs (or brings) inside; {@code pauvre} turns the price red. */
+    /** The page's one action, what it costs (or brings) inside, nothing when {@code prix} is empty; {@code pauvre} turns the price red. */
     private static void envoyer(final BodyKit kit, final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width,
       final List<String> verbes, final String prix, final boolean ok, final boolean pauvre, final Runnable action)
     {
@@ -570,14 +653,18 @@ public final class RelaisBody implements HutBody
         final boolean over = ok && Ui.inside(mouseX, mouseY, x, y, width, 22);
         Ui.plate(graphics, x, y, x + width, y + 22, !ok ? Palette.PAPER_DARK : over ? Palette.GREEN_HOVER : Palette.GREEN, Palette.EDGE, ok ? Palette.GREEN_LIGHT : Palette.PAPER_DARK);
         // The fullest wording that fits: the crate and how many are already shown above
-        final String verbe = verbes.stream().filter(v -> font.width(Component.literal(v).withStyle(net.minecraft.ChatFormatting.BOLD)) + 24 + font.width(prix) <= width - 12)
+        final int pied = prix.isEmpty() ? 0 : 24 + font.width(prix);
+        final String verbe = verbes.stream().filter(v -> font.width(Component.literal(v).withStyle(net.minecraft.ChatFormatting.BOLD)) + pied <= width - 12)
           .findFirst().orElse(verbes.getLast());
         final Component gras = Component.literal(verbe).withStyle(net.minecraft.ChatFormatting.BOLD);
-        int cx = x + (width - (font.width(gras) + 24 + font.width(prix))) / 2;
+        int cx = x + (width - font.width(gras) - pied) / 2;
         graphics.drawString(font, gras, cx, y + 7, ok ? Palette.GREEN_TEXT : Palette.MUTED, false);
-        cx += font.width(gras) + 9;
-        Ui.coin(graphics, cx, y + 5, 12);
-        graphics.drawString(font, prix, cx + 15, y + 7, ok ? Palette.GREEN_TEXT : pauvre ? Palette.RED : Palette.MUTED, false);
+        if (!prix.isEmpty())
+        {
+            cx += font.width(gras) + 9;
+            Ui.coin(graphics, cx, y + 5, 12);
+            graphics.drawString(font, prix, cx + 15, y + 7, ok ? Palette.GREEN_TEXT : pauvre ? Palette.RED : Palette.MUTED, false);
+        }
         fr.kodistan.interregne.client.dev.PlayDriver.seen(verbes.getFirst(), x, y, width, 22, ok);
         if (ok)
         {
@@ -627,6 +714,10 @@ public final class RelaisBody implements HutBody
                 stacks += (good.count() + good.item().getMaxStackSize() - 1) / Math.max(1, good.item().getMaxStackSize());
             }
             tile(kit, graphics, mouseX, mouseY, tx, ty, good, on);
+            if (i == 0 && chosen.isEmpty())
+            {
+                kit.anchor(Anchors.RELAIS_OBJET, tx, ty, TILE, TILE + 10);
+            }
         }
         y += ((goods.size() + columns - 1) / columns) * (TILE + 12) + 2;
         final int max = Math.max(1, imperial.maxCrates());
@@ -645,7 +736,12 @@ public final class RelaisBody implements HutBody
             }
         }
         final long quote = total;
+        if (why == null)
+        {
+            kit.anchor(Anchors.RELAIS_CARGAISON, x, y, width, 20);
+        }
         y = kit.priceButton(graphics, mouseX, mouseY, x, y, width, "Vendre la cargaison", quote, quote, why, () -> {
+            ClientTutorial.caravaneEnvoyee();
             PacketDistributor.sendToServer(new RelaisShipPayload(relais.colony(), target.pos(), load, quote));
             chosen.clear();
         });
@@ -727,11 +823,11 @@ public final class RelaisBody implements HutBody
           + fr.kodistan.interregne.client.commerce.MapKey.MAPPING.getTranslatedKeyMessage().getString(),
           () -> Minecraft.getInstance().setScreen(new KingdomMapScreen(Minecraft.getInstance().screen)));
         y += 12;
-        if (relais.enCours().isEmpty())
+        if (relais.affichees().isEmpty())
         {
             return y;
         }
-        for (final RelaisStatePayload.Row row : relais.enCours())
+        for (final RelaisStatePayload.Row row : relais.affichees())
         {
             y = row(kit, graphics, mouseX, mouseY, relais, x, y, width, row);
         }
@@ -842,13 +938,14 @@ public final class RelaisBody implements HutBody
                                             : () -> send(relais.colony(), RelaisActionPayload.ACCEPT, 0, row.id(), 0, 0, 0, 0);
             return kit.actionCard(graphics, mouseX, mouseY, x, y, width, Icon.of(what.stack(1)), title, status, selling ? "Retirer" : "Accepter", true, null, action);
         }
+        final String offerte = row.offerte() ? "Offerte · " : "";
         final String leg = !row.achatImperial() ? "caravane en route : " : row.phase() == Contract.RETOUR ? "retour, chargée : " : "aller, à vide : ";
-        final String status = row.state() == Contract.WAITING ? "arrivée : en attente de place à l'entrepôt" : leg + row.percent() + " %"
+        final String status = offerte + (row.state() == Contract.WAITING ? "arrivée : en attente de place à l'entrepôt" : leg + row.percent() + " %"
                                                                                                            + (row.escort() > 0 ? " · escorte " + row.soldiers() + " soldat"
-                                                                                                                                 + (row.soldiers() > 1 ? "s" : "") : "");
+                                                                                                                                 + (row.soldiers() > 1 ? "s" : "") : ""));
         // The title and the status wrap in the room the icon leaves; the card grows to hold them and the progress bar
         final int textW = width - 36;
-        final int titleLines = kit.font().split(Component.literal(title), textW).size();
+        final int titleLines = kit.font().split(Component.literal(title).withStyle(net.minecraft.ChatFormatting.BOLD), textW).size();
         final int statusLines = kit.font().split(Component.literal(status), textW).size();
         final int height = 14 + titleLines * 10 + statusLines * 10 + 8;
         Ui.card(graphics, x, y, width, height, false, false, false);
@@ -868,7 +965,7 @@ public final class RelaisBody implements HutBody
         final String status = "caravane en route : " + row.percent() + " % · " + BodyKit.couronnes(row.total()) + " à l'arrivée"
                               + (row.escort() > 0 ? " · escorte " + row.soldiers() + " soldat" + (row.soldiers() > 1 ? "s" : "") : "");
         final int textW = width - 36;
-        final int titleLines = kit.font().split(Component.literal(title), textW).size();
+        final int titleLines = kit.font().split(Component.literal(title).withStyle(net.minecraft.ChatFormatting.BOLD), textW).size();
         final int statusLines = kit.font().split(Component.literal(status), textW).size();
         final int height = 14 + titleLines * 10 + statusLines * 10 + 8;
         Ui.card(graphics, x, y, width, height, false, false, false);

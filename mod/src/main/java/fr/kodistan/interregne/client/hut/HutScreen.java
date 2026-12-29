@@ -503,6 +503,20 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         {
             Anchors.mark(Anchors.HUT_TOOLS, x0 + 5, toolsTop, navW() - 8, hits.get(hits.size() - 1).y() + Ui.NAV_ROW - toolsTop);
         }
+        if (body instanceof RelaisBody)
+        {
+            // The pages follow the overview, one row each (HutNav.nav); the open one is no button
+            int y = y0 + (Ui.rail(navW()) ? 26 : 36);
+            for (final HutBody.Tab page : bodyTabs())
+            {
+                y += Ui.NAV_ROW + 1;
+                final String ancre = page.key().equals(tab) ? null : RelaisBody.ancreOnglet(page.key());
+                if (ancre != null)
+                {
+                    Anchors.mark(ancre, x0 + 5, y, navW() - 8, Ui.NAV_ROW);
+                }
+            }
+        }
     }
 
     boolean fromHub()
