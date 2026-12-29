@@ -316,15 +316,15 @@ public final class BancFps
     }
 
     /** Prend le premier bâtiment de ce type, comme le bouton « Déplacer » de sa fiche. */
-    private static void deplacer(final Minecraft mc, final String type)
+    private static void deplacer(final Minecraft mc, final String type) throws IOException
     {
         final var ville = com.minecolonies.api.colony.IColonyManager.getInstance().getClosestColonyView(mc.level, mc.player.blockPosition());
         final var batiment = ville == null ? null
           : ville.getBuildings().stream().filter(b -> b.getBuildingType().getRegistryName().getPath().equals(type)).findFirst().orElse(null);
         if (batiment == null)
         {
-            RAPPORT.add("deplacer : aucun " + type);
-            return;
+            // Mesurer la suite sans bâtiment en main donnerait des chiffres sans objet
+            throw new IOException("deplacer : aucun " + type + " dans la ville la plus proche");
         }
         fr.kodistan.interregne.client.build.DeplacementMode.prendre(batiment, null);
     }

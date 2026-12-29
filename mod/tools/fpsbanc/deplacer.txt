@@ -1,6 +1,7 @@
-# Outil « Déplacer » dans la ville de Duncan, encadré par la vue sans bâtiment en main (référence)
+# Outil « Déplacer », précédé de la vue sans bâtiment en main (référence).
+# Demande un monde dont la ville a un entrepôt : MONDE=Essai_creatif
 mode creative
-tp 262 72 2835 180 20
+tp -426 88 199 180 20
 attendre 200
 dire give @s structurize:sceptergold
 attendre 10
