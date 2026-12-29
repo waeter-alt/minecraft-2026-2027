@@ -450,6 +450,16 @@ public final class RouteRegistry extends SavedData
     public void record(final RouteBuilder chantier, @Nullable final RouteEnds.End endA, @Nullable final RouteEnds.End endB, final boolean war)
     {
         record(chantier.plan(), endA, endB, war, chantier.memoire());
+        final int route = roads.size() - 1;
+        for (final boolean first : new boolean[] {true, false})
+        {
+            final RouteEnds.End end = first ? endA : endB;
+            // A branch has no end at the gate of the road it joins
+            if (end != null && end.gate() >= 0 && (first ? roads.get(route).gateA() : roads.get(route).gateB()) == end.gate())
+            {
+                passage(route, first, RouteHooks.ouverture(chantier.level, end));
+            }
+        }
     }
 
     private void record(final RoutePlan plan, @Nullable final RouteEnds.End endA, @Nullable final RouteEnds.End endB, final boolean war, final int memoire)
@@ -1149,6 +1159,24 @@ public final class RouteRegistry extends SavedData
         }
         oublierCaches();
         setDirty();
+    }
+
+    /** The way some road's end has through the gate that stands here, null when none has. */
+    @Nullable
+    int[] passage(final int x, final int z)
+    {
+        for (final java.util.Map.Entry<Integer, int[]> each : passages.entrySet())
+        {
+            final int[] cells = each.getValue();
+            for (int i = 0; standing(each.getKey() / 2) && i < cells.length; i += 2)
+            {
+                if (Math.max(Math.abs(cells[i] - x), Math.abs(cells[i + 1] - z)) <= 1)
+                {
+                    return cells;
+                }
+            }
+        }
+        return null;
     }
 
     void aRaccorder(final int road, final boolean first, final boolean oui)

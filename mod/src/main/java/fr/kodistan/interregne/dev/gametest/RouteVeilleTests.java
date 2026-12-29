@@ -23,6 +23,7 @@ import fr.kodistan.interregne.routes.WarRoad;
 import fr.kodistan.interregne.routes.plan.RoutePlan;
 import fr.kodistan.interregne.tutorial.RivaleData;
 import fr.kodistan.interregne.walls.Herses;
+import fr.kodistan.interregne.walls.WallRegistry;
 import fr.kodistan.interregne.walls.WallTrace;
 import fr.kodistan.interregne.walls.Walls;
 import net.minecraft.core.BlockPos;
@@ -380,6 +381,60 @@ public final class RouteVeilleTests
     {
         final BlockState state = banc.level.getBlockState(pos);
         return state.getBlock() instanceof AbstractBlockGate || state.getCollisionShape(banc.level, pos).isEmpty();
+    }
+
+    /** Two roads end at the gate the first one had opened: it stays, alone, whichever of them goes. */
+    @GameTest(template = "empty", batch = "route_veille_14", timeoutTicks = TICKS)
+    public static void laPorteDUneRouteResteAuxAutres(final GameTestHelper helper)
+    {
+        final BancRoutes banc = new BancRoutes(helper, 400, 208, 6);
+        final MinecraftServer server = banc.level.getServer();
+        final IColony[] villes = new IColony[3];
+        final int[] route = {-1, -1};
+        final BlockPos[] pied = new BlockPos[1];
+        banc.etape(() -> {
+            villes[0] = banc.ville("Partage A", 40, 40, 1);
+            villes[1] = banc.ville("Partage B", 312, 104, 1);
+            villes[2] = banc.ville("Partage C", 40, 168, 1);
+            // A war road: the second one may not end on it, it goes to the gate itself
+            Wars.get(server).declare(villes[0].getID(), villes[1].getID(), banc.level.getGameTime());
+            WarRoad.start(banc.level, villes[0], villes[1], null);
+        });
+        final ServerPlayer maire = banc.joueurs.get(1);
+        final java.util.function.Consumer<String> debout = quand -> {
+            helper.assertTrue(Walls.manque(banc.level, villes[1]) == 0, quand + " : il manque " + Walls.manque(banc.level, villes[1]) + " blocs à la muraille");
+            helper.assertTrue(passage(banc, villes[1], quand).pied().equals(pied[0]), quand + " : la porte a changé de place");
+            final BlockPos trou = Arrays.stream(WallRegistry.get(server).of(villes[1]).placed()).mapToObj(BlockPos::of)
+              .filter(pos -> pos.getX() == villes[1].getCenter().getX() + 40 && banc.level.getBlockState(pos).isCollisionShapeFullBlock(banc.level, pos)).findFirst().orElseThrow();
+            banc.level.setBlock(trou, Blocks.AIR.defaultBlockState(), 2 | 16);
+            helper.assertTrue(Walls.manque(banc.level, villes[1]) > 0, "mise en place : le trou ne compte pas");
+            batir(banc, maire, villes[1], 40);
+            helper.assertTrue(Walls.manque(banc.level, villes[1]) == 0, quand + ", réparée : il manque " + Walls.manque(banc.level, villes[1]) + " blocs à la muraille");
+            helper.assertTrue(passage(banc, villes[1], quand + ", réparée").pied().equals(pied[0]), quand + " : « Réparer » a déplacé la porte");
+        };
+        new Suite(banc, quand("route construite", () -> banc.route() >= 0, () -> {
+            route[0] = banc.route();
+            banc.terres(villes[1], 3);
+            batir(banc, maire, villes[1], 40);
+            pied[0] = passage(banc, villes[1], "muraille bâtie").pied();
+        }), quand("la route a reculé jusqu'à la porte", () -> registre(banc).hooks(villes[1].getID()).stream().anyMatch(hook -> hook.gate() >= 0
+          && !dansLAnneau(villes[1], hook.at().getX(), hook.at().getZ(), 40)) && rendu(banc, memoires(banc, route[0])), () -> AllianceRoad.start(server, villes[2], villes[1])),
+          quand("seconde route construite", () -> banc.route() != route[0], () -> {
+            route[1] = banc.route();
+            final List<RouteRegistry.Hook> bouts = registre(banc).hooks(villes[1].getID());
+            helper.assertTrue(bouts.size() == 2 && bouts.get(0).gate() >= 0 && bouts.get(0).gate() == bouts.get(1).gate(), "mise en place : les deux routes ne finissent pas à la porte : " + bouts);
+            debout.accept("deux routes");
+            TerresVeille.effacer(banc.level, route[0]);
+            debout.accept("première route fermée");
+            // Retouched on the far side, the wall still owes the second road its gate
+            final java.util.List<WallTrace.Point> trace = new java.util.ArrayList<>(WallRegistry.get(server).of(villes[1]).trace());
+            trace.set(1, new WallTrace.Point(trace.get(1).x() + 2, trace.get(1).z()));
+            trace.set(2, new WallTrace.Point(trace.get(2).x() + 2, trace.get(2).z()));
+            final List<WallTrace.Point> portes = Walls.accommoder(server, trace, true, List.of()).gates();
+            helper.assertTrue(portes.equals(WallRegistry.get(server).of(villes[1]).gates()), "muraille retouchée : portes " + portes);
+            TerresVeille.effacer(banc.level, route[1]);
+            debout.accept("seconde route fermée");
+        }));
     }
 
     /** The wall goes up while the road is being raised a level, then the study of the way to its gate is lost: it is taken up again. */
@@ -755,6 +810,7 @@ public final class RouteVeilleTests
         final int[][] memoires = new int[1][];
         final BlockPos[] pose = new BlockPos[2];
         final BlockPos[] abri = new BlockPos[1];
+        final BlockPos[] hutte = new BlockPos[1];
         final long[] tick = {0};
         banc.etape(() -> {
             villes[0] = banc.ville("Guerre A", 40, 40, 1);
@@ -815,6 +871,15 @@ public final class RouteVeilleTests
             abri[0] = changees.stream().filter(pos -> pos.getY() == BancRoutes.SOL + 1 && avant.getOrDefault(pos.asLong(), Blocks.AIR.defaultBlockState()).is(Blocks.OAK_LOG)
               && banc.level.getBlockState(pos).isAir()).findFirst().orElseThrow();
             banc.level.setBlock(abri[0].above(6), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+            if (tuto)
+            {
+                // And a building of the town where another one stood
+                hutte[0] = changees.stream().filter(pos -> pos.getY() == BancRoutes.SOL + 1 && Math.max(Math.abs(pos.getX() - abri[0].getX()), Math.abs(pos.getZ() - abri[0].getZ())) > 6
+                  && avant.getOrDefault(pos.asLong(), Blocks.AIR.defaultBlockState()).is(Blocks.OAK_LOG) && banc.level.getBlockState(pos).isAir()).findFirst().orElseThrow();
+                final com.minecolonies.api.colony.buildings.IBuilding batiment = villes[0].getBuildingManager().getTownHall();
+                batiment.setBuildingLevel(1);
+                batiment.setCorners(hutte[0].offset(-3, 0, -3), hutte[0].offset(3, 8, 3));
+            }
             banc.placer(combattant, 300, 40);
             tick[0] = helper.getTick();
         }), quand("le combattant est vu devant la rivale", () -> helper.getTick() > tick[0] + 60, () -> {
@@ -846,8 +911,12 @@ public final class RouteVeilleTests
             {
                 helper.assertTrue(banc.level.getBlockState(abri[0].above(y)).isAir(), "un tronc est revenu sous le toit du joueur");
             }
+            for (int y = 0; y < 5; y++)
+            {
+                helper.assertTrue(banc.level.getBlockState(hutte[0].above(y)).isAir(), "un tronc est revenu dans un bâtiment de la ville");
+            }
             // The tree without its trunk loses its leaves
-            vide(banc, traces(banc, avant, null, List.of(pose)).stream().filter(pos -> Math.max(Math.abs(pos.getX() - abri[0].getX()), Math.abs(pos.getZ() - abri[0].getZ())) > 2).toList(),
+            vide(banc, traces(banc, avant, null, List.of(pose)).stream().filter(pos -> Math.max(Math.abs(pos.getX() - hutte[0].getX()), Math.abs(pos.getZ() - hutte[0].getZ())) > 3 && Math.max(Math.abs(pos.getX() - abri[0].getX()), Math.abs(pos.getZ() - abri[0].getZ())) > 2).toList(),
               "le terrain n'est pas revenu");
         }));
     }

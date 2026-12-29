@@ -56,8 +56,6 @@ public final class TerresVeille
     private static final int COURTE = 8;
     /** A line passing this close to a gate's threshold goes through it. */
     private static final int SEUIL = 2;
-    /** Cells kept in mind past the threshold of a gate: through the wall, and as far as a tower is moved off a road. */
-    private static final int PASSAGE = 12;
     /** Before the way to a gate is looked for again where none was found. */
     private static final int REPRISE = 20 * 300;
 
@@ -488,6 +486,7 @@ public final class TerresVeille
             if (RouteHooks.meme(porte, hook))
             {
                 registry.rehook(hook, ville, porte.gate());
+                registry.passage(route, first, RouteHooks.ouverture(level, porte));
                 registry.aRaccorder(route, first, false);
                 registry.broadcast();
                 continue;
@@ -735,7 +734,8 @@ public final class TerresVeille
         registry.recoudre(route, de, a, plan, memoire, bout);
         if (bout != null)
         {
-            registry.passage(route, de < 0, bout.gate() < 0 ? null : plan == null ? passage(ligne, de < 0 ? a : de, de < 0 ? -1 : 1) : passage(bout));
+            registry.passage(route, de < 0, plan == null && RouteHooks.automatique(level, bout) != null ? passage(ligne, de < 0 ? a : de, de < 0 ? -1 : 1)
+                                              : RouteHooks.ouverture(level, bout));
             if (bout.gate() >= 0)
             {
                 registry.aRaccorder(route, de < 0, false);
@@ -748,24 +748,12 @@ public final class TerresVeille
     private static int[] passage(final RouteRegistry.Ligne ligne, final int seuil, final int pas)
     {
         final List<Integer> out = new ArrayList<>();
-        for (int k = 1, i = seuil + pas; k <= PASSAGE && i >= 0 && i < ligne.length(); k++, i += pas)
+        for (int k = 1, i = seuil + pas; k <= RouteHooks.PASSAGE && i >= 0 && i < ligne.length(); k++, i += pas)
         {
             out.add(ligne.x()[i]);
             out.add(ligne.z()[i]);
         }
         return out.stream().mapToInt(Integer::intValue).toArray();
-    }
-
-    /** Straight through the gate. */
-    private static int[] passage(final RouteEnds.End porte)
-    {
-        final int[] out = new int[2 * PASSAGE];
-        for (int k = 1; k <= PASSAGE; k++)
-        {
-            out[2 * k - 2] = porte.lead().x() - k * porte.lead().nx();
-            out[2 * k - 1] = porte.lead().z() - k * porte.lead().nz();
-        }
-        return out;
     }
 
     /** Gives back the ground of the cells strictly between {@code de} and {@code a} of a line that has just been changed. */
@@ -882,7 +870,7 @@ public final class TerresVeille
     // --- Closing ---
 
     /** Takes a road out, its ground given back once nobody has it ahead. */
-    static void effacer(final ServerLevel level, final int route)
+    public static void effacer(final ServerLevel level, final int route)
     {
         final RouteRegistry registry = RouteRegistry.get(level.getServer());
         final RouteRegistry.Ligne ligne = registry.ligne(route);
@@ -908,7 +896,7 @@ public final class TerresVeille
         final int[] bouts = registry.colonies(route);
         final boolean chezLui = intruse == 0 || intruse == bouts[0] || intruse == bouts[1];
         effacer(level, route);
-        dire(level, route, intruse, "§cRoute " + trajet + " fermée§r" + (chezLui ? "." : " : " + nom(level, intruse) + " lui barre le passage."));
+        dire(level, route, intruse, "§cRoute " + trajet + " fermée§r" + (chezLui ? " : plus aucun passage." : " : " + nom(level, intruse) + " lui barre le passage."));
     }
 
     // --- Words ---

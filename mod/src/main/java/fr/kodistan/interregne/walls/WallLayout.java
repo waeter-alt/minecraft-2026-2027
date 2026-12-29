@@ -971,6 +971,17 @@ public final class WallLayout
         return new Accommodement(List.copyOf(trace), List.copyOf(gates), List.copyOf(notes));
     }
 
+    /**
+     * Whether every road that meets this standing wall goes through one of its gates: it then stays as it is, with the gate of
+     * a road that has gone since and the towers moved for it. Working the player's drawing out again would wall that gate up.
+     */
+    public static boolean passent(final List<WallTrace.Point> points, final boolean closed, final List<WallTrace.Point> gates,
+      final java.util.function.LongPredicate onRoad)
+    {
+        final Accommodement accommodement = accommoder(points, closed, gates, onRoad);
+        return accommodement.notes().isEmpty() && accommodement.points().equals(points);
+    }
+
     private static WallLayout laid(final List<WallTrace.Point> trace, final boolean closed, final List<WallTrace.Point> userGates,
       final java.util.function.LongPredicate onRoad, final Ground ground)
     {

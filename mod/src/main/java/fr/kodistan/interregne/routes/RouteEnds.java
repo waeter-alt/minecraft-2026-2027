@@ -52,7 +52,7 @@ public final class RouteEnds
      * @param at     where the route ends (y: the ground block)
      * @param lead   the straight approach out of a gate, null when there is none
      * @param colony the colony this end belongs to, 0 for none
-     * @param gate   the index of its gate in the wall's gate list, -1 for none
+     * @param gate   where its gate stands along the wall ({@link WallLayout.Gate#index}), -1 for none
      * @param border the end stops at the edge of a colony's land: a marker is set there once the road is built
      */
     public record End(BlockPos at, @Nullable Lead lead, int colony, int gate, boolean border)
@@ -401,7 +401,7 @@ public final class RouteEnds
     }
 
     @Nullable
-    private static WallRegistry.Wall mur(final ServerLevel level, final End end)
+    static WallRegistry.Wall mur(final ServerLevel level, final End end)
     {
         final IColony colony = end.colony() <= 0 ? null : IColonyManager.getInstance().getColonyByWorld(end.colony(), level);
         return colony == null ? null : WallRegistry.get(level.getServer()).of(colony);
