@@ -173,6 +173,11 @@ public final class WorldArrows
         {
             return tip;
         }
+        if (ClientTutorial.estPassage(target))
+        {
+            // In the gate's opening, and it stays there: before a façade it slid along the wall with the player
+            return arrowPoint(target, true);
+        }
         final AABB box = boite(target);
         final double fx = Math.max(box.minX, Math.min(box.maxX, eye.x));
         final double fz = Math.max(box.minZ, Math.min(box.maxZ, eye.z));

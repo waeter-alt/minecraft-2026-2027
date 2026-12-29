@@ -342,6 +342,26 @@ public final class Bandeaux
         return y;
     }
 
+    /** What a sign hung at the top centre keeps off: the tutorial's card and plate, and the boss bars. */
+    public static java.util.List<int[]> sousQuoiPendre(final Minecraft minecraft)
+    {
+        final java.util.List<int[]> out = CarteHud.boites();
+        final int bas = sousLesBarres(minecraft);
+        if (bas > 0)
+        {
+            final int milieu = minecraft.getWindow().getGuiScaledWidth() / 2;
+            out.add(new int[] {milieu - 91, 0, milieu + 91, bas});
+        }
+        return out;
+    }
+
+    /** The first free row under the boss bars, 0 without any. */
+    public static int sousLesBarres(final Minecraft minecraft)
+    {
+        final int haut = haut(minecraft);
+        return haut == 6 ? 0 : haut;
+    }
+
     /**
      * Below the boss bars (a site's bar is there while it builds).
      */

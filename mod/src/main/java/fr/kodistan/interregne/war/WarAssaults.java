@@ -137,10 +137,13 @@ public final class WarAssaults
         final ServerLevel   level;
         final int           ville;
         final boolean       rivale;
+        /** The banners hung on a wall are its own, rebuilt with it: none is left on the ground. */
+        final boolean       mur;
         final Deque<BlockPos> remaining;
 
-        SweepJob(final ServerLevel level, final int ville, final List<BlockPos> blocks)
+        SweepJob(final ServerLevel level, final int ville, final List<BlockPos> blocks, final boolean mur)
         {
+            this.mur = mur;
             this.level = level;
             this.ville = ville;
             this.rivale = fr.kodistan.interregne.tutorial.Rivale.estRivale(level.getServer(), ville);
@@ -401,7 +404,8 @@ public final class WarAssaults
             final BlockPos place = spawnPos.offset(slot % 3, 0, slot / 3);
             final BlockPos libre = BlockPosUtil.findAround(level, place, 4, 3, BlockPosUtil.SOLID_AIR_POS_SELECTOR);
             // Nothing to stand on nearby (water, a cliff): the surface right there, or the assault would crash
-            final BlockPos at = libre != null ? libre : level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, place);
+            // It gives the ground's own block: the feet go one above, or they spawned buried to the waist
+            final BlockPos at = libre != null ? libre.above() : level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, place);
             troop.absMoveTo(at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D, level.random.nextFloat() * 360.0F, 0.0F);
             // Colony and event before the first tick: aiStep registers the troop with the event, and an
             // unregistered (eventID 0) raider discards itself.
@@ -837,11 +841,12 @@ public final class WarAssaults
                     vers = siegeSpot(level, building, cible, vers, occupiedStands(troop)).stand();
                 }
             }
-            final BlockPos at = BlockPosUtil.findAround(level, vers, 6, 4, BlockPosUtil.SOLID_AIR_POS_SELECTOR);
-            if (at == null)
+            final BlockPos sol = BlockPosUtil.findAround(level, vers, 6, 4, BlockPosUtil.SOLID_AIR_POS_SELECTOR);
+            if (sol == null)
             {
                 continue;
             }
+            final BlockPos at = sol.above();
             InterregneMod.LOGGER.info("[war] troupe {} bloquée en {}, remise en {}", id, troop.blockPosition().toShortString(), at.toShortString());
             troop.getNavigation().stop();
             troop.teleportTo(at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D);
@@ -1219,7 +1224,7 @@ public final class WarAssaults
         }
         if (!toSweep.isEmpty())
         {
-            PENDING_SWEEPS.add(new SweepJob(level, assault.defender.getID(), new ArrayList<>(toSweep)));
+            PENDING_SWEEPS.add(new SweepJob(level, assault.defender.getID(), new ArrayList<>(toSweep), true));
         }
         level.playSound(null, hut, net.minecraft.world.level.block.SoundType.STONE.getBreakSound(),
           net.minecraft.sounds.SoundSource.HOSTILE, 3.0F, 0.6F);
@@ -1391,7 +1396,7 @@ public final class WarAssaults
             }
             if (!toSweep.isEmpty())
             {
-                PENDING_SWEEPS.add(new SweepJob(level, assault.defender.getID(), toSweep));
+                PENDING_SWEEPS.add(new SweepJob(level, assault.defender.getID(), toSweep, false));
             }
             final long loot = takeLoot(assault, level.getServer());
             assault.destroyed++;
@@ -1897,7 +1902,7 @@ public final class WarAssaults
             final SweepJob job = jobs.next();
             for (int i = 0; i < SWEEP_BLOCKS_PER_TICK && !job.remaining.isEmpty(); i++)
             {
-                raser(job.level, job.remaining.poll(), job.rivale);
+                raser(job.level, job.remaining.poll(), job.rivale || job.mur);
             }
             if (job.remaining.isEmpty())
             {
@@ -1906,10 +1911,10 @@ public final class WarAssaults
         }
     }
 
-    /** A block of a fallen building goes; in the tutorial's rival, what hung on it leaves no item on the ground either. */
-    public static void raser(final ServerLevel level, final BlockPos pos, final boolean rivale)
+    /** A block of a fallen building goes; in the tutorial's rival and in a wall, what hung on it leaves no item on the ground either. */
+    public static void raser(final ServerLevel level, final BlockPos pos, final boolean sansObjet)
     {
-        if (!rivale)
+        if (!sansObjet)
         {
             level.destroyBlock(pos, false);
             return;

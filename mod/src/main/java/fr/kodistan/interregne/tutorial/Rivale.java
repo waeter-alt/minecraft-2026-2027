@@ -1058,7 +1058,7 @@ public final class Rivale
             rang++;
             if (place != null)
             {
-                garde.getEntity().ifPresent(e -> e.teleportTo(place.getX() + 0.5D, place.getY(), place.getZ() + 0.5D));
+                garde.getEntity().ifPresent(e -> e.teleportTo(place.getX() + 0.5D, place.getY() + 1, place.getZ() + 0.5D));
             }
         }
     }
