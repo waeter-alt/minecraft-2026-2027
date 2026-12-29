@@ -373,7 +373,9 @@ public final class RelaisBody implements HutBody
             dispo[i] = offre ? 1 : !empireBuy ? ClientCrateStock.get(crates[i]) : i < imperial.stock().length ? imperial.stock()[i] : 0;
         }
         empireCrate = Math.clamp(empireCrate, 0, crates.length - 1);
-        for (int i = 0; empireNeuf && dispo[empireCrate] <= 0 && i < crates.length; i++)
+        // Selling, the choice left from another visit may have run out since: until the player clicks, take one the town has
+        final boolean libre = empireNeuf || !empireBuy && !caisseChoisie;
+        for (int i = 0; libre && dispo[empireCrate] <= 0 && i < crates.length; i++)
         {
             empireCrate = dispo[i] > 0 ? i : empireCrate;
         }
@@ -736,6 +738,11 @@ public final class RelaisBody implements HutBody
             }
         }
         final long quote = total;
+        if (chosen.isEmpty())
+        {
+            // No price yet: a price of nothing would read « Offert »
+            return kit.bigButton(graphics, mouseX, mouseY, x, y, width, "Vendre la cargaison", false, why, () -> { }) + 4;
+        }
         if (why == null)
         {
             kit.anchor(Anchors.RELAIS_CARGAISON, x, y, width, 20);
@@ -745,6 +752,10 @@ public final class RelaisBody implements HutBody
             PacketDistributor.sendToServer(new RelaisShipPayload(relais.colony(), target.pos(), load, quote));
             chosen.clear();
         });
+        if (why != null)
+        {
+            y = kit.note(graphics, x + 2, y, width - 4, why, Palette.RED);
+        }
         return y + 4;
     }
 

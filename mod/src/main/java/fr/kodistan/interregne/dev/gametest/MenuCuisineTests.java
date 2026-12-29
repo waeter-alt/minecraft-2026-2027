@@ -39,6 +39,7 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -381,6 +382,24 @@ public final class MenuCuisineTests
             s.menu(s.player, restaurant, Items.APPLE, false);
             ok(servis(restaurant).contains(plat(recette)), "une place se libère : le plat entre");
             ok(!attend(s.page(cuisine), recette), "le message disparaît");
+        }
+        helper.succeed();
+    }
+
+    /** The last place is kept for what the game cooks: the dish that does not get it must not say the menu is full. */
+    @GameTest(template = "empty", batch = "menuCuisine3")
+    public static void placeReserveeNestPasUnMenuPlein(final GameTestHelper helper)
+    {
+        try (Scene s = new Scene(helper, "PlaceReservee"))
+        {
+            final IBuilding restaurant = s.restaurant();
+            final IBuilding cuisine = s.cuisine();
+            final Set<Item> pris = new HashSet<>();
+            final List<ArtisanRecipes.Entry> cinq = s.plats(cuisine).stream().filter(r -> pris.add(plat(r))).limit(5).toList();
+            ok(cinq.size() == 5, "il faut cinq plats : " + cinq.size());
+            cinq.forEach(r -> s.clic(s.player, cuisine, r, true));
+            ok(servis(restaurant).size() == 4, "une place reste au jeu : " + servis(restaurant));
+            ok(cinq.stream().noneMatch(r -> attend(s.page(cuisine), r)), "le menu n'est pas plein, la page ne dit pas le contraire");
         }
         helper.succeed();
     }

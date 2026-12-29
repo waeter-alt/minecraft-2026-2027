@@ -1639,8 +1639,7 @@ public final class Contracts extends SavedData
         offresPrises.add(buyer.getID());
         final Contract contract = achat(buyer.getID(), crate, 1, path, 0, 0);
         contract.offerte = true;
-        Diplomacy.notifyMembers(server, buyer, "Caisse offerte par l'Empire : 1 × " + crate.displayName().toLowerCase()
-                                                 + ". La caravane part la chercher à la porte de la Cité impériale.");
+        Diplomacy.notifyMembers(server, buyer, "Caisse offerte par l'Empire : 1 × " + crate.displayName().toLowerCase() + ".");
         ImperialRoutes.tuto(buyer, () -> Tutorial.onCaravane(buyer, player, Parcours.ACHAT_CAISSE));
         return null;
     }

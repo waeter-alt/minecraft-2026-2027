@@ -195,6 +195,12 @@ public final class PageRoute
             chantier = "";
             AVANCEE.oublier();
         }
+        if (dock.state() != RelaisStatePayload.Dock.OPEN)
+        {
+            // « Route ouverte ! » shown on the state of another world or an earlier town: not seen for this road
+            vue = "";
+            finA = 0;
+        }
     }
 
     /**

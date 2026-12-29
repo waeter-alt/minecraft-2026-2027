@@ -729,6 +729,11 @@ public final class MenuCuisine extends SavedData
         for (final Carte restaurant : restaurants)
         {
             servis.addAll(restaurant.plats());
+            if (restaurant.plats().size() < restaurant.places())
+            {
+                // A place kept for what the game cooks: the page must not ask to take a dish off
+                continue;
+            }
             final Etat etat = etat(restaurant.restaurant());
             final Predicate<String> accepte = accepte(restaurant.restaurant().getBuildingLevel());
             for (final String plat : allumes)
