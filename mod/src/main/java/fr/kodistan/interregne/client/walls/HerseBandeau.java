@@ -44,7 +44,7 @@ public final class HerseBandeau
     private static final long PERIME_MS = 30_000;
     private static final int LISERE = 0xFFC03A2A;
     private static final int ICONE = 24;
-    /** Lower than this part of the screen it would sit on the crosshair: over a big arrow, whose tip still shows, it stays up. */
+    /** Lower than this part of the screen it would sit on the crosshair. */
     private static final float LIMITE = 0.45f;
 
     @Nullable
@@ -52,8 +52,10 @@ public final class HerseBandeau
     private static long recu;
     /** When it came on screen, 0 while it waits. */
     private static long debut;
-    /** Its top row. It only ever goes down: an arrow follows the player's look, and the banner would jump with it. */
+    /** Its top row: under the boss bars. The tutorial's arrows and card give way to it (ZonesReservees). */
     private static int bas;
+    @Nullable
+    private static int[] boite;
 
     private HerseBandeau()
     {
@@ -69,6 +71,13 @@ public final class HerseBandeau
     static boolean visible()
     {
         return ennemi != null && debut != 0;
+    }
+
+    /** {left, top, right, bottom} while it is on screen, null otherwise. */
+    @Nullable
+    public static int[] boite()
+    {
+        return visible() ? boite : null;
     }
 
     @SubscribeEvent
@@ -98,6 +107,7 @@ public final class HerseBandeau
             }
             debut = now;
             bas = 6;
+            boite = null;
             minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.BELL_BLOCK, 0.8f, 0.6f));
         }
         final long t = now - debut;
@@ -134,7 +144,7 @@ public final class HerseBandeau
         final List<int[]> zones = ZonesReservees.occupees(minecraft, g.guiWidth(), g.guiHeight());
         // Its card gives way to the banner, and would leave it hanging in the middle of the screen
         zones.removeAll(CarteHud.boites());
-        zones.addAll(CarteHud.fleches());
+        zones.remove(boite);
         for (boolean libre = false; !libre;)
         {
             libre = true;
@@ -148,6 +158,7 @@ public final class HerseBandeau
             }
         }
         final int y = bas;
+        boite = new int[] {x, y, x + w, y + h};
         g.pose().pushPose();
         g.pose().translate(0, glisse, 0);
         g.fill(x + 2, y + h, x + w + 1, y + h + 2, Dessin.alpha(0x40000000, alpha));
