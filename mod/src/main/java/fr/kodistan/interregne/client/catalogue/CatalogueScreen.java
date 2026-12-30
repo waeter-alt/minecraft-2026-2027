@@ -320,7 +320,7 @@ public final class CatalogueScreen extends ParchmentScreen
         // garde (naif-1b, 109). A card out of sight is brought into view by its star or the tutorial's frame instead
         final Comparator<CatalogueIndex.Entry> order = Comparator.comparingInt((CatalogueIndex.Entry e) -> etat(e) == CarteEtat.VERROUILLE ? 1 : 0)
           .thenComparingInt(e -> etat(e) == CarteEtat.VERROUILLE ? e.unlockLevel() : 0).thenComparingInt(CatalogueIndex::rank);
-        return entries.stream().filter(e -> e.need() == need).sorted(order).toList();
+        return entries.stream().filter(e -> e.dans(need)).sorted(order).toList();
     }
 
     /**
