@@ -108,3 +108,17 @@ Tests existants rejoués ; ombre : vrai monde, entités et ville inchangés apr�
 14. **Rodage** : avant le premier déplacement d'une session, la bascule est jouée six fois à vide, un tour ensuite. Java exécute trois fois plus lentement du code qu'il n'a pas encore compilé.
 15. **La part de l'étude prend la place libre du tick** : jusqu'à 5 ms, en visant 45 ms au total, 1 ms au moins. L'ancienne règle tombait à 1 ms dès 35 ms de tick et faisait durer l'étude plusieurs secondes sur un serveur chargé.
 16. **Échap pendant l'attente rend la main au joueur** (« Retour au jeu ») ; le déplacement continue et un bandeau annonce le résultat, refus compris.
+17. **Le fil d'étude a la priorité du fil du serveur** : le serveur l'attend, et à la priorité ordinaire une machine chargée le faisait passer après les autres programmes (jusqu'à 50 ms d'attente sans rien calculer).
+
+## 13. Preuve à deux joueurs
+
+`tools/deplacement_multi.sh` : serveur dédié sur la moitié des cœurs, deux clients cachés sur l'autre, deux villes. Luca combat pendant que Duncan promène le fantôme puis déplace une maison, une ferme et un entrepôt niveau 5 ; d'abord à 400 blocs, puis à côté.
+
+| | Sans déplacement | Pendant |
+|---|---|---|
+| Tick moyen | 4,0 ms | 5,0 à 10,3 ms |
+| Tick le plus long | 16,6 ms | 34,1 ms |
+| Part du déplacement, au plus | | 26,7 ms (la bascule, un seul tick) |
+| Images de Luca, par seconde | 30,0 | 30,0 (plafond du mode caché) |
+
+Les parties précédentes ne comptent pas : la mémoire manquait, ou Distant Horizons (chemin trop long dans un worktree) saturait les clients.

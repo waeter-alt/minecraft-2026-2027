@@ -67,6 +67,8 @@ public final class Tranches<T>
             }
         }, "Server thread (déplacement)");
         fil.setDaemon(true);
+        // Le serveur l'attend : à une priorité plus basse que la sienne, une machine chargée ferait attendre tout le monde
+        fil.setPriority(server.getRunningThread().getPriority());
         fil.start();
     }
 

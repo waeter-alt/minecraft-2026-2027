@@ -8,6 +8,6 @@ client-start 2
 ok connecté :: Duncan rejoint le serveur
 2: connect localhost:$PORT
 ok connecté :: Luca rejoint le serveur
-dors 330
+dors 100
 capture 2 luca-de-loin
-dors 90
+dors 170

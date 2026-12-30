@@ -9,10 +9,25 @@ R=run/deplacement-multi
 rm -rf "$R"; mkdir -p "$R"
 rm -f run/server/scenario/done.txt run/client1/images.csv run/client2/images.csv
 printf 'scenario=deplacement-multi\nticks=24000\nevery=24000\nstop=false\n' > "$R/request.properties"
-export SCENARIO="$R/request.properties" MONDE="${1:?dossier du monde}" INTERREGNE_IMAGES=1
+export SCENARIO="$R/request.properties" MONDE="${1:?dossier du monde}" INTERREGNE_IMAGES=1 PILOTES_SANS_HORIZONS=1
 export INTERREGNE_TICKS="$(cygpath -m "$PWD/$R/ticks.csv")"
+# Un serveur dédié ne partage pas son processeur avec les jeux des joueurs : à lui la moitié des cœurs, l'autre aux deux clients
+export XMX_SERVEUR="${XMX_SERVEUR:-3G}" XMX_CLIENT="${XMX_CLIENT:-2800M -XX:ActiveProcessorCount=4}"
+powershell.exe -NoProfile -NonInteractive -Command '
+  $n = [Environment]::ProcessorCount; $bas = [long][Math]::Pow(2, $n / 2) - 1; $haut = $bas * [long][Math]::Pow(2, $n / 2)
+  $faits = @{}; $ici = (Get-Location).Path
+  $tard = (Get-Date).AddMinutes(30)
+  while (-not (Test-Path run/deplacement-multi/fini) -and (Get-Date) -lt $tard) {
+    Get-CimInstance Win32_Process | Where-Object { $_.Name -eq "java.exe" -and $_.CommandLine -like "*$(Split-Path (Split-Path $ici) -Leaf)*" -and -not $faits[$_.ProcessId] } | ForEach-Object {
+      $m = if ($_.CommandLine -like "*serverRun*") { $haut } elseif ($_.CommandLine -match "pilote[12]Run") { $bas } else { 0 }
+      if ($m) { (Get-Process -Id $_.ProcessId).ProcessorAffinity = [IntPtr]$m; $faits[$_.ProcessId] = 1; "coeurs $m pour $($_.ProcessId)" }
+    }
+    "$(Get-Date -Format HH:mm:ss) libre $([int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1024))" + (($faits.Keys | ForEach-Object { " ; $_ " + [int]((Get-Process -Id $_ -ErrorAction SilentlyContinue).PrivateMemorySize64/1MB) }) -join "")
+    Start-Sleep 5
+  }' > "$R/coeurs.txt" 2>&1 &
 bash tools/partie_finale.sh fichier tools/partie_finale/deplacement_multi.txt
 code=$?
+touch "$R/fini"
 cp run/server/scenario/done.txt "$R/" 2>/dev/null
 cp run/client1/images.csv "$R/images-duncan.csv" 2>/dev/null
 cp run/client2/images.csv "$R/images-luca.csv" 2>/dev/null
