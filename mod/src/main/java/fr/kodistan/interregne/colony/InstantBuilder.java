@@ -105,6 +105,17 @@ public final class InstantBuilder
         return ConstructionManager.siteAt(pos) || since != null && level.getGameTime() - since < PREPARING_TICKS;
     }
 
+    /** Whether an order paid and still waiting for its blueprint has its anchor in this box. */
+    public static boolean enPreparation(final ServerLevel level, final net.minecraft.world.level.levelgen.structure.BoundingBox boite,
+      final java.util.function.Predicate<BlockPos> sauf)
+    {
+        final String monde = level.dimension().location() + "|";
+        return PREPARING.entrySet().stream()
+                 .filter(e -> e.getKey().startsWith(monde) && level.getGameTime() - e.getValue() < PREPARING_TICKS)
+                 .map(e -> BlockPos.of(Long.parseLong(e.getKey().substring(monde.length()))))
+                 .anyMatch(pos -> boite.isInside(pos) && !sauf.test(pos));
+    }
+
     /**
      * Try to take over a new work order.
      *

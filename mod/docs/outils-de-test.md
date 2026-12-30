@@ -10,6 +10,7 @@ Règle d'or : on ne dit pas « c'est fait » sur un changement de gameplay ou d'
 | de la logique serveur sans colonie (paiements, paquets) | GameTests | ~1 min |
 | un écran, un HUD, un menu | UiShot | 1–3 min |
 | un comportement de colonie (production, faim, guerre…) | Scénario | ~36 s par jour de jeu |
+| le déplacement d'un bâtiment | GameTests `Deplacement*`, puis `tools/deplacement_coupure.sh` (section 4) | ~1 min, puis ~1 min par arrêt |
 | un parcours joué par une personne (tuto, enchaînement d'écrans) | Jouer en direct (4 ter) | quelques s par geste |
 | une arène : rendu, ou action d'un vrai combattant | RouteShot / PlayDriver (section 3 ter) | quelques minutes |
 
@@ -67,6 +68,7 @@ grep -a -E "required tests passed|tests failed|failed at" run/gametest.log
 - Il n'y a **aucune colonie** sur ce serveur : pour tout ce qui en demande une, utilise un scénario (section 4), ou une colonie de remplacement (un `Proxy` d'`IColony` qui ne connaît que son numéro, sa dimension, son nom et son centre, voir `ImperialTradeTests`).
 - Une vraie route se trace et se construit en GameTest : `RouteButtonTests` (« Tracer la route » entre deux alliés, et route impériale vers le Marché posé sur un monde neuf). Le monde de test est un vide où chaque test est enfermé dans des barrières : le test pose son propre sol de pierre et retire ses barrières, sinon l'étude ne trouve aucun tracé. Chacun a son `batch` pour tourner seul.
 - La règle de mort est couverte par `DeathRuleTests` (GameTests : l'or porté tombe, tué par un monstre, une chute ou un joueur, avec et sans `keepInventory` ; il est détruit dans le vide et la lave, joueur en cause ou non ; une arène, une dimension « sans perte » et les donjons ouverts ne coûtent rien, accessoires et XP compris ; rien n'est dupliqué).
+- Déplacer un bâtiment : `DeplacementTypesTests` prend **chaque type du registre** (un type ajouté est testé d'office, un type sans plan fait échouer), le remplit, l'habite, le règle, le déplace et compare tout ; la liste des types passe au journal (`grep -a "deplacement types"`). `DeplacementDerouleTests` : quatre rotations, un bloc de décalage, aller-retour, livraison en route, mineur qui creuse, coffre ouvert par un autre joueur, vingt déplacements sans rien coûter ni donner, route voisine, file d'attente, échecs. L'écriture sur le disque et l'arrêt du serveur y sont remplacés (`Deplacement.outils`), sauf dans `leVraiJournal`. Le sol rendu : `DeplacementMondeTests` (plat, pente, rive, sable, neige, terre nue sous les murs).
 - L'Influence de colonie est couverte par `InfluenceColonyTests` (GameTests : deux membres voient la même valeur, un joueur sans colonie ne gagne ni ne dépense, la déclaration de guerre et l'intendance débitent la colonie, le classement liste des colonies, la mort en PvP ne retire plus d'Influence) et `InfluenceSourcesTests`.
 - Champ des fermes : `FarmFieldTests`, `batch = "farmField"` (les 25 fermes servies portent leur champ et restent alignées sur la hutte, culture plantée mûre qui suit blé, riz puis maïs sur une pose tournée, résistance au piétinement et à la casse hors créatif, refus des plans à épouvantail même hors colonie).
 - Joueur de test : `FakePlayerFactory` suffit pour un simple porteur d'objets. Dès qu'il faut un vrai joueur (mort, dégâts, changement de dimension, déconnexion puis reconnexion, fichier du joueur), prendre le joueur des `ArenaSessionTests` : construit comme `makeMockServerPlayerInLevel`, mais avec `NetworkRegistry.configureMockConnection` sur sa connexion (sans ça, nos paquets de synchronisation à la connexion font planter le test) et un profil choisi (même UUID à la reconnexion). Le monde de test est en créatif par défaut : le repasser en survie.
@@ -151,7 +153,7 @@ ONESHOT_SLOTS=1 bash ~/.claude/skills/oneshot/heavy.sh "banc fps" -- bash tools/
 - Scénario `amenagement` : une carrière avec un trésor trop maigre (ordre `tresor N`), elle doit être refusée puis payée. Scénario `acoup` : l'entrepôt déplacé pendant qu'un gros fantôme voisin apparaît.
 - Sans `heavy.sh` : `bash tools/fps_banc.sh pose`. Résultats : `run/fps-banc/<nom>/mesures.csv` et les captures.
 - Variables : `MONDE`, `MODESTE=1` (distance 8, 3 Go, 4 cœurs : une approximation, la carte graphique reste celle de la machine), `DH=0`, `DHRAYON=128`, `SHADERS=1`, `COUPER="motif de jar"`, `PROFIL=1` (piles d'appels, lues par `python tools/fpsbanc/piles.py run/fps-banc/<nom> <mesure>`).
-- Scénarios : `tools/fpsbanc/*.txt`, un ordre par ligne (liste dans `client/dev/BancFps.java`).
+- Scénarios : `tools/fpsbanc/*.txt`, un ordre par ligne (liste dans `client/dev/BancFps.java`). `deplacer` (à lancer avec `MONDE=Essai_creatif`, dont la ville a un entrepôt) compare l'outil « Déplacer » (entrepôt en main) à la vue de construction sans rien en main.
 - `parcours` et `fondation` ne mesurent rien : ils jouent la pose à la souris (bâtiment unique, maison, pente ; hôtel de ville puis étapes du tuto avec `TUTO=true NEUF=1`, un joueur sans ville) et laissent une capture par étape, à regarder.
 - `refus` (prix, manque d'argent, un seul Échap, outil ouvert loin de la ville), `pose2` (côté de l'entrée, R, choix de culture annulé, vue dézoomée ; `STYLE=Fortress`) et `casino` : captures à regarder aussi. Ordres utiles : `ecrire <texte>` dans la fenêtre ouverte, `hutte <type>` ouvre l'écran d'une hutte de la ville, `etat` écrit l'écran et la vue dans `done.txt`.
 - Plusieurs passages sous un seul verrou : `bash tools/fps_lot.sh "DH=0 monde sans-dh" "PROFIL=1 pose apres-pose"`. Objets créés entre deux captures mémoire : `tools/fpsbanc/objets.py`.
@@ -228,6 +230,29 @@ Pour tout ce qui a besoin d'une vraie colonie. Le jeu tourne aussi vite que la m
    ```
 
 4. Lance `./gradlew runClient`, attends `run/client/scenario/done.txt` : mise en place, mesures dans le temps, puis PASS / FAIL.
+
+   **Déplacer un bâtiment pendant que le serveur est tué** (`deplacement-coupure`, `DeplacementCoupureScenario`). Le script crée lui-même un monde plat neuf dans `run/server/world` (rien à copier ni à préparer) : une ville, un entrepôt plein, un joueur dans l'arène, un autre à l'étage de l'entrepôt. Il relance `runServer` autant de fois qu'il faut ; chaque passage vérifie ce que le précédent a laissé, rejoue le même déplacement et tue la JVM à l'étape suivante, sans arrêt propre.
+
+   ```bash
+   ./tools/deplacement_coupure.sh                  # toutes les étapes, une ligne PASS / FAIL chacune
+   ETAPES=7,12-chunks,fini ./tools/deplacement_coupure.sh   # seulement celles-là
+   ```
+
+   - `1` à `14` : la fin de cette étape. 1 à 5 : préparation dans une copie du monde ; 6 : journal annoncé ; 7 : bâtiment déplacé en mémoire ; 8 à 11 : montré, éclairé, photographié ; 12 : journal complet ; 13 : chunks à leur place ; 14 : il ne manque que la ville. Suffixes `-chunks`, `-donnees`, `-tout` : l'enregistrement automatique du jeu passe à ce moment-là, en partie ou en entier. `fini` : journal effacé. Jusqu'à la 10, le bâtiment doit être resté ; à partir de la 12, il doit être arrivé ; à la 11, l'un ou l'autre, jamais un mélange. Arrivé, il repart dans l'autre sens au passage suivant.
+   - Vérifié à chaque fois : un seul entrepôt dans la ville et dans le monde, chaque case et chaque coffre comme avant, aucun objet en double, le sol de l'autre place intact, les deux joueurs à leur place avec leur inventaire.
+   - Journaux : `run/deplacement-coupure-<passage>.log`. Les réglages de `run/server/server.properties` sont remis à la fin ; `run/server/world` est écrasé.
+
+   **Ce qu'un déplacement ajoute à chaque tick** (`deplacement-mesure`) : déplace, par une vraie demande de joueur, les plus grands bâtiments de la plus grande ville d'un monde, puis un entrepôt niveau 5 et une carrière moyenne dans une ville qu'il fonde lui-même (un monde sans ville convient donc), et écrit la durée des ticks avec et sans déplacement, et la pire part de chaque phase. Le script travaille sur une copie, le monde donné n'est pas touché. `FAIL` si un déplacement ajoute plus de 50 ms à un tick.
+
+   ```bash
+   NOMBRE=4 ./tools/deplacement_coupure.sh mesure run/client/saves/SandboxV2
+   ```
+
+   **À deux vrais joueurs** (`deplacement-multi`) : serveur dédié et deux clients cachés, Luca se bat pendant que Duncan déplace une maison, une ferme et un entrepôt niveau 5, d'abord à 400 blocs puis à côté de lui. Verdict, durée de chaque tick et images par seconde de chaque client dans `run/deplacement-multi/`. Toute partie sur serveur dédié peut écrire ses ticks avec la variable `INTERREGNE_TICKS=<fichier>`.
+   ```bash
+   ONESHOT_SEUL=1 bash ~/.claude/skills/oneshot/heavy.sh "deplacer multi runPilote1+2" -- bash tools/deplacement_multi.sh run/client/saves/SandboxV2
+   ```
+
 
 **Ajouter un scénario** : une classe qui implémente `Scenario` dans `dev/`, puis une ligne dans la table `SCENARIOS` de `ScenarioRunner`. Une classe par chaîne de production ou par mécanique.
 

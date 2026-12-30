@@ -20,6 +20,7 @@ import com.minecolonies.core.network.messages.server.colony.OpenInventoryMessage
 import com.minecolonies.core.network.messages.server.colony.building.worker.RecallCitizenMessage;
 import fr.kodistan.interregne.client.BuildWindowPricing;
 import fr.kodistan.interregne.client.CrateRows;
+import fr.kodistan.interregne.client.build.DeplacementMode;
 import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
 import fr.kodistan.interregne.client.hud.Grievances;
 import fr.kodistan.interregne.client.ui.Icon;
@@ -1283,6 +1284,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         if (!canUpgrade)
         {
             levelHeading(graphics, x, y, width, "Niveau maximum", level);
+            moveButton(graphics, mouseX, mouseY, x, secondaryY - Ui.BUTTON_H - 3, width);
             Anchors.mark(Anchors.HUT_REPAIR, x, secondaryY, width, Ui.BUTTON_H);
             sideButton(graphics, mouseX, mouseY, x, secondaryY, width, secondary, Ui.ButtonStyle.SECONDARY, true, this::openBuildWindow);
             return;
@@ -1347,6 +1349,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             y = Ui.crateLine(graphics, font, x, y, width, row);
         }
 
+        moveButton(graphics, mouseX, mouseY, x, secondaryY - Ui.BUTTON_H - 3, width);
         Anchors.mark(Anchors.HUT_REPAIR, x, secondaryY, width, Ui.BUTTON_H);
         sideButton(graphics, mouseX, mouseY, x, secondaryY, width, secondary, Ui.ButtonStyle.SECONDARY, true, this::openBuildWindow);
         // Green when it can be done now, grey with the reason otherwise
@@ -1365,6 +1368,21 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         if (enabled)
         {
             hits.add(new Hit(x, y, width, Ui.BUTTON_H, action));
+        }
+    }
+
+    private void moveButton(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width)
+    {
+        final DeplacementMode.Bouton bouton = DeplacementMode.bouton(building);
+        if (bouton == DeplacementMode.Bouton.ABSENT)
+        {
+            return;
+        }
+        sideButton(graphics, mouseX, mouseY, x, y, width, "Déplacer", Ui.ButtonStyle.SECONDARY, bouton == DeplacementMode.Bouton.ACTIF,
+          () -> DeplacementMode.prendre(building, this));
+        if (bouton == DeplacementMode.Bouton.TROP_LOIN && Ui.inside(mouseX, mouseY, x, y, width, Ui.BUTTON_H))
+        {
+            hint = "Approche-toi du bâtiment.";
         }
     }
 

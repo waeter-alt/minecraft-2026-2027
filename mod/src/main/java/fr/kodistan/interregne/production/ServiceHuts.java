@@ -8,9 +8,11 @@ import com.minecolonies.api.items.ModItems;
 import com.minecolonies.api.util.InventoryUtils;
 import com.minecolonies.core.datalistener.model.Disease;
 import fr.kodistan.interregne.Config;
+import fr.kodistan.interregne.deplacement.RemappageMod;
 import fr.kodistan.interregne.region.CrateStores;
 import fr.kodistan.interregne.tutorial.Doleance;
 import fr.kodistan.interregne.warehouse.MagicNetwork;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Item;
@@ -71,6 +73,15 @@ public final class ServiceHuts
     public static boolean isService(final String id)
     {
         return COMPOSTER.equals(id) || HOSPITAL.equals(id) || SCHOOL.equals(id) || LIBRARY.equals(id);
+    }
+
+    /** A moved hut keeps its stock, its care and its bonus: {@code before} and {@code after} are its two positions. */
+    public static void transferer(final int colony, final BlockPos before, final BlockPos after)
+    {
+        for (final Map<String, ?> map : List.of(COMPOST, LEFTOVER, CARRIED, LAST_COMPOST, CARE, CURED, FED))
+        {
+            RemappageMod.transferer(map, colony + ":" + before.asLong(), colony + ":" + after.asLong());
+        }
     }
 
     static String key(final IBuilding building)

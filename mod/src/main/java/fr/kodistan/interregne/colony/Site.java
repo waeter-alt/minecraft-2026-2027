@@ -49,6 +49,13 @@ interface Site
     /** Where the site stands, the id /admin finishes it by. */
     net.minecraft.core.BlockPos anchor();
 
+    /** The ground its plan covers, null when it only knows its anchor (a road, a wall). */
+    @Nullable
+    default net.minecraft.world.level.levelgen.structure.BoundingBox emprise()
+    {
+        return null;
+    }
+
     /** How far it is, 0 to 1. */
     float progress();
 

@@ -344,7 +344,7 @@ public final class PlayDriver
                     {
                         return "déjà connecté";
                     }
-                    ConnectScreen.startConnecting(new TitleScreen(), mc, ServerAddress.parseString(arg), new ServerData("pré-playtest", arg, ServerData.Type.OTHER),
+                    ConnectScreen.startConnecting(new TitleScreen(), mc, ServerAddress.parseString(arg), new ServerData("essai", arg, ServerData.Type.OTHER),
                       false, null);
                 }
                 if (mc.player != null && mc.level != null)

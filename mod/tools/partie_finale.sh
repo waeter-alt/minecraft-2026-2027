@@ -80,6 +80,7 @@ echo "Partie finale : serveur dédié + $CLIENTS client(s) PlayDriver ($MODE ${2
 
 mkdir -p run/server run/partie-finale/etats "$CAPTURES"
 rm -rf run/server/scenario
+[ -n "${SCENARIO:-}" ] && { mkdir -p run/server/scenario; cp "$SCENARIO" run/server/scenario/request.properties; }   # scénario serveur joué avec les clients
 rm -f run/client1/interregne/vue-aerienne.txt run/client2/interregne/vue-aerienne.txt   # vue aérienne : nord en haut au départ
 cp "$EULA_SRC" run/server/eula.txt
 PORT=25751

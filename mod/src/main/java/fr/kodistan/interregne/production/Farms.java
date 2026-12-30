@@ -6,6 +6,8 @@ import com.minecolonies.api.colony.buildings.IBuilding;
 import com.minecolonies.core.blocks.MinecoloniesCropBlock;
 import com.minecolonies.core.blocks.MinecoloniesFarmland;
 import fr.kodistan.interregne.Config;
+import fr.kodistan.interregne.deplacement.RemappageMod;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
@@ -206,6 +208,22 @@ public final class Farms
         {
             data.setDirty();
         }
+    }
+
+    /** A moved farm keeps its crop. */
+    public static void transferer(final MinecraftServer server, final int colony, final BlockPos before, final BlockPos after)
+    {
+        final Data data = Data.get(server);
+        if (RemappageMod.transferer(data.crops, colony + ":" + before.asLong(), colony + ":" + after.asLong()))
+        {
+            data.setDirty();
+        }
+    }
+
+    /** À réécrire au prochain enregistrement, même inchangé. */
+    public static void salir(final MinecraftServer server)
+    {
+        Data.get(server).setDirty();
     }
 
     private static String key(final IBuilding farm)

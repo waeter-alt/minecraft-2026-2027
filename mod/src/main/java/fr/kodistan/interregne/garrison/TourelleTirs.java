@@ -6,6 +6,7 @@ import com.minecolonies.api.colony.buildings.IBuilding;
 import com.minecolonies.api.entity.citizen.AbstractEntityCitizen;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.deplacement.RemappageMod;
 import fr.kodistan.interregne.war.AssaultTroop;
 import fr.kodistan.interregne.war.WarAssaults;
 import net.minecraft.core.BlockPos;
@@ -72,6 +73,18 @@ public final class TourelleTirs
     public static void setJoueursIgnores(final boolean value)
     {
         joueursIgnores = value;
+    }
+
+    /** A moved turret keeps its place in the shooting cycle; where its arrows start is worked out again. */
+    public static void transferer(final BlockPos before, final BlockPos after)
+    {
+        RemappageMod.transferer(ETATS, before.immutable(), after.immutable());
+        final Etat etat = ETATS.get(after);
+        if (etat != null)
+        {
+            etat.originesDu = 0;
+            etat.origines = List.of();
+        }
     }
 
     /** The arrow starts of a turret as last computed (for tests), empty when it never looked. */
