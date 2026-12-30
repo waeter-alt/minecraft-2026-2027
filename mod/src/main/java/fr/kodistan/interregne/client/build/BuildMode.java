@@ -96,8 +96,10 @@ public final class BuildMode
     private static final String SUPPLIES_KEY = "supplies";
     /** The category MineColonies outlines the faulty blocks of a refused camp under. */
     private static final String SUPPLIES_HIGHLIGHTS = "placement";
-    /** How far from where the mode started the camera may roam: the chunks around the player are the ones the client has. */
+    /** How far from the player the camera may roam before he has a town: the chunks around him are the ones the client has. */
     private static final double RANGE = 110;
+    /** Same in creative, over any town: as far as the server sends him the ground ({@code pvp.VueVille}). */
+    private static final double RANGE_CREATIF = 22 * 16;
     private static final long MESSAGE_MS = 7000;
     /** How often the checks are made again when nothing moved: the colony's data reaches the client after a while. */
     private static final long CHECK_EVERY_MS = 600;
@@ -807,7 +809,7 @@ public final class BuildMode
         }
         if (!ClientTutorial.guide())
         {
-            ouvrir(player, vue, player, Math.min(RANGE, charge));
+            ouvrir(player, vue, player, portee(Math.min(RANGE, charge)));
             return;
         }
         // During the tutorial, over the town hall (over the player before the town), high enough to see every building (tour 1, E2)
@@ -816,11 +818,11 @@ public final class BuildMode
         final double loin = hall == null ? 0 : Math.sqrt(hall.getPosition().atY(0).distSqr(player.atY(0)));
         if (hall == null || loin > charge)
         {
-            ouvrir(player, vue, player, Math.min(RANGE, charge));
+            ouvrir(player, vue, player, portee(Math.min(RANGE, charge)));
             return;
         }
         final BlockPos centre = hall.getPosition();
-        ouvrir(centre, vue, player, Math.min(RANGE + loin, charge));
+        ouvrir(centre, vue, player, portee(Math.min(RANGE + loin, charge)));
         AerialCamera.standBackAtLeast(vueVille(centre, town.getBuildings().stream().map(IBuildingView::getPosition).toList()));
     }
 
@@ -830,7 +832,7 @@ public final class BuildMode
         final Minecraft minecraft = Minecraft.getInstance();
         final BlockPos player = minecraft.player.blockPosition();
         final double charge = Math.max(48, minecraft.options.getEffectiveRenderDistance() * 16 - 64);
-        ouvrir(batiment, vue, player, Math.min(RANGE + Math.sqrt(batiment.atY(0).distSqr(player.atY(0))), charge));
+        ouvrir(batiment, vue, player, portee(Math.min(RANGE + Math.sqrt(batiment.atY(0).distSqr(player.atY(0))), charge)));
     }
 
     /** Same when the view was already open, over somewhere else; it keeps the way it is turned. */
@@ -840,6 +842,16 @@ public final class BuildMode
         {
             surLeBatiment(batiment, new OrientationVue.Vue(AerialCamera.yaw(), AerialCamera.pitch()));
         }
+    }
+
+    /**
+     * How far the view may go. Over his town, its lands alone stop it ({@link #retenir}): the ground comes as it moves
+     * ({@code pvp.VueVille}). It used to stop some hundred blocks from the player, halfway across the town (retour S23).
+     */
+    private static double portee(final double sansVille)
+    {
+        return Minecraft.getInstance().player.isCreative() ? RANGE_CREATIF
+                 : fr.kodistan.interregne.client.colony.VilleJoueur.aUneVille() ? Double.MAX_VALUE : sansVille;
     }
 
     private static void ouvrir(final BlockPos at, final OrientationVue.Vue vue, final BlockPos autour, final double portee)

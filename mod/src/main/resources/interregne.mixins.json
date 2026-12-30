@@ -26,6 +26,7 @@
     "GameTestInfoMixin",
     "GameTestRunnerMixin",
     "AssautPermissionsMixin",
+    "VueVilleMixin",
     "AssautDegatsMixin",
     "GuardDiseaseMixin",
     "CitizenDiseaseAccessor",
