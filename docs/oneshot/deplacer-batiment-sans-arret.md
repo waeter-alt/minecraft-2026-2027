@@ -105,3 +105,6 @@ Tests existants rejoués ; ombre : vrai monde, entités et ville inchangés apr�
 11. **Machines de Create du joueur** : démontées, elles restent arrêtées pendant toute l'étude et repartent à l'arrivée. Une machine en marche qui dépasse des murs refuse le déplacement, avec un message.
 12. **L'enregistrement automatique est repoussé** tant que des chunks sont retenus (2 min au plus) ; si un enregistrement passe quand même, les entités de ces chunks sont écrites dès la fin.
 13. **Avant de couper un serveur dont le disque refuse**, joueurs et chunks sont enregistrés ensemble.
+14. **Rodage** : avant le premier déplacement d'une session, la bascule est jouée six fois à vide, un tour ensuite. Java exécute trois fois plus lentement du code qu'il n'a pas encore compilé.
+15. **La part de l'étude prend la place libre du tick** : jusqu'à 5 ms, en visant 45 ms au total, 1 ms au moins. L'ancienne règle tombait à 1 ms dès 35 ms de tick et faisait durer l'étude plusieurs secondes sur un serveur chargé.
+16. **Échap pendant l'attente rend la main au joueur** (« Retour au jeu ») ; le déplacement continue et un bandeau annonce le résultat, refus compris.
