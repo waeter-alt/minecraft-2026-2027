@@ -2111,6 +2111,38 @@ public final class UiScenarios
             {
                 targets.add(new Target("deplacer-" + moment, 130, () -> scene(batiment, libre, moment), vue));
             }
+            // From the sheet while the view was already open elsewhere (contre-visite 2, 066): the building must come into the picture
+            targets.add(new Target("deplacer-vue-ouverte", 130, () -> jouer(Map.of(
+              5, fr.kodistan.interregne.client.build.DeplacementMode::ouvrir,
+              10, () -> cadrer(batiment.getPosition().offset(60, 0, 40), 40),
+              50, () -> {
+                  HutScreen.open(batiment);
+                  fr.kodistan.interregne.client.build.DeplacementMode.prendre(batiment, Minecraft.getInstance().screen);
+              })), vue));
+            // The door under the card, then under the buttons while the answer is awaited: « Entrée » must cover neither
+            targets.add(new Target("deplacer-entree-carte", 170, () -> porteSous(batiment, libre, 0.14, 0.14, false), vue));
+            targets.add(new Target("deplacer-entree-boutons", 170, () -> porteSous(batiment, libre, 0.55, 0.9, true), vue));
+            // A delivery of the warehouse's network over a hut's roof, hands empty then with the hut in hand (reseau/request.properties
+            // keeps them coming)
+            final IBuildingView ferme = colony.getBuildings().stream().filter(b -> b.getBuildingType().getRegistryName().getPath().equals("farmer")
+                                                                                  && b.getBuildingLevel() > 0).findFirst().orElse(null);
+            for (int i = 0; ferme != null && i < 4; i++)
+            {
+                final boolean prise = i >= 2;
+                targets.add(new Target("deplacer-cercle-" + (prise ? "pose-" : "vue-") + (i % 2 + 1), 110 + 37 * (i % 2), () -> jouer(Map.of(
+                  5, () -> {
+                      fr.kodistan.interregne.client.build.DeplacementMode.ouvrir();
+                      cadrer(ferme.getPosition(), 45);
+                  },
+                  20, () -> {
+                      if (prise)
+                      {
+                          fr.kodistan.interregne.client.build.DeplacementMode.prendre(ferme, null);
+                      }
+                  },
+                  40, () -> souris(ferme.getPosition().offset(6, 0, 3), false),
+                  50, () -> souris(ferme.getPosition().offset(6, 0, 3), prise))), vue));
+            }
             targets.add(new Target("deplacer-annexe-fiche", 100, () -> annexe(colony, batiment, false), HutScreen.class::isInstance));
             targets.add(new Target("deplacer-annexe", 200, () -> annexe(colony, batiment, true), vue));
         }
@@ -2244,6 +2276,33 @@ public final class UiScenarios
                 etapes.put(90, () -> touche(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER));
             }
             jouer(etapes);
+        }
+
+        /** The building set down, then the view slid until its door is at this place of the screen. */
+        private static void porteSous(final IBuildingView batiment, final BlockPos libre, final double fx, final double fy, final boolean attente)
+        {
+            scene(batiment, libre, "pose");
+            if (attente)
+            {
+                // The order leaves and is never answered
+                fr.kodistan.interregne.client.build.DeplacementMode.simuler(demande -> {});
+                ETAPES.put(110, () -> touche(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER));
+            }
+            // From higher up, or the corner of the screen is the sky
+            ETAPES.put(60, () -> fr.kodistan.interregne.client.camera.AerialCamera.rotate(0, 30));
+            for (final int quand : new int[] {65, 95})
+            {
+                ETAPES.put(quand, () -> {
+                    final var porte = fr.kodistan.interregne.client.build.DeplacementMode.entreePourUiShot();
+                    final var la = fr.kodistan.interregne.client.camera.AerialCamera.pick(fx, fy);
+                    if (porte == null || la == null)
+                    {
+                        fr.kodistan.interregne.InterregneMod.LOGGER.error("[deplacer] porte {} ou sol {} introuvable", porte, la);
+                        return;
+                    }
+                    fr.kodistan.interregne.client.camera.AerialCamera.glisser(porte.x - la.getLocation().x, porte.z - la.getLocation().z);
+                });
+            }
         }
 
         private static void jouer(final Map<Integer, Runnable> etapes)

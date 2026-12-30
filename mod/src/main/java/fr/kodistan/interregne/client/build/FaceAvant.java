@@ -40,6 +40,8 @@ final class FaceAvant
     private static final float TRAVERS = 0.35f;
     /** The chip is shown only while the front was drawn this recently. */
     private static final long PUCE_MS = 250;
+    /** Farther than this from the chevrons, in GUI pixels, the chip would point at nothing: it is not drawn. */
+    private static final double LOIN = 160;
 
     @Nullable
     private static Vec3 pointe;
@@ -231,30 +233,59 @@ final class FaceAvant
                 places.add(new double[] {cx + sens * px * (demi + tr + 3), cy + sens * py * (demi + tr + 3)});
             }
         }
-        for (final double[] c : places)
+        final int[] ou = place(places, w, h, width, height, evite);
+        if (ou != null && (dansLEcran(t, width, height) || dansLEcran(o, width, height)))
+        {
+            Ui.chip(graphics, font, ou[0], ou[1], texte, 0xFFFFFFFF, 0xFF1C6EA4, true, false);
+        }
+    }
+
+    private static boolean dansLEcran(final double[] p, final int width, final int height)
+    {
+        return p[0] >= 0 && p[1] >= 0 && p[0] < width && p[1] < height;
+    }
+
+    /**
+     * The corner of the chip: the first of these centres that is on the screen and free, else the free spot nearest to the first
+     * one, or null when there is none close enough to still belong to the chevrons.
+     */
+    @Nullable
+    static int[] place(final java.util.List<double[]> centres, final int w, final int h, final int width, final int height, final java.util.List<int[]> evite)
+    {
+        for (final double[] c : centres)
         {
             final int x = (int) Math.round(c[0] - w / 2.0);
             final int y = (int) Math.round(c[1] - h / 2.0);
             if (x >= 2 && y >= 2 && x + w <= width - 2 && y + h <= height - 2 && libre(x, y, w, h, evite))
             {
-                Ui.chip(graphics, font, x, y, texte, 0xFFFFFFFF, 0xFF1C6EA4, true, false);
-                return;
+                return new int[] {x, y};
             }
         }
-        // Every place is under a panel or off the screen: beyond the tip, pushed out of the panels upward
-        int x = Mth.clamp((int) Math.round(places.get(0)[0] - w / 2.0), 2, width - w - 2);
-        int y = Mth.clamp((int) Math.round(places.get(0)[1] - h / 2.0), 2, height - h - 2);
-        for (int tour = 0; tour < 4 && !libre(x, y, w, h, evite); tour++)
+        // The nearest free spot touches a panel or the screen's edge, on one axis at least
+        final int voulueX = (int) Math.round(centres.get(0)[0] - w / 2.0);
+        final int voulueY = (int) Math.round(centres.get(0)[1] - h / 2.0);
+        final java.util.List<Integer> xs = new java.util.ArrayList<>(java.util.List.of(voulueX, 2, width - w - 2));
+        final java.util.List<Integer> ys = new java.util.ArrayList<>(java.util.List.of(voulueY, 2, height - h - 2));
+        for (final int[] r : evite)
         {
-            for (final int[] r : evite)
+            xs.addAll(java.util.List.of(r[0] - w - 2, r[0] + r[2] + 2));
+            ys.addAll(java.util.List.of(r[1] - h - 2, r[1] + r[3] + 2));
+        }
+        int[] mieux = null;
+        double plusPres = LOIN;
+        for (final int x : xs)
+        {
+            for (final int y : ys)
             {
-                if (x < r[0] + r[2] && x + w > r[0] && y < r[1] + r[3] && y + h > r[1])
+                final double loin = Math.hypot(x - voulueX, y - voulueY);
+                if (loin < plusPres && x >= 2 && y >= 2 && x + w <= width - 2 && y + h <= height - 2 && libre(x, y, w, h, evite))
                 {
-                    y = Math.max(2, r[1] - h - 2);
+                    plusPres = loin;
+                    mieux = new int[] {x, y};
                 }
             }
         }
-        Ui.chip(graphics, font, x, y, texte, 0xFFFFFFFF, 0xFF1C6EA4, true, false);
+        return mieux;
     }
 
     /** Half the chevrons' width on the screen, at the share {@code f} of their run from the door (0) to the tip (1). */
@@ -290,6 +321,13 @@ final class FaceAvant
             }
         }
         return true;
+    }
+
+    /** The door, at the foot of the chevrons, or null when they are not drawn. */
+    @Nullable
+    static Vec3 pied()
+    {
+        return pied;
     }
 
     static void vider()

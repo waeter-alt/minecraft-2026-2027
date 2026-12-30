@@ -797,8 +797,7 @@ public final class BuildMode
         final OrientationVue.Vue vue = OrientationVue.ouverture(OrientationVue.INCLINAISON);
         if (aDeplacer != null)
         {
-            // From its sheet: over the building, loaded here but maybe far from the player
-            ouvrir(aDeplacer, vue, player, Math.min(RANGE + Math.sqrt(aDeplacer.atY(0).distSqr(player.atY(0))), charge));
+            surLeBatiment(aDeplacer, vue);
             return;
         }
         if (!ClientTutorial.guide())
@@ -818,6 +817,24 @@ public final class BuildMode
         final BlockPos centre = hall.getPosition();
         ouvrir(centre, vue, player, Math.min(RANGE + loin, charge));
         AerialCamera.standBackAtLeast(vueVille(centre, town.getBuildings().stream().map(IBuildingView::getPosition).toList()));
+    }
+
+    /** From its sheet: over the building, loaded here but maybe far from the player. */
+    private static void surLeBatiment(final BlockPos batiment, final OrientationVue.Vue vue)
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        final BlockPos player = minecraft.player.blockPosition();
+        final double charge = Math.max(48, minecraft.options.getEffectiveRenderDistance() * 16 - 64);
+        ouvrir(batiment, vue, player, Math.min(RANGE + Math.sqrt(batiment.atY(0).distSqr(player.atY(0))), charge));
+    }
+
+    /** Same when the view was already open, over somewhere else; it keeps the way it is turned. */
+    static void rejoindre(final BlockPos batiment)
+    {
+        if (on && Minecraft.getInstance().player != null)
+        {
+            surLeBatiment(batiment, new OrientationVue.Vue(AerialCamera.yaw(), AerialCamera.pitch()));
+        }
     }
 
     private static void ouvrir(final BlockPos at, final OrientationVue.Vue vue, final BlockPos autour, final double portee)

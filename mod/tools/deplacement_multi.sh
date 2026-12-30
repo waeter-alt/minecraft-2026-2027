@@ -9,7 +9,7 @@ R=run/deplacement-multi
 rm -rf "$R"; mkdir -p "$R"
 rm -f run/server/scenario/done.txt run/client1/images.csv run/client2/images.csv
 printf 'scenario=deplacement-multi\nticks=24000\nevery=24000\nstop=false\n' > "$R/request.properties"
-export SCENARIO="$R/request.properties" MONDE="${1:?dossier du monde}" INTERREGNE_IMAGES=1 PILOTES_SANS_HORIZONS=1
+export SCENARIO="$R/request.properties" MONDE="${1:?dossier du monde}" INTERREGNE_IMAGES=1 PILOTES_SANS_HORIZONS="${PILOTES_SANS_HORIZONS:-}"
 export INTERREGNE_TICKS="$(cygpath -m "$PWD/$R/ticks.csv")"
 # Un serveur dédié ne partage pas son processeur avec les jeux des joueurs : à lui la moitié des cœurs, l'autre aux deux clients
 export XMX_SERVEUR="${XMX_SERVEUR:-3G}" XMX_CLIENT="${XMX_CLIENT:-2800M -XX:ActiveProcessorCount=4}"

@@ -412,6 +412,13 @@ public final class DeplacementMode
         envoi = serveur == null ? SERVEUR : serveur;
     }
 
+    /** UiShot : la porte du fantôme, là où partent les chevrons, ou null. */
+    @Nullable
+    public static Vec3 entreePourUiShot()
+    {
+        return FaceAvant.pied();
+    }
+
     /** Du catalogue : la vue s'ouvre mains vides, le survol montre ce qui se déplace. */
     public static void ouvrir()
     {
@@ -451,6 +458,10 @@ public final class DeplacementMode
         GESTES.prendre(batiment.getColony().getID(), batiment.getPosition(), ecranDOrigine != null);
         charger(minecraft.level, batiment);
         sourisPrise = null;
+        if (ecranDOrigine != null)
+        {
+            BuildMode.rejoindre(batiment.getPosition());
+        }
         if (!(minecraft.screen instanceof BuildModeScreen))
         {
             minecraft.setScreen(new BuildModeScreen());
