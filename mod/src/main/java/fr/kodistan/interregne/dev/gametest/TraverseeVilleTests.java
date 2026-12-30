@@ -23,8 +23,10 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.lang.reflect.Proxy;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.IntFunction;
 
 /**
@@ -80,7 +82,8 @@ public final class TraverseeVilleTests
     {
         return Proxy.newProxyInstance(TraverseeVilleTests.class.getClassLoader(), new Class<?>[] {type}, (proxy, method, args) -> {
             final Class<?> rendu = "get".equals(method.getName()) ? IRequestSystemBuildingDataStore.class : method.getReturnType();
-            return rendu.isInterface() ? vide(rendu) : null;
+            return rendu == Map.class ? Map.of() : rendu == Set.class ? Set.of() : rendu == List.class || rendu == Collection.class ? List.of()
+                     : rendu == boolean.class ? Boolean.FALSE : rendu == int.class ? Integer.valueOf(0) : rendu.isInterface() ? vide(rendu) : null;
         });
     }
 
@@ -110,7 +113,7 @@ public final class TraverseeVilleTests
               case "getName" -> "Ville d'essai " + id;
               case "getWorld" -> helper.getLevel();
               case "getBuildingManager" -> batiments;
-              case "getRequestManager" -> vide(method.getReturnType());
+              case "getRequestManager", "getPermissions" -> vide(method.getReturnType());
               case "hashCode" -> id;
               case "equals" -> proxy == args[0];
               case "toString" -> "ville d'essai " + id;
