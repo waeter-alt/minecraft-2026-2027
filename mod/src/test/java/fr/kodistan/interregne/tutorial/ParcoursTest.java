@@ -122,7 +122,7 @@ class ParcoursTest
             assertFalse(objectif.titre().toLowerCase().contains("colonie"), objectif.id());
             assertFalse(objectif.raison().toLowerCase().contains("colonie"), objectif.id());
         }
-        assertEquals(Set.of("townhall", "warehouse"), Parcours.fenetres());
+        assertEquals(Set.of("townhall", "warehouse", "carte"), Parcours.fenetres());
         assertEquals(Set.of("binome", "filons", "chemin", "terrassement", "soin", "recrutement", "muraille", "route", "recolte", "decoration", "repousse", "guerre", "assaut",
           "conquete", "fin", "achat_caisse", "vente_caisse", "vente_objet", "plat"), Parcours.actionsConnues());
         assertEquals(List.of("ameliorer", "doleances", "garnison", "murailles", "caisses", "decoration"), o("defense").apres());

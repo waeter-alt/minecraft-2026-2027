@@ -5,7 +5,6 @@ import com.minecolonies.api.colony.IColonyView;
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import com.minecolonies.api.colony.buildings.workerbuildings.ITownHallView;
 import com.minecolonies.api.colony.requestsystem.request.IRequest;
-import com.minecolonies.core.client.gui.map.WindowColonyMap;
 import com.minecolonies.core.client.gui.townhall.WindowTownHallNameEntry;
 import com.minecolonies.core.colony.buildings.moduleviews.WorkerBuildingModuleView;
 import com.minecolonies.core.colony.buildings.modules.BuildingModules;
@@ -22,7 +21,8 @@ import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.ParchmentScreen;
 import fr.kodistan.interregne.client.ui.Ui;
-import fr.kodistan.interregne.colony.ColonyMaps;
+import fr.kodistan.interregne.client.commerce.KingdomMapScreen;
+import fr.kodistan.interregne.colony.BuildingUnlocks;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.network.IntendanceQuotePayload;
 import fr.kodistan.interregne.politics.Membership;
@@ -62,6 +62,7 @@ public final class ColonyHubScreen extends ParchmentScreen
      */
     static final int ROW_H = 24;
     /** One pulse of the Intendance's red dot. */
+    private static final String CARTE = "Carte";
     private static final double PASTILLE_MS = 1400;
 
     /**
@@ -524,7 +525,7 @@ public final class ColonyHubScreen extends ParchmentScreen
     {
         final BuildingTownHall.View view = (BuildingTownHall.View) townHall;
         final List<Tool> tools = new ArrayList<>(List.of(
-          new Tool("Carte", Icon.of(Items.FILLED_MAP), townHall.getBuildingLevel() < ColonyMaps.UNLOCK_LEVEL, this::openMap),
+          new Tool(CARTE, Icon.of(Items.FILLED_MAP), townHall.getBuildingLevel() < BuildingUnlocks.MAPS_LEVEL, this::openMap),
           new Tool("Statistiques", Icon.module("stats"), false, () -> StatsScreen.openColony(townHall, this)),
           new Tool("Réglages", Icon.module("settings"), false, () -> SettingsScreen.open(townHall, view.getModuleView(BuildingModules.TOWNHALL_SETTINGS), this))));
         // The members' page shows the player's own town: in another town's hall (visitor, ally) the tool is absent
@@ -614,7 +615,7 @@ public final class ColonyHubScreen extends ParchmentScreen
     }
 
     /**
-     * The colony map, drawn by the server from the terrain: no filled map to put in the chest any more.
+     * The kingdom map, on this town.
      */
     void openMap()
     {
@@ -626,23 +627,17 @@ public final class ColonyHubScreen extends ParchmentScreen
     }
 
     /**
-     * Opens the colony map, from the hub or any building; returns why it cannot open, or null when it did.
+     * Opens the kingdom map on this town, from the hub or any building; returns why it cannot open, or null when it did.
      */
     @Nullable
     public static String openMap(final ITownHallView townHall)
     {
-        if (townHall.getBuildingLevel() < ColonyMaps.UNLOCK_LEVEL)
+        if (townHall.getBuildingLevel() < BuildingUnlocks.MAPS_LEVEL)
         {
-            return "la carte se débloque au niveau " + ColonyMaps.UNLOCK_LEVEL + " de l'hôtel de ville.";
+            return "la carte se débloque au niveau " + BuildingUnlocks.MAPS_LEVEL + " de l'hôtel de ville.";
         }
-        if (townHall.getMapDataList().isEmpty())
-        {
-            return "la carte se dessine encore, reviens dans un instant.";
-        }
-        final WindowColonyMap map = new WindowColonyMap(true, townHall);
-        map.findPaneByID("inventory").hide();
-        map.findPaneByID("warning").hide();
-        map.open();
+        final Minecraft minecraft = Minecraft.getInstance();
+        minecraft.setScreen(new KingdomMapScreen(minecraft.screen, townHall.getColony().getCenter()));
         return null;
     }
 
@@ -729,6 +724,10 @@ public final class ColonyHubScreen extends ParchmentScreen
             {
                 Anchors.mark(Anchors.HUB_TOOL_MEMBERS, tx, ty, tw, Ui.NAV_ROW, top, bottom);
             }
+            if (CARTE.equals(tool.label()))
+            {
+                Anchors.mark(Anchors.HUB_TOOL_CARTE, tx, ty, tw, Ui.NAV_ROW, top, bottom);
+            }
             if (ty < top || ty + Ui.NAV_ROW > bottom)
             {
                 continue;
@@ -745,14 +744,14 @@ public final class ColonyHubScreen extends ParchmentScreen
             }
             if (tool.locked())
             {
-                final String lock = "niv. " + ColonyMaps.UNLOCK_LEVEL;
+                final String lock = "niv. " + BuildingUnlocks.MAPS_LEVEL;
                 if (tw >= 40)
                 {
                     graphics.drawString(font, lock, tx + tw - 3 - font.width(lock), ty + 5, Palette.MUTED, false);
                 }
                 if (over)
                 {
-                    hint = "La carte se débloque au niveau " + ColonyMaps.UNLOCK_LEVEL + " de l'hôtel de ville";
+                    hint = "La carte se débloque au niveau " + BuildingUnlocks.MAPS_LEVEL + " de l'hôtel de ville";
                 }
             }
             hits.add(new Hit(tx, ty, tw, Ui.NAV_ROW, tool.action()));

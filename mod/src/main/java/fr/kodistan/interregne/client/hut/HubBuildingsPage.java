@@ -17,7 +17,7 @@ import java.util.Map;
  * Bâtiments : la liste de tous les bâtiments de la colonie et leur état.
  * Une page du hub de colonie ({@link ColonyHubScreen}) : elle dessine dans le cadre du hub et lui emprunte son état.
  */
-final class HubBuildingsPage
+public final class HubBuildingsPage
 {
     private final ColonyHubScreen hub;
 
@@ -28,7 +28,7 @@ final class HubBuildingsPage
 
     // --- Buildings ---
 
-    static String nameOf(final IBuildingView building)
+    public static String nameOf(final IBuildingView building)
     {
         final String custom = building.getCustomName();
         if (custom != null && !custom.isEmpty())

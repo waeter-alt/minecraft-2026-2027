@@ -169,8 +169,7 @@ class BuildingUnlocksTest
         assertEquals(1, BuildingUnlocks.GROUNDS_LEVEL);
         assertEquals(2, BuildingUnlocks.DECORATION_LEVEL);
         assertEquals(2, BuildingUnlocks.WALLS_LEVEL);
-        // The town hall's own map has opened from level 2 since the maps were made: the kingdom map follows it
-        assertEquals(ColonyMaps.UNLOCK_LEVEL, BuildingUnlocks.MAPS_LEVEL);
+        assertEquals(2, BuildingUnlocks.MAPS_LEVEL);
 
         assertNotNull(BuildingUnlocks.wallRefusal(1));
         assertNull(BuildingUnlocks.wallRefusal(2));

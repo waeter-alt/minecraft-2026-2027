@@ -31,6 +31,7 @@ import fr.kodistan.interregne.routes.RoadStatePayload;
 import fr.kodistan.interregne.commerce.RelaisStatePayload;
 import fr.kodistan.interregne.client.commerce.KingdomMapScreen;
 import fr.kodistan.interregne.commerce.MapStatePayload;
+import fr.kodistan.interregne.commerce.MapTracesPayload;
 import fr.kodistan.interregne.network.OpenComptoirPayload;
 import fr.kodistan.interregne.network.OpenFarmCropPayload;
 import fr.kodistan.interregne.network.OpenMarketPayload;
@@ -1678,13 +1679,13 @@ public final class UiScenarios
           new fr.kodistan.interregne.garrison.GarrisonStatePayload(b.getColony().getID(), 1, 0, 0, 5_000, 0, 0, 4, ""))));
         blocks.put("relais-chantier", () -> relais(colony, null, 0, 0, 0, "", List.of(), cid -> List.of(), tiers, 0));
         blocks.put("carte", () -> Minecraft.getInstance().setScreen(KingdomMapScreen.preview(fakeMap(), fakeRoads())));
-        blocks.put("carte-vide", () -> Minecraft.getInstance().setScreen(KingdomMapScreen.preview(new MapStatePayload(List.of(), List.of(), List.of()), List.of())));
+        blocks.put("carte-vide", () -> Minecraft.getInstance().setScreen(KingdomMapScreen.preview(new MapStatePayload(List.of(), List.of(), List.of()), MapTracesPayload.de(List.of()))));
         // A lone town and the imperial city, no road yet: the first evening of a server
         blocks.put("carte-seule", () -> Minecraft.getInstance().setScreen(KingdomMapScreen.preview(new MapStatePayload(
-          List.of(new MapStatePayload.Colony(1, "Ville de Duncan", 640, 410)),
-          List.of(new MapStatePayload.Place(MapStatePayload.CITE, "Cité impériale", -70, -70, 70, 70),
-            new MapStatePayload.Place(MapStatePayload.DOCK, "Entrepôts de la Couronne", 0, 80, 0, 80)),
-          List.of()), List.of())));
+          List.of(new MapStatePayload.Colony(1, "Ville de Duncan", 640, 64, 410, 5)),
+          List.of(new MapStatePayload.Place(MapStatePayload.CITE, "Cité impériale", 64, -70, -70, 70, 70),
+            new MapStatePayload.Place(MapStatePayload.DOCK, "Entrepôts de la Couronne", 64, 0, 80, 0, 80)),
+          List.of()), MapTracesPayload.de(List.of()))));
         final var perks = List.of("+10 % de vitesse", "+20 % de vitesse · chute de +0 bloc sans dégât", "+30 % de vitesse · +5 % de saut · chute de +1 bloc sans dégât",
           "+40 % de vitesse · +10 % de saut · chute de +2 blocs sans dégât · régénération",
           "+50 % de vitesse · +15 % de saut · monte les marches sans sauter · chute de +3 blocs sans dégât · régénération et résistance");
@@ -1807,29 +1808,29 @@ public final class UiScenarios
     private static MapStatePayload fakeMap()
     {
         return new MapStatePayload(List.of(
-          new MapStatePayload.Colony(1, "Vielle Ville", 0, 0), new MapStatePayload.Colony(2, "Ville Neuve", 600, 120),
-          new MapStatePayload.Colony(3, "Marches de l'Ouest", -420, 380), new MapStatePayload.Colony(4, "Val-de-Loire", 180, -520)),
-          List.of(new MapStatePayload.Place(MapStatePayload.CITE, "Cité impériale", -330, -170, -190, -60),
-            new MapStatePayload.Place(MapStatePayload.DOCK, "Entrepôts de la Couronne", -260, -50, -260, -50)),
-          List.of(new MapStatePayload.Caravan(1, 1, 2, "Vielle Ville → Ville Neuve : 40 × caisse de bois", 270, 55, -75, 45, 2, false),
-            new MapStatePayload.Caravan(2, 3, 1, "Marches de l'Ouest → Vielle Ville : 25 × caisse de pierre", -250, 230, 140, 40, 0, false),
-            new MapStatePayload.Caravan(3, 4, 1, "Val-de-Loire → Vielle Ville : 8 × caisse de minerai", 90, -260, 10, 50, 3, true)));
+          new MapStatePayload.Colony(1, "Vielle Ville", 0, 64, 0, 24), new MapStatePayload.Colony(2, "Ville Neuve", 600, 64, 120, 9),
+          new MapStatePayload.Colony(3, "Marches de l'Ouest", -420, 64, 380, 1), new MapStatePayload.Colony(4, "Val-de-Loire", 180, 64, -520, 14)),
+          List.of(new MapStatePayload.Place(MapStatePayload.CITE, "Cité impériale", 64, -330, -170, -190, -60),
+            new MapStatePayload.Place(MapStatePayload.DOCK, "Entrepôts de la Couronne", 64, -260, -50, -260, -50)),
+          List.of(new MapStatePayload.Caravan(1, 1, 2, "Vielle Ville → Ville Neuve : 40 × caisse de bois", 270, 64, 55, -75, 45, 2, false),
+            new MapStatePayload.Caravan(2, 3, 1, "Marches de l'Ouest → Vielle Ville : 25 × caisse de pierre", -250, 64, 230, 140, 40, 0, false),
+            new MapStatePayload.Caravan(3, 4, 1, "Val-de-Loire → Vielle Ville : 8 × caisse de minerai", 90, 64, -260, 10, 50, 3, true)));
     }
 
-    /** Straight roads from the first colony to each of the others, a cell per block. */
-    private static List<int[]> fakeRoads()
+    /** Straight roads from the first colony to each of the others, a square of land around each. */
+    private static MapTracesPayload fakeRoads()
     {
-        final List<int[]> cells = new ArrayList<>();
-        final int[][] ends = {{600, 120, 2}, {-420, 380, 3}, {180, -520, 4}};
-        for (final int[] end : ends)
+        final List<MapTracesPayload.Trace> traces = new ArrayList<>();
+        final int[][] villes = {{0, 0, 1}, {600, 120, 2}, {-420, 380, 3}, {180, -520, 4}};
+        for (final int[] ville : villes)
         {
-            final int length = (int) Math.round(Math.hypot(end[0], end[1]));
-            for (int i = 0; i <= length; i++)
-            {
-                cells.add(new int[] {Math.round((float) end[0] * i / length), Math.round((float) end[1] * i / length), 1, end[2]});
-            }
+            final int x = ville[0];
+            final int z = ville[1];
+            traces.add(new MapTracesPayload.Trace(MapTracesPayload.ROUTE, 0, new int[][] {{0, 64, 0}, {x, 64, z}}));
+            traces.add(new MapTracesPayload.Trace(MapTracesPayload.FRONTIERE, ville[2],
+              new int[][] {{x - 80, 64, z - 80}, {x + 80, 64, z - 80}, {x + 80, 64, z + 80}, {x - 80, 64, z + 80}, {x - 80, 64, z - 80}}));
         }
-        return cells;
+        return MapTracesPayload.de(traces);
     }
 
     private static int[] series(final int length, final int start, final int step)

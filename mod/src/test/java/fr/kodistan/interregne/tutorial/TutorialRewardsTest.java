@@ -48,7 +48,7 @@ class TutorialRewardsTest
     {
         for (final Parcours.Objectif objectif : Parcours.objectifs())
         {
-            if (!Parcours.BINOME.equals(objectif.id()) && !Parcours.DOLEANCES.equals(objectif.id()) && !Parcours.AMELIORER.equals(objectif.id()) && !SANS_RECOMPENSE.contains(objectif.id()))
+            if (!Parcours.BINOME.equals(objectif.id()) && !Parcours.DOLEANCES.equals(objectif.id()) && !Parcours.CARTE.equals(objectif.id()) && !Parcours.AMELIORER.equals(objectif.id()) && !SANS_RECOMPENSE.contains(objectif.id()))
             {
                 assertTrue(TutorialRewards.of(objectif.id()).couronnes() > 0, objectif.id() + " sans récompense");
             }

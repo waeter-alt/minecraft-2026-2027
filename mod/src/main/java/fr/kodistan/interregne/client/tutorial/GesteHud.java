@@ -253,7 +253,8 @@ public final class GesteHud
         }
         return switch (tache.type())
         {
-            case OUVRIR -> tache.cle();
+            // The map opens by its key from anywhere; the arrow only leads to its other way in
+            case OUVRIR -> !tache.cle().equals(Parcours.CARTE) ? tache.cle() : fr.kodistan.interregne.client.commerce.MapKey.touche() == null ? "townhall" : null;
             case ACTION -> switch (tache.cle())
             {
                 case Parcours.RECOLTE -> "depot_regional";

@@ -8,7 +8,6 @@ import com.minecolonies.api.eventbus.events.colony.ColonyCreatedModEvent;
 import com.minecolonies.api.eventbus.events.colony.ColonyDeletedModEvent;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.ColonyColors;
-import fr.kodistan.interregne.colony.ColonyMaps;
 import fr.kodistan.interregne.colony.Immigration;
 import fr.kodistan.interregne.colony.Intendance;
 import fr.kodistan.interregne.commerce.Contracts;
@@ -180,7 +179,6 @@ public final class ColonyGone
             // At a founding, the new town may just have become a test player's reference
             fr.kodistan.interregne.admin.AdminData.get(server).forgetTown(colony);
         }
-        ColonyMaps.forget(server, colony);
         Farms.forget(server, colony);
         Workshops.forget(colony);
         MenuCuisine.forget(server, colony);

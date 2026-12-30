@@ -42,6 +42,15 @@ public final class Touches
         {
             relever(minecraft, Path.of(releve));
         }
+        for (final KeyMapping mapping : minecraft.options.keyMappings)
+        {
+            if (mapping.getName().startsWith(ReglesTouches.RETIREES))
+            {
+                mapping.setKeyModifierAndCode(KeyModifier.NONE, InputConstants.UNKNOWN);
+            }
+        }
+        minecraft.options.keyMappings = java.util.Arrays.stream(minecraft.options.keyMappings)
+          .filter(m -> !m.getName().startsWith(ReglesTouches.RETIREES)).toArray(KeyMapping[]::new);
         final Path fichier = minecraft.gameDirectory.toPath().resolve(FAITES);
         final Set<String> faites = lire(fichier);
         boolean changees = false;
