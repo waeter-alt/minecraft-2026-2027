@@ -13,9 +13,11 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
@@ -39,6 +41,8 @@ public final class Traversees
     private static final long BUDGET = 500_000;
     /** How long « no way » holds before looking again: the town may have opened one. */
     private static final int SANS_ISSUE = 20 * 60;
+
+    private static final int MARGE_ESSAI = 30;
 
     /** Told to whoever asks while the search runs. */
     static final long[] EN_COURS = new long[0];
@@ -98,6 +102,20 @@ public final class Traversees
         pire = Math.max(pire, duree);
         somme += duree;
         mesures++;
+    }
+
+    /** A search for nothing while nobody plays yet: loading this code took 20 ms of the first caravan's tick. */
+    @SubscribeEvent
+    public static void onStarted(final ServerStartedEvent event)
+    {
+        final ServerLevel level = event.getServer().overworld();
+        final BlockPos depart = level.getSharedSpawnPos().atY(level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, level.getSharedSpawnPos().getX(), level.getSharedSpawnPos().getZ()) - 1);
+        final Traversee recherche = new Traversee(level, List.of(), List.of(depart), depart.offset(MARGE_ESSAI, 0, 0));
+        recherche.avancer(20 * BUDGET);
+        Traversee.tient(level, List.of(), new long[] {depart.asLong()});
+        final BoundingBox boite = BoundingBox.fromCorners(depart.offset(-2, 0, -2), depart.offset(2, 4, 2));
+        DoorSide.find(Grille.de(level, boite, depart));
+        autour(boite, depart, Direction.SOUTH, depart.getY());
     }
 
     @SubscribeEvent
