@@ -33,6 +33,8 @@
 import json, os, re, shutil, socket, struct, subprocess, sys, threading, time, traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# SERVEUR_PROD=<dossier> : un serveur installé comme par launcher/serveur/installer.ps1, monde compris (pas de « depart », d'« etat » ni de « releve »)
+PROD = os.environ.get("SERVEUR_PROD")
 GARDE_PERIODE = 20
 GROS_INCONNU_MO = 2560
 CONNUS = {n.lower() for n in [
@@ -282,7 +284,7 @@ class Partie:
     def server_start(self):
         self.server_n += 1
         log = os.path.join(self.R, "serveur-%d.log" % self.server_n)
-        self.server = self.gradle("runServer", log, os.environ.get("XMX_SERVEUR", "4G"))
+        self.server = self.serveur_livre(log) if PROD else self.gradle("runServer", log, os.environ.get("XMX_SERVEUR", "4G"))
         start = time.time()
         while time.time() - start < 1200 and self.arret is None:
             if self.server.poll() is not None:
@@ -296,6 +298,22 @@ class Partie:
             except OSError:
                 time.sleep(3)
         return "ERREUR serveur pas prêt en 20 min"
+
+    def serveur_livre(self, log):
+        """Le serveur livré à Luca (launcher/serveur/, NeoForge installé) au lieu de runServer : seuls les comptes, les ports et la
+        mémoire changent. L'étiquette le fait reconnaître comme une JVM de ce worktree."""
+        path = os.path.join(PROD, "server.properties")
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        for k, v in (("online-mode", "false"), ("enforce-secure-profile", "false"), ("server-port", self.PORT), ("enable-rcon", "true"),
+                     ("rcon.port", self.RCON_PORT), ("rcon.password", self.RCON_PASS)):
+            text = re.sub(r"(?m)^%s=.*\n?" % re.escape(k), "", text).rstrip("\n") + "\n%s=%s\n" % (k, v)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        return subprocess.Popen(["java", "@user_jvm_args.txt", "-Xms1G", "-Xmx" + os.environ.get("XMX_SERVEUR", "4G"),
+                                 "-Dinterregne.essai=" + os.path.join(os.getcwd(), "serverRun"),
+                                 "@libraries/net/neoforged/neoforge/21.1.268/win_args.txt", "nogui"], cwd=PROD, stdin=subprocess.DEVNULL,
+                                stdout=open(log, "w", encoding="utf-8", errors="replace"), stderr=subprocess.STDOUT)
 
     def server_stop(self, attente=300):
         if self.server is None:
@@ -440,7 +458,7 @@ class Partie:
         return "\n".join(self.outbox(n)[self.out_prev.get(n, 0):])
 
     def server_log(self):
-        path = os.path.join("run", "server", "logs", "latest.log")
+        path = os.path.join(PROD or os.path.join("run", "server"), "logs", "latest.log")
         if not os.path.exists(path):
             return ""
         with open(path, encoding="utf-8", errors="replace") as f:
@@ -585,7 +603,7 @@ class Partie:
         elif verb == "config":
             # réglage du mod dans le monde du serveur (relu à chaud par NeoForge) : config <clé> <valeur>
             k, _, v = arg.partition(" ")
-            path = os.path.join("run", "server", "world", "serverconfig", "interregne-server.toml")
+            path = os.path.join(PROD, "config", "interregne-server.toml") if PROD else os.path.join("run", "server", "world", "serverconfig", "interregne-server.toml")
             if not os.path.exists(path):
                 # ce serveur de dev range la config du mod dans run/server/config (remise en place par partie_finale.sh)
                 path = os.path.join("run", "server", "config", "interregne-server.toml")
