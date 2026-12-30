@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.commerce;
 
+import com.minecolonies.api.blocks.decorative.AbstractBlockGate;
 import fr.kodistan.interregne.walls.Terrain;
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
@@ -12,8 +13,10 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.FarmBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoorHingeSide;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -42,7 +45,7 @@ public final class Traversee
     private static final double POIDS = 1.3;
 
     private static final double HORS_CHEMIN = 0.5;
-    private static final double SERRE = 1.5;
+    private static final double SERRE = 4;
     private static final double CHEZ_QUELQU_UN = 4;
     private static final double CULTURE = 8;
 
@@ -120,12 +123,18 @@ public final class Traversee
         chunks.clear();
         while (!fini)
         {
-            if (file.isEmpty() && !suivant())
+            if (!file.isEmpty())
+            {
+                explorer();
+            }
+            else if (++essai < departs.size())
+            {
+                partir(departs.get(essai));
+            }
+            else
             {
                 fini = true;
-                break;
             }
-            explorer();
             if (vus >= LIMITE)
             {
                 fini = true;
@@ -146,26 +155,17 @@ public final class Traversee
         }
     }
 
-    /** The next start that a caravan can stand on and that no search from another one has reached. */
-    private boolean suivant()
+    /** Starts from here, if a caravan can stand here and no search from another start has reached it. */
+    private void partir(final BlockPos depart)
     {
-        while (++essai < departs.size())
+        final int y = sol(depart.getX(), depart.getY(), depart.getZ(), 6);
+        final long cell = BlockPos.asLong(depart.getX(), y, depart.getZ());
+        if (y != Integer.MIN_VALUE && !clos.contains(cell))
         {
-            final BlockPos depart = departs.get(essai);
-            final int y = sol(depart.getX(), depart.getY(), depart.getZ(), 6);
-            if (y != Integer.MIN_VALUE)
-            {
-                final long cell = BlockPos.asLong(depart.getX(), y, depart.getZ());
-                if (!clos.contains(cell))
-                {
-                    couts.put(cell, 0);
-                    avant.put(cell, cell);
-                    file.add(new Noeud(cell, 0, reste(cell)));
-                    return true;
-                }
-            }
+            couts.put(cell, 0);
+            avant.put(cell, cell);
+            file.add(new Noeud(cell, 0, reste(cell)));
         }
-        return false;
     }
 
     private int sol(final int x, final int y, final int z, final int portee)
@@ -273,10 +273,10 @@ public final class Traversee
         {
             prix += CHEZ_QUELQU_UN;
         }
-        for (int i = 0; i < 4; i++)
+        for (final int[] pas : PAS)
         {
-            // The escort walks 1.6 blocks to the side
-            if (!libre(x + 2 * PAS[i][0], y + 2, z + 2 * PAS[i][1]) || !libre(x + PAS[i][0], y + 1, z + PAS[i][1]))
+            // The escort walks 1.6 blocks to the side, and the cart cuts the corners behind its horse
+            if (!libre(x + 2 * pas[0], y + 2, z + 2 * pas[1]) || !libre(x + pas[0], y + 1, z + pas[1]))
             {
                 prix += SERRE;
                 break;
@@ -338,9 +338,18 @@ public final class Traversee
             return connu == 1;
         }
         final BlockState state = etat(x, y, z);
-        final boolean libre = state.isAir() || state.getFluidState().isEmpty() && state.getCollisionShape(level, new BlockPos(x, y, z)).isEmpty();
+        final boolean libre = state.isAir() || herseLevee(state) || state.getFluidState().isEmpty() && state.getCollisionShape(level, new BlockPos(x, y, z)).isEmpty();
         libres.put(cell, (byte) (libre ? 1 : 0));
         return libre;
+    }
+
+    /**
+     * The one row a raised portcullis leaves under the arch ({@code walls/Herses}: shut, hinge on the right): it takes the third
+     * block of a passage only three high, where a shut one has its hinge on the left and stops the caravan.
+     */
+    private static boolean herseLevee(final BlockState state)
+    {
+        return state.getBlock() instanceof AbstractBlockGate && (state.getValue(DoorBlock.OPEN) || state.getValue(DoorBlock.HINGE) == DoorHingeSide.RIGHT);
     }
 
     /** Stone where nothing is loaded: no way through, and {@link #incomplet} says why. */

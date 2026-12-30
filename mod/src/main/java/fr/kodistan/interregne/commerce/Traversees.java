@@ -82,7 +82,11 @@ public final class Traversees
             final int tick = event.getServer().getTickCount();
             TROUVES.put(premier.getKey(), new Trouve(recherche.chemin(), recherche.chemin() == null && recherche.incomplet() ? tick - SANS_ISSUE + 40 : tick));
         }
-        final long duree = System.nanoTime() - debut;
+        noter(System.nanoTime() - debut);
+    }
+
+    private static void noter(final long duree)
+    {
         pire = Math.max(pire, duree);
         somme += duree;
         mesures++;
@@ -113,6 +117,19 @@ public final class Traversees
      */
     @Nullable
     static long[] demander(final ServerLevel level, final IColony ville, final BlockPos bout)
+    {
+        final long debut = System.nanoTime();
+        final long[] chemin = lire(level, ville, bout);
+        if (chemin != EN_COURS || System.nanoTime() - debut > 100_000)
+        {
+            // Finding the door, or reading again a way already known: outside the budget, so counted
+            noter(System.nanoTime() - debut);
+        }
+        return chemin;
+    }
+
+    @Nullable
+    private static long[] lire(final ServerLevel level, final IColony ville, final BlockPos bout)
     {
         final IBuilding relais = relais(ville);
         if (relais == null)

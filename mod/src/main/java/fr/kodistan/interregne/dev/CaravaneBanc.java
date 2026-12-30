@@ -7,13 +7,17 @@ import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.buildings.IBuilding;
 import com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.ConstructionManager;
 import fr.kodistan.interregne.commerce.Commerce;
 import fr.kodistan.interregne.commerce.Contracts;
 import fr.kodistan.interregne.commerce.ImperialMarketSeed;
 import fr.kodistan.interregne.economy.RegionalTreasury;
+import fr.kodistan.interregne.network.WallBuildPayload;
 import fr.kodistan.interregne.region.Crate;
+import fr.kodistan.interregne.walls.WallTrace;
+import fr.kodistan.interregne.walls.Walls;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
@@ -38,6 +42,7 @@ import java.util.List;
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class CaravaneBanc
 {
+    private static final int MUR = 42;
     private static final String RACINE = "commerce";
 
     private CaravaneBanc()
@@ -50,6 +55,8 @@ public final class CaravaneBanc
         if (!FMLEnvironment.production)
         {
             event.getDispatcher().register(Commands.literal("caravane_banc").requires(source -> source.hasPermission(2)).executes(context -> monter(context.getSource()))
+              .then(Commands.literal("mur").executes(context -> mur(context.getSource(), 3))
+                .then(Commands.argument("niveau", IntegerArgumentType.integer(1, 5)).executes(context -> mur(context.getSource(), IntegerArgumentType.getInteger(context, "niveau")))))
               .then(Commands.literal("route").executes(context -> pourChaque(context.getSource(), "route")))
               .then(Commands.literal("partir").executes(context -> pourChaque(context.getSource(), "vendre bois 4"))));
         }
@@ -79,6 +86,22 @@ public final class CaravaneBanc
         }
         source.sendSuccess(() -> Component.literal("caravane : ville " + ville.getID() + " prête"), false);
         return 1;
+    }
+
+    /** A wall round the player's town, wider than /herses_banc's to hold the three buildings, its only gate off the straight way. */
+    private static int mur(final CommandSourceStack source, final int niveau) throws com.mojang.brigadier.exceptions.CommandSyntaxException
+    {
+        final ServerPlayer player = source.getPlayerOrException();
+        final IColony ville = IColonyManager.getInstance().getClosestColony(source.getLevel(), player.blockPosition());
+        final int x = ville.getCenter().getX();
+        final int z = ville.getCenter().getZ();
+        final List<WallTrace.Point> carre = List.of(new WallTrace.Point(x - MUR, z - MUR), new WallTrace.Point(x + MUR, z - MUR),
+          new WallTrace.Point(x + MUR, z + MUR), new WallTrace.Point(x - MUR, z + MUR));
+        Walls.build(player, new WallBuildPayload(ville.getID(), WallTrace.flat(carre), WallTrace.flat(List.of(new WallTrace.Point(x + 20, z + MUR))), true, niveau));
+        final boolean pose = ConstructionManager.sitesOf(ville).stream().filter(ConstructionManager.SiteView::wall).findFirst()
+          .map(site -> ConstructionManager.finishNow(ville, site.anchor())).orElse(false);
+        player.displayClientMessage(Component.literal(pose ? "caravane : muraille posée" : "caravane : ÉCHEC muraille : " + Walls.dernierRefus()), true);
+        return pose ? 1 : 0;
     }
 
     /** Every town of the bench at once: the road to the Empire, or a caravan. */

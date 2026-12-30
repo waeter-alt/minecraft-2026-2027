@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.dev.gametest;
 
+import com.minecolonies.api.blocks.ModBlocks;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.buildings.IBuilding;
 import com.minecolonies.api.colony.managers.interfaces.IRegisteredStructureManager;
@@ -11,6 +12,7 @@ import fr.kodistan.interregne.commerce.Contracts;
 import fr.kodistan.interregne.commerce.Traversee;
 import fr.kodistan.interregne.region.Crate;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
@@ -18,6 +20,9 @@ import net.minecraft.util.Tuple;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoorHingeSide;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -56,12 +61,30 @@ public final class TraverseeVilleTests
                 for (int y = 1; y <= 9; y++)
                 {
                     final boolean mur = y <= 5 && x >= 0 && x <= MUR && z >= 0 && z <= MUR && (x == 0 || x == MUR || z == 0 || z == MUR)
-                                          && !(porte && z == MUR && Math.abs(x - PORTE) <= 1 && y <= 4);
+                                          && !(porte && z == MUR && Math.abs(x - PORTE) <= 1 && y <= 3);
                     final boolean maison = y <= 4 && x >= 5 && x <= 19 && z >= 13 && z <= 17;
                     final boolean relais = y <= 4 && x >= 10 && x <= 14 && z >= 3 && z <= 7;
                     pose(helper, x, y, z, mur || maison || relais ? Blocks.STONE_BRICKS : Blocks.AIR);
                 }
                 pose(helper, x, 0, z, Blocks.STONE);
+            }
+        }
+        if (porte)
+        {
+            herse(helper, true);
+        }
+    }
+
+    /** A level 3 wall's portcullis, as {@code walls/Herses} sets it: raised, its top row still hangs in a passage three high. */
+    private static void herse(final GameTestHelper helper, final boolean levee)
+    {
+        for (int x = PORTE - 1; x <= PORTE + 1; x++)
+        {
+            for (int y = 1; y <= 3; y++)
+            {
+                helper.getLevel().setBlock(helper.absolutePos(new BlockPos(x, y, MUR)), ModBlocks.blockWoodenGate.defaultBlockState()
+                  .setValue(DoorBlock.FACING, Direction.SOUTH).setValue(DoorBlock.OPEN, levee && y < 3)
+                  .setValue(DoorBlock.HINGE, levee && y == 3 ? DoorHingeSide.RIGHT : DoorHingeSide.LEFT), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             }
         }
     }
@@ -159,7 +182,8 @@ public final class TraverseeVilleTests
                 {
                     for (int y = 1; y <= 3; y++)
                     {
-                        if (!helper.getBlockState(new BlockPos(pos.getX() + dx, y, pos.getZ() + dz)).isAir())
+                        final BlockState state = helper.getBlockState(new BlockPos(pos.getX() + dx, y, pos.getZ() + dz));
+                        if (!state.isAir() && !(state.is(ModBlocks.blockWoodenGate) && (y == 3 || state.getValue(DoorBlock.OPEN))))
                         {
                             return pos.toShortString();
                         }
@@ -200,6 +224,8 @@ public final class TraverseeVilleTests
             avant = pos;
         }
         helper.assertTrue(porte, "it must go through the middle of the gate");
+        herse(helper, false);
+        helper.assertTrue(chercher(helper, route[0]).chemin() == null, "a shut portcullis stops it");
         helper.succeed();
     }
 
@@ -238,14 +264,8 @@ public final class TraverseeVilleTests
                     helper.assertTrue(++tours < 5, "it must turn back at the city");
                 }
                 helper.assertTrue(contract.dansArrivee > 14 && relatif(helper, contract.cell(contract.path.length - 1)).equals(depart), "the way home ends at the Relais");
-                // The gate is walled up while it is away
-                for (int x = PORTE - 1; x <= PORTE + 1; x++)
-                {
-                    for (int y = 1; y <= 4; y++)
-                    {
-                        pose(helper, x, y, MUR, Blocks.STONE_BRICKS);
-                    }
-                }
+                // The gate is shut while it is away
+                herse(helper, false);
                 contract.progress = route.length - 2;
             }
             else if (etape[0] == 1 && !contracts.traverser(level, contract, false, colonies))
