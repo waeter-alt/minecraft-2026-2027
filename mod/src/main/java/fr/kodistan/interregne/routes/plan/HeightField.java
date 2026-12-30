@@ -26,6 +26,12 @@ public final class HeightField
     /** A town's land, but for the corridor to the gate the route is hooked to: it goes around, never through. */
     public static final int FOREIGN = 64;
 
+    /**
+     * A player's block on the ground or in its place, water he poured, a tree he planted: the road leaves it as it stands, so a
+     * line through it would have a hole. Gone round at a price; still passed when there is no other way.
+     */
+    public static final int POSE = 128;
+
     private static final int MAGIC = 0x52544552;
 
     public final int x0;
