@@ -71,7 +71,11 @@ public final class DeplacementReglesTests
 {
     private static final String PACK = "Medieval Spruce";
     private static final String MAISON = "fundamentals/residence1.blueprint";
-    private static final String LOT = "deplacement_regles";
+    /**
+     * Un lot par test : chaque décor fabrique une ville entière en un seul tick (20 s sur une machine chargée). Ensemble, les
+     * premiers prêts épuisaient les deux minutes que GameTestInfoMixin laisse au terrain des autres.
+     */
+    private static final String LOT = "deplacement_regles_";
 
     private DeplacementReglesTests()
     {
@@ -242,7 +246,7 @@ public final class DeplacementReglesTests
 
     // --- Issues ---
 
-    @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)
+    @GameTest(template = "empty", batch = LOT + 1, timeoutTicks = 400)
     public static void unePlaceLibreEstAccordee(final GameTestHelper helper)
     {
         essayer(helper, cas -> {
@@ -256,7 +260,7 @@ public final class DeplacementReglesTests
     }
 
     /** Quelques blocs plus loin : la maison ne gêne pas sa propre arrivée. */
-    @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)
+    @GameTest(template = "empty", batch = LOT + 2, timeoutTicks = 400)
     public static void unBatimentPeutChevaucherSonAnciennePlace(final GameTestHelper helper)
     {
         essayer(helper, 4, 36, 41, cas -> {
@@ -267,7 +271,7 @@ public final class DeplacementReglesTests
 
     // --- Le bâtiment là où il est ---
 
-    @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)
+    @GameTest(template = "empty", batch = LOT + 3, timeoutTicks = 400)
     public static void lHotelDeVilleNeSeDeplacePas(final GameTestHelper helper)
     {
         essayer(helper, cas -> {
@@ -276,7 +280,7 @@ public final class DeplacementReglesTests
         });
     }
 
-    @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)
+    @GameTest(template = "empty", batch = LOT + 4, timeoutTicks = 400)
     public static void rienNeBougePendantUnAssaut(final GameTestHelper helper)
     {
         essayer(helper, cas -> {
@@ -293,7 +297,7 @@ public final class DeplacementReglesTests
         });
     }
 
-    @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)
+    @GameTest(template = "empty", batch = LOT + 5, timeoutTicks = 400)
     public static void ilFautLeDroitDeGererLesBatiments(final GameTestHelper helper)
     {
         essayer(helper, cas -> {
@@ -303,7 +307,7 @@ public final class DeplacementReglesTests
     }
 
     /** Une galerie de mine au travail n'est pas un chantier. */
-    @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)
+    @GameTest(template = "empty", batch = LOT + 6, timeoutTicks = 400)
     public static void unBatimentEnChantierNeBougePas(final GameTestHelper helper)
     {
         essayer(helper, cas -> {
@@ -317,7 +321,7 @@ public final class DeplacementReglesTests
     }
 
     /** Une boîte postale a pour niveau maximum 0 : son niveau 0 n'est pas « pas construit ». */
-    @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)
+    @GameTest(template = "empty", batch = LOT + 7, timeoutTicks = 400)
     public static void unBatimentJamaisConstruitNeBougePas(final GameTestHelper helper)
     {
         essayer(helper, cas -> {
@@ -336,7 +340,7 @@ public final class DeplacementReglesTests
         });
     }
 
-    @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)
+    @GameTest(template = "empty", batch = LOT + 8, timeoutTicks = 400)
     public static void unBatimentEnRuineSeRepareDAbord(final GameTestHelper helper)
     {
         essayer(helper, cas -> {
@@ -345,7 +349,7 @@ public final class DeplacementReglesTests
         });
     }
 
-    @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)
+    @GameTest(template = "empty", batch = LOT + 9, timeoutTicks = 400)
     public static void uneRouteDansLeBatimentLeRetient(final GameTestHelper helper)
     {
         essayer(helper, cas -> {
@@ -360,7 +364,7 @@ public final class DeplacementReglesTests
     }
 
     /** La veille des routes creuse elle-même sous les villes : un tunnel ne retient ni ne gêne ce qui est au-dessus. */
-    @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)
+    @GameTest(template = "empty", batch = LOT + 10, timeoutTicks = 400)
     public static void unTunnelSousLaVilleNeGenePas(final GameTestHelper helper)
     {
         essayer(helper, cas -> {
@@ -377,13 +381,13 @@ public final class DeplacementReglesTests
 
     // --- Là où il irait ---
 
-    @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)
+    @GameTest(template = "empty", batch = LOT + 11, timeoutTicks = 400)
     public static void horsDeLaVilleEstRefuse(final GameTestHelper helper)
     {
         essayer(helper, 2, 60, 148, cas -> cas.refus("Hors de ta ville."));
     }
 
-    @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)
+    @GameTest(template = "empty", batch = LOT + 12, timeoutTicks = 400)
     public static void unAutreBatimentOuUnChantierGene(final GameTestHelper helper)
     {
         essayer(helper, cas -> {
@@ -398,7 +402,7 @@ public final class DeplacementReglesTests
     }
 
     /** Le vrai chemin d'une décoration : son ordre n'entre jamais dans ceux de la ville. Son plan n'existe pas, rien ne se bâtira. */
-    @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)
+    @GameTest(template = "empty", batch = LOT + 13, timeoutTicks = 400)
     public static void uneDecorationCommandeeGene(final GameTestHelper helper)
     {
         essayer(helper, cas -> {
@@ -410,7 +414,7 @@ public final class DeplacementReglesTests
     }
 
     /** Jugée sur l'emprise de son plan, qui peut tomber sur la place alors que son ancre est à côté. Le chantier d'un voisin, lui, se juge sur son emprise. */
-    @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)
+    @GameTest(template = "empty", batch = LOT + 14, timeoutTicks = 400)
     public static void uneDecorationQuiSeBatitGene(final GameTestHelper helper)
     {
         essayer(helper, cas -> {
@@ -450,7 +454,7 @@ public final class DeplacementReglesTests
         }
     }
 
-    @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)
+    @GameTest(template = "empty", batch = LOT + 15, timeoutTicks = 400)
     public static void laMurailleGene(final GameTestHelper helper)
     {
         essayer(helper, cas -> {
@@ -459,7 +463,7 @@ public final class DeplacementReglesTests
         });
     }
 
-    @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)
+    @GameTest(template = "empty", batch = LOT + 16, timeoutTicks = 400)
     public static void uneRouteALArriveeGene(final GameTestHelper helper)
     {
         essayer(helper, cas -> {
@@ -468,7 +472,7 @@ public final class DeplacementReglesTests
         });
     }
 
-    @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)
+    @GameTest(template = "empty", batch = LOT + 17, timeoutTicks = 400)
     public static void unCheminALArriveeGene(final GameTestHelper helper)
     {
         essayer(helper, cas -> {
@@ -493,7 +497,7 @@ public final class DeplacementReglesTests
         });
     }
 
-    @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)
+    @GameTest(template = "empty", batch = LOT + 18, timeoutTicks = 400)
     public static void desBlocsPosesALArriveeGenent(final GameTestHelper helper)
     {
         essayer(helper, cas -> {
@@ -513,7 +517,7 @@ public final class DeplacementReglesTests
         });
     }
 
-    @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)
+    @GameTest(template = "empty", batch = LOT + 19, timeoutTicks = 400)
     public static void leSousSolEtLeSolPeuventRefuser(final GameTestHelper helper)
     {
         essayer(helper, cas -> {
@@ -541,7 +545,7 @@ public final class DeplacementReglesTests
     // --- Terres ---
 
     /** La ville s'arrête à x = 144 ; déplacée à l'est, la maison lui ferait gagner la suite. */
-    @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)
+    @GameTest(template = "empty", batch = LOT + 20, timeoutTicks = 400)
     public static void uneRouteDansLesTerresGagneesEstRefusee(final GameTestHelper helper)
     {
         essayer(helper, 3, 56, 124, cas -> {
@@ -553,7 +557,7 @@ public final class DeplacementReglesTests
         });
     }
 
-    @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)
+    @GameTest(template = "empty", batch = LOT + 21, timeoutTicks = 400)
     public static void rienNeResteHorsDeLaVille(final GameTestHelper helper)
     {
         essayer(helper, 3, 124, 56, cas -> {
@@ -593,7 +597,7 @@ public final class DeplacementReglesTests
      * Deux bâtiments déplacés tour à tour au bout des terres que l'autre a données : la ville avance, mais jamais plus loin que
      * {@code maxColonySize}. À chaque tour, les terres prévues sont celles que MineColonies donne vraiment.
      */
-    @GameTest(template = "empty", batch = LOT, timeoutTicks = 400)
+    @GameTest(template = "empty", batch = LOT + 22, timeoutTicks = 400)
     public static void deuxBatimentsAlternesNePassentPasLaLimite(final GameTestHelper helper)
     {
         final ModConfigSpec.IntValue limite = ((ServerConfiguration) MineColonies.getConfig().getServer()).maxColonySize;
