@@ -15,6 +15,7 @@ import org.jetbrains.annotations.Nullable;
  * hall block set down whose town is not named yet; {@code viseNom}, its name when it has no article here;</li>
  * <li>{@code cible}: the building type the followed task sends the player into (the world arrow's);</li>
  * <li>{@code caleMonde}: 40 s without opening the wand nor progress (Secours);</li>
+ * <li>{@code sceptre}: set once the player may found where he stands (Cartes.SCEPTRE): the card then says the click;</li>
  * <li>{@code sortieCite}: the blocks left before the player without a town is far enough from the imperial city.</li>
  * </ul>
  * The wand's gesture shows in the guided and accompanied acts (found the town: only once in hand; the warehouse), and later only when the
@@ -80,6 +81,11 @@ public final class Monde
         }
         final boolean aide = !ctx.ville() || ctx.suit(Parcours.FONDER) || ctx.suit(Parcours.STOCK) || ctx.oui("caleMonde");
         if (!aide)
+        {
+            return null;
+        }
+        // The card says « Clic droit : le catalogue »: not twice
+        if (!ctx.ville() && ctx.fait(Cartes.SCEPTRE, null) != null)
         {
             return null;
         }

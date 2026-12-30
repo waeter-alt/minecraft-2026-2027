@@ -177,6 +177,8 @@ public final class RoadDresser implements RouteWork
         {
             lamp(out, i);
         }
+        final TerresRoutes.Terres terres = TerresRoutes.terres(level);
+        out.removeIf(step -> terres.de(step.pos().getX(), step.pos().getZ()) != 0);
         RouteRegistry.get(level.getServer()).lay(out);
         return out;
     }

@@ -9,14 +9,11 @@ import fr.kodistan.interregne.routes.RouteEnds;
 import fr.kodistan.interregne.walls.WallRegistry;
 import fr.kodistan.interregne.walls.WallTrace;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.util.Tuple;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.DoorBlock;
-import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -29,7 +26,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * Where a town's road to the Empire leaves from, as {@code ImperialRoutes.open} works it out ({@code RouteEnds.of}
  * from the town's centre toward the south gate): the outer threshold of its wall's gate when it has a wall, else just
- * outside its town hall's door. Stand-in colonies, as in {@link RouteButtonTests}: no colony runs on the test server.
+ * past the edge of its land. Stand-in colonies, as in {@link RouteButtonTests}: no colony runs on the test server.
  */
 @GameTestHolder(InterregneMod.MODID)
 @PrefixGameTestTemplate(false)
@@ -39,6 +36,8 @@ public final class RouteImperialeDepartTests
     private static final AtomicInteger NEXT_COLONY = new AtomicInteger(500_000_000 + (int) (System.currentTimeMillis() / 1000 % 100_000_000) * 4);
     /** Where the south gate would be: far south, only its direction counts here. */
     private static final int SOUTH = 400;
+    /** How far south of the centre a stand-in town's land goes. */
+    private static final int LAND = 16;
 
     private RouteImperialeDepartTests()
     {
@@ -53,7 +52,7 @@ public final class RouteImperialeDepartTests
               case "getDimension" -> Level.OVERWORLD;
               case "getName" -> "Ville d'essai " + id;
               case "getCenter" -> center;
-              case "isCoordInColony" -> true;
+              case "isCoordInColony" -> ((BlockPos) args[1]).getZ() <= center.getZ() + LAND;
               case "getBuildingManager" -> buildings;
               case "hashCode" -> id;
               case "equals" -> proxy == args[0];
@@ -137,28 +136,24 @@ public final class RouteImperialeDepartTests
     }
 
     @GameTest(template = "empty", batch = "routeDepart")
-    public static void aTownWithoutAWallSendsItsImperialRoadFromItsTownHallDoor(final GameTestHelper helper)
+    public static void aTownWithoutAWallSendsItsImperialRoadFromTheEdgeOfItsLand(final GameTestHelper helper)
     {
         ground(helper);
         final BlockPos low = helper.absolutePos(new BlockPos(4, 1, 4));
         final BlockPos high = helper.absolutePos(new BlockPos(12, 5, 12));
-        // The town hall's front door, on its south side
-        final BlockPos door = helper.absolutePos(new BlockPos(8, 1, 12));
-        helper.getLevel().setBlockAndUpdate(door, Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH)
-          .setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
-        helper.getLevel().setBlockAndUpdate(door.above(), Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH)
-          .setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
-        final IColony colony = colony(NEXT_COLONY.incrementAndGet(), helper.absolutePos(new BlockPos(8, 1, 8)), buildings(hall(low, high)));
+        final BlockPos centre = helper.absolutePos(new BlockPos(8, 1, 8));
+        final int limite = centre.getZ() + LAND;
+        final IColony colony = colony(NEXT_COLONY.incrementAndGet(), centre, buildings(hall(low, high)));
         if (WallRegistry.get(helper.getLevel().getServer()).of(colony) != null)
         {
             helper.fail("set-up: the test town must have no wall");
             return;
         }
-        final RouteEnds.End end = RouteEnds.of(helper.getLevel(), colony, colony.getCenter(), colony.getCenter().south(SOUTH));
+        final RouteEnds.End end = RouteEnds.of(helper.getLevel(), colony, centre, centre.south(SOUTH));
         helper.assertTrue(end.gate() < 0, "a town without a wall has no gate to leave from, got gate " + end.gate());
-        helper.assertTrue(end.lead() != null && !end.border(), "the road must start at the town hall's door, not at the edge of the land");
-        helper.assertTrue(end.at().equals(new BlockPos(door.getX(), door.getY() - 1, door.getZ() + 1)),
-          "the road must start just outside the door (" + door.south().below().toShortString() + "), got " + end.at().toShortString());
+        helper.assertTrue(end.lead() == null && end.border(), "the road must start at the edge of the land, not in the town");
+        helper.assertTrue(end.at().getX() == centre.getX() && end.at().getZ() > limite && end.at().getZ() <= limite + 3,
+          "the road must start just past the edge of the land (z " + limite + "), got " + end.at().toShortString());
         helper.succeed();
     }
 }

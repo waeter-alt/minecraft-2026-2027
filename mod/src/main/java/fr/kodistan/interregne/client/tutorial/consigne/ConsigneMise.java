@@ -210,10 +210,12 @@ public final class ConsigneMise
         final int min = Math.max(120, pied);
         final int max = Math.max(min, largeurMax(place.largeur()));
         // Wide enough for the task on one line, and for the pale sentences on two: a short task does not make a narrow, tall card
+        // Two bare lines (« Fonde ta ville », mock-up barre.html): each stays whole
+        final boolean nue = c.icone() == null && c.chapitre().isEmpty();
         int voulu = m.largeur(c.texte(), !c.attente()) + place1;
         for (final String each : new String[] {second, c.note()})
         {
-            voulu = Math.max(voulu, each == null ? 0 : surDeuxLignes(m, each));
+            voulu = Math.max(voulu, each == null ? 0 : nue ? m.largeur(Dessin.insecables(each), false) : surDeuxLignes(m, each));
         }
         // Measured as written: the unbreakable space before « : » is not as wide as a plain one (« Cité impériale : boutiques,
         // arène. » broke for one pixel, finitions)

@@ -8,8 +8,11 @@ import fr.kodistan.interregne.routes.RoutePlanning;
 import fr.kodistan.interregne.routes.RouteProbe;
 import fr.kodistan.interregne.routes.RouteRegistry;
 import fr.kodistan.interregne.routes.Routes;
+import fr.kodistan.interregne.routes.TerresRoutes;
 import fr.kodistan.interregne.routes.RouteStep;
+import fr.kodistan.interregne.routes.plan.HeightField;
 import fr.kodistan.interregne.routes.plan.RoutePlan;
+import fr.kodistan.interregne.routes.plan.RoutePlanner;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.Direction;
@@ -88,7 +91,7 @@ public final class RouteDev
                     return;
                 }
                 final long studied = System.currentTimeMillis();
-                final RouteBuilder builder = new RouteBuilder(level, plan, war);
+                final RouteBuilder builder = new RouteBuilder(level, plan, null, null, war);
                 final int index = ++built;
                 final List<String> poses = poses(level, plan, "r" + index);
                 final Path dir = level.getServer().getServerDirectory().resolve("routeshot");
@@ -153,6 +156,40 @@ public final class RouteDev
             result.complete("ERROR too far: " + from.toShortString() + " to " + to.toShortString());
         }
         return result;
+    }
+
+    /**
+     * A level 1 road straight across a town's land, as one that was there before the town grew over it: no study would
+     * trace it any more ({@link TerresRoutes}). Laid on the spot; its two ends hook to nothing.
+     */
+    public static String traverser(final ServerLevel level, final int ville, final BlockPos a, final BlockPos b)
+    {
+        final int half = 24;
+        final int minX = Math.min(a.getX(), b.getX()) - half;
+        final int minZ = Math.min(a.getZ(), b.getZ()) - half;
+        final HeightField field = new HeightField(minX, minZ, Math.abs(a.getX() - b.getX()) + 2 * half + 1, Math.abs(a.getZ() - b.getZ()) + 2 * half + 1);
+        for (int z = minZ; z < minZ + field.h; z++)
+        {
+            for (int x = minX; x < minX + field.w; x++)
+            {
+                final RouteProbe.Column column = RouteProbe.of(level, x, z);
+                field.set(x, z, column.ground(), column.bed(), column.flags());
+            }
+        }
+        final RoutePlan plan = RoutePlanner.plan(field, a.getX(), a.getZ(), b.getX(), b.getZ());
+        if (plan == null)
+        {
+            return "ERROR no route across the town from " + a.toShortString() + " to " + b.toShortString();
+        }
+        final TerresRoutes.Bout partout = new TerresRoutes.Bout(ville, (x, z) -> false);
+        final RouteBuilder builder = new RouteBuilder(level, plan, RoadStyle.PATH, -1, partout, partout);
+        int blocks = 0;
+        for (int i = 0; i < builder.cells(); i++)
+        {
+            blocks += lay(level, builder.slice(i));
+        }
+        RouteRegistry.get(level.getServer()).record(plan, null, null);
+        return "road across the town: " + plan.length() + " cells, " + blocks + " blocks";
     }
 
     private static int lay(final ServerLevel level, final List<RouteStep> steps)

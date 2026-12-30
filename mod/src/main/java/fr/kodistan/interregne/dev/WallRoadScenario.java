@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.dev;
 
 import com.minecolonies.api.colony.IColony;
+import com.minecolonies.api.colony.IColonyManager;
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.colony.BuildingUnlocks;
 import fr.kodistan.interregne.network.WallBuildPayload;
@@ -28,7 +29,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 
 /**
  * A wall and a trade road meeting on real terrain, end to end: a road is laid across the colony's land, walls are
@@ -45,7 +45,7 @@ public final class WallRoadScenario implements Scenario
     private int step;
     private int rx;
     private int rz;
-    private CompletableFuture<String> road;
+    private String road;
     private ServerPlayer player;
     private List<WallTrace.Point> trace;
     private WallLayout built;
@@ -99,7 +99,7 @@ public final class WallRoadScenario implements Scenario
         }
         trace = List.of(new WallTrace.Point(rx - HALF, rz), new WallTrace.Point(rx + HALF, rz));
         lines.add("test wall E-W at z=" + rz + " from x=" + (rx - HALF) + " to " + (rx + HALF) + ", road N-S at x~" + rx + " (centre " + c.toShortString() + ")");
-        road = RouteDev.build(level, new BlockPos(rx, 0, rz - ROAD_HALF), new BlockPos(rx, 0, rz + ROAD_HALF), false);
+        road = RouteDev.traverser(level, colony.getID(), new BlockPos(rx, 0, rz - ROAD_HALF), new BlockPos(rx, 0, rz + ROAD_HALF));
         player = FakePlayerFactory.get(level, new GameProfile(colony.getPermissions().getOwner(), colony.getPermissions().getOwnerName()));
         player.setGameMode(GameType.CREATIVE);
         return lines;
@@ -157,11 +157,7 @@ public final class WallRoadScenario implements Scenario
         {
             case 0 ->
             {
-                if (!road.isDone())
-                {
-                    return "road being studied";
-                }
-                final String line = road.join();
+                final String line = road;
                 checks.add(check("road laid across the colony: " + line, !line.startsWith("ERROR")));
                 if (line.startsWith("ERROR"))
                 {
@@ -313,7 +309,7 @@ public final class WallRoadScenario implements Scenario
     }
 
     /**
-     * A road planned afterwards from inside the wall's side to the colony: it is hooked to the gate's outer threshold and
+     * A road planned afterwards from beyond the land, on the colony's side of the wall: it is hooked to the gate's outer threshold and
      * must go round the wall's end, never through it.
      */
     private void startApproach(final IColony colony, final ServerLevel level)
@@ -321,8 +317,13 @@ public final class WallRoadScenario implements Scenario
         final BlockPos c = colony.getCenter();
         final int sx = Integer.signum(c.getX() - rx);
         final int sz = Integer.signum(c.getZ() - rz);
-        // A point on the colony's side of the wall, off the first road
-        final BlockPos far = new BlockPos(rx + 12 + sx * 4, 0, rz + (sz == 0 ? 1 : sz) * 20);
+        // Past the edge of the land on the colony's side of the wall, off the first road: no road starts on a town's land
+        int z = c.getZ();
+        while (IColonyManager.getInstance().getColonyByPosFromWorld(level, new BlockPos(rx + 12 + sx * 4, 64, z)) != null)
+        {
+            z += sz == 0 ? 1 : sz;
+        }
+        final BlockPos far = new BlockPos(rx + 12 + sx * 4, 0, z + (sz == 0 ? 1 : sz) * 20);
         final RouteEnds.End end = RouteEnds.of(level, colony, new BlockPos(rx, 64, rz), far);
         checks.add(check("approach hooks to the wall's gate (gate index " + end.gate() + ", at " + end.at().toShortString() + ")", end.gate() >= 0));
         final int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, far.getX(), far.getZ()) - 1;

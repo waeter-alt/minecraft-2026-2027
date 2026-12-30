@@ -6,6 +6,7 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.dev.DevOverrides;
 import fr.kodistan.interregne.client.hut.ClientDiplomacy;
 import fr.kodistan.interregne.client.hut.DiplomacyKey;
+import fr.kodistan.interregne.client.tutorial.Dessin;
 import fr.kodistan.interregne.client.zone.PanneauZone;
 import fr.kodistan.interregne.network.DiplomacySyncPayload;
 import fr.kodistan.interregne.politics.Alliances;
@@ -131,9 +132,66 @@ public final class InterregneHud
         return ZONES.get(compteur);
     }
 
+    /** The row under the counters and the crates' plate at the last frame, 0 while they are hidden. */
+    private static int basCompteurs()
+    {
+        int bas = basCaisses;
+        for (final int[] each : ZONES.values())
+        {
+            bas = Math.max(bas, each[1] + each[3]);
+        }
+        return bas;
+    }
+
+    private static int basCaisses;
+
+    /** Where the game's effect icons are drawn, {left, top, right, bottom}, or null without any: the good ones in the first row, the others under. */
+    @Nullable
+    public static int[] effets(final Minecraft minecraft, final int width)
+    {
+        int bons = 0;
+        int mauvais = 0;
+        for (final net.minecraft.world.effect.MobEffectInstance each : minecraft.player == null ? java.util.List.<net.minecraft.world.effect.MobEffectInstance>of() : minecraft.player.getActiveEffects())
+        {
+            if (each.showIcon())
+            {
+                if (each.getEffect().value().isBeneficial())
+                {
+                    bons++;
+                }
+                else
+                {
+                    mauvais++;
+                }
+            }
+        }
+        if (bons + mauvais == 0)
+        {
+            return null;
+        }
+        final int haut = basCompteurs();
+        return new int[] {width - 25 * Math.max(bons, mauvais), haut + (bons > 0 ? 1 : 27), width, haut + (mauvais > 0 ? 51 : 25)};
+    }
+
     /** Where the key tabs of the right edge were drawn last, {left, top, right, bottom}, or null without any. */
     @Nullable
     private static int[] onglets;
+    /** The G key's tab alone, same grid, or null: where the Intendance's banner flies. */
+    @Nullable
+    private static int[] ongletG;
+
+    @Nullable
+    static int[] ongletG()
+    {
+        return ongletG;
+    }
+
+    /** The size of the counters and tabs: the same on screen as at GUI scale 2. */
+    static float echelle(final Minecraft minecraft)
+    {
+        final double guiScale = minecraft.getWindow().getGuiScale();
+        return guiScale > 2 ? (float) (SCREEN_SIZE / guiScale) : 1F;
+    }
 
     @Nullable
     public static int[] onglets()
@@ -155,6 +213,14 @@ public final class InterregneHud
         event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "key_hints"), InterregneHud::renderKeyHints);
         event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "crates"), InterregneHud::renderCrates);
         event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "panneau_zone"), PanneauZone::render);
+        // The game draws its effect icons in the corner the counters hold: they go under them
+        event.wrapLayer(VanillaGuiLayers.EFFECTS, couche -> (graphics, delta) ->
+        {
+            graphics.pose().pushPose();
+            graphics.pose().translate(0, basCompteurs(), 0);
+            couche.render(graphics, delta);
+            graphics.pose().popPose();
+        });
     }
 
     /**
@@ -358,6 +424,7 @@ public final class InterregneHud
      */
     private static void renderCrates(final GuiGraphics graphics, final DeltaTracker delta)
     {
+        basCaisses = 0;
         final Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.options.hideGui || minecraft.getDebugOverlay().showDebugScreen()
             || fr.kodistan.interregne.client.arena.ClientArena.inArena())
@@ -381,6 +448,7 @@ public final class InterregneHud
         final int top = MARGIN + LINE + PILL - 3 + TAB + 3;
         final String count = Integer.toString(carried);
         final int width = 3 + TAB_ICON + 2 + font.width(count) + 3;
+        basCaisses = (int) Math.ceil((top + TAB) * scale);
         final int left = right - width;
         roundedPlate(graphics, left, top, right, top + TAB, PAPER, PAPER_EDGE, PAPER_LIGHT);
         graphics.pose().pushPose();
@@ -401,6 +469,7 @@ public final class InterregneHud
     {
         final Minecraft minecraft = Minecraft.getInstance();
         onglets = null;
+        ongletG = null;
         if (minecraft.player == null || minecraft.options.hideGui || minecraft.getDebugOverlay().showDebugScreen()
             || fr.kodistan.interregne.client.arena.ClientArena.inArena())
         {
@@ -411,7 +480,8 @@ public final class InterregneHud
         // K waits with the level-ups the tutorial holds back; G, for a town to talk for (naif-3, 003: G before founding)
         final KeyMapping skillTree = fr.kodistan.interregne.client.rpg.niveau.MonteeNiveauHud.badgeVisible()
                                      || fr.kodistan.interregne.client.rpg.niveau.MonteeNiveauHud.retenu() ? null : skillTreeKey(minecraft);
-        final boolean diplomacy = DiplomacyKey.playerColony(minecraft) instanceof IColonyView view && view.getTownHall() != null;
+        final IColonyView ville = DiplomacyKey.playerColony(minecraft) instanceof IColonyView view && view.getTownHall() != null ? view : null;
+        final boolean diplomacy = ville != null;
         final String[] keys = new String[(diplomacy ? 1 : 0) + (skillTree == null ? 0 : 1)];
         if (keys.length == 0)
         {
@@ -448,15 +518,69 @@ public final class InterregneHud
         int top = middle - (keys.length * height + (keys.length - 1) * TAB_GAP) / 2;
         onglets = new int[] {(int) Math.floor(left * scale), (int) Math.floor(top * scale), graphics.guiWidth(),
           (int) Math.ceil((top + keys.length * height + (keys.length - 1) * TAB_GAP) * scale)};
+        // The Intendance's banner lands on the G tab: it swells, then settles
+        final float arrivee = AlertesHud.depuisArrivee();
+        final float gonfle = diplomacy && arrivee >= 0 ? 1 + Math.max(0, 0.45F - arrivee * 1.6F) : 1;
+        if (diplomacy)
+        {
+            ongletG = new int[] {(int) Math.floor(left * scale), (int) Math.floor(top * scale), graphics.guiWidth(), (int) Math.ceil((top + height) * scale)};
+        }
         for (int i = 0; i < keys.length; i++)
         {
+            final boolean ongletDeG = diplomacy && i == 0;
+            if (ongletDeG)
+            {
+                graphics.pose().pushPose();
+                gonfler(graphics, gonfle, (left + screenRight) / 2F, top + height / 2F);
+            }
             // Two pixels past the edge: the right rounded corners fall off-screen and the tab looks glued to the border
             roundedPlate(graphics, left, top, screenRight + 2, top + height, PAPER, PAPER_EDGE, PAPER_LIGHT);
             keycap(graphics, font, left + 4, top + 4, keyWidth, keys[i]);
             graphics.blit(icons[i], left + 4 + keyWidth + 1, top + 2, 16, 16, 0, 0, 16, 16, 16, 16);
+            if (ongletDeG)
+            {
+                if (arrivee >= 0 && arrivee < 1)
+                {
+                    AlertesHud.cadre(graphics, left, top, screenRight + 2, top + height, Dessin.alpha(0xFFFFCF4A, (float) Math.sin(arrivee * 3) * 0.5F));
+                }
+                graphics.pose().popPose();
+            }
             top += height + TAB_GAP;
         }
         graphics.pose().popPose();
+        if (diplomacy)
+        {
+            pastille(graphics, font, AlertesHud.pastille(ville), gonfle);
+        }
+    }
+
+    private static void gonfler(final GuiGraphics graphics, final float zoom, final float cx, final float cy)
+    {
+        graphics.pose().translate(cx, cy, 0);
+        graphics.pose().scale(zoom, zoom, 1);
+        graphics.pose().translate(-cx, -cy, 0);
+    }
+
+    /** The red figure on the corner of the G tab: what waits at the Intendance. Full size, as the text of the game. */
+    private static void pastille(final GuiGraphics graphics, final Font font, final int nombre, final float zoom)
+    {
+        if (nombre <= 0 || ongletG == null)
+        {
+            return;
+        }
+        final String texte = AlertesTextes.pastille(nombre);
+        final int w = font.width(texte) + 5;
+        // Grows to the left: « 9+ » would hide the key otherwise
+        final int x = ongletG[0] + 5 - w;
+        final int y = ongletG[1] - 5;
+        graphics.pose().pushPose();
+        gonfler(graphics, zoom, (ongletG[0] + ongletG[2]) / 2F, (ongletG[1] + ongletG[3]) / 2F);
+        graphics.fill(x, y, x + w, y + 11, 0xFF6E1010);
+        graphics.fill(x + 1, y + 1, x + w - 1, y + 10, 0xFFC82424);
+        graphics.drawString(font, texte, x + 3, y + 2, 0xFFFFFFFF, false);
+        graphics.pose().popPose();
+        // The markers laid over the world keep off the badge too
+        onglets = new int[] {Math.min(onglets[0], x), Math.min(onglets[1], y), onglets[2], onglets[3]};
     }
 
     /**
@@ -484,7 +608,7 @@ public final class InterregneHud
     /**
      * What goes on the keycap: the key name, a dash when unbound, cut short rather than overflowing the tab.
      */
-    private static String keyLabel(final Font font, final KeyMapping mapping)
+    static String keyLabel(final Font font, final KeyMapping mapping)
     {
         if (mapping.isUnbound())
         {
@@ -518,7 +642,7 @@ public final class InterregneHud
     /**
      * A small stone keycap: dark outline with cut corners, light face, darker bottom lip, the key name in the middle.
      */
-    private static void keycap(final GuiGraphics graphics, final Font font, final int x, final int y, final int width, final String key)
+    static void keycap(final GuiGraphics graphics, final Font font, final int x, final int y, final int width, final String key)
     {
         final int height = 12;
         graphics.drawManaged(() -> {

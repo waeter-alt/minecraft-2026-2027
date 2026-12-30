@@ -1,13 +1,12 @@
 package fr.kodistan.interregne.routes;
 
 import com.minecolonies.api.colony.IColony;
-import fr.kodistan.interregne.InterregneMod;
-import fr.kodistan.interregne.colony.RouteSite;
 import fr.kodistan.interregne.walls.WallLayout;
 import fr.kodistan.interregne.walls.WallRegistry;
+import fr.kodistan.interregne.walls.WallTrace;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Keeps the roads hooked to a colony's gates when its wall changes (rebuilt larger, moved, or put up where the road
@@ -20,13 +19,16 @@ public final class RouteHooks
     /** A new end this close to the old one needs no connector. */
     private static final int SAME = 2;
 
+    /** Cells kept in mind past the threshold of a gate: through the wall, and as far as a tower is moved off a road. */
+    static final int PASSAGE = 12;
+
     private RouteHooks()
     {
     }
 
     /**
-     * Once a wall is built: a road the new trace crosses goes through the gate set there, and its stretch inside the
-     * wall stays as a street. A road whose end no longer meets a gate gets a short connector to the nearest one.
+     * Once a wall is built: a road the new trace crosses goes through the gate set there, and {@link TerresVeille} takes out
+     * its stretch inside the wall. A road whose end no longer meets a gate gets a short connector to the nearest one.
      */
     public static void onWallBuilt(final ServerLevel level, final IColony colony, final WallLayout layout)
     {
@@ -41,34 +43,78 @@ public final class RouteHooks
         {
             final int[][] cells = registry.cells(hook.road());
             final WallLayout.Gate through = through(layout, cells);
-            if (through != null)
-            {
-                registry.rehook(hook, colony.getID(), through.index());
-                changed = true;
-                continue;
-            }
             final int far = hook.first() ? cells[0].length - 1 : 0;
             final BlockPos toward = new BlockPos(cells[0][far], hook.at().getY(), cells[1][far]);
-            final RouteEnds.End target = RouteEnds.of(level, hook.at(), toward);
-            if (Math.abs(target.at().getX() - hook.at().getX()) <= SAME && Math.abs(target.at().getZ() - hook.at().getZ()) <= SAME)
+            final RouteEnds.End target = RouteEnds.of(level, colony, hook.at(), toward);
+            final boolean dedans = wall.closed() && wall.points().size() > 2 && RouteEnds.inside(wall.points(), hook.at().getX(), hook.at().getZ());
+            if (through != null || meme(target, hook))
             {
-                registry.rehook(hook, colony.getID(), target.gate());
+                final int gate = through != null ? through.index() : target.gate();
+                registry.rehook(hook, colony.getID(), gate);
+                if (!dedans && gate == target.gate())
+                {
+                    registry.passage(hook.road(), hook.first(), ouverture(level, target));
+                }
                 changed = true;
                 continue;
             }
-            if (wall.closed() && wall.points().size() > 2 && RouteEnds.inside(wall.points(), hook.at().getX(), hook.at().getZ()))
+            if (dedans)
             {
-                // The road stops inside the new ring without crossing it: nothing to hook it to from the outside
-                InterregneMod.LOGGER.warn("Route {} : son bout est dans la nouvelle muraille de la colonie {} sans la traverser", hook.road(), colony.getID());
+                // The road stops inside the new ring without crossing it: TerresVeille draws it back
                 continue;
             }
-            connect(level, registry, hook, target);
-            changed = true;
+            TerresVeille.versPorte(level, hook.road(), hook.first());
         }
         if (changed)
         {
             registry.broadcast();
         }
+    }
+
+    /**
+     * The cells through the gate a road's end stops at ({@link RouteRegistry#passage}): another road's when it already goes
+     * through there, else straight in. Null at a gate the player drew, which stands without any road.
+     */
+    @Nullable
+    static int[] ouverture(final ServerLevel level, final RouteEnds.End bout)
+    {
+        final WallTrace.Point gate = automatique(level, bout);
+        if (gate == null)
+        {
+            return null;
+        }
+        final int[] deja = RouteRegistry.get(level.getServer()).passage(gate.x(), gate.z());
+        if (deja != null)
+        {
+            return deja;
+        }
+        final int[] out = new int[2 * PASSAGE];
+        for (int k = 1; k <= PASSAGE; k++)
+        {
+            out[2 * k - 2] = bout.lead().x() - k * bout.lead().nx();
+            out[2 * k - 1] = bout.lead().z() - k * bout.lead().nz();
+        }
+        return out;
+    }
+
+    /** The gate this end stops at when the wall only has it for its roads, null otherwise. */
+    @Nullable
+    static WallTrace.Point automatique(final ServerLevel level, final RouteEnds.End bout)
+    {
+        final WallRegistry.Wall wall = bout.gate() < 0 || bout.lead() == null ? null : RouteEnds.mur(level, bout);
+        if (wall == null)
+        {
+            return null;
+        }
+        // An end's gate number is a place along the wall, not one in its list of gates
+        final WallTrace.Point seuil = new WallTrace.Point(bout.lead().x(), bout.lead().z());
+        final WallTrace.Point gate = wall.gates().stream().min(java.util.Comparator.comparingInt(seuil::distanceSq)).orElse(null);
+        return gate == null || wall.userGates().contains(gate) ? null : gate;
+    }
+
+    static boolean meme(final RouteEnds.End target, final RouteRegistry.Hook hook)
+    {
+        return Math.abs(target.at().getX() - hook.at().getX()) <= SAME && Math.abs(target.at().getZ() - hook.at().getZ()) <= SAME;
     }
 
     private static WallLayout.Gate through(final WallLayout layout, final int[][] cells)
@@ -84,31 +130,5 @@ public final class RouteHooks
             }
         }
         return null;
-    }
-
-    /**
-     * Unhooks the old end and builds a short road from it to the gate: the new road carries the hook once done.
-     */
-    private static void connect(final ServerLevel level, final RouteRegistry registry, final RouteRegistry.Hook hook, final RouteEnds.End target)
-    {
-        registry.rehook(hook, 0, -1);
-        final RouteEnds.End from = new RouteEnds.End(hook.at(), null, 0, -1, false);
-        final boolean started = RoutePlanning.study(level, from, target, null, plan -> {
-            if (plan == null)
-            {
-                InterregneMod.LOGGER.warn("Route {} : aucun raccord possible jusqu'à la porte {} de la colonie {}", hook.road(), target.gate(), target.colony());
-                return;
-            }
-            final int seconds = Math.max(3, Math.min(10, 3 + plan.length() / 100));
-            RouteSite.launch(level, new RouteBuilder(level, plan), seconds, Component.literal("⚒ Raccord de route"), () -> {
-                final RouteRegistry now = RouteRegistry.get(level.getServer());
-                now.record(plan, null, target);
-                now.broadcast();
-            });
-        });
-        if (!started)
-        {
-            InterregneMod.LOGGER.warn("Route {} : porte trop loin pour un raccord", hook.road());
-        }
     }
 }

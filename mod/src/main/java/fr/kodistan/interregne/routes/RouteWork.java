@@ -12,6 +12,12 @@ public interface RouteWork
 {
     int cells();
 
+    /** The road's number in {@link RouteMemoire}, 0 when the ground it covers is not to be remembered. */
+    default int memoire()
+    {
+        return 0;
+    }
+
     /**
      * Centre of cell i, at the road's height.
      */

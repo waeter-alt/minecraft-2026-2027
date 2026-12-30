@@ -237,8 +237,12 @@ public final class WallSite implements Site
         }
         last = step;
         solid++;
-        liftPlayersAt(pos);
-        moveCreaturesInside(pos);
+        // A gate is laid up: whoever goes through the passage meanwhile is not in its way
+        if (!(state.getBlock() instanceof net.minecraft.world.level.block.DoorBlock))
+        {
+            liftPlayersAt(pos);
+            moveCreaturesInside(pos);
+        }
         if (!animate)
         {
             return;

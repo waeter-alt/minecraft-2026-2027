@@ -992,15 +992,10 @@ public final class Tutorial
         }
     }
 
-    /** Keeps « Règle une doléance » doable ({@link Doleance}) and tells who just fell sick. */
+    /** Keeps « Règle une doléance » doable ({@link Doleance}). Who just fell sick is told by the Intendance's alert, once. */
     private static void doleance(final MinecraftServer server, final IColony colony, final TutorialData.Colony entry)
     {
-        final List<ServerPlayer> presents = suiveurs(server, colony, Parcours.DOLEANCES);
-        final com.minecolonies.api.colony.ICitizenData malade = Doleance.tenir(server, colony, entry, presents);
-        if (malade != null)
-        {
-            presents.forEach(player -> banner(player, malade.getName() + " est malade", "", false));
-        }
+        Doleance.tenir(server, colony, entry, suiveurs(server, colony, Parcours.DOLEANCES));
     }
 
     /** The town's online members whose card is at this objective. */
@@ -1046,6 +1041,19 @@ public final class Tutorial
     public static boolean suitSansVille(final ServerPlayer player)
     {
         return player.getServer() != null && follows(player.getServer(), player) && referenceColony(player) == null;
+    }
+
+    /** Whether this player is in the course: he follows it, and his town, if he has one, has not finished it. */
+    static boolean enCours(final ServerPlayer player)
+    {
+        final MinecraftServer server = player.getServer();
+        if (server == null || !follows(server, player))
+        {
+            return false;
+        }
+        final IColony colony = referenceColony(player);
+        final TutorialData.Colony entry = colony == null ? null : entry(server, colony);
+        return entry == null || !entry.horsTuto() && !entry.fini();
     }
 
     // --- Sync ---
@@ -1273,10 +1281,7 @@ public final class Tutorial
         {
             return false;
         }
-        if (!player.getInventory().add(wand))
-        {
-            player.drop(wand, false);
-        }
+        fr.kodistan.interregne.colony.Rangement.sceptre(player, wand, true);
         WAND_GIVEN.put(id, now);
         WAND_MISSING.remove(id);
         player.displayClientMessage(Component.literal("Voici un nouveau sceptre de bâtisseur."), true);

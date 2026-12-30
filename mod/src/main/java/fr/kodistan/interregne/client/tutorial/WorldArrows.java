@@ -127,7 +127,8 @@ public final class WorldArrows
      */
     public static Vec3 arrowPoint(final BlockPos target, final boolean near)
     {
-        if (near)
+        // Before a gate or on the road: low, from afar too, or it hung in the sky and dropped at once
+        if (near || ClientTutorial.estPassage(target))
         {
             return new Vec3(target.getX() + 0.5, target.getY() + ArrowAim.NEAR_TIP, target.getZ() + 0.5);
         }
@@ -162,7 +163,7 @@ public final class WorldArrows
         final boolean near = near(target);
         final Vec3 tip = arrowPoint(target, near);
         final Minecraft minecraft = Minecraft.getInstance();
-        if (near || minecraft.level == null)
+        if (near || minecraft.level == null || ClientTutorial.estPassage(target))
         {
             return tip;
         }

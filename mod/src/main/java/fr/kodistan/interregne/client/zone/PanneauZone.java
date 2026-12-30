@@ -220,17 +220,18 @@ public final class PanneauZone
      */
     private static int[] place(final int width, final int height, final int w, final int h)
     {
+        final Minecraft minecraft = Minecraft.getInstance();
         final int[] centre = {(width - w) / 2, 0};
         if (carteCede)
         {
-            return centre;
+            return new int[] {centre[0], fr.kodistan.interregne.client.tutorial.Bandeaux.sousLesBarres(minecraft)};
         }
         final int[] ici = accroche != null ? accroche : centre;
-        final int[] libre = ConsigneMise.degager(CarteHud.boites(), ici[0], w, h, CarteHud.droiteLibre(), height);
+        final int[] libre = ConsigneMise.degager(fr.kodistan.interregne.client.tutorial.Bandeaux.sousQuoiPendre(minecraft), ici[0], w, h, CarteHud.droiteLibre(), height);
         if (libre == null)
         {
             carteCede = true;
-            return centre;
+            return new int[] {centre[0], fr.kodistan.interregne.client.tutorial.Bandeaux.sousLesBarres(minecraft)};
         }
         if (libre != null && (libre[0] != centre[0] || libre[1] != 0))
         {

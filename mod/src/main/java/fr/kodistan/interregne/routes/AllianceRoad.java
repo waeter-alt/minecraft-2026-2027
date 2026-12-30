@@ -187,11 +187,20 @@ public final class AllianceRoad
                 return;
             }
             final int seconds = Config.WAR_ROAD_SECONDS.get();
-            RouteSite.launch(level, new RouteBuilder(level, plan), seconds, Component.literal("⚒ Route commerciale"), () -> {
+            final RouteBuilder chantier = new RouteBuilder(level, plan, endA, endB);
+            final IColony villeA = colony(server, a);
+            final IColony villeB = colony(server, b);
+            RouteSite.launch(level, chantier, seconds, Component.literal("⚒ Route commerciale"), () -> {
                 BUILDING.remove(pair);
+                if (colony(server, a) != villeA || colony(server, b) != villeB)
+                {
+                    // One of the towns went during the works: the ground goes back to what it was
+                    RouteMemoire.get(server).effacer(chantier.memoire(), null, new long[0]);
+                    return;
+                }
                 final RouteRegistry registry = RouteRegistry.get(server);
                 registry.linkColonies(a, b);
-                registry.record(plan, endA, endB);
+                registry.record(chantier, endA, endB, false);
                 registry.broadcast();
                 tell(server, a, "⚒ La route commerciale est achevée : tes contrats peuvent partir.");
                 tell(server, b, "⚒ La route commerciale est achevée : tes contrats peuvent partir.");
