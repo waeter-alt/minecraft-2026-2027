@@ -22,7 +22,7 @@ import souffles_explications  # noqa: E402
 import souffles_logique  # noqa: E402
 import souffles_puits as puits  # noqa: E402
 import verif_souffles as verif  # noqa: E402
-from suspendu_outils import AIR  # noqa: E402
+from suspendu_outils import AIR, lire_structure  # noqa: E402
 from test_suspendu_cine import PARTICULES_1_21_1  # noqa: E402
 
 PARTS, INFOS = ds.construire()
@@ -295,15 +295,21 @@ class TestObjectifEtKit(unittest.TestCase):
 
     def test_aucun_raccourci_d_essai(self):
         self.assertFalse([n for n in F if n.startswith("souffles_va_") or n == "souffles_panneaux"])
-        # les retouches gardees (atelier/donjon/souffles_retouches.json) ne sont pas versionnees : sur la machine de Luca elles forment une
-        # piece de plus, sur un clone il n'y en a pas. Ce n'est pas un raccourci d'essai.
-        self.assertEqual(sorted(n for n in PARTS if n != "souffles_retouches"),
+        # les retouches de Luca (atelier/donjon/souffles_retouches.json) en font partie : sans ce fichier, ce n'est pas sa Tour
+        self.assertEqual(sorted(PARTS),
                          ["souffles_aile_a", "souffles_aile_b", "souffles_aile_c", "souffles_couronne", "souffles_etage1", "souffles_etage2",
-                          "souffles_etage3", "souffles_nuages", "souffles_pied", "souffles_puits"])
+                          "souffles_etage3", "souffles_nuages", "souffles_pied", "souffles_puits", "souffles_retouches"])
         poses = {b[0] for b in BLOCS.values()}
         self.assertNotIn("minecraft:stone_button", poses)
         self.assertNotIn("minecraft:oak_sign", poses)
         self.assertNotIn("minecraft:ladder", poses)
+
+    def test_les_exports_sont_ceux_du_generateur(self):
+        """Sept pieces de atelier/exports etaient restees celles d'une version d'avant (9 111 cases d'ecart pour le Puits)."""
+        exports = Path(__file__).resolve().parent.parent / "exports"
+        for n, coin in ds.places(PARTS):
+            pose = lire_structure(exports / f"{n}.nbt", coin) if (exports / f"{n}.nbt").exists() else {}
+            self.assertEqual(sum(pose.get(p) != PARTS[n].get(p) for p in pose.keys() | PARTS[n].keys()), 0, n)
 
 
 class TestCinematiques(unittest.TestCase):
@@ -711,10 +717,14 @@ class TestVols(unittest.TestCase):
                 self.assertTrue(r["ok"], r)
 
     def test_en_gardant_avancer_vers_le_tronc_aussi(self):
-        vus = [r for r in self.resultats if r["variante"] == "avancer tenu"]
+        """Sur l'arbre du generateur. Luca y a ouvert deux passages (4/12, « conserve ce que j'ai fait ») : devant le premier et le
+        troisieme courant, qui garde Avancer les traverse et se pose plus bas, sans mal ; il suffit de le lacher."""
+        arbre = ds.tout({n: p for n, p in PARTS.items() if n != "souffles_retouches"})
+        vus = [r for r in verif.vols(arbre, INFOS) if r["variante"] == "avancer tenu"]
         self.assertEqual(len(vus), 4)                                            # les quatre courants du Grand Souffle
         for r in vus:
             self.assertTrue(r["ok"], r)
+        self.assertEqual({r["fin"] for r in self.resultats}, {"pose"})           # avec ses passages, personne ne finit dans le vide
 
     def test_en_regardant_vers_le_bas_a_la_sortie_aussi(self):
         for r in self.resultats:
@@ -755,7 +765,8 @@ class TestAspect(unittest.TestCase):
         sombres = verif.sombres(BLOCS, pieds, minimum=14)
         self.assertFalse(sombres, f"{len(sombres)} cases sous 14 : {sombres[:8]}")
         arrivee = tuple(math.floor(v) for v in INFOS["arrivee"][:3])                       # de l'air pur, éclairé par ses voisines (14)
-        libres = [c for c in pieds if nom(c) in ("minecraft:air", "minecraft:light") and c != arrivee]
+        retouches = PARTS.get("souffles_retouches", {})                                    # quatre lumieres otees a la main : 14 la aussi
+        libres = [c for c in pieds if nom(c) in ("minecraft:air", "minecraft:light") and c != arrivee and c not in retouches]
         self.assertFalse(verif.sombres(BLOCS, libres, minimum=15))
         visibles = {nom((x, y, z)) for x, z in parvis for y in (sol + 1, sol + 2) if "light" in nom((x, y, z))}
         self.assertLessEqual(visibles, {"minecraft:light"})                               # aucune lanterne : rien de visible ne change
