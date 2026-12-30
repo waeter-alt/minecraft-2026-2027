@@ -4,18 +4,15 @@ import com.ldtteam.blockui.views.BOWindow;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.IColonyView;
 import com.minecolonies.core.client.gui.WindowClipBoard;
-import com.minecolonies.core.client.gui.WindowInteraction;
 import com.minecolonies.core.client.gui.WindowPostBox;
 import com.minecolonies.core.client.gui.WindowSupplies;
 import fr.kodistan.interregne.client.build.BuildMode;
 import com.minecolonies.core.network.messages.server.colony.building.postbox.PostBoxRequestMessage;
 import fr.kodistan.interregne.client.hut.ItemPickerScreen;
-import com.minecolonies.api.colony.IVisitorViewData;
 import com.minecolonies.core.client.gui.modules.SettingsModuleWindow;
 import fr.kodistan.interregne.client.hut.SettingsScreen;
+import fr.kodistan.interregne.client.hut.AnciensEcrans;
 import fr.kodistan.interregne.client.hut.HutNav;
-import fr.kodistan.interregne.client.ui.ParchmentScreen;
-import net.minecraft.client.gui.screens.Screen;
 import com.minecolonies.core.client.gui.WindowAssignCitizen;
 import com.minecolonies.core.client.gui.WindowHireWorker;
 import fr.kodistan.interregne.client.hut.HireScreen;
@@ -43,6 +40,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * The hut window with workers opens our hut screen instead, wherever it is opened from: the hut block, a module's
  * « main » tab, the way back from the stock window; so do huts without workers. The town hall opens the colony hub,
  * the citizen window our citizen screen, the request detail, the clipboard, hiring, housing and settings our own.
+ * What is left goes through {@link AnciensEcrans}: no window of MineColonies nor Structurize ever shows to a player.
  */
 @Mixin(value = BOWindow.class, remap = false)
 public abstract class BOWindowMixin
@@ -99,7 +97,7 @@ public abstract class BOWindowMixin
                 HutScreen.open(building);
             }
         }
-        else if (type == WindowMainPage.class && HutScreen.enabled() && !ColonyHubScreen.consumeOpenOriginal())
+        else if (type == WindowMainPage.class && HutScreen.enabled())
         {
             ci.cancel();
             ColonyHubScreen.open(((AbstractWindowModuleBuildingAccessor) this).interregne$building());
@@ -113,9 +111,9 @@ public abstract class BOWindowMixin
         {
             final WindowRequestDetailAccessor detail = (WindowRequestDetailAccessor) this;
             final IColonyView colony = IColonyManager.getInstance().getColonyView(detail.interregne$colonyId(), Minecraft.getInstance().level.dimension());
+            ci.cancel();
             if (colony != null)
             {
-                ci.cancel();
                 RequestScreen.openFrom(detail.interregne$request(), colony, detail.interregne$previous());
             }
         }
@@ -129,21 +127,12 @@ public abstract class BOWindowMixin
             ci.cancel();
             HousingScreen.open(((WindowAssignCitizenAccessor) this).interregne$building(), null);
         }
-        else if (type == SettingsModuleWindow.class && HutScreen.enabled()
-                   && SettingsScreen.supports(((SettingsModuleWindowAccessor) this).interregne$module()))
+        else if (type == SettingsModuleWindow.class && HutScreen.enabled())
         {
             ci.cancel();
             final SettingsModuleWindowAccessor settings = (SettingsModuleWindowAccessor) this;
             SettingsScreen.open(settings.interregne$building(), settings.interregne$module(), HutNav.parentFor(Minecraft.getInstance().screen));
             ModuleScreens.mark(settings.interregne$module());
-        }
-        else if (type == WindowInteraction.class && HutScreen.enabled()
-                   && !(((WindowInteractionAccessor) this).interregne$citizen() instanceof IVisitorViewData))
-        {
-            // The dialogue (four answers, half of them doing nothing) is gone: talking to a citizen opens their sheet.
-            // Tavern visitors keep it, since recruiting them happens there.
-            ci.cancel();
-            CitizenScreen.open(((WindowInteractionAccessor) this).interregne$citizen(), null);
         }
         else if (type == WindowClipBoard.class && HutScreen.enabled())
         {
@@ -163,6 +152,11 @@ public abstract class BOWindowMixin
             final var postbox = ((WindowPostBoxAccessor) this).interregne$building();
             ItemPickerScreen.open("Commander", postbox, null, "objets", "Commander",
               (stack, quantity) -> new PostBoxRequestMessage(postbox, stack, quantity, false).sendToServer());
+        }
+        else if (AnciensEcrans.intercepter((BOWindow) (Object) this))
+        {
+            // Every other window of MineColonies and Structurize: ours, or none
+            ci.cancel();
         }
     }
 }

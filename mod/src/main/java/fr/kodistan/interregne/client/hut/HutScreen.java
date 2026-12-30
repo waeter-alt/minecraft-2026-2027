@@ -8,7 +8,6 @@ import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import com.minecolonies.api.colony.buildings.workerbuildings.ITownHallView;
 import com.minecolonies.api.colony.requestsystem.request.IRequest;
 import com.minecolonies.api.entity.citizen.VisibleCitizenStatus;
-import com.minecolonies.core.client.gui.WindowBuildBuilding;
 import com.minecolonies.core.client.gui.WindowHutNameEntry;
 import com.ldtteam.blockui.views.BOWindow;
 import com.minecolonies.core.client.gui.huts.WindowHutLiving;
@@ -18,7 +17,6 @@ import com.minecolonies.core.network.messages.server.colony.building.RecallCitiz
 import com.minecolonies.core.colony.buildings.moduleviews.WorkerBuildingModuleView;
 import com.minecolonies.core.network.messages.server.colony.OpenInventoryMessage;
 import com.minecolonies.core.network.messages.server.colony.building.worker.RecallCitizenMessage;
-import fr.kodistan.interregne.client.BuildWindowPricing;
 import fr.kodistan.interregne.client.CrateRows;
 import fr.kodistan.interregne.client.build.DeplacementMode;
 import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
@@ -213,7 +211,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
 
     public static boolean enabled()
     {
-        return BuildWindowPricing.enabled();
+        return Minecraft.getInstance().player != null;
     }
 
     public static void open(final IBuildingView building)
@@ -1340,7 +1338,9 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
 
         final boolean canUpgrade = level < building.getBuildingMaxLevel();
         final String secondary = "Réparer, démolir…";
-        final int secondaryY = canUpgrade ? buttonY - Ui.BUTTON_H - 3 : buttonY;
+        // Nothing stands yet: nothing to repair nor to tear down
+        final boolean travaux = TravauxScreen.utile(building);
+        final int secondaryY = canUpgrade && travaux ? buttonY - Ui.BUTTON_H - 3 : buttonY;
         if (!canUpgrade)
         {
             levelHeading(graphics, x, y, width, "Niveau maximum", level);
@@ -1419,8 +1419,11 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         Anchors.mark(Anchors.PREFIX_VOISIN + "prix", x, priceTop, width, y - priceTop);
 
         moveButton(graphics, mouseX, mouseY, x, secondaryY - Ui.BUTTON_H - 3, width);
-        Anchors.mark(Anchors.HUT_REPAIR, x, secondaryY, width, Ui.BUTTON_H);
-        sideButton(graphics, mouseX, mouseY, x, secondaryY, width, secondary, Ui.ButtonStyle.SECONDARY, true, this::openBuildWindow);
+        if (travaux)
+        {
+            Anchors.mark(Anchors.HUT_REPAIR, x, secondaryY, width, Ui.BUTTON_H);
+            sideButton(graphics, mouseX, mouseY, x, secondaryY, width, secondary, Ui.ButtonStyle.SECONDARY, true, this::openBuildWindow);
+        }
         // Green when it can be done now, grey with the reason otherwise
         Anchors.mark(Anchors.HUT_UPGRADE, x, buttonY, width, Ui.BUTTON_H);
         sideButton(graphics, mouseX, mouseY, x, buttonY, width, offer.action(font, width - 6), Ui.ButtonStyle.PRIMARY, offer.canBuy(), () ->
@@ -1457,7 +1460,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
 
     private void openBuildWindow()
     {
-        new WindowBuildBuilding(building.getColony(), building).open();
+        TravauxScreen.open(building, this);
     }
 
     private void renderSite(final GuiGraphics graphics, final int x, int y, final int width)

@@ -534,7 +534,12 @@ public final class BuildMode
         if (supplies != null)
         {
             switching = true;
-            ((WindowSuppliesInvoker) supplies).interregne$switchPack();
+            final Minecraft minecraft = Minecraft.getInstance();
+            minecraft.setScreen(StyleScreen.changer("Choisis le style de ta ville", StructurePacks.getSelectedPack().getName(), minecraft.screen, () -> {
+                final BlueprintPreviewData ghost = RenderingCache.getOrCreateBlueprintPreviewData(SUPPLIES_KEY);
+                ghost.setBlueprint(null);
+                new WindowSupplies(ghost.getPos(), WindowSuppliesInvoker.interregne$type()).open();
+            }));
         }
     }
 
@@ -1788,7 +1793,11 @@ public final class BuildMode
             return;
         }
         final Minecraft minecraft = Minecraft.getInstance();
-        // Choosing another style puts MineColonies' window over the mode: it comes back, or the screen closes and the mode ends
+        // Choosing another style opens the gallery over the mode: closed without a choice, the camp keeps its style
+        if (minecraft.screen instanceof BuildModeScreen)
+        {
+            switching = false;
+        }
         final boolean choosing = switching && minecraft.screen != null;
         if (minecraft.screen == null && regarde() && avant instanceof ParchmentScreen && minecraft.player != null && minecraft.level != null)
         {

@@ -6,7 +6,7 @@ Fenêtres d'origine : `core/client/gui/townhall/` (`WindowMainPage`, `WindowInfo
 
 | # | Fonction | Origine | Dans le hub (v1) |
 |---|---|---|---|
-| 1 | Renommer la colonie | `WindowTownHallNameEntry` | ✎ dans l'en-tête |
+| 1 | Renommer la colonie | `RenommerScreen` | ✎ dans l'en-tête |
 | 2 | Style de construction, textures, style des noms, couleur d'équipe, bannière | `WindowMainPage` | Outil « Apparence » : ouvre l'ancienne page |
 | 3 | Mercenaires | `WindowTownHallMercenary` | **À décider** : payés en émeraudes, hors de notre économie. En attendant, on garde l'accès par « Apparence » |
 | 4 | Carte de la colonie | `WindowColonyMap` | Outil « Carte », débloqué au niveau 2 : ouvre la carte du royaume sur la ville (`docs/carte-relief.md`). Au niveau 1, un message dit d'améliorer l'hôtel de ville |

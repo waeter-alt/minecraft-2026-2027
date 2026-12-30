@@ -40,7 +40,7 @@ record UpgradeOffer(int level, int target, @Nullable String refusal, boolean fre
         final String refusal = outside ? TownHallCap.OUTSIDE
                                  : TownHallCap.refusal(building instanceof ITownHallView, target, townHall == null ? 0 : townHall.getBuildingLevel());
         final boolean free = minecraft.player.isCreative();
-        final long owned = Wallet.value(new PlayerMainInvWrapper(minecraft.player.getInventory())) + ClientTreasury.of(building.getColony());
+        final long owned = owned(building.getColony());
         final int cost = BuildCosts.forLevel(building.getBuildingType().getRegistryName().getPath(), target);
         final List<CrateRows.Row> crates = CrateRows.forBuilding(building, true);
         final String renvoi = renvoiCaisses(building, townHall);
@@ -48,6 +48,12 @@ record UpgradeOffer(int level, int target, @Nullable String refusal, boolean fre
           siteSeconds(building, target),
           renvoi == null ? "Il manque des caisses" : "Caisses : " + Character.toLowerCase(renvoi.charAt(0)) + renvoi.substring(1),
           renvoi == null ? "Caisses manquantes" : renvoi);
+    }
+
+    /** What the player can pay a site of this town with: the Trésor, then what he carries. */
+    static long owned(@Nullable final com.minecolonies.api.colony.IColonyView colony)
+    {
+        return Wallet.value(new PlayerMainInvWrapper(Minecraft.getInstance().player.getInventory())) + ClientTreasury.of(colony);
     }
 
     /**

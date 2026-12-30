@@ -159,14 +159,14 @@ Pas faits : les ordres de travail (seulement pour le constructeur, retiré), la 
   - `UiShot` capture chaque écran du mod à plusieurs tailles et liste les textes coupés ou qui se chevauchent ;
   - tests en trois niveaux : JUnit, GameTests et scénarios de colonie accélérés.
 
-Restent dans l'ancien style : les réglages de type bloc et recette ; la caserne (espions, bannière de ralliement) ; la grille d'artisanat (`DOCraftingWindow`) ; la recherche ; le journal des quêtes ; le choix du style (`WindowSwitchPack`) et l'éditeur de drapeau (`WindowBannerPicker`), ouverts depuis la page Apparence ; le renommage d'un bâtiment.
+**Plus aucun ancien écran chez un joueur** (retour S2 de Duncan, 2026-12-30 : « jamais »). `client/hut/EcransConnus` classe chaque fenêtre de MineColonies, Structurize et BlockUI : remplacée par la nôtre, refusée, outil d'opérateur en créatif, ou simple inventaire. `AnciensEcrans` l'applique à toute ouverture (`BOWindowMixin`, puis `ScreenEvent.Opening`), d'où qu'elle vienne ; une fenêtre inconnue reste fermée. `EcransConnusTest` lit les jars et échoue si une mise à jour en ajoute une. Remplaçants : `TravauxScreen` (réparer, démolir), `DecorationScreen` (décorations et champs de Plantation), `RenommerScreen`, `VisiteurScreen`, `DrapeauScreen`, `StyleScreen.changer`, `QuestionScreen`.
+
+Refusés, faute d'usage chez nous (une ligne au-dessus de la barre dit pourquoi) : le parchemin de ressources, le carnet de quêtes, l'épouvantail, le multi-piston (leurs recettes sont retirées), et le clic droit simple de la bannière de ralliement (accroupi, elle sert toujours).
 
 Liste d'origine des cas particuliers : layoutbuilderres, layoutenchanter, layoutexpeditionlog, layoutfarmfields, layoutplantationfields, layoutgraveyard, layoutguardlist, layoutminermodule, layouttool, layoutuniversity, layoutwarehouseoptions.
 
 Déjà modifiés par nos mixins (à intégrer, pas à casser) :
-- WindowBuildBuildingMixin (prix) ;
 - ~~WindowFieldMixin~~ (retiré le 2026-12-07 avec les champs à épouvantail) ;
-- WindowBuildDecorationMixin ;
 - AbstractWindowModuleBuildingMixin (terminal de l'entrepôt) ;
 - `WindowWarehouseTerminal`, `WindowThrone`, `WindowImperialTreasury`.
 

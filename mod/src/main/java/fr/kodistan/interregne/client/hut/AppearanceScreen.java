@@ -1,17 +1,17 @@
 package fr.kodistan.interregne.client.hut;
 
 import net.minecraft.util.FormattedCharSequence;
-import com.ldtteam.structurize.client.gui.WindowSwitchPack;
+import com.ldtteam.structurize.storage.StructurePackMeta;
 import com.ldtteam.structurize.storage.StructurePacks;
 import com.minecolonies.api.colony.IColonyView;
 import com.minecolonies.api.colony.permissions.Action;
-import com.minecolonies.core.client.gui.WindowBannerPicker;
-import com.minecolonies.core.client.gui.townhall.WindowMainPage;
 import com.minecolonies.core.colony.buildings.workerbuildings.BuildingTownHall;
 import com.minecolonies.core.network.messages.server.colony.ColonyNameStyleMessage;
 import com.minecolonies.core.network.messages.server.colony.ColonyStructureStyleMessage;
 import com.minecolonies.core.network.messages.server.colony.ColonyTextureStyleMessage;
 import com.minecolonies.core.network.messages.server.colony.TeamColonyColorChangeMessage;
+import fr.kodistan.interregne.client.catalogue.StyleNames;
+import fr.kodistan.interregne.client.catalogue.StyleScreen;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
 import net.minecraft.ChatFormatting;
@@ -23,7 +23,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 import static com.minecolonies.core.event.TextureReloadListener.TEXTURE_PACKS;
@@ -51,6 +50,13 @@ public final class AppearanceScreen extends ModuleScreen
     private boolean allowed()
     {
         return fr.kodistan.interregne.politics.Membership.isMember(building.getColony(), minecraft.player);
+    }
+
+    /** The style's name as the gallery says it. */
+    private static String nomDuStyle(final String pack)
+    {
+        final StructurePackMeta meta = StructurePacks.getStructurePack(pack);
+        return meta == null ? pretty(pack) : StyleNames.name(meta);
     }
 
     private static String pretty(final String id)
@@ -120,16 +126,15 @@ public final class AppearanceScreen extends ModuleScreen
         y += 25;
 
         // Flag and buildings' style, one line each with its button
-        y = line(graphics, mouseX, mouseY, x, y, width, "Drapeau", "", "Dessiner", allowed, why, () -> {
-            final Screen picker = new WindowBannerPicker(colony, new WindowMainPage(townHall), new AtomicBoolean(true));
-            minecraft.setScreen(picker);
-        });
-        y = line(graphics, mouseX, mouseY, x, y, width, "Style des bâtiments", pretty(colony.getStructurePack()), "Changer",
-          allowed, why, () -> new WindowSwitchPack(() -> {
-              colony.setStructurePack(StructurePacks.selectedPack.getName());
-              new ColonyStructureStyleMessage(colony, StructurePacks.selectedPack.getName()).sendToServer();
-              return new WindowMainPage(townHall);
-          }).open());
+        y = line(graphics, mouseX, mouseY, x, y, width, "Drapeau", "", "Dessiner", allowed, why,
+          () -> DrapeauScreen.open(townHall, this));
+        y = line(graphics, mouseX, mouseY, x, y, width, "Style des bâtiments", nomDuStyle(colony.getStructurePack()), "Changer", allowed, why,
+          () -> minecraft.setScreen(StyleScreen.changer("Choisis le style de ta ville", colony.getStructurePack(), this, () -> {
+              final String choisi = StructurePacks.getSelectedPack().getName();
+              colony.setStructurePack(choisi);
+              new ColonyStructureStyleMessage(colony, choisi).sendToServer();
+              minecraft.setScreen(this);
+          })));
         y += 4;
 
         // The citizens' look and names

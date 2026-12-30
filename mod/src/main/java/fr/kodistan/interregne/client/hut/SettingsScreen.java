@@ -1,5 +1,17 @@
 package fr.kodistan.interregne.client.hut;
 
+import com.minecolonies.api.crafting.IRecipeStorage;
+import com.minecolonies.core.colony.buildings.modules.settings.BlockSetting;
+import com.minecolonies.core.colony.buildings.modules.settings.RecipeSetting;
+import com.minecolonies.core.colony.buildings.moduleviews.CraftingModuleView;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import com.minecolonies.api.colony.buildings.modules.settings.ISetting;
 import com.minecolonies.api.colony.buildings.modules.settings.ISettingKey;
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
@@ -63,22 +75,6 @@ public final class SettingsScreen extends ModuleScreen
     public static void open(final IBuildingView building, final SettingsModuleView module, @Nullable final Screen parent)
     {
         Minecraft.getInstance().setScreen(new SettingsScreen(building, module, parent));
-    }
-
-    /**
-     * Whether every setting shown is one this screen knows how to draw.
-     */
-    public static boolean supports(final SettingsModuleView module)
-    {
-        for (final ISettingKey<? extends ISetting> key : module.getSettingsToShow())
-        {
-            final ISetting<?> setting = module.getSetting(key);
-            if (!(setting instanceof BoolSetting || setting instanceof IntSetting || setting instanceof StringSetting))
-            {
-                return false;
-            }
-        }
-        return true;
     }
 
     /**
@@ -196,6 +192,22 @@ public final class SettingsScreen extends ModuleScreen
         {
             choices(graphics, mouseX, mouseY, cx, cy, key, choice, active);
         }
+        else if (setting instanceof BlockSetting block)
+        {
+            objet(graphics, mouseX, mouseY, cx, cy, controlW, new ItemStack(block.getValue()), active, () -> ItemPickerScreen.choisir(nameOf(key), building, this, "Choisir",
+              SettingsScreen::remblai, stack -> {
+                  block.setValue((BlockItem) stack.getItem());
+                  send(key, block);
+              }));
+        }
+        else if (setting instanceof RecipeSetting recipe && active)
+        {
+            objet(graphics, mouseX, mouseY, cx, cy, controlW, recipe.getValue(building).getPrimaryOutput(), true, () -> {
+                final List<IRecipeStorage> recettes = building.getModuleViewByType(CraftingModuleView.class).getRecipes();
+                recipe.set(recettes.get((recettes.indexOf(recipe.getValue(building)) + 1) % recettes.size()));
+                send(key, recipe);
+            });
+        }
         if (!active && Ui.inside(mouseX, mouseY, cx, cy, controlW, 14))
         {
             hint = setting.getInactiveReason() != null ? setting.getInactiveReason().getString() : "Pas disponible pour l'instant.";
@@ -258,7 +270,35 @@ public final class SettingsScreen extends ModuleScreen
         {
             return segmented(choice) ? segmentedWidth(choice) : Math.min(150, widestOption(choice) + 24);
         }
+        if (setting instanceof BlockSetting || setting instanceof RecipeSetting)
+        {
+            return 120;
+        }
         return 0;
+    }
+
+    /** The item in use and its name, on a button that changes it. */
+    private void objet(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width, final ItemStack stack,
+      final boolean active, final Runnable changer)
+    {
+        Ui.button(graphics, font, x, y - 2, width, 18, "", Ui.ButtonStyle.SECONDARY, active, Ui.inside(mouseX, mouseY, x, y - 2, width, 18));
+        graphics.renderItem(stack, x + 2, y - 1);
+        graphics.drawString(font, fit(stack.getHoverName().getString(), width - 26), x + 21, y + 3, active ? Palette.INK : Palette.MUTED, false);
+        if (active)
+        {
+            addHit(x, y - 2, width, 18, changer);
+        }
+    }
+
+    /** What a miner may fill holes with, as MineColonies allows it: a plain full block that does not fall. */
+    private static boolean remblai(final ItemStack stack)
+    {
+        if (!(stack.getItem() instanceof BlockItem item) || item.getBlock() instanceof EntityBlock || item.getBlock() instanceof FallingBlock)
+        {
+            return false;
+        }
+        final BlockState state = item.getBlock().defaultBlockState();
+        return !state.is(BlockTags.LEAVES) && state.blocksMotion() && Block.isShapeFullBlock(state.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO));
     }
 
     private static String option(final String key)
