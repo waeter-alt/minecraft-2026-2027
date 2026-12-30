@@ -469,7 +469,8 @@ public final class RouteMemoire extends SavedData
             }
         }
         final BlockState ici = level.getBlockState(pos);
-        final BlockState avant = intact(ici, palette.get(apres(bloc))) ? aRendre(level, pos, palette.get(avant(bloc)), ici) : null;
+        final boolean versee = ici.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock && BlocsPoses.tient(level, pos);
+        final BlockState avant = !versee && intact(ici, palette.get(apres(bloc))) ? aRendre(level, pos, palette.get(avant(bloc)), ici) : null;
         if (avant == null)
         {
             travail.gardes++;

@@ -35,6 +35,7 @@ final class LatticeSearch
     private final short[][] deck = new short[2][];
     private final byte[][] wet = new byte[2][];
     private final byte[][] blocked = new byte[2][];
+    private final byte[][] poses = new byte[2][];
     private final byte[][] hard = new byte[2][];
 
     /** How far a level chord looks for a structure to start, and how long it may run in all. */
@@ -82,6 +83,7 @@ final class LatticeSearch
             deck[axis] = new short[size];
             wet[axis] = new byte[size];
             blocked[axis] = new byte[size];
+            poses[axis] = new byte[size];
             hard[axis] = new byte[size];
             for (int z = field.z0; z < field.z0 + field.h; z++)
             {
@@ -102,6 +104,7 @@ final class LatticeSearch
         int clear = Short.MIN_VALUE;
         int wetCount = 0;
         int blockedCount = 0;
+        int poseCount = 0;
         int hardCount = 0;
         for (int o = -HALF; o <= HALF; o++)
         {
@@ -114,6 +117,10 @@ final class LatticeSearch
             }
             final int i = field.index(cx, cz);
             final int flag = field.flags[i];
+            if ((flag & HeightField.POSE) != 0)
+            {
+                poseCount++;
+            }
             if ((flag & (HeightField.UNKNOWN | HeightField.LAVA | HeightField.FOREIGN)) != 0)
             {
                 hardCount++;
@@ -144,6 +151,7 @@ final class LatticeSearch
         deck[axis][i] = (short) clear;
         wet[axis][i] = (byte) wetCount;
         blocked[axis][i] = (byte) blockedCount;
+        poses[axis][i] = (byte) poseCount;
         hard[axis][i] = (byte) hardCount;
     }
 
@@ -211,6 +219,7 @@ final class LatticeSearch
                 mode = Tuning.BRIDGE;
             }
         }
+        best += poses[axis][i] * Tuning.POSE_COLUMN + ((flag & HeightField.POSE) != 0 ? Tuning.POSE_CENTRE : 0);
         if (nBlocked == 0 && nWet == 0 && gc - y >= Tuning.COVER && min - y >= Tuning.SIDE_COVER)
         {
             final float bore = Tuning.TUNNEL_CELL + (min - y < Tuning.COVER ? 1F : 0F);

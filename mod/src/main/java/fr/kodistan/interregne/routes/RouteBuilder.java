@@ -300,7 +300,7 @@ public final class RouteBuilder implements RouteWork
         final Direction dir = travel[i];
         // A cell riding a road that is already there (its steps, a deck) adds nothing beside it: no bank is raised
         // along an existing bridge, no shoulder cut twice
-        final boolean riding = plan.mode[i] == RoutePlan.SURFACE && probe(plan.x[i], plan.z[i]).blocked();
+        final boolean riding = plan.mode[i] == RoutePlan.SURFACE && probe(plan.x[i], plan.z[i]).built();
         for (int dz = -REACH; dz <= REACH; dz++)
         {
             for (int dx = -REACH; dx <= REACH; dx++)
@@ -354,7 +354,7 @@ public final class RouteBuilder implements RouteWork
             decor.portal(out, i);
         }
         final WallFootprint murs = WallRegistry.get(level.getServer()).emprise(level);
-        out.removeIf(step -> !permise(murs, i, step.pos().getX(), step.pos().getZ()) || style == RoadStyle.WAR && BlocsPoses.tient(level, step.pos()));
+        out.removeIf(step -> !permise(murs, i, step.pos().getX(), step.pos().getZ()) || BlocsPoses.tient(level, step.pos()));
         registry.lay(out);
         return out;
     }
@@ -375,14 +375,11 @@ public final class RouteBuilder implements RouteWork
 
     /**
      * The column as the road sees it; when rebuilding, the blocks the road laid itself are looked through, so its old
-     * surface and decor read as the ground they stand on and not as something a player built. Nobody asked for a war road
-     * where he had dug and filled: it goes round every block a player placed.
+     * surface and decor read as the ground they stand on and not as something a player built.
      */
     RouteProbe.Column probe(final int x, final int z)
     {
-        final RouteProbe.Column column = rebuilding < 0 ? RouteProbe.of(level, x, z) : RouteProbe.ofIgnoring(level, x, z, RouteBuilder::laid);
-        return style == RoadStyle.WAR && !column.blocked() && BlocsPoses.dansLaColonne(level, x, z, column.base())
-                 ? new RouteProbe.Column(column.ground(), column.bed(), column.flags() | HeightField.BLOCKED) : column;
+        return rebuilding < 0 ? RouteProbe.of(level, x, z) : RouteProbe.ofIgnoring(level, x, z, RouteBuilder::laid);
     }
 
     /** A block of an earlier style of this road (not ground that happens to share its material). */
