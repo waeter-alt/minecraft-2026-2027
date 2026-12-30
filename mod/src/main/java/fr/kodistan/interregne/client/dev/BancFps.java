@@ -3,6 +3,7 @@ package fr.kodistan.interregne.client.dev;
 import com.ldtteam.structurize.storage.StructurePackMeta;
 import com.ldtteam.structurize.storage.StructurePacks;
 import com.ldtteam.structurize.storage.rendering.RenderingCache;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.build.BuildMode;
@@ -11,6 +12,7 @@ import fr.kodistan.interregne.client.camera.AerialCamera;
 import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
 import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -26,6 +28,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.settings.KeyModifier;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
@@ -61,6 +64,7 @@ import java.util.UUID;
  * ouvrir townhall [variante]    (the build mode with this building of the catalogue, as picked there)
  * camera yaw pitch distance     fermer       touche 257     clic x% y%       souris x% y%
  * tresor 88                     (the town's treasury holds exactly this)
+ * raccourci nom|nom             (the first of these key bindings that exists, whatever its key; also a gesture, 1 s into the measure)
  * sansfantome                   (the same view without the ghost: the reference of the 10 % target)
  * mesure nom secondes geste     geste: fixe | souris rx% ry% tour_s | tourner ms | changer ms id,id,id | aller x y z
  * </pre>
@@ -280,6 +284,7 @@ public final class BancFps
                     mc.screen.keyPressed(Integer.parseInt(a[1]), 0, 0);
                 }
             }
+            case "raccourci" -> raccourci(mc, a[1]);
             case "ecrire" -> {
                 if (mc.screen != null)
                 {
@@ -301,6 +306,25 @@ public final class BancFps
             case "mesure" -> demarrer(mc, a);
             default -> throw new IOException("ordre inconnu : " + l);
         }
+    }
+
+    /** Presses the first of these shortcuts that exists, by its name: several mods may share the key itself (M opens three maps). */
+    private static void raccourci(final Minecraft mc, final String noms) throws IOException
+    {
+        for (final String nom : noms.split("\\|"))
+        {
+            for (final KeyMapping touche : mc.options.keyMappings)
+            {
+                if (touche.getName().equals(nom))
+                {
+                    touche.setKeyModifierAndCode(KeyModifier.NONE, InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_F25));
+                    KeyMapping.resetMapping();
+                    KeyMapping.click(touche.getKey());
+                    return;
+                }
+            }
+        }
+        throw new IOException("touche inconnue : " + noms);
     }
 
     private static void ouvrir(final Minecraft mc, final String id, final int variante) throws IOException
@@ -495,6 +519,19 @@ public final class BancFps
                     try
                     {
                         ouvrir(mc, ids[action++ % ids.length], 0);
+                    }
+                    catch (final IOException e)
+                    {
+                        RAPPORT.add("ERREUR " + e.getMessage());
+                    }
+                }
+            }
+            case "raccourci" -> {
+                if (s > 1.5 && action++ == 0)
+                {
+                    try
+                    {
+                        raccourci(mc, geste[1]);
                     }
                     catch (final IOException e)
                     {

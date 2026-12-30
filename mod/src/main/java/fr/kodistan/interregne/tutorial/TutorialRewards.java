@@ -58,6 +58,8 @@ public final class TutorialRewards
         REWARDS.put(Parcours.NOURRIR, new Reward(15, 0, Map.of("pierre", 1), 0, Map.of()));
         REWARDS.put(Parcours.CAISSES, coins(10));
         REWARDS.put(Parcours.NIVEAU2, new Reward(20, 0, Map.of("bois", 2, "pierre", 2), 0, Map.of()));
+        // One key to press: nothing to pay for
+        REWARDS.put(Parcours.CARTE, coins(0));
         // Nothing: « niveau2 » has just brought its price, and the course stays at its ceiling (TutorialRewardsTest)
         REWARDS.put(Parcours.AMELIORER, coins(0));
         REWARDS.put(Parcours.CHEMINS, coins(5));

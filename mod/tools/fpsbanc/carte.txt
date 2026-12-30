@@ -1,0 +1,29 @@
+# Essai d'une carte : à l'arrêt, en marche, en vol rapide sur des terres neuves puis connues, carte
+# du royaume ouverte. Lancé par tools/carte_banc.sh.
+mode spectator
+heure 6000
+tp 56 82 2030 180 5
+attendre 400
+image cite
+mesure arret_cite 20 fixe
+mesure marche_cite 10 aller 56 82 1975
+tp 262 74 2835 180 5
+attendre 200
+image ville
+mesure arret_ville 20 fixe
+tp 400 120 2900 -90 25
+attendre 200
+mesure vol_neuf 25 aller 1400 120 2900
+image vol
+attendre 200
+mesure vol_connu 25 aller 400 120 2900
+tp 56 125 1979 -90 15
+attendre 300
+mesure carte_ouverture 6 raccourci key.interregne.carte
+attendre 100
+image carte
+mesure carte_ouverte 20 fixe
+etat
+fermer
+attendre 40
+mesure apres_carte 10 fixe

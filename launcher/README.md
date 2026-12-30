@@ -153,7 +153,7 @@ Réglages de l'instance (`instance.cfg`) :
 
 Le script **exclut `accounts.json`**, qui contient tes jetons Microsoft ; il s'arrête net s'il en trouve un.
 
-**Fabrique le zip depuis une instance qui n'a jamais été lancée.** Si tu as joué dans l'instance, le zip embarque tes cartes Xaero, tes données de mods et les configs générées. Le plus simple : copier le dossier Prism ailleurs, supprimer `instances\Interregne`, relancer `prepare-instance.ps1 -Force` sur la copie, puis `make-zip.ps1` sur cette copie.
+**Fabrique le zip depuis une instance qui n'a jamais été lancée.** Si tu as joué dans l'instance, le zip embarque ta carte explorée (`diorama/`), tes données de mods et les configs générées. Le plus simple : copier le dossier Prism ailleurs, supprimer `instances\Interregne`, relancer `prepare-instance.ps1 -Force` sur la copie, puis `make-zip.ps1` sur cette copie.
 
 - En mode léger (par défaut), il exclut aussi les logs, les caches, Java, les assets et les mods déjà téléchargés. Le zip pèse quelques dizaines de Mo, et tout se télécharge proprement au premier lancement chez chaque joueur.
 - `-Full` garde tout : zip de plusieurs centaines de Mo, mais premier lancement plus rapide.

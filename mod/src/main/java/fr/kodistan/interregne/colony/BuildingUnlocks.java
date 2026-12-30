@@ -42,9 +42,9 @@ public final class BuildingUnlocks
      */
     public static final int WALLS_LEVEL = 2;
     /**
-     * The kingdom map (M) and the colony map of the town hall.
+     * The kingdom map, by its key and at the town hall.
      */
-    public static final int MAPS_LEVEL = ColonyMaps.UNLOCK_LEVEL;
+    public static final int MAPS_LEVEL = 2;
 
     /**
      * The catalogue categories that hold huts, in the catalogue's order; Murailles, Aménagements and Décoration hold no hut.

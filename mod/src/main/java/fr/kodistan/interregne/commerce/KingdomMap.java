@@ -45,6 +45,24 @@ public final class KingdomMap
             return;
         }
         PacketDistributor.sendToPlayer(player, snapshot(player.server));
+        final MapTracesPayload traces = MapTraces.courant(player.server);
+        if (traces.version() != payload.traces())
+        {
+            PacketDistributor.sendToPlayer(player, traces);
+        }
+    }
+
+    /** The height of the imperial city's ground: its south gate's. */
+    static int solDeLaCite(final MinecraftServer server)
+    {
+        for (final ImperialGate.Dock dock : ImperialGate.docks(server, BlockPos.ZERO))
+        {
+            if (dock.porteSud())
+            {
+                return dock.pos().getY();
+            }
+        }
+        return server.overworld().getSeaLevel();
     }
 
     public static MapStatePayload snapshot(final MinecraftServer server)
@@ -53,7 +71,8 @@ public final class KingdomMap
         final Map<Integer, String> names = new HashMap<>();
         for (final IColony colony : IColonyManager.getInstance().getColonies(server.overworld()))
         {
-            colonies.add(new MapStatePayload.Colony(colony.getID(), colony.getName(), colony.getCenter().getX(), colony.getCenter().getZ()));
+            colonies.add(new MapStatePayload.Colony(colony.getID(), colony.getName(), colony.getCenter().getX(), colony.getCenter().getY(), colony.getCenter().getZ(),
+              colony.getCitizenManager().getCurrentCitizenCount()));
             names.put(colony.getID(), colony.getName());
         }
         final List<MapStatePayload.Place> places = new ArrayList<>();
@@ -63,7 +82,7 @@ public final class KingdomMap
             final double[] box = cite.bounds();
             if (box[0] <= box[2])
             {
-                places.add(new MapStatePayload.Place(MapStatePayload.CITE, "Cité impériale", (int) Math.floor(box[0]), (int) Math.floor(box[1]), (int) Math.ceil(box[2]),
+                places.add(new MapStatePayload.Place(MapStatePayload.CITE, "Cité impériale", solDeLaCite(server), (int) Math.floor(box[0]), (int) Math.floor(box[1]), (int) Math.ceil(box[2]),
                   (int) Math.ceil(box[3])));
             }
         }
@@ -71,7 +90,7 @@ public final class KingdomMap
         for (final ImperialGate.Dock dock : ImperialGate.docks(server, BlockPos.ZERO))
         {
             final BlockPos pos = dock.pos();
-            places.add(new MapStatePayload.Place(MapStatePayload.DOCK, dock.porteSud() ? ImperialGate.NOM_PORTE_SUD : "Entrepôts de la Couronne", pos.getX(), pos.getZ(),
+            places.add(new MapStatePayload.Place(MapStatePayload.DOCK, dock.porteSud() ? ImperialGate.NOM_PORTE_SUD : "Entrepôts de la Couronne", pos.getY(), pos.getX(), pos.getZ(),
               pos.getX(), pos.getZ()));
         }
         final List<MapStatePayload.Caravan> caravans = new ArrayList<>();
@@ -93,7 +112,7 @@ public final class KingdomMap
               : names.getOrDefault(contract.seller, "?") + " → " + (contract.imperial() ? "l'Empire" : names.getOrDefault(contract.buyer, "?")) + " : " + what;
             final int percent = (int) Math.round(100.0 * contract.progress / (contract.path.length - 1));
             caravans.add(new MapStatePayload.Caravan(contract.id, contract.seller, contract.buyer, label, (int) Math.round(where[0]), (int) Math.round(where[1]),
-              (int) Math.round(where[2]), percent, contract.escort, contract.engaged));
+              (int) Math.round(where[2]), (int) Math.round(where[3]), percent, contract.escort, contract.engaged));
         }
         return new MapStatePayload(colonies, places, caravans);
     }

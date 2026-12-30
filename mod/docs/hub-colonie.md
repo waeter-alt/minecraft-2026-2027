@@ -9,7 +9,7 @@ Fenêtres d'origine : `core/client/gui/townhall/` (`WindowMainPage`, `WindowInfo
 | 1 | Renommer la colonie | `WindowTownHallNameEntry` | ✎ dans l'en-tête |
 | 2 | Style de construction, textures, style des noms, couleur d'équipe, bannière | `WindowMainPage` | Outil « Apparence » : ouvre l'ancienne page |
 | 3 | Mercenaires | `WindowTownHallMercenary` | **À décider** : payés en émeraudes, hors de notre économie. En attendant, on garde l'accès par « Apparence » |
-| 4 | Carte de la colonie | `WindowColonyMap` | Outil « Carte », débloqué au niveau 2. Plus de carte à poser dans le coffre : le serveur dessine lui-même les tuiles depuis le terrain chargé (`colony/ColonyMaps`). Au niveau 1, un message dit d'améliorer l'hôtel de ville |
+| 4 | Carte de la colonie | `WindowColonyMap` | Outil « Carte », débloqué au niveau 2 : ouvre la carte du royaume sur la ville (`docs/carte-relief.md`). Au niveau 1, un message dit d'améliorer l'hôtel de ville |
 | 5 | Patreon, changement de spécialisation (bouton vide) | `WindowMainPage` | **Retirés** : publicité et bouton mort |
 | 6 | Ordres de travail des bâtisseurs (priorité, suppression) | `WindowInfoPage` | **Retiré** : nos chantiers sont payés et chronométrés, il n'y a plus de file de bâtisseurs |
 | 7 | Liste des citoyens, rappeler un citoyen | `WindowCitizenPage` | Page Citoyens ; un clic ouvre la fiche citoyen (qui a déjà le bouton Rappeler de sa hutte) |

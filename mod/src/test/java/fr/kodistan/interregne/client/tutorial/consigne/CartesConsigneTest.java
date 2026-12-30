@@ -124,7 +124,7 @@ class CartesConsigneTest
     private static E avantAmeliorer()
     {
         return avantOr().bati("townhall", 2).bati("banque_regionale", 1).bati("mine_couronnes", 1).action(Parcours.FILONS).bati("chickenherder", 1).bati("cook", 1)
-          .paye(Parcours.OR, Parcours.NOURRIR, Parcours.NIVEAU2);
+          .paye(Parcours.OR, Parcours.NOURRIR, Parcours.NIVEAU2, Parcours.CARTE).ouvert(Parcours.CARTE);
     }
 
     private static String ou(final Consigne c)
@@ -443,6 +443,18 @@ class CartesConsigneTest
         assertTrue(chantier.attente());
     }
 
+    /** Right after level 2: the map, by the player's own key, or by the town hall alone when he left it none. */
+    @Test
+    void laCarteParSaToucheOuParLHotelDeVille()
+    {
+        final E e = avantOr().bati("townhall", 2).bati("banque_regionale", 1).bati("mine_couronnes", 1).action(Parcours.FILONS).bati("chickenherder", 1).bati("cook", 1)
+          .paye(Parcours.OR, Parcours.NOURRIR, Parcours.NIVEAU2);
+        final Consigne c = e.fait(Cartes.TOUCHE_CARTE, "M").consigne();
+        assertEquals("Ouvre la carte", c.texte());
+        assertEquals("[M] ou à l'hôtel de ville", ou(c));
+        assertNull(c.raison());
+    }
+
     @Test
     void acte3DoleanceGarnisonMuraillesCaissesDecoration()
     {
@@ -452,7 +464,7 @@ class CartesConsigneTest
         assertEquals(Cartes.INTENDANCE, ou(doleance));
         assertEquals("Appuie sur G", ou(niveau2().fait(Cartes.TOUCHE_INTENDANCE, "G").consigne()));
         assertEquals(Cartes.GRANDIR, doleance.chapitre());
-        assertEquals(6, doleance.total());
+        assertEquals(7, doleance.total());
 
         final E g = niveau2().action(Parcours.SOIN).paye(Parcours.DOLEANCES);
         final Consigne caserne = g.consigne();
@@ -478,7 +490,7 @@ class CartesConsigneTest
         assertEquals("Trace une muraille", muraille.texte());
         assertEquals("Offerte, quelle que soit sa taille : entoure toute ta ville.", muraille.raison());
         assertEquals("Catalogue › Murailles", ou(muraille));
-        assertEquals(3, muraille.faites());
+        assertEquals(4, muraille.faites());
 
         final E d = m.action(Parcours.MURAILLE).paye(Parcours.MURAILLES);
         final Consigne depot = d.consigne();

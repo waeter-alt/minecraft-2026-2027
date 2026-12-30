@@ -1020,12 +1020,12 @@ public final class Contracts extends SavedData
     }
 
     /**
-     * Where the paper says the caravan is: x, z and the way it faces (Minecraft degrees).
+     * Where the paper says the caravan is: x, y, z and the way it faces (Minecraft degrees).
      */
     public static double[] where(final Contract contract)
     {
         final Spot spot = spotAt(contract, contract.progress);
-        return new double[] {spot.x, spot.z, spot.yaw};
+        return new double[] {spot.x, spot.y, spot.z, spot.yaw};
     }
 
     private static void place(final Entity entity, final Spot spot)

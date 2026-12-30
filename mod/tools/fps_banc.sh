@@ -5,7 +5,7 @@
 # Scénarios : tools/fpsbanc/*.txt (ordres : client/dev/BancFps.java). Résultats : run/fps-banc/<nom>/mesures.csv,
 # une capture par ordre « image », les piles d'appels avec PROFIL=1.
 # Variables : MONDE (source, copiée à chaque passage), DISTANCE, SIMULATION, TAILLE, SHADERS=1, DH=0, DHRAYON=128, TUTO=true, NEUF=1 (joueur sans ville), PROFIL=1,
-#   MODESTE=1 (distance 8, 3 Go, 4 cœurs), COUPER="motif de jar…" (mods retirés le temps du passage), JVM="-D…"
+#   MODESTE=1 (distance 8, 3 Go ou TAS=4G, 4 cœurs), COUPER="motif de jar…" (mods retirés le temps du passage), JVM="-D…"
 set -u
 cd "$(dirname "$0")/.."
 SCRIPT="${1:?scénario}"; NOM="${2:-$SCRIPT}"
@@ -42,7 +42,7 @@ fi
 cp "tools/fpsbanc/$SCRIPT.txt" "$C/fpsbanc/script.txt"
 if [ "${MODESTE:-0}" = 1 ]; then
   DISTANCE="${DISTANCE:-8}"; SIMULATION="${SIMULATION:-6}"
-  JVM="${JVM:-} -Xmx3G -XX:ActiveProcessorCount=4"
+  JVM="${JVM:-} -Xmx${TAS:-3G} -XX:ActiveProcessorCount=4"
 fi
 printf 'world=%s\nsize=%s\ndistance=%s\nsimulation=%s\ntuto=%s\nprofil=%s\nstyle=%s\n' "$COPIE" "${TAILLE:-1920x1080}" "${DISTANCE:-20}" \
   "${SIMULATION:-12}" "${TUTO:-false}" "$([ "${PROFIL:-0}" = 1 ] && echo true || echo false)" "${STYLE:-Pagoda}" > "$C/fpsbanc/request.properties"

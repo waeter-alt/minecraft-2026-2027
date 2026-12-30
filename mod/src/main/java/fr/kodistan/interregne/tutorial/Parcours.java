@@ -34,7 +34,7 @@ public final class Parcours
      * One task.
      *
      * @param type   what it asks
-     * @param cle    MineColonies building id ({@code warehouse}…) for BATIR and OUVRIR, action id for ACTION
+     * @param cle    MineColonies building id ({@code warehouse}…) for BATIR and OUVRIR (or {@link #CARTE}), action id for ACTION
      * @param niveau level to reach for BATIR with {@code nombre == 1}; ignored otherwise
      * @param nombre buildings asked for BATIR; above 1 they only need to be placed (site finished or not)
      * @param texte  the task as the card writes it
@@ -135,6 +135,8 @@ public final class Parcours
     public static final String NOURRIR   = "nourrir";
     public static final String CAISSES   = "caisses";
     public static final String NIVEAU2   = "niveau2";
+    /** The kingdom map, both an objective and the « window » of its OUVRIR task: opened by its key or from the town hall. */
+    public static final String CARTE     = "carte";
     public static final String CHEMINS   = "chemins";
     public static final String TERRAFORMATION = "terraformation";
     public static final String AMELIORER = "ameliorer";
@@ -235,6 +237,9 @@ public final class Parcours
         // Doable as soon as the crates are there; listed after the three, so the card proposes it last
         add(new Objectif(NIVEAU2, Acte.NIVEAU_2, "Passe ta ville au niveau 2", "",
           List.of(batir("townhall", 2, 1, "Améliore l'hôtel de ville")), List.of(STOCK), false));
+        // Level 2 has just unlocked it. Nothing comes after it: neither the war nor the end waits for it
+        add(new Objectif(CARTE, Acte.DEFENDRE, "Ouvre la carte", "",
+          List.of(ouvrir(CARTE, "Ouvre la carte")), List.of(NIVEAU2), false));
         // The town hall has just shown what upgrading is: the same gesture on another building, before anything else. Any
         // building does (bati); « niveau2 » brings what it costs, and Amelioration what was spent elsewhere
         add(new Objectif(AMELIORER, Acte.DEFENDRE, "Améliore une habitation", "Un lit de plus !",
@@ -525,7 +530,9 @@ public final class Parcours
     public static boolean ouvert(final Objectif objectif, final Etat etat)
     {
         if (fait(objectif, etat) || ROUTE_IMPERIALE.equals(objectif.id()) && etat.actions().contains(ROUTE_IMPOSSIBLE)
-              || CUISINE.equals(objectif.id()) && etat.niveau("townhall") < NIVEAU_CUISINE)
+              || CUISINE.equals(objectif.id()) && etat.niveau("townhall") < NIVEAU_CUISINE
+              // Never opened by the time the rival attacks: the card has better to say from then on
+              || CARTE.equals(objectif.id()) && (ouvert(BY_ID.get(DEFENSE), etat) || fait(BY_ID.get(DEFENSE), etat)))
         {
             return false;
         }

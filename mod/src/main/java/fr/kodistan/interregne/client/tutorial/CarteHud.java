@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.client.tutorial;
 
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
+import fr.kodistan.interregne.client.commerce.MapKey;
 import fr.kodistan.interregne.client.hut.DiplomacyKey;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.CrateRows;
@@ -560,6 +561,10 @@ public final class CarteHud
         {
             plus.put(Cartes.TOUCHE_INTENDANCE, DiplomacyKey.MAPPING.getTranslatedKeyMessage().getString().toUpperCase(java.util.Locale.ROOT));
         }
+        if (MapKey.touche() != null)
+        {
+            plus.put(Cartes.TOUCHE_CARTE, MapKey.touche());
+        }
         if (!ClientTutorial.villeFondee() && minecraft.player != null && minecraft.level != null)
         {
             final long attente = fr.kodistan.interregne.client.hut.membres.ClientMembres.attente();
@@ -687,6 +692,7 @@ public final class CarteHud
         {
             case "baguette" -> List.of("structurize:sceptergold");
             case "selle" -> List.of("minecraft:saddle");
+            case Parcours.CARTE -> List.of("minecraft:filled_map");
             case "epee" -> List.of("minecraft:iron_sword");
             case "bouclier" -> List.of("minecraft:shield");
             case "residence" -> List.of("minecolonies:blockhutcitizen");

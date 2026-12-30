@@ -399,7 +399,7 @@ class ConseilsChoixTest
     private static E niveau2()
     {
         return acte2().bati("residence", 2, 1, 1, 1, 1).bati("banque_regionale", 1).bati("mine_couronnes", 1).action(Parcours.FILONS)
-          .action(Parcours.TERRASSEMENT).action(Parcours.CHEMIN).bati("chickenherder", 1).bati("cook", 1).bati("townhall", 2);
+          .action(Parcours.TERRASSEMENT).action(Parcours.CHEMIN).bati("chickenherder", 1).bati("cook", 1).bati("townhall", 2).ouvert(Parcours.CARTE);
     }
 
     private static E toutBati()

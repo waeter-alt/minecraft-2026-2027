@@ -79,6 +79,10 @@ public final class Batiments
             // The card says « Hôtel de ville › Membres »: the tool, accompanied; with its sentence once stuck
             return ctx.cale() ? Conseil.sur("hub.membres", Anchors.HUB_TOOL_MEMBERS, MEMBRES_ICI) : Conseil.cadre("hub.membres", Anchors.HUB_TOOL_MEMBERS);
         }
+        if (ctx.tache() != null && ctx.tache().cle().equals(Parcours.CARTE) && ctx.visible(Anchors.HUB_TOOL_CARTE))
+        {
+            return Conseil.cadre("hub.carte", Anchors.HUB_TOOL_CARTE);
+        }
         if (action(ctx.tache(), Parcours.SOIN))
         {
             if (!ctx.vu(fr.kodistan.interregne.tutorial.Tutorial.DOLEANCE_DITE))

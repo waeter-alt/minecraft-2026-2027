@@ -57,6 +57,8 @@ public final class Cartes
     public static final String INTENDANCE = "Hôtel de ville › Intendance";
     /** The fact naming the G key while it opens the Intendance: absent (a war, a proposal, no key), the town hall is said. */
     public static final String TOUCHE_INTENDANCE = "toucheIntendance";
+    /** The key of the kingdom map, absent when the player left it none. */
+    public static final String TOUCHE_CARTE = "toucheCarte";
     /** The end card's line while the player has no class yet (fact {@code classe} « non »): the K key, nothing opens by itself. */
     public static final String CLASSE = "Choisis ta classe : touche K.";
     /** The actions done from a catalogue category, and that category (label, {@code CatalogueIndex.Need} name). */
@@ -322,6 +324,11 @@ public final class Cartes
                 {
                     texte = "Ouvre ton hôtel de ville";
                     relance = "Sceptre en main, clic droit sur un mur.";
+                }
+                else if (t.cle().equals(Parcours.CARTE))
+                {
+                    final String touche = ctx.fait(TOUCHE_CARTE, null);
+                    ou = new Consigne.Ou(touche == null ? "Hôtel de ville › Carte" : "[" + touche + "] ou à l'hôtel de ville", null);
                 }
                 else if (t.cle().equals("warehouse"))
                 {

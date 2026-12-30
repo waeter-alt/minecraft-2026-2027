@@ -268,6 +268,11 @@ hash = "5b5063624d376f7deb8bbb5ecb8dcf3aa01a2edae137f76a208d1654ee130342"
 metafile = true
 
 [[files]]
+file = "mods/diorama-map.pw.toml"
+hash = "50f0e83e1eda63af4d88ad489c2723e658ff93fff7709fd323788557a654a934"
+metafile = true
+
+[[files]]
 file = "mods/distanthorizons.pw.toml"
 hash = "79d9f036e7e4c097cea12803b20e632b8892570717ad05442225ecdf6db58cbd"
 metafile = true
@@ -515,11 +520,6 @@ metafile = true
 [[files]]
 file = "mods/worldedit.pw.toml"
 hash = "f84a418c91257d22d665ad1bec0d63afe71e6afe54ba3a444f7065386a1f2616"
-metafile = true
-
-[[files]]
-file = "mods/xaeros-world-map.pw.toml"
-hash = "0d7162717270552f8eb45396f12aa759a714924969677af1280995ca7a6ed836"
 metafile = true
 
 [[files]]

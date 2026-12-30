@@ -1,0 +1,14 @@
+name = "Diorama"
+filename = "diorama-0.16.0+neoforge-1.21.1.jar"
+side = "client"
+pin = true
+
+[download]
+url = "https://cdn.modrinth.com/data/kwpTgbCk/versions/L56dlAam/diorama-0.16.0%2Bneoforge-1.21.1.jar"
+hash-format = "sha512"
+hash = "4ece29995f0f7617cd62c2ad82c65f49cee4e4d94206d49cb11104600b54b5561812dcb25c7a6ff94e225166d286194e25f2fcdf5e5ea96ec4df786683a6dc8f"
+
+[update]
+[update.modrinth]
+mod-id = "kwpTgbCk"
+version = "L56dlAam"
