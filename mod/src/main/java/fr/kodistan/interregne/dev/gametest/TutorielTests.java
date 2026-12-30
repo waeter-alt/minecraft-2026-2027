@@ -998,6 +998,7 @@ public final class TutorielTests
         Tutorial.onRecolte(col.colony(), player, true);
         Tutorial.onTerrassement(col.colony(), player);
         Tutorial.onChemin(col.colony(), player);
+        ouvrir(player, col, Parcours.CARTE);
         check(helper, !Tutorial.suitDoleance(server, col.colony(), player), "un malade alors que la carte est à « Améliore une habitation »");
         ameliore(col, built(col, "residence", 1));
         check(helper, Tutorial.suitDoleance(server, col.colony(), player), "personne à soigner une fois l'acte 2 fini, la carte suit « "
