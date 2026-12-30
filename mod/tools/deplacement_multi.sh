@@ -7,7 +7,7 @@ set -u
 cd "$(dirname "$0")/.."
 R=run/deplacement-multi
 rm -rf "$R"; mkdir -p "$R"
-rm -f run/client1/images.csv run/client2/images.csv
+rm -f run/server/scenario/done.txt run/client1/images.csv run/client2/images.csv
 printf 'scenario=deplacement-multi\nticks=24000\nevery=24000\nstop=false\n' > "$R/request.properties"
 export SCENARIO="$R/request.properties" MONDE="${1:?dossier du monde}" INTERREGNE_IMAGES=1
 export INTERREGNE_TICKS="$(cygpath -m "$PWD/$R/ticks.csv")"
