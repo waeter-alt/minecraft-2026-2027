@@ -4,12 +4,15 @@ import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.buildings.IBuilding;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.DoorSide;
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -23,6 +26,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * The ways across the towns, one search at a time for the whole server and {@link #BUDGET} per tick at most, however many
@@ -47,7 +51,7 @@ public final class Traversees
     {
     }
 
-    private record Entree(int niveau, List<BlockPos> devant)
+    private record Entree(int niveau, CompletableFuture<List<BlockPos>> devant)
     {
     }
 
@@ -82,11 +86,15 @@ public final class Traversees
             final int tick = event.getServer().getTickCount();
             TROUVES.put(premier.getKey(), new Trouve(recherche.chemin(), recherche.chemin() == null && recherche.incomplet() ? tick - SANS_ISSUE + 40 : tick));
         }
-        noter(System.nanoTime() - debut);
+        noter(System.nanoTime() - debut, "un pas de recherche");
     }
 
-    private static void noter(final long duree)
+    private static void noter(final long duree, final String quoi)
     {
+        if (duree > 5_000_000)
+        {
+            InterregneMod.LOGGER.warn("Chemin en ville : {} ms pour {}", duree / 1_000_000, quoi);
+        }
         pire = Math.max(pire, duree);
         somme += duree;
         mesures++;
@@ -123,7 +131,7 @@ public final class Traversees
         if (chemin != EN_COURS || System.nanoTime() - debut > 100_000)
         {
             // Finding the door, or reading again a way already known: outside the budget, so counted
-            noter(System.nanoTime() - debut);
+            noter(System.nanoTime() - debut, chemin == EN_COURS ? "préparer la recherche" : "relire le chemin");
         }
         return chemin;
     }
@@ -151,8 +159,12 @@ public final class Traversees
         {
             return null;
         }
-        TROUVES.remove(cle);
-        FILE.put(cle, new Traversee(level, batiments(ville), devant(level, relais), bout));
+        final List<BlockPos> devant = devant(level, relais);
+        if (devant != null)
+        {
+            TROUVES.remove(cle);
+            FILE.put(cle, new Traversee(level, batiments(ville), devant, bout));
+        }
         return EN_COURS;
     }
 
@@ -194,21 +206,31 @@ public final class Traversees
         return BoundingBox.fromCorners(batiment.getCorners().getA(), batiment.getCorners().getB());
     }
 
-    /** Where a caravan may form, the best first: three blocks out of the Relais, by its door, then around it. */
+    /**
+     * Where a caravan may form, the best first: three blocks out of the Relais, by its door, then around it. Null while the door
+     * is looked for, off the server's thread: that alone took a whole tick.
+     */
+    @Nullable
     private static List<BlockPos> devant(final ServerLevel level, final IBuilding relais)
     {
-        final Entree connue = ENTREES.get(relais.getPosition());
-        if (connue != null && connue.niveau == relais.getBuildingLevel())
+        final BlockPos hutte = relais.getPosition();
+        Entree entree = ENTREES.get(hutte);
+        if (entree == null || entree.niveau != relais.getBuildingLevel())
         {
-            return connue.devant;
+            final BoundingBox boite = boite(relais);
+            final Grille grille = Grille.de(level, boite, hutte);
+            entree = new Entree(relais.getBuildingLevel(), CompletableFuture.supplyAsync(() -> {
+                final DoorSide.Result porte = DoorSide.find(grille);
+                final Direction cote = porte == null ? Direction.SOUTH : porte.side();
+                final BlockPos seuil = porte == null ? hutte : porte.cell().offset(boite.minX(), boite.minY(), boite.minZ());
+                return autour(boite, seuil, cote, hutte.getY() - 1);
+            }, Util.backgroundExecutor()).exceptionally(e -> {
+                InterregneMod.LOGGER.error("Porte du relais en {} introuvable", hutte.toShortString(), e);
+                return autour(boite, hutte, Direction.SOUTH, hutte.getY() - 1);
+            }));
+            ENTREES.put(hutte, entree);
         }
-        final BoundingBox boite = boite(relais);
-        final DoorSide.Result porte = DoorSide.find(new Grille(level, boite, relais.getPosition()));
-        final Direction cote = porte == null ? Direction.SOUTH : porte.side();
-        final BlockPos seuil = porte == null ? relais.getPosition() : porte.cell().offset(boite.minX(), boite.minY(), boite.minZ());
-        final List<BlockPos> devant = autour(boite, seuil, cote, relais.getPosition().getY() - 1);
-        ENTREES.put(relais.getPosition(), new Entree(relais.getBuildingLevel(), devant));
-        return devant;
+        return entree.devant.getNow(null);
     }
 
     /** The ring three blocks out of the box, from the point facing the door to the one behind. */
@@ -240,13 +262,31 @@ public final class Traversees
         return anneau;
     }
 
-    /** The Relais as it stands in the world, for the rule that finds a building's door. */
-    private record Grille(ServerLevel level, BoundingBox boite, BlockPos hutte) implements DoorSide.BlockGrid
+    /** The Relais as it stands in the world, copied for the rule that finds a building's door. */
+    private record Grille(BlockState[] etats, BoundingBox boite, BlockPos hutte) implements DoorSide.BlockGrid
     {
+        private static Grille de(final ServerLevel level, final BoundingBox boite, final BlockPos hutte)
+        {
+            final BlockState[] etats = new BlockState[boite.getXSpan() * boite.getYSpan() * boite.getZSpan()];
+            final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            int i = 0;
+            for (int x = boite.minX(); x <= boite.maxX(); x++)
+            {
+                for (int z = boite.minZ(); z <= boite.maxZ(); z++)
+                {
+                    final LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+                    for (int y = boite.minY(); y <= boite.maxY(); y++)
+                    {
+                        etats[i++] = chunk == null ? Blocks.AIR.defaultBlockState() : chunk.getBlockState(pos.set(x, y, z));
+                    }
+                }
+            }
+            return new Grille(etats, boite, hutte);
+        }
+
         private BlockState etat(final int x, final int y, final int z)
         {
-            final BlockPos pos = new BlockPos(boite.minX() + x, boite.minY() + y, boite.minZ() + z);
-            return level.isLoaded(pos) ? level.getBlockState(pos) : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+            return x < 0 || y < 0 || z < 0 || x >= sizeX() || y >= sizeY() || z >= sizeZ() ? Blocks.AIR.defaultBlockState() : etats[(x * sizeZ() + z) * sizeY() + y];
         }
 
         @Override

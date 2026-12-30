@@ -41,8 +41,8 @@ public final class Traversee
     private static final int LIMITE = 40_000;
     /** How far outside the box holding both ends it may look. */
     private static final int MARGE = 48;
-    /** Heads for the road first: a way a little longer than the best, for far fewer cells read. */
-    private static final double POIDS = 1.3;
+    /** Above what plain grass costs, so that it heads for the road first: a way a little longer than the best, for far fewer cells read. */
+    private static final double POIDS = 2;
 
     private static final double HORS_CHEMIN = 0.5;
     private static final double SERRE = 4;
