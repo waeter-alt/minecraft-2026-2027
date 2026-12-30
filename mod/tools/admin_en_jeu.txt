@@ -63,7 +63,7 @@ ok \[admin\] ok : Arrivé à Vielle Ville :: Ville choisie acceptée
 wait 20
 rcon data get entity Duncan Pos
 ok-rcon \[38\.5d, \d+\.0d, 424\.5d\] :: arrivé sur l'hôtel de ville de Vielle Ville (38, 424)
-click Cité
+click Cité impériale
 waitnote 100 [admin]
 ok \[admin\] ok : Arrivé à la cité :: Cité acceptée
 wait 20
@@ -188,7 +188,7 @@ ok-nbt fonder :: les objectifs déjà payés restent payés (sans nouvelle réco
 
 == Tests : mannequins (à la cité, terrain plat)
 scroll -10
-click Cité
+click Cité impériale
 waitnote 100 [admin]
 wait 20
 look 90 10
@@ -235,11 +235,11 @@ waitnote 100 [admin]
 ok \[admin\] ok : Arrivée de la cité réglée ici :: arrivée réglée (à Vielle Ville)
 click onglet Tests
 wait 20
-click Cité
+click Cité impériale
 waitnote 100 [admin]
 wait 20
 rcon data get entity Duncan Pos
-ok-rcon \[38\.5d :: le bouton Cité mène à l'arrivée réglée
+ok-rcon \[38\.5d :: le bouton Cité impériale mène à l'arrivée réglée
 
 == Arène : ouvrir, événements, voir, fermer, calendrier
 click onglet Arène
@@ -270,7 +270,7 @@ ok SPECTATOR, interregne:arene_feu :: dans l'arène, en spectateur
 say /admin
 waitscreen 100 AdminScreen
 wait 10
-click Cité
+click Cité impériale
 waitnote 100 [admin]
 ok \[admin\] ok :: hors partie (spectateur) : retour à la cité accepté
 wait 40
@@ -287,7 +287,7 @@ ok interregne:arene_feu :: entré en partie par /arene rejoindre
 say /admin
 waitscreen 100 AdminScreen
 wait 10
-click Cité
+click Cité impériale
 waitnote 100 [admin]
 ok \[admin\] refus : Quitte d'abord la partie :: en partie : téléport refusé
 click Créatif

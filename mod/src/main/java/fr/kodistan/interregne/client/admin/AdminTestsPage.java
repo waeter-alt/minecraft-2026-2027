@@ -94,9 +94,6 @@ final class AdminTestsPage extends AdminPage
         // Teleports
         y = s.section(g, x, y, width, "Aller à");
         final AdminScreen.Flow flow = new AdminScreen.Flow(x, y, width);
-        s.button(g, mx, my, flow.place(s.buttonW("Cité")), flow.y(), "Cité", Ui.ButtonStyle.SECONDARY, true,
-          header != null && header.arriveeCite() ? "L'arrivée de la cité réglée dans l'onglet Serveur." : "Pas d'arrivée réglée : le point d'apparition du monde.",
-          () -> ClientAdmin.act(AdminAction.TP_CITE));
         final AdminVillesPayload.VilleRow ville = ClientAdmin.villeChoisie();
         s.button(g, mx, my, flow.place(s.buttonW("Ville choisie")), flow.y(), "Ville choisie", Ui.ButtonStyle.SECONDARY, ville != null,
           ville == null ? "Aucune ville sur ce serveur." : "Vers l'hôtel de ville de " + ville.nom() + ".",
