@@ -2,6 +2,8 @@ package fr.kodistan.interregne.routes;
 
 import fr.kodistan.interregne.routes.plan.HeightField;
 import fr.kodistan.interregne.routes.plan.RoutePlan;
+import it.unimi.dsi.fastutil.longs.Long2IntMap;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -13,6 +15,7 @@ import fr.kodistan.interregne.walls.WallRegistry;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
@@ -64,19 +67,20 @@ public final class RouteRegistry extends SavedData
     /**
      * A road already built: the cells of its centre line that one walks on in the open (ground and bridge decks;
      * a tunnel is left out, the ground above it is still ground). A road that ends on another one instead of at its
-     * B colony's gate (a T junction) has colony B 0, and joinRoad/joinAt say which road and which of its cells.
+     * B colony's gate (a T junction) has colony B 0, and joinRoad/joinAt say which road and which of its cells. memoires are
+     * its numbers in {@link RouteMemoire}, one per stretch laid; none for a road no site laid (tests, dev tools): its ground is not known.
      */
     private record Road(int[] x, int[] y, int[] z, int colonyA, int gateA, int colonyB, int gateB, int pairA, int pairB, @Nullable Decay decay, int level,
-                        int joinRoad, int joinAt, @Nullable Shape shape, boolean war)
+                        int joinRoad, int joinAt, @Nullable Shape shape, boolean war, int[] memoires)
     {
         Road withEnds(final int a, final int gA, final int b, final int gB)
         {
-            return new Road(x, y, z, a, gA, b, gB, pairA, pairB, decay, level, joinRoad, joinAt, shape, war);
+            return new Road(x, y, z, a, gA, b, gB, pairA, pairB, decay, level, joinRoad, joinAt, shape, war, memoires);
         }
 
         Road withLevel(final int next)
         {
-            return new Road(x, y, z, colonyA, gateA, colonyB, gateB, pairA, pairB, decay, next, joinRoad, joinAt, shape, war);
+            return new Road(x, y, z, colonyA, gateA, colonyB, gateB, pairA, pairB, decay, next, joinRoad, joinAt, shape, war, memoires);
         }
 
         /** The same road with no end hooked to, nor joining, this colony (0 = no colony, as a road ending at a post). */
@@ -85,7 +89,7 @@ public final class RouteRegistry extends SavedData
             final boolean a = colonyA == colony;
             final boolean b = colonyB == colony;
             return new Road(x, y, z, a ? 0 : colonyA, a ? -1 : gateA, b ? 0 : colonyB, b ? -1 : gateB, pairA == colony ? 0 : pairA, pairB == colony ? 0 : pairB,
-              decay, level, joinRoad, joinAt, shape, war);
+              decay, level, joinRoad, joinAt, shape, war, memoires);
         }
 
         boolean names(final int colony)
@@ -93,15 +97,50 @@ public final class RouteRegistry extends SavedData
             return colonyA == colony || colonyB == colony || pairA == colony || pairB == colony;
         }
 
+        /** The same road along another line. */
+        Road along(final Shape next, final int a, final int gA, final int b, final int gB, final int join, final int at, final int[] ground)
+        {
+            int count = 0;
+            for (final byte one : next.mode())
+            {
+                count += one == RoutePlan.TUNNEL ? 0 : 1;
+            }
+            final Road out = new Road(new int[count], new int[count], new int[count], a, gA, b, gB, pairA, pairB, decay, level, join, at, next, war, ground);
+            int k = 0;
+            for (int i = 0; i < next.mode().length; i++)
+            {
+                if (next.mode()[i] != RoutePlan.TUNNEL)
+                {
+                    out.x[k] = next.x()[i];
+                    out.y[k] = next.y()[i];
+                    out.z[k++] = next.z()[i];
+                }
+            }
+            return out;
+        }
+
+        /** The index of the cell in this column, -1 when the road has none there in the open. */
+        int cell(final int cx, final int cz)
+        {
+            for (int i = 0; i < x.length; i++)
+            {
+                if (x[i] == cx && z[i] == cz)
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
         Road atPeace()
         {
-            return new Road(x, y, z, colonyA, gateA, colonyB, gateB, pairA, pairB, decay, 1, joinRoad, joinAt, shape, false);
+            return new Road(x, y, z, colonyA, gateA, colonyB, gateB, pairA, pairB, decay, 1, joinRoad, joinAt, shape, false, memoires);
         }
     }
 
     /**
      * The whole plan a road was built from, tunnels included, so an upgrade can lay it again in its next style.
-     * Roads recorded before 2026-11-26 have none and are dressed in place instead.
+     * Null only for a road that is gone.
      */
     private record Shape(int[] x, int[] y, int[] z, byte[] mode, byte[] half, byte[] bend)
     {
@@ -116,6 +155,104 @@ public final class RouteRegistry extends SavedData
                 bend[i] = (byte) (plan.bend[i] ? 1 : 0);
             }
             return new Shape(plan.x.clone(), plan.y.clone(), plan.z.clone(), plan.mode.clone(), half, bend);
+        }
+
+        /**
+         * The line of a road recorded before plans were kept: its cells, and a straight tunnel where they stop and start again. Its
+         * widths are unknown (-1): it has a line, no plan to be laid again from.
+         */
+        static Shape sansPlan(final int[] x, final int[] y, final int[] z)
+        {
+            final java.util.List<int[]> cells = new ArrayList<>();
+            for (int i = 0; i < x.length; i++)
+            {
+                final int saut = i == 0 ? 0 : Math.max(Math.abs(x[i] - x[i - 1]), Math.abs(z[i] - z[i - 1]));
+                for (int k = 1; k < saut; k++)
+                {
+                    cells.add(new int[] {x[i - 1] + Math.round((x[i] - x[i - 1]) * k / (float) saut), y[i - 1] + Math.round((y[i] - y[i - 1]) * k / (float) saut),
+                      z[i - 1] + Math.round((z[i] - z[i - 1]) * k / (float) saut), RoutePlan.TUNNEL});
+                }
+                cells.add(new int[] {x[i], y[i], z[i], RoutePlan.SURFACE});
+            }
+            final int n = cells.size();
+            final Shape out = new Shape(new int[n], new int[n], new int[n], new byte[n], new byte[n], new byte[n]);
+            for (int i = 0; i < n; i++)
+            {
+                out.x[i] = cells.get(i)[0];
+                out.y[i] = cells.get(i)[1];
+                out.z[i] = cells.get(i)[2];
+                out.mode[i] = (byte) cells.get(i)[3];
+                out.half[i] = -1;
+            }
+            return out;
+        }
+
+        boolean connu()
+        {
+            for (final byte one : half)
+            {
+                if (one < 0)
+                {
+                    return false;
+                }
+            }
+            return half.length > 0;
+        }
+
+        /** The cells from first to last, both included; backwards when last comes first. */
+        Shape part(final int first, final int last)
+        {
+            final int n = Math.abs(last - first) + 1;
+            final int step = last >= first ? 1 : -1;
+            final Shape out = new Shape(new int[n], new int[n], new int[n], new byte[n], new byte[n], new byte[n]);
+            for (int i = 0; i < n; i++)
+            {
+                final int from = first + i * step;
+                out.x[i] = x[from];
+                out.y[i] = y[from];
+                out.z[i] = z[from];
+                out.mode[i] = mode[from];
+                out.half[i] = half[from];
+                out.bend[i] = bend[from];
+            }
+            return out;
+        }
+
+        /** This line, then that one, its first cell left out when it is this one's last. */
+        Shape then(final Shape next)
+        {
+            final int n = x.length;
+            final int skip = n > 0 && next.x.length > 0 && next.x[0] == x[n - 1] && next.z[0] == z[n - 1] ? 1 : 0;
+            return new Shape(sew(x, next.x, skip), sew(y, next.y, skip), sew(z, next.z, skip), sew(mode, next.mode, skip), sew(half, next.half, skip),
+              sew(bend, next.bend, skip));
+        }
+
+        private static int[] sew(final int[] a, final int[] b, final int skip)
+        {
+            final int[] out = java.util.Arrays.copyOf(a, a.length + b.length - skip);
+            System.arraycopy(b, skip, out, a.length, b.length - skip);
+            return out;
+        }
+
+        private static byte[] sew(final byte[] a, final byte[] b, final int skip)
+        {
+            final byte[] out = java.util.Arrays.copyOf(a, a.length + b.length - skip);
+            System.arraycopy(b, skip, out, a.length, b.length - skip);
+            return out;
+        }
+
+        /** Where the road's cell of this index, tunnels left out, lies in the whole plan. */
+        int at(final int cell)
+        {
+            int seen = -1;
+            for (int i = 0; i < mode.length; i++)
+            {
+                if (mode[i] != RoutePlan.TUNNEL && ++seen == cell)
+                {
+                    return i;
+                }
+            }
+            throw new IndexOutOfBoundsException(cell);
         }
 
         RoutePlan plan()
@@ -153,6 +290,13 @@ public final class RouteRegistry extends SavedData
 
     private final Set<Long> posts = new HashSet<>();
     private final Set<Pair> links = new HashSet<>();
+    /** Road ends (the road's index times 2, plus 1 for its last cell) still to be led to the gate their town has built. */
+    private final Set<Integer> aRaccorder = new HashSet<>();
+    /**
+     * By road end (same numbers), the cells x, z of the way through the gate it stops at, going in. No slab lies there, but the
+     * wall still counts a road crossing it: its gate is there for no other reason, and the next repair would wall it up.
+     */
+    private final java.util.Map<Integer, int[]> passages = new java.util.HashMap<>();
     /** Colonies a road already joins, by colony id: a post looks for the nearest colony not in this set. */
     private final Set<Pair> colonyLinks = new HashSet<>();
     private final List<Road> roads = new ArrayList<>();
@@ -247,10 +391,7 @@ public final class RouteRegistry extends SavedData
         }
         if (changed)
         {
-            centres = null;
-            band = null;
-            exceptBand = null;
-            levels = null;
+            oublierCaches();
         }
         if (changed)
         {
@@ -342,6 +483,29 @@ public final class RouteRegistry extends SavedData
      */
     public void record(final RoutePlan plan, @Nullable final RouteEnds.End endA, @Nullable final RouteEnds.End endB, final boolean war)
     {
+        record(plan, endA, endB, war, 0);
+    }
+
+    /**
+     * The road a site just laid, with the ground it covered.
+     */
+    public void record(final RouteBuilder chantier, @Nullable final RouteEnds.End endA, @Nullable final RouteEnds.End endB, final boolean war)
+    {
+        record(chantier.plan(), endA, endB, war, chantier.memoire());
+        final int route = roads.size() - 1;
+        for (final boolean first : new boolean[] {true, false})
+        {
+            final RouteEnds.End end = first ? endA : endB;
+            // A branch has no end at the gate of the road it joins
+            if (end != null && end.gate() >= 0 && (first ? roads.get(route).gateA() : roads.get(route).gateB()) == end.gate())
+            {
+                passage(route, first, RouteHooks.ouverture(chantier.level, end));
+            }
+        }
+    }
+
+    private void record(final RoutePlan plan, @Nullable final RouteEnds.End endA, @Nullable final RouteEnds.End endB, final boolean war, final int memoire)
+    {
         int count = 0;
         for (int i = 0; i < plan.length(); i++)
         {
@@ -375,7 +539,7 @@ public final class RouteRegistry extends SavedData
         final boolean hooked = joinRoad < 0;
         // The Empire has no gate to hook to: its end stays unhooked, only its pair names it
         final Road road = new Road(new int[count], new int[count], new int[count], colA, endA == null ? -1 : endA.gate(),
-          hooked && colB > 0 ? colB : 0, hooked && endB != null ? endB.gate() : -1, colA, colB, null, 1, joinRoad, joinAt, Shape.of(plan), war);
+          hooked && colB > 0 ? colB : 0, hooked && endB != null ? endB.gate() : -1, colA, colB, null, 1, joinRoad, joinAt, Shape.of(plan), war, memoire > 0 ? new int[] {memoire} : new int[0]);
         int at = 0;
         for (int i = 0; i < plan.length(); i++)
         {
@@ -387,21 +551,18 @@ public final class RouteRegistry extends SavedData
             }
         }
         roads.add(road);
-        centres = null;
-        band = null;
-        exceptBand = null;
-        levels = null;
+        oublierCaches();
         setDirty();
     }
 
     /**
      * Whether a new road from colony {@code from} (0 for a post) to colony {@code to} ({@link #EMPIRE} for the Empire)
-     * may end on this one: it is standing and already leads to {@code to}, and not from {@code from} (that pair would
+     * may end on this one: it is standing, no war road (those go one day) and already leads to {@code to}, and not from {@code from} (that pair would
      * then have two roads). A post (0) is no destination to share.
      */
     private static boolean joinable(final Road road, final int from, final int to)
     {
-        if (road.decay() != null || road.x().length == 0 || to == 0 || (road.pairA() != to && road.pairB() != to))
+        if (road.decay() != null || road.x().length == 0 || road.war() || to == 0 || (road.pairA() != to && road.pairB() != to))
         {
             return false;
         }
@@ -449,6 +610,15 @@ public final class RouteRegistry extends SavedData
             }
         }
         return out;
+    }
+
+    /**
+     * The town a road leads to at one of its ends, when through a gate.
+     */
+    TerresRoutes.Bout bout(final net.minecraft.server.level.ServerLevel level, final int index, final boolean first)
+    {
+        final Road road = roads.get(index);
+        return first ? TerresRoutes.bout(level, road.pairA(), road.gateA()) : TerresRoutes.bout(level, road.pairB(), road.gateB());
     }
 
     /**
@@ -503,7 +673,7 @@ public final class RouteRegistry extends SavedData
             }
             if (decay.remaining <= 0)
             {
-                roads.set(i, new Road(new int[0], new int[0], new int[0], 0, -1, 0, -1, road.pairA(), road.pairB(), null, 1, -1, -1, null, false));
+                roads.set(i, new Road(new int[0], new int[0], new int[0], 0, -1, 0, -1, road.pairA(), road.pairB(), null, 1, -1, -1, null, false, new int[0]));
                 finished = true;
             }
         }
@@ -513,16 +683,13 @@ public final class RouteRegistry extends SavedData
         }
         if (finished)
         {
-            centres = null;
-            band = null;
-            exceptBand = null;
-            levels = null;
+            oublierCaches();
             broadcast();
         }
     }
 
     /**
-     * The road joining two colonies as cells from {@code from} to {@code to}, tunnels bridged by straight lines; null
+     * The road joining two colonies as cells from {@code from} to {@code to}, tunnels included; null
      * when none is built or it is vanishing.
      */
     @Nullable
@@ -566,12 +733,11 @@ public final class RouteRegistry extends SavedData
      */
     public void erase(final int index)
     {
+        passages.remove(index * 2);
+        passages.remove(index * 2 + 1);
         final Road road = roads.get(index);
-        roads.set(index, new Road(new int[0], new int[0], new int[0], 0, -1, 0, -1, road.pairA(), road.pairB(), null, 1, -1, -1, null, false));
-        centres = null;
-        band = null;
-        exceptBand = null;
-        levels = null;
+        roads.set(index, new Road(new int[0], new int[0], new int[0], 0, -1, 0, -1, road.pairA(), road.pairB(), null, 1, -1, -1, null, false, new int[0]));
+        oublierCaches();
         setDirty();
     }
 
@@ -603,7 +769,7 @@ public final class RouteRegistry extends SavedData
      */
     private boolean extend(final List<BlockPos> cells, final Road branch, final int depth)
     {
-        if (branch.joinRoad() >= roads.size() || depth > 8)
+        if (branch.joinRoad() >= roads.size() || branch.joinAt() < 0 || depth > 8)
         {
             return false;
         }
@@ -652,36 +818,27 @@ public final class RouteRegistry extends SavedData
     }
 
     /**
-     * Adds a road's cells from index {@code from} to {@code to} (either way), tunnels bridged by straight lines, the
-     * first one left out when it is the cell already last.
+     * Adds a road's cells from index {@code from} to {@code to} (either way), through its tunnels, the first one left out
+     * when it is the cell already last.
      */
     private static void append(final List<BlockPos> cells, final Road road, final int from, final int to)
     {
-        final int step = to >= from ? 1 : -1;
-        for (int i = from; i != to + step; i += step)
+        final Shape shape = road.shape();
+        final int first = shape.at(from);
+        final int last = shape.at(to);
+        final int step = last >= first ? 1 : -1;
+        for (int i = first; i != last + step; i += step)
         {
-            final BlockPos cell = new BlockPos(road.x()[i], road.y()[i], road.z()[i]);
-            if (!cells.isEmpty())
+            final BlockPos cell = new BlockPos(shape.x()[i], shape.y()[i], shape.z()[i]);
+            if (cells.isEmpty() || cells.getLast().getX() != cell.getX() || cells.getLast().getZ() != cell.getZ())
             {
-                final BlockPos last = cells.getLast();
-                if (last.getX() == cell.getX() && last.getZ() == cell.getZ())
-                {
-                    continue;
-                }
-                final int gap = Math.max(Math.abs(cell.getX() - last.getX()), Math.abs(cell.getZ() - last.getZ()));
-                for (int g = 1; g < gap; g++)
-                {
-                    final double t = g / (double) gap;
-                    cells.add(new BlockPos((int) Math.round(last.getX() + (cell.getX() - last.getX()) * t),
-                      (int) Math.round(last.getY() + (cell.getY() - last.getY()) * t), (int) Math.round(last.getZ() + (cell.getZ() - last.getZ()) * t)));
-                }
+                cells.add(cell);
             }
-            cells.add(cell);
         }
     }
 
     /**
-     * A road's centre line from its A end to its B end, tunnels bridged by straight lines (empty once it has vanished).
+     * A road's centre line from its A end to its B end, tunnels included (empty once it has vanished).
      */
     public BlockPos[] path(final int road)
     {
@@ -823,7 +980,7 @@ public final class RouteRegistry extends SavedData
     public RoutePlan plan(final int road)
     {
         final Shape shape = roads.get(road).shape();
-        return shape == null ? null : shape.plan();
+        return shape == null || !shape.connu() ? null : shape.plan();
     }
 
     public int[][] cells(final int road)
@@ -870,6 +1027,12 @@ public final class RouteRegistry extends SavedData
                     next.add(WallRegistry.cell(road.x()[i], road.z()[i]));
                 }
             }
+            passages.forEach((bout, cells) -> {
+                for (int i = 0; standing(bout / 2) && i < cells.length; i += 2)
+                {
+                    next.add(WallRegistry.cell(cells[i], cells[i + 1]));
+                }
+            });
             centres = next;
         }
         return centres.contains(cell);
@@ -898,6 +1061,246 @@ public final class RouteRegistry extends SavedData
             exceptRoad = except;
         }
         return exceptBand.contains(WallRegistry.cell(x, z));
+    }
+
+    private void oublierCaches()
+    {
+        centres = null;
+        band = null;
+        exceptBand = null;
+        levels = null;
+    }
+
+    /** The numbers in {@link RouteMemoire} of the ground this road covers, the last stretch laid last. */
+    public int[] memoires(final int road)
+    {
+        return roads.get(road).memoires();
+    }
+
+    /** A road's whole line, tunnels included, as it stands: not to be written to. */
+    record Ligne(int[] x, int[] y, int[] z, byte[] mode, byte[] bend)
+    {
+        int length()
+        {
+            return x.length;
+        }
+
+        BlockPos at(final int i)
+        {
+            return new BlockPos(x[i], y[i], z[i]);
+        }
+    }
+
+    Ligne ligne(final int road)
+    {
+        final Shape shape = roads.get(road).shape();
+        return new Ligne(shape.x(), shape.y(), shape.z(), shape.mode(), shape.bend());
+    }
+
+    /** The road this one ends on, -1 for none. */
+    int jonction(final int road)
+    {
+        return roads.get(road).joinRoad();
+    }
+
+    /** Whether this branch no longer meets the road it ended on. */
+    boolean coupee(final int road)
+    {
+        return roads.get(road).joinRoad() >= 0 && roads.get(road).joinAt() < 0;
+    }
+
+    int porte(final int road, final boolean first)
+    {
+        return first ? roads.get(road).gateA() : roads.get(road).gateB();
+    }
+
+    /**
+     * Another line between two cells of a road's whole line, or at one of its ends. The branches that meet it elsewhere stay on
+     * it; those that met it on the part taken out are {@link #coupee cut off}.
+     *
+     * @param de      the last cell kept before the change, -1 to change the road from its A end
+     * @param a       the first cell kept after it, the line's length to change the road up to its B end
+     * @param piece   what goes between, from the cell {@code de} to the cell {@code a} or to the new end; null for nothing
+     * @param memoire the piece's number in {@link RouteMemoire}, 0 without a piece
+     * @param bout    the new end, when the change goes up to one; null leaves the ends as they are
+     */
+    void recoudre(final int route, final int de, final int a, @Nullable final RoutePlan piece, final int memoire, @Nullable final RouteEnds.End bout)
+    {
+        final Road old = roads.get(route);
+        final Shape line = old.shape();
+        final int n = line.x().length;
+        Shape next = de < 0 ? new Shape(new int[0], new int[0], new int[0], new byte[0], new byte[0], new byte[0]) : line.part(0, de);
+        if (piece != null)
+        {
+            next = next.then(Shape.of(piece));
+        }
+        if (a < n)
+        {
+            next = next.then(line.part(a, n - 1));
+        }
+        final int[] ground = memoire <= 0 ? old.memoires() : java.util.Arrays.copyOf(old.memoires(), old.memoires().length + 1);
+        if (memoire > 0)
+        {
+            ground[ground.length - 1] = memoire;
+        }
+        final boolean newA = de < 0 && bout != null;
+        final boolean newB = a >= n && bout != null;
+        final int join = newB ? -1 : old.joinRoad();
+        roads.set(route, old.along(next, newA ? Math.max(0, bout.colony()) : old.colonyA(), newA ? bout.gate() : old.gateA(),
+          newB ? Math.max(0, bout.colony()) : old.colonyB(), newB ? bout.gate() : old.gateB(), join, newB ? -1 : old.joinAt(), ground));
+        for (int i = 0; i < roads.size(); i++)
+        {
+            final Road branch = roads.get(i);
+            if (i == route || branch.joinRoad() != route || branch.joinAt() < 0 || branch.x().length == 0)
+            {
+                continue;
+            }
+            final int at = roads.get(route).cell(old.x()[branch.joinAt()], old.z()[branch.joinAt()]);
+            roads.set(i, branch.along(branch.shape(), branch.colonyA(), branch.gateA(), branch.colonyB(), branch.gateB(), route, at, branch.memoires()));
+        }
+        oublierCaches();
+        setDirty();
+    }
+
+    /**
+     * Ends a road on another one: its line up to {@code de}, then {@code suite} up to a cell of that road.
+     *
+     * @return false when the last cell is not on that road: nothing changed
+     */
+    boolean rejoindre(final int branche, final int de, final RoutePlan suite, final int memoire, final int route)
+    {
+        final Road old = roads.get(branche);
+        final int last = suite.length() - 1;
+        final int at = roads.get(route).cell(suite.x[last], suite.z[last]);
+        if (at < 0)
+        {
+            return false;
+        }
+        final int[] ground = memoire <= 0 ? old.memoires() : java.util.Arrays.copyOf(old.memoires(), old.memoires().length + 1);
+        if (memoire > 0)
+        {
+            ground[ground.length - 1] = memoire;
+        }
+        roads.set(branche, old.along(old.shape().part(0, de).then(Shape.of(suite)), old.colonyA(), old.gateA(), 0, -1, route, at, ground));
+        oublierCaches();
+        setDirty();
+        return true;
+    }
+
+    /** The way through the gate this end stops at, null when it stops at none. */
+    void passage(final int road, final boolean first, @Nullable final int[] cells)
+    {
+        final int bout = road * 2 + (first ? 0 : 1);
+        if (cells == null)
+        {
+            passages.remove(bout);
+        }
+        else
+        {
+            passages.put(bout, cells);
+        }
+        oublierCaches();
+        setDirty();
+    }
+
+    /** The way some road's end has through the gate that stands here, null when none has. */
+    @Nullable
+    int[] passage(final int x, final int z)
+    {
+        for (final java.util.Map.Entry<Integer, int[]> each : passages.entrySet())
+        {
+            final int[] cells = each.getValue();
+            for (int i = 0; standing(each.getKey() / 2) && i < cells.length; i += 2)
+            {
+                if (Math.max(Math.abs(cells[i] - x), Math.abs(cells[i + 1] - z)) <= 1)
+                {
+                    return cells;
+                }
+            }
+        }
+        return null;
+    }
+
+    void aRaccorder(final int road, final boolean first, final boolean oui)
+    {
+        final int bout = road * 2 + (first ? 0 : 1);
+        if (oui ? aRaccorder.add(bout) : aRaccorder.remove(bout))
+        {
+            setDirty();
+        }
+    }
+
+    boolean aRaccorder(final int road, final boolean first)
+    {
+        return aRaccorder.contains(road * 2 + (first ? 0 : 1));
+    }
+
+    /** The two towns of a road that is gone may have another one. */
+    void delier(final int a, final int b)
+    {
+        if (roadBetween(a, b) < 0 && colonyLinks.remove(Pair.ofColonies(a, b)))
+        {
+            setDirty();
+        }
+    }
+
+    /**
+     * The columns under every standing road, each as that road's last number in {@link RouteMemoire} times 8192, plus 4096 in a
+     * tunnel, plus its height plus 2048; -1 elsewhere. Where a road runs over a tunnel, the road is told. The edge of a road that
+     * passes just outside a town is not its own on the town's land.
+     *
+     * @param chunks the only ones asked for ({@code ChunkPos.asLong})
+     */
+    Long2IntMap surfaces(final TerresRoutes.Terres terres, final it.unimi.dsi.fastutil.longs.LongSet chunks)
+    {
+        final Long2IntOpenHashMap out = new Long2IntOpenHashMap();
+        out.defaultReturnValue(-1);
+        for (final Road road : roads)
+        {
+            if (road.decay() != null || road.shape() == null)
+            {
+                continue;
+            }
+            final Shape line = road.shape();
+            final int memoire = road.memoires().length == 0 ? 0 : road.memoires()[road.memoires().length - 1];
+            for (int i = 0; i < line.x().length; i++)
+            {
+                final int x = line.x()[i];
+                final int z = line.z()[i];
+                if (!chunks.contains(ChunkPos.asLong(x - ROAD_REACH >> 4, z - ROAD_REACH >> 4)) && !chunks.contains(ChunkPos.asLong(x + ROAD_REACH >> 4, z - ROAD_REACH >> 4))
+                      && !chunks.contains(ChunkPos.asLong(x - ROAD_REACH >> 4, z + ROAD_REACH >> 4)) && !chunks.contains(ChunkPos.asLong(x + ROAD_REACH >> 4, z + ROAD_REACH >> 4)))
+                {
+                    continue;
+                }
+                final boolean tunnel = line.mode()[i] == RoutePlan.TUNNEL;
+                final boolean dehors = !tunnel && terres.de(line.x()[i], line.z()[i]) == 0;
+                for (int dz = -ROAD_REACH; dz <= ROAD_REACH; dz++)
+                {
+                    for (int dx = -ROAD_REACH; dx <= ROAD_REACH; dx++)
+                    {
+                        if (dx * dx + dz * dz <= ROAD_D2 && !(dehors && terres.de(line.x()[i] + dx, line.z()[i] + dz) != 0))
+                        {
+                            final long column = BlockPos.asLong(line.x()[i] + dx, 0, line.z()[i] + dz);
+                            final int known = out.get(column);
+                            if (known < 0 || !tunnel || (known & 4096) != 0)
+                            {
+                                out.put(column, memoire << 13 | (tunnel ? 4096 : 0) | line.y()[i] + 2048);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    /** This block is no longer a road's. */
+    void delay(final long pos)
+    {
+        if (laid.remove(pos))
+        {
+            setDirty();
+        }
     }
 
     private Set<Long> band(final int except)
@@ -930,19 +1333,31 @@ public final class RouteRegistry extends SavedData
     private RoadLinesPayload payload()
     {
         final List<Integer> data = new ArrayList<>();
-        for (final Road road : roads)
+        for (int index = 0; index < roads.size(); index++)
         {
+            final Road road = roads.get(index);
             if (road.decay() != null || road.x().length == 0)
             {
                 continue;
             }
             data.add(road.colonyA());
             data.add(road.colonyB());
-            data.add(road.x().length);
+            final int[] entree = passages.getOrDefault(index * 2, new int[0]);
+            final int[] sortie = passages.getOrDefault(index * 2 + 1, new int[0]);
+            data.add(entree.length / 2 + road.x().length + sortie.length / 2);
+            for (int i = entree.length - 2; i >= 0; i -= 2)
+            {
+                data.add(entree[i]);
+                data.add(entree[i + 1]);
+            }
             for (int i = 0; i < road.x().length; i++)
             {
                 data.add(road.x()[i]);
                 data.add(road.z()[i]);
+            }
+            for (final int one : sortie)
+            {
+                data.add(one);
             }
         }
         return new RoadLinesPayload(data);
@@ -1021,7 +1436,7 @@ public final class RouteRegistry extends SavedData
         return posts.size() > (posts.contains(from.asLong()) ? 1 : 0);
     }
 
-    private static RouteRegistry load(final CompoundTag tag, final HolderLookup.Provider registries)
+    public static RouteRegistry load(final CompoundTag tag, final HolderLookup.Provider registries)
     {
         final RouteRegistry registry = new RouteRegistry();
         for (final long packed : tag.getLongArray("posts"))
@@ -1054,7 +1469,16 @@ public final class RouteRegistry extends SavedData
               road.contains("level") ? Math.max(1, road.getInt("level")) : 1, road.contains("joinRoad") ? road.getInt("joinRoad") : -1,
               road.contains("joinAt") ? road.getInt("joinAt") : -1, road.contains("shapeMode") ? new Shape(road.getIntArray("shapeX"),
               road.getIntArray("shapeY"), road.getIntArray("shapeZ"), road.getByteArray("shapeMode"), road.getByteArray("shapeHalf"),
-              road.getByteArray("shapeBend")) : null, road.getBoolean("war")));
+              road.getByteArray("shapeBend")) : Shape.sansPlan(road.getIntArray("x"), road.getIntArray("y"), road.getIntArray("z")), road.getBoolean("war"), road.getIntArray("memoires")));
+        }
+        final CompoundTag passages = tag.getCompound("passages");
+        for (final String bout : passages.getAllKeys())
+        {
+            registry.passages.put(Integer.parseInt(bout), passages.getIntArray(bout));
+        }
+        for (final int bout : tag.getIntArray("aRaccorder"))
+        {
+            registry.aRaccorder.add(bout);
         }
         final long[] low = tag.getLongArray("linksLow");
         final long[] high = tag.getLongArray("linksHigh");
@@ -1076,6 +1500,10 @@ public final class RouteRegistry extends SavedData
     {
         tag.putLongArray("posts", posts.stream().mapToLong(Long::longValue).toArray());
         tag.putLongArray("laid", laid.toLongArray());
+        final CompoundTag portes = new CompoundTag();
+        passages.forEach((bout, cells) -> portes.putIntArray(Integer.toString(bout), cells));
+        tag.put("passages", portes);
+        tag.putIntArray("aRaccorder", List.copyOf(aRaccorder));
         tag.putLongArray("linksLow", links.stream().mapToLong(Pair::low).toArray());
         tag.putLongArray("linksHigh", links.stream().mapToLong(Pair::high).toArray());
         tag.putLongArray("colLinksLow", colonyLinks.stream().mapToLong(Pair::low).toArray());
@@ -1096,6 +1524,7 @@ public final class RouteRegistry extends SavedData
             entry.putInt("level", road.level());
             entry.putInt("joinRoad", road.joinRoad());
             entry.putInt("joinAt", road.joinAt());
+            entry.putIntArray("memoires", road.memoires());
             if (road.war())
             {
                 entry.putBoolean("war", true);

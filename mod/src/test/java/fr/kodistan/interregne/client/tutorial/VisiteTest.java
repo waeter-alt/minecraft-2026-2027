@@ -50,6 +50,18 @@ class VisiteTest
         assertFalse(Visite.attend(false, null));
     }
 
+    /** The assault's clock, as {@code WarAssaults.updateClock} writes it. */
+    @Test
+    void theAssaultIsReadOnItsBar()
+    {
+        final String barre = "⚔ Assaut sur Grisemont — 4:59 · prise des ruines 12 %";
+        assertTrue(Visite.assaut(barre));
+        assertTrue(Visite.assautSur(barre, "Grisemont"));
+        assertFalse(Visite.assautSur(barre, "Gris"), "un nom qui commence pareil");
+        assertFalse(Visite.assautSur(barre, ""), "sans ville rivale");
+        assertFalse(Visite.assaut("Hôtel de ville"));
+    }
+
     @Test
     void neverOpensWhenSeenPassedOrBeforeTheFirstGold()
     {
@@ -79,6 +91,17 @@ class VisiteTest
             assertFalse(ouvre(visite, CALME, Visite.CALME - 1), "le calme se recompte");
             assertTrue(visite.tick(CALME), gene.toString());
         }
+    }
+
+    /** Two pauses due together: the second counts its own quiet from the end of the first. */
+    @Test
+    void anotherPauseOpeningStartsTheQuietAgain()
+    {
+        final Visite visite = new Visite(1);
+        assertFalse(ouvre(visite, CALME, Visite.CALME - 1));
+        visite.deranger();
+        assertFalse(ouvre(visite, CALME, Visite.CALME - 1));
+        assertTrue(visite.tick(CALME));
     }
 
     @Test

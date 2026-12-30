@@ -65,7 +65,12 @@ public final class Walls
      */
     public static boolean building(final IColony colony)
     {
-        return BUILDING.contains(RegionalTreasury.keyOf(colony));
+        return building(RegionalTreasury.keyOf(colony));
+    }
+
+    static boolean building(final String key)
+    {
+        return BUILDING.contains(key);
     }
 
     /**
@@ -124,7 +129,10 @@ public final class Walls
         }
         // Every road the trace meets gets its gate, a tower moved or a straight stretch added if need be: the very
         // function the planner's preview runs, so what is built is what was shown (a road built meanwhile included)
-        final WallLayout.Accommodement accommodement = accommoder(player.server, trace, payload.closed(), userGates);
+        final WallRegistry registry = WallRegistry.get(player.server);
+        final WallRegistry.Wall old = registry.of(colony);
+        final WallLayout.Accommodement accommodement = old != null && payload.closed() == old.closed() && trace.equals(old.trace())
+            && new HashSet<>(userGates).equals(new HashSet<>(old.userGates())) ? accommoder(player.server, old) : accommoder(player.server, trace, payload.closed(), userGates);
         final List<WallTrace.Point> points = accommodement.points();
         final List<WallTrace.Point> gates = accommodement.gates();
         // An open wall is walked round: only one that closes the town in needs a way through
@@ -143,8 +151,6 @@ public final class Walls
             }
         }
         // A new wall is paid in full; a retraced one pays only what it adds
-        final WallRegistry registry = WallRegistry.get(player.server);
-        final WallRegistry.Wall old = registry.of(colony);
         if (old != null && registry.unfinished(key) && payload.level() <= old.level() && payload.closed() == old.closed() && trace.equals(old.trace())
             && new java.util.HashSet<>(userGates).equals(new java.util.HashSet<>(old.userGates())))
         {
@@ -201,6 +207,13 @@ public final class Walls
       final List<WallTrace.Point> userGates)
     {
         return WallLayout.accommoder(trace, closed, userGates, fr.kodistan.interregne.routes.RouteRegistry.get(server)::onRoad);
+    }
+
+    /** Same, for a standing wall whose drawing has not changed. */
+    private static WallLayout.Accommodement accommoder(final MinecraftServer server, final WallRegistry.Wall wall)
+    {
+        return WallLayout.passent(wall.points(), wall.closed(), wall.gates(), fr.kodistan.interregne.routes.RouteRegistry.get(server)::onRoad)
+                 ? new WallLayout.Accommodement(wall.points(), wall.gates(), List.of()) : accommoder(server, wall.trace(), wall.closed(), wall.userGates());
     }
 
     /**
@@ -420,11 +433,13 @@ public final class Walls
             syncOffers(registry);
         }
         BUILDING.add(key);
+        Herses.chantier(level, colony, layout, wallLevel);
         sync(player.server, key, wall, true);
         WallSite.launch(level, steps, seconds, wallLevel, bannerOf(colony), colony.getCenter(), player, () -> {
             BUILDING.remove(key);
             registry.put(colony, wall);
             registry.unfinished(colony, false);
+            Herses.batie(level, colony, layout, wallLevel);
             sync(player.server, key, wall, false);
             fr.kodistan.interregne.routes.RouteHooks.onWallBuilt(level, colony, layout);
             fr.kodistan.interregne.war.WarAssaults.onWallRepaired(level, colony);
@@ -448,7 +463,7 @@ public final class Walls
         {
             return 0;
         }
-        final WallLayout.Accommodement voulu = accommoder(level.getServer(), wall.trace(), wall.closed(), wall.userGates());
+        final WallLayout.Accommodement voulu = accommoder(level.getServer(), wall);
         final boolean autre = !voulu.points().equals(wall.points()) || !new HashSet<>(voulu.gates()).equals(new HashSet<>(wall.gates()));
         if (autre || fr.kodistan.interregne.war.WarRuinsData.marked(level.getServer(), RegionalTreasury.keyOf(colony)))
         {

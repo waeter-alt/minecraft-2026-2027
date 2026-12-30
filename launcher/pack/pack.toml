@@ -1,12 +1,12 @@
 name = "L'Interrègne"
 author = "Kodistan"
-version = "1.0.2"
+version = "1.0.3"
 pack-format = "packwiz:1.1.0"
 
 [index]
 file = "index.toml"
 hash-format = "sha256"
-hash = "ea0f8b52a5ee42283f6d0fafc7a8b9d9216396ec8c884bce429af83bf8497ebc"
+hash = "7c1f4c0c715d3012125ed1e2f6cd615c423f78f314ed506759b755997697532d"
 
 [versions]
 minecraft = "1.21.1"

@@ -16,7 +16,9 @@ import com.minecolonies.core.colony.crafting.CustomRecipeManager;
 import com.minecolonies.core.colony.crafting.GenericRecipeUtils;
 import com.minecolonies.core.colony.crafting.RecipeAnalyzer;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.deplacement.RemappageMod;
 import fr.kodistan.interregne.mixin.AbstractCraftingBuildingModuleAccessor;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
@@ -55,6 +57,9 @@ public final class ArtisanRecipes
     /** The crafters concerned, by MineColonies' building id. */
     public static final Set<String> HUTS = Set.of("baker", "sawmill", "stonemason", "kitchen", "crusher", "stonesmeltery", "glassblower", "blacksmith",
       "smeltery", "fletcher", "sifter", "concretemixer", "mechanic", "dyer", "alchemist");
+
+    /** MineColonies' id of the kitchen, whose dishes join the restaurant's menu ({@link MenuCuisine}). */
+    static final String KITCHEN = "kitchen";
 
     /** At most this many variants of one recipe (one per kind of wood). */
     private static final int MAX_VARIANTS = 12;
@@ -379,6 +384,12 @@ public final class ArtisanRecipes
         }
     }
 
+    /** A moved hut is not synced again: the recipes its player switched off stay off. */
+    public static void transferer(final int colony, final BlockPos before, final BlockPos after)
+    {
+        RemappageMod.transferer(SYNCED, colony + ":" + before.asLong(), colony + ":" + after.asLong());
+    }
+
     /** Forgets that a hut was synced (tests, a hut rebuilt). */
     public static void resync(final IBuilding building)
     {
@@ -420,6 +431,30 @@ public final class ArtisanRecipes
             disabled += module.isDisabled(token) ? 1 : 0;
         }
         return RecipeLevels.state(entry.level(), building.getBuildingLevel(), tokens.size(), disabled);
+    }
+
+    /**
+     * What every recipe a module holds switched on makes from what, read once to ask {@link #allumee} of many entries.
+     */
+    static Set<String> actives(final AbstractCraftingBuildingModule module)
+    {
+        final IRecipeManager manager = IColonyManager.getInstance().getRecipeManager();
+        final Set<String> actives = new HashSet<>();
+        for (final IToken<?> token : module.getRecipes())
+        {
+            final IRecipeStorage storage = module.isDisabled(token) ? null : manager.getRecipe(token);
+            if (storage != null)
+            {
+                actives.add(signature(storage));
+            }
+        }
+        return actives;
+    }
+
+    /** Whether {@link #state} would say this entry is on, from its module's {@link #actives}. */
+    static boolean allumee(final IBuilding building, final Set<String> actives, final Entry entry)
+    {
+        return entry.level() <= building.getBuildingLevel() && entry.variants().stream().anyMatch(variant -> actives.contains(signature(variant)));
     }
 
     /**

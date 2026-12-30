@@ -185,13 +185,18 @@ public final class BuildModeScreen extends Screen
         plaques.clear();
         if (!BuildMode.forPath() && !BuildMode.forTerra())
         {
+            final int[] survol = plaqueSurvol();
             fr.kodistan.interregne.client.colony.BuildingNames.draw(graphics,
               // The name of the building going up would hide it
-              at -> BuildMode.surLeChantier(net.minecraft.core.BlockPos.containing(at)) ? null : AerialCamera.ecran(at),
+              at -> BuildMode.surLeChantier(net.minecraft.core.BlockPos.containing(at)) ? null : sousPlaque(AerialCamera.ecran(at), survol),
               ClientTutorial.actif() ? height - 26 : height);
         }
         final int right;
-        if (panelOpen)
+        if (DeplacementMode.actif())
+        {
+            right = renderDeplacerCard(graphics, mouseX, mouseY);
+        }
+        else if (panelOpen)
         {
             right = renderCards(graphics, mouseX, mouseY);
         }
@@ -222,6 +227,8 @@ public final class BuildModeScreen extends Screen
             tooltip = null;
         }
 
+        renderSurvol(graphics);
+        DeplacementMode.souris(mouseX / (double) width, mouseY / (double) height, orbiting || surPanneau(mouseX, mouseY));
         if (!BuildMode.placed() && !orbiting && !overUi(mouseX, mouseY))
         {
             // The brush stops on the water's surface: through it, its outline was drawn on the column whose bed the ray met, far
@@ -602,7 +609,7 @@ public final class BuildModeScreen extends Screen
      */
     private int renderKeysLine(final GuiGraphics graphics, final int left)
     {
-        if (!ClientTutorial.actif() || BuildMode.forPath() || BuildMode.forTerra() || BuildMode.forSupplies())
+        if (!ClientTutorial.actif() || BuildMode.forPath() || BuildMode.forTerra() || BuildMode.forSupplies() || DeplacementMode.actif())
         {
             return height - PAD;
         }
@@ -648,6 +655,11 @@ public final class BuildModeScreen extends Screen
         if (BuildMode.forPath())
         {
             renderPathDock(graphics, mouseX, mouseY, left, centre, y);
+            return;
+        }
+        if (DeplacementMode.actif())
+        {
+            renderDeplacerDock(graphics, mouseX, mouseY, left, centre, y);
             return;
         }
         if (BuildMode.forTerra())
@@ -706,7 +718,7 @@ public final class BuildModeScreen extends Screen
         final String refus = state == Ui.State.BAD ? PlacementCheck.refus(BuildMode.checks()) : null;
         if (refus != null)
         {
-            renderRefusalDock(graphics, mouseX, mouseY, left, y, refus);
+            renderRefusalDock(graphics, mouseX, mouseY, left, y, refus, "Reprendre", () -> BuildMode.geste(false, BuildMode::pickUp));
             return;
         }
         // Ground to level is no reserve: the button stays green and says what it does, the figure on a plate over it (R8)
@@ -817,11 +829,11 @@ public final class BuildModeScreen extends Screen
 
     /**
      * A spot the server is sure to refuse: no button that only leads to a refusal by chat (naif-1, 088), but a
-     * grey button that says why, whole, on two lines if it must. « Reprendre » stays beside it.
+     * grey button that says why, whole, on two lines if it must. The way back ({@code cancel}) stays beside it.
      */
-    private void renderRefusalDock(final GuiGraphics graphics, final int mouseX, final int mouseY, final int left, final int y, final String refus)
+    private void renderRefusalDock(final GuiGraphics graphics, final int mouseX, final int mouseY, final int left, final int y, final String refus,
+      final String cancel, final Runnable annuler)
     {
-        final String cancel = "Reprendre";
         final int room = width - PAD - left;
         final int wanted = Math.min(room, font.width(refus) + 16);
         final int[] at = dockLayout(left, y, 84, font.width(cancel) + 16, Math.max(150, wanted), wanted);
@@ -832,10 +844,10 @@ public final class BuildModeScreen extends Screen
         final int top = y + DOCK_H - h;
         if (at[1] != y)
         {
-            // Stacked: « Reprendre » goes over the taller button
+            // Stacked: the way back goes over the taller button
             at[1] = top - GAP - DOCK_H;
         }
-        button(graphics, mouseX, mouseY, at[0], at[1], at[2], DOCK_H, cancel, Ui.ButtonStyle.SECONDARY, true, () -> BuildMode.geste(false, BuildMode::pickUp));
+        button(graphics, mouseX, mouseY, at[0], at[1], at[2], DOCK_H, cancel, Ui.ButtonStyle.SECONDARY, true, annuler);
         Ui.plate(graphics, cx, top, cx + cw, y + DOCK_H, Palette.PAPER_DARK, Palette.EDGE, Palette.PAPER_DARK);
         for (int i = 0; i < lines.size(); i++)
         {
@@ -1119,6 +1131,14 @@ public final class BuildModeScreen extends Screen
     private void renderMessages(final GuiGraphics graphics, final int left)
     {
         final int room = Math.min(width - PAD - left - 16, 420);
+        final String deplace = DeplacementMode.bandeau();
+        final String refuse = DeplacementMode.message();
+        if (deplace != null || refuse != null)
+        {
+            bubble(graphics, font.split(Component.literal(deplace != null ? deplace : refuse), room), left, PAD,
+              deplace != null ? Palette.GREEN_SOFT : Palette.RED_SOFT, deplace != null ? Palette.GREEN : Palette.RED);
+            return;
+        }
         final Component refusal = BuildMode.recentMessage();
         if (refusal != null)
         {
@@ -1150,6 +1170,160 @@ public final class BuildModeScreen extends Screen
         }
         panels.add(new int[] {x, y, w, h});
         return y + h;
+    }
+
+    // --- Moving tool (DeplacementMode) ---
+
+    /** While the building is on its way: the wording of Minecraft's own pause menu. */
+    private static final String RETOUR = "Retour au jeu";
+
+    /** What is in hand and its three keys, as the validated mock-up has them; hands empty, how to take a building. */
+    private int renderDeplacerCard(final GuiGraphics graphics, final int mouseX, final int mouseY)
+    {
+        final boolean enMain = DeplacementMode.enMain();
+        final String titre = enMain ? DeplacementMode.nom() : BuildMode.name();
+        final String niveau = enMain ? DeplacementMode.niveau() : null;
+        final String[][] keys = DeplacementMode.attend() ? new String[][] {{"Échap", RETOUR}} : enMain ? new String[][] {{"R", "Tourner"}, {"Entrée", "Valider"}, {"Échap", "Annuler"}}
+          : new String[][] {{"Clic", "Choisir"}, {"Échap", "Quitter"}};
+        int colonneTouches = 0;
+        int libelles = 0;
+        for (final String[] key : keys)
+        {
+            colonneTouches = Math.max(colonneTouches, font.width(key[0]) + 8);
+            libelles = Math.max(libelles, font.width(key[1]));
+        }
+        // As narrow as what it says: the view behind it is where the building goes
+        final int w = Mth.clamp(12 + Math.max(font.width(Component.literal(titre).withStyle(ChatFormatting.BOLD)), colonneTouches + 5 + libelles), 104, 190);
+        final int inner = w - 12;
+        final int h = 6 + 14 + (niveau == null ? 0 : 12) + keys.length * (ROW + 3) + (enMain ? 0 : 18) + 3;
+        card(graphics, PAD, PAD, w, h);
+        int y = PAD + 6;
+        graphics.drawString(font, Component.literal(Ui.fitBold(font, titre, inner)).withStyle(ChatFormatting.BOLD), PAD + 6, y + 1, Palette.INK, false);
+        y += 14;
+        if (niveau != null)
+        {
+            graphics.drawString(font, niveau, PAD + 6, y, Palette.MUTED, false);
+            y += 12;
+        }
+        for (final String[] key : keys)
+        {
+            keycaps(graphics, PAD + 6, y, key[0]);
+            graphics.drawString(font, key[1], PAD + 6 + colonneTouches + 5, y + 2, Palette.INK, false);
+            y += ROW + 3;
+        }
+        if (!enMain)
+        {
+            catalogueButton(graphics, mouseX, mouseY, PAD + 6, y + 1, inner);
+        }
+        return PAD + w + PAD;
+    }
+
+    private void renderDeplacerDock(final GuiGraphics graphics, final int mouseX, final int mouseY, final int left, final int centre, final int y)
+    {
+        if (!DeplacementMode.enMain())
+        {
+            return;
+        }
+        final String cancel = DeplacementMode.attend() ? RETOUR : "Annuler";
+        final String confirm = DeplacementMode.libelleValider();
+        final String refus = PlacementCheck.refus(BuildMode.checks());
+        if (refus != null && !DeplacementMode.attend())
+        {
+            renderRefusalDock(graphics, mouseX, mouseY, left, y, refus, cancel, DeplacementMode::annuler);
+            return;
+        }
+        final int[] at = dockLayout(left, y, 84, font.width(cancel) + 16, Math.max(120, font.width(confirm) + 40), font.width(confirm) + 16);
+        button(graphics, mouseX, mouseY, at[0], at[1], at[2], DOCK_H, cancel, Ui.ButtonStyle.SECONDARY, true, DeplacementMode.attend() ? this::onClose : DeplacementMode::annuler);
+        button(graphics, mouseX, mouseY, at[3], y, at[4], DOCK_H, confirm, Ui.ButtonStyle.PRIMARY, DeplacementMode.validable(), DeplacementMode::valider);
+        if (!DeplacementMode.validable())
+        {
+            // A click on the grey button must not set the ghost down behind it
+            panels.add(new int[] {at[3], y, at[4], DOCK_H});
+        }
+        if (DeplacementMode.averti())
+        {
+            renderHintPlate(graphics, left, centre, Math.min(at[1], y) - GAP - DOCK_H + 3, "Tes blocs à l'intérieur suivront.", Palette.AMBER_TEXT);
+        }
+    }
+
+    @Nullable
+    private Vec3 toitSurvole()
+    {
+        final var dessous = DeplacementMode.survole();
+        return dessous == null || minecraft.level == null ? null : fr.kodistan.interregne.client.colony.BuildingNames.roof(minecraft.level, dessous.getPosition());
+    }
+
+    /** Where the name of the building under the mouse goes, over its roof: x, y, width. */
+    @Nullable
+    private int[] plaqueSurvol()
+    {
+        final Vec3 toit = toitSurvole();
+        final double[] at = toit == null ? null : AerialCamera.ecran(toit);
+        if (at == null)
+        {
+            return null;
+        }
+        final int w = font.width(DeplacementMode.nomAffiche(DeplacementMode.survole())) + 12;
+        return new int[] {Mth.clamp((int) (at[0] * width) - w / 2, 2, Math.max(2, width - w - 2)), Mth.clamp((int) (at[1] * height) - 14, 2, height - 17), w};
+    }
+
+    /** No small label where it would stick out from behind the plate: its own building's, or a close neighbour's. */
+    @Nullable
+    private double[] sousPlaque(@Nullable final double[] at, @Nullable final int[] plaque)
+    {
+        if (at == null || plaque == null)
+        {
+            return at;
+        }
+        final double x = at[0] * width;
+        final double y = at[1] * height;
+        return x > plaque[0] - 40 && x < plaque[0] + plaque[2] + 40 && y > plaque[1] - 2 && y < plaque[1] + 28 ? null : at;
+    }
+
+    private void renderSurvol(final GuiGraphics graphics)
+    {
+        final int[] plaque = plaqueSurvol();
+        if (plaque == null)
+        {
+            return;
+        }
+        final int x = plaque[0];
+        final int y = plaque[1];
+        Ui.plate(graphics, x, y, x + plaque[2], y + 15, Palette.AMBER_SOFT, Palette.AMBER, Palette.AMBER_SOFT);
+        graphics.drawString(font, DeplacementMode.nomAffiche(DeplacementMode.survole()), x + 6, y + 4, Palette.INK, false);
+    }
+
+    private void deplacerKey(final int keyCode, final int scanCode)
+    {
+        switch (keyCode)
+        {
+            case GLFW.GLFW_KEY_ESCAPE ->
+            {
+                if (!DeplacementMode.annuler())
+                {
+                    onClose();
+                }
+            }
+            case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> DeplacementMode.valider();
+            case GLFW.GLFW_KEY_TAB ->
+            {
+                if (!DeplacementMode.attend())
+                {
+                    openCatalogue();
+                }
+            }
+            case GLFW.GLFW_KEY_UP -> nudge(1, 0);
+            case GLFW.GLFW_KEY_DOWN -> nudge(-1, 0);
+            case GLFW.GLFW_KEY_RIGHT -> nudge(0, 1);
+            case GLFW.GLFW_KEY_LEFT -> nudge(0, -1);
+            default ->
+            {
+                if (touche(keyCode, scanCode, "r", GLFW.GLFW_KEY_R))
+                {
+                    DeplacementMode.tourner();
+                }
+            }
+        }
     }
 
     // --- Drawing helpers ---
@@ -1511,7 +1685,14 @@ public final class BuildModeScreen extends Screen
         final double yaw = Math.toRadians(AerialCamera.yaw());
         final int[] f = axis(-Math.sin(yaw), Math.cos(yaw));
         final int[] r = axis(-Math.cos(yaw), -Math.sin(yaw));
-        BuildMode.nudge(f[0] * forward + r[0] * right, 0, f[1] * forward + r[1] * right);
+        final int dx = f[0] * forward + r[0] * right;
+        final int dz = f[1] * forward + r[1] * right;
+        if (DeplacementMode.actif())
+        {
+            DeplacementMode.decaler(dx, dz);
+            return;
+        }
+        BuildMode.nudge(dx, 0, dz);
     }
 
     /** The grid direction (x, z) a vector points the most toward. */
@@ -1541,6 +1722,10 @@ public final class BuildModeScreen extends Screen
             }
             if (!overUi(mouseX, mouseY))
             {
+                if (DeplacementMode.clic(mouseX / (double) width, mouseY / (double) height))
+                {
+                    return true;
+                }
                 if (BuildMode.forTerra())
                 {
                     // Shift is read now only: held for the whole gesture or not at all
@@ -1650,6 +1835,12 @@ public final class BuildModeScreen extends Screen
         final GestesVue.Appui appui = touches.appui(keyCode, scanCode, modifiers);
         final boolean suite = keyCode == toucheTenue;
         toucheTenue = keyCode;
+        if (DeplacementMode.actif())
+        {
+            // The camera reads its own keys (steer); undo and the variants have nothing to act on here
+            deplacerKey(keyCode, scanCode);
+            return true;
+        }
         final boolean terra = BuildMode.forTerra();
         if (terra && terraKey(keyCode, scanCode, modifiers))
         {
@@ -1733,6 +1924,11 @@ public final class BuildModeScreen extends Screen
     /** One notch back in the preview, then the catalogue ({@link ClicDroit}). */
     private void clicDroit()
     {
+        if (DeplacementMode.actif() && DeplacementMode.enMain())
+        {
+            DeplacementMode.annuler();
+            return;
+        }
         final ClicDroit.Cran cran = BuildMode.forTerra() ? ClicDroit.terrain(TerraTool.tenu())
           : BuildMode.forPath() ? ClicDroit.chemin(PathTool.points())
             : ClicDroit.batiment(!BuildMode.forSupplies(), BuildMode.placed(), BuildMode.hasBuilding());

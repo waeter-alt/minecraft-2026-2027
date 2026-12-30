@@ -91,8 +91,8 @@ public final class TutorialScreen extends ModuleScreen
         int by = ry + 16;
         for (final Explication each : Explication.values())
         {
-            // Only what has happened to him: nothing to see « again » before
-            if (!each.due())
+            // Only what has happened to him, whether its pause opened or the war overtook it
+            if (!each.lisible())
             {
                 continue;
             }
@@ -122,7 +122,9 @@ public final class TutorialScreen extends ModuleScreen
             final boolean done = Parcours.fait(objectif, etat);
             final boolean lit = objectif.equals(current);
             // Done: the green ✔ says it. The end card is no task in progress (the banner says « Tutoriel terminé »)
-            final String status = done ? "" : lit && !objectif.id().equals(Parcours.FIN) ? "en cours" : objectif.facultatif() ? "facultatif" : "";
+            final String status = done ? "" : lit && !objectif.id().equals(Parcours.FIN) ? "en cours"
+              : objectif.id().equals(Parcours.CUISINE) && etat.niveau("townhall") < Parcours.NIVEAU_CUISINE ? "dès le niveau " + Parcours.NIVEAU_CUISINE
+              : objectif.facultatif() ? "facultatif" : "";
             final int statusW = status.isEmpty() ? 0 : font.width(status) + 8;
             final Component text = lit ? Component.literal(objectif.titre()).withStyle(ChatFormatting.BOLD) : Component.literal(objectif.titre());
             // A title too long for the row goes on a second line, never cut by « … » (GUI scale 4)

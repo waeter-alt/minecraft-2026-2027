@@ -9,8 +9,9 @@ import java.util.Locale;
  * The visit of the counters top right (Duncan, 2026-12-20): what Influence is for, how to earn it, and what may happen to the
  * gold of each reserve. Here its texts and its pure rules: when it may start, and where it stands. {@link VisiteScreen} draws it.
  * <p>
- * It opens by itself once per player, after the town's first gold (objective « or »), at a quiet moment. It holds no objective
- * and pays nothing: the course goes on whatever becomes of it.
+ * It opens by itself once per player, after the town's first gold (objective « or »), at a quiet moment; the war overtaking it,
+ * it is given up, as the other pauses ({@link Explication#abandonnee}). It holds no objective and pays nothing: the course goes
+ * on whatever becomes of it.
  */
 public final class Visite
 {
@@ -71,8 +72,28 @@ public final class Visite
     /** The card holds a task to do now, or the war act is followed: its messenger comes in the pauses of the card (G8). */
     static boolean attend(final boolean aFaire, @org.jetbrains.annotations.Nullable final fr.kodistan.interregne.tutorial.Parcours.Objectif suivi)
     {
-        return aFaire || suivi != null && suivi.acte() == fr.kodistan.interregne.tutorial.Parcours.Acte.GUERRE;
+        return aFaire || guerre(suivi);
     }
+
+    /** The war act is followed. */
+    static boolean guerre(@org.jetbrains.annotations.Nullable final fr.kodistan.interregne.tutorial.Parcours.Objectif suivi)
+    {
+        return suivi != null && suivi.acte() == fr.kodistan.interregne.tutorial.Parcours.Acte.GUERRE;
+    }
+
+    /** The clock's bar of an assault ({@code WarAssaults.updateClock}). */
+    static boolean assaut(final String barre)
+    {
+        return barre.startsWith(ASSAUT);
+    }
+
+    /** That of the assault on this town. */
+    static boolean assautSur(final String barre, final String ville)
+    {
+        return !ville.isEmpty() && barre.startsWith(ASSAUT + ville + " — ");
+    }
+
+    private static final String ASSAUT = "⚔ Assaut sur ";
 
     private final int nombre;
     private int calme;
@@ -102,6 +123,12 @@ public final class Visite
         // Counted again from nothing, should something close it: it must not come back the next tick
         calme = 0;
         return true;
+    }
+
+    /** Another pause opened: the quiet is counted again from its end. */
+    void deranger()
+    {
+        calme = 0;
     }
 
     /** The bubble it stands at: kept when a blow closes it, so it comes back where it was. */

@@ -25,6 +25,8 @@ public class SiegeBannerEntity extends Entity implements GeoEntity
 {
     private static final EntityDataAccessor<Float>   PROGRESS = SynchedEntityData.defineId(SiegeBannerEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Integer> COLOR    = SynchedEntityData.defineId(SiegeBannerEntity.class, EntityDataSerializers.INT);
+    /** The attacked colony's id: it tells each player whose banner this is to him ({@link CampsVus#etendard}). */
+    private static final EntityDataAccessor<Integer> DEFENDER = SynchedEntityData.defineId(SiegeBannerEntity.class, EntityDataSerializers.INT);
     private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("animation.etendard_siege.idle");
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
@@ -42,6 +44,7 @@ public class SiegeBannerEntity extends Entity implements GeoEntity
     {
         builder.define(PROGRESS, 0F);
         builder.define(COLOR, 0xB02228);
+        builder.define(DEFENDER, -1);
     }
 
     public float progress()
@@ -54,8 +57,17 @@ public class SiegeBannerEntity extends Entity implements GeoEntity
         return entityData.get(COLOR);
     }
 
-    void show(final float progress, final int color)
+    public int defender()
     {
+        return entityData.get(DEFENDER);
+    }
+
+    void show(final float progress, final int color, final int defender)
+    {
+        if (defender() != defender)
+        {
+            entityData.set(DEFENDER, defender);
+        }
         if (Math.abs(progress() - progress) > 0.001F)
         {
             entityData.set(PROGRESS, progress);

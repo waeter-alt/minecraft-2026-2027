@@ -33,6 +33,7 @@ import fr.kodistan.interregne.client.tutorial.ExplicationScreen;
 import fr.kodistan.interregne.client.tutorial.Visite;
 import fr.kodistan.interregne.client.tutorial.VisiteScreen;
 import fr.kodistan.interregne.client.tutorial.Conseil;
+import fr.kodistan.interregne.client.tutorial.GesteHud;
 import fr.kodistan.interregne.client.tutorial.Conseils;
 import fr.kodistan.interregne.client.warehouse.MagicCircles;
 import fr.kodistan.interregne.network.BandeauPayload;
@@ -111,6 +112,10 @@ public final class TutoShots
     private static fr.kodistan.interregne.network.RivaleSyncPayload rivaleForce;
     @Nullable
     private static fr.kodistan.interregne.network.DiplomacySyncPayload diploForce;
+
+    /** The warehouse's crates of a Relais target, put back each tick like {@link #force}. */
+    @Nullable
+    private static List<Integer> caissesForce;
 
     /** The card target being checked now, or null. */
     @Nullable
@@ -274,6 +279,10 @@ public final class TutoShots
             apres(key, Set.of(), Parcours.AMELIORER, false);
             mc.setScreen(null);
         });
+        carte(targets, "tuto-carte-carte", () -> {
+            apres(key, Set.of(), Parcours.CARTE, false);
+            mc.setScreen(null);
+        });
         carte(targets, "tuto-carte-chemin", () -> {
             chemins(key);
             mc.setScreen(null);
@@ -397,7 +406,7 @@ public final class TutoShots
         // A banner the server still sends while the card shows: it goes under the card, never over it
         carte(targets, "tuto-carte-bandeau", () -> {
             apres(key, Set.of(), Parcours.DOLEANCES);
-            carteApres = () -> Bandeaux.montrer("Aldric est malade", "", false);
+            carteApres = () -> Bandeaux.montrer("Récompense", "+15 Couronnes", false);
         });
         // The card with a site's bar at the top
         carte(targets, "tuto-carte-barre", () -> {
@@ -481,6 +490,10 @@ public final class TutoShots
                 binome(key, false);
                 ColonyHubScreen.open(hall);
             });
+            target(targets, "tuto-hub-carte", "hub.carte", List.of(), () -> {
+                apres(key, Set.of(), Parcours.CARTE, false);
+                ColonyHubScreen.open(hall);
+            });
             target(targets, "tuto-membres-inviter", "membres.inviter", List.of(), () -> {
                 binome(key, false);
                 seul(colony);
@@ -535,15 +548,20 @@ public final class TutoShots
         final IBuildingView relais = types.get("relais_commercial");
         if (relais != null)
         {
-            // The Relais' Empire tab while the road is followed: the frame on « Ouvrir la route impériale »
-            target(targets, "tuto-relais-route", "relais.route", List.of(), () -> {
-                etat(key, Map.of("townhall", List.of(2), "warehouse", List.of(1), "relais_commercial", List.of(1)), Set.of(Parcours.MURAILLE),
-                  Set.of("townhall", "warehouse"), Set.of(Parcours.FONDER, Parcours.MURAILLES, Parcours.RELAIS), Parcours.ROUTE_IMPERIALE);
-                // The real server's state, not the fake one a previous relais-* capture left behind (TOO_FAR has no route button)
-                fr.kodistan.interregne.client.hut.RelaisBody.goLive();
-                HutScreen.openTab(relais, "empire");
-            });
+            commerce(targets, key, colony);
         }
+        // The kitchen after its page: « Activer » on the dish proposed, nothing once a dish is lit
+        target(targets, "tuto-cuisine-2-activer", Anchors.CUISINE_ACTIVER, List.of(), () -> {
+            explication(key, "ble", 2);
+            UiScenarios.cuisineTuto(colony);
+        });
+        target(targets, "tuto-cuisine-3-faite", null, List.of(), () -> {
+            explication(key, "ble", 2);
+            final Set<String> faites = new java.util.HashSet<>(force.actions());
+            faites.add(Parcours.PLAT);
+            etat(key, force.batiments(), faites, force.ouverts(), force.payes(), Parcours.DECORATION);
+            UiScenarios.cuisineTuto(colony);
+        });
         final IBuildingView warehouse = types.get("warehouse");
         if (warehouse != null)
         {
@@ -617,18 +635,22 @@ public final class TutoShots
                 VisiteScreen.montrer(etape);
             }));
         }
-        // The three pauses that explain, bubble by bubble: the crates with two regions, the longest crate name included; upgrading
-        // with the levels after « Améliore une habitation », and with a town hall above level 3
+        // The pauses that explain, bubble by bubble: the depot with three regions, the longest crate name included; upgrading with
+        // the levels after « Améliore une habitation », and with a town hall above level 3; the war against the rival
         for (final Explication quoi : Explication.values())
         {
             for (int i = 0; i < quoi.nombre(); i++)
             {
                 final int etape = i;
-                final List<String> regions = quoi == Explication.CAISSES ? List.of("ble", "minerai", "brique") : List.of("ble");
+                final List<String> regions = quoi == Explication.DEPOT ? List.of("pierre", "minerai", "brique") : List.of("ble");
                 for (final String region : regions)
                 {
                     targets.add(new UiScenarios.Target("tuto-" + quoi.id().replace('.', '-') + "-" + (i + 1) + (regions.size() > 1 ? "-" + region : ""), SETTLE, () -> {
                         explication(key, region, 2);
+                        if (quoi == Explication.GUERRE)
+                        {
+                            rivale(sombreval(fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE), null);
+                        }
                         ExplicationScreen.montrer(quoi, etape);
                     }));
                 }
@@ -638,10 +660,40 @@ public final class TutoShots
             explication(key, "ble", 4);
             ExplicationScreen.montrer(Explication.AMELIORER, 1);
         }));
+        // A name that takes « d' » and does not fit on one line, then none: the rival gone since, read again from the hub
+        for (final String nom : List.of("Aubeclaire-les-Trois-Fontaines d'Émeraude", ""))
+        {
+            targets.add(new UiScenarios.Target("tuto-pause-guerre-1-" + (nom.isEmpty() ? "sans-nom" : "nom-long"), SETTLE, () -> {
+                explication(key, "ble", 2);
+                rivale(new fr.kodistan.interregne.network.RivaleSyncPayload(nom, 0L, fr.kodistan.interregne.network.RivaleSyncPayload.DETRUITE, 0L), null);
+                ExplicationScreen.montrer(Explication.GUERRE, 0);
+            }));
+        }
+        // The relay's road already open: no last line. Its cart and the kitchen's belt at four moments of their turn, still running
+        targets.add(new UiScenarios.Target("tuto-pause-relais-ouverte", SETTLE, () -> {
+            explication(key, "ble", 2);
+            final Set<String> faites = new java.util.HashSet<>(force.actions());
+            faites.add(Parcours.ROUTE);
+            appliquer(new TutorialSyncPayload(key, "Bourg-Épine", true, false, false, force.batiments(), faites, force.ouverts(), force.payes(), Set.of(),
+              Parcours.DECORATION, 0, "ble"));
+            ExplicationScreen.montrer(Explication.RELAIS, 0);
+        }));
+        for (int i = 0; i < 4; i++)
+        {
+            final int image = i;
+            targets.add(new UiScenarios.Target("tuto-pause-relais-t" + (i + 1), 20, () -> {
+                explication(key, "ble", 2);
+                ExplicationScreen.montrerA(Explication.RELAIS, image * 1100L);
+            }));
+            targets.add(new UiScenarios.Target("tuto-pause-cuisine-t" + (i + 1), 20, () -> {
+                explication(key, "ble", 2);
+                ExplicationScreen.montrerA(Explication.CUISINE, image * 850L);
+            }));
+        }
         // The light still turning over the crates
-        targets.add(new UiScenarios.Target("tuto-pause-caisses-tour", 30, () -> {
+        targets.add(new UiScenarios.Target("tuto-pause-depot-tour", 30, () -> {
             explication(key, "pierre", 2);
-            ExplicationScreen.montrer(Explication.CAISSES, 0);
+            ExplicationScreen.montrer(Explication.DEPOT, 0);
             ExplicationScreen.rejouer();
         }));
         for (final boolean equipe : new boolean[] {true, false})
@@ -669,8 +721,125 @@ public final class TutoShots
             loger(key, 5);
             mc.setScreen(null);
             Bandeaux.vider();
-            Bandeaux.montrer("Ta ville passe au niveau 2", "Nouveaux bâtiments au catalogue", true);
+            Bandeaux.montrer("Bourg-Épine — niveau 2", "Armée, commerce, murailles et carte débloqués", true);
         }));
+    }
+
+    /** The Relais' road and its three trades: the card of each, what stands for it when something is missing, then each click. */
+    private static void commerce(final List<UiScenarios.Target> targets, final String key, final IColonyView colony)
+    {
+        final int ouverte = fr.kodistan.interregne.commerce.RelaisStatePayload.Dock.OPEN;
+        final int fermee = fr.kodistan.interregne.commerce.RelaisStatePayload.Dock.CLOSED;
+        carte(targets, "tuto-carte-route", () -> commerce(key, Parcours.ROUTE_IMPERIALE, true, true));
+        carte(targets, "tuto-carte-achat-caisse", () -> commerce(key, Parcours.ACHAT_CAISSE, true, true));
+        carte(targets, "tuto-carte-vente-caisse", () -> commerce(key, Parcours.VENTE_CAISSE, true, true));
+        carte(targets, "tuto-carte-vente-objet", () -> commerce(key, Parcours.VENTE_OBJET, true, true));
+        carte(targets, "tuto-carte-cuisine", () -> {
+            commerce(key, Parcours.VENTE_OBJET, true, true);
+            final Map<String, List<Integer>> batiments = new HashMap<>(force.batiments());
+            batiments.put("townhall", List.of(3));
+            batiments.put("kitchen", List.of());
+            etat(key, batiments, force.actions(), force.ouverts(), force.payes(), Parcours.CUISINE);
+        });
+        carte(targets, "tuto-carte-plat", () -> {
+            commerce(key, Parcours.VENTE_OBJET, true, true);
+            final Map<String, List<Integer>> batiments = new HashMap<>(force.batiments());
+            batiments.put("townhall", List.of(3));
+            batiments.put("kitchen", List.of(1));
+            etat(key, batiments, force.actions(), force.ouverts(), force.payes(), Parcours.CUISINE);
+        });
+        carte(targets, "tuto-carte-sans-entrepot", () -> commerce(key, Parcours.ACHAT_CAISSE, false, true));
+        carte(targets, "tuto-carte-sans-caisse", () -> {
+            commerce(key, Parcours.VENTE_CAISSE, true, true);
+            GesteHud.forcerManque(true);
+        });
+        carte(targets, "tuto-carte-sans-depot", () -> {
+            commerce(key, Parcours.VENTE_CAISSE, true, false);
+            GesteHud.forcerManque(true);
+        });
+
+        relais(targets, colony, key, "tuto-route-1-onglet", Parcours.ROUTE_IMPERIALE, Anchors.RELAIS_ONGLET_EMPIRE, null, () -> UiScenarios.relaisTuto(colony, null, fermee, true, true, false, 0));
+        relais(targets, colony, key, "tuto-route-2-ouvrir", Parcours.ROUTE_IMPERIALE, Anchors.RELAIS_ROUTE, null, () -> UiScenarios.relaisTuto(colony, "empire", fermee, true, true, false, 0));
+
+        // The purse too thin: what is missing and where the gold is, nothing framed
+        relais(targets, colony, key, "tuto-route-3-pauvre", Parcours.ROUTE_IMPERIALE, null, null, () -> UiScenarios.relaisTuto(colony, "empire", fermee, true, true, false, 0, 80));
+        // The Relais built while the course is still at « Améliore une habitation »: the window guides all the same
+        target(targets, "tuto-route-4-tot", Anchors.RELAIS_ONGLET_EMPIRE, List.of(), () -> {
+            apres(key, Set.of(), Parcours.AMELIORER, false);
+            final Map<String, List<Integer>> batiments = new HashMap<>(force.batiments());
+            batiments.put("relais_commercial", List.of(1));
+            etat(key, batiments, force.actions(), force.ouverts(), force.payes(), Parcours.AMELIORER);
+            UiScenarios.relaisTuto(colony, null, fermee, true, true, false, 0);
+        });
+
+        relais(targets, colony, key, "tuto-achat-1-onglet", Parcours.ACHAT_CAISSE, Anchors.RELAIS_ONGLET_EMPIRE, null, () -> UiScenarios.relaisTuto(colony, null, ouverte, true, true, false, 0));
+        relais(targets, colony, key, "tuto-achat-2-ouverte", Parcours.ACHAT_CAISSE, "relais.ouverte", null, () -> UiScenarios.relaisTuto(colony, "empire", ouverte, true, true, true, 0));
+        relais(targets, colony, key, "tuto-achat-3-volet", Parcours.ACHAT_CAISSE, Anchors.RELAIS_VOLET_ACHETER, null, () -> UiScenarios.relaisTuto(colony, "empire", ouverte, false, true, false, 0));
+        relais(targets, colony, key, "tuto-achat-4-envoyer", Parcours.ACHAT_CAISSE, Anchors.RELAIS_ENVOYER, null, () -> UiScenarios.relaisTuto(colony, "empire", ouverte, true, true, false, 0));
+
+        relais(targets, colony, key, "tuto-vente-caisse-1-onglet", Parcours.VENTE_CAISSE, Anchors.RELAIS_ONGLET_EMPIRE, null, () -> UiScenarios.relaisTuto(colony, null, ouverte, true, false, false, 0));
+        relais(targets, colony, key, "tuto-vente-caisse-2-volet", Parcours.VENTE_CAISSE, Anchors.RELAIS_VOLET_VENDRE, null, () -> UiScenarios.relaisTuto(colony, "empire", ouverte, true, false, false, 0));
+        relais(targets, colony, key, "tuto-vente-caisse-3-envoyer", Parcours.VENTE_CAISSE, Anchors.RELAIS_ENVOYER, null, () -> UiScenarios.relaisTuto(colony, "empire", ouverte, false, false, false, 0));
+        // The page kept a crate the town has none of (opened empty, then another kind harvested): it takes the crate it has
+        relais(targets, colony, key, "tuto-vente-caisse-5-autre", Parcours.VENTE_CAISSE, Anchors.RELAIS_ENVOYER, null, () -> {
+            caissesForce = List.of(4, 0, 0, 0, 0);
+            fr.kodistan.interregne.client.ClientCrateStock.set(caissesForce);
+            UiScenarios.relaisTuto(colony, "empire", ouverte, false, false, false, 0);
+        });
+        relais(targets, colony, key, "tuto-vente-caisse-6-aucune", Parcours.VENTE_CAISSE, null, null, () -> {
+            caissesForce = List.of(0, 0, 0, 0, 0);
+            fr.kodistan.interregne.client.ClientCrateStock.set(caissesForce);
+            UiScenarios.relaisTuto(colony, "empire", ouverte, false, false, false, 0);
+        });
+        // Two contracts out of two: the button is greyed with its reason, nothing is framed
+        relais(targets, colony, key, "tuto-vente-caisse-complet", Parcours.VENTE_CAISSE, null, null, () -> UiScenarios.relaisTuto(colony, "empire", ouverte, false, false, false, 2));
+
+        relais(targets, colony, key, "tuto-vente-objet-1-onglet", Parcours.VENTE_OBJET, Anchors.RELAIS_ONGLET_VENTES, null, () -> UiScenarios.relaisTuto(colony, null, ouverte, true, false, false, 0));
+        relais(targets, colony, key, "tuto-vente-objet-2-objet", Parcours.VENTE_OBJET, Anchors.RELAIS_OBJET, null, () -> UiScenarios.relaisTuto(colony, "hdv", ouverte, true, false, false, 0));
+        relais(targets, colony, key, "tuto-vente-objet-3-cargaison", Parcours.VENTE_OBJET, Anchors.RELAIS_CARGAISON, Anchors.RELAIS_OBJET,
+          () -> UiScenarios.relaisTuto(colony, "hdv", ouverte, true, false, false, 0));
+    }
+
+    /** The hut window ignores a click under a still pointer during its first second (Repit). */
+    private static final int APRES_REPIT = 28;
+
+    /** One click of the Relais: the frame expected, after a click on {@code clic} when it takes one. */
+    private static void relais(final List<UiScenarios.Target> targets, final IColonyView colony, final String key, final String nom, final String suivi,
+      @Nullable final String cadre, @Nullable final String clic, final Runnable fenetre)
+    {
+        target(targets, nom, cadre, clic == null ? List.of() : List.of(new Clic(APRES_REPIT, s -> clic(s, clic))), () -> {
+            commerce(key, suivi, true, true);
+            caissesForce = List.of(4, 0, 23, 2, 0);
+            fr.kodistan.interregne.client.ClientCrateStock.set(caissesForce);
+            fenetre.run();
+        });
+    }
+
+    /** Everything done up to this step of the Relais, the Relais standing. */
+    private static void commerce(final String key, final String suivi, final boolean entrepot, final boolean depot)
+    {
+        final Set<String> faites = new java.util.HashSet<>(Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE, Parcours.DECORE, Parcours.LUE));
+        for (final String each : List.of(Parcours.ROUTE_IMPERIALE, Parcours.ACHAT_CAISSE, Parcours.VENTE_CAISSE, Parcours.VENTE_OBJET))
+        {
+            if (each.equals(suivi))
+            {
+                break;
+            }
+            faites.add(each.equals(Parcours.ROUTE_IMPERIALE) ? Parcours.ROUTE : each);
+        }
+        apres(key, faites, "");
+        final Map<String, List<Integer>> batiments = new HashMap<>(force.batiments());
+        batiments.put("relais_commercial", List.of(1));
+        if (!entrepot)
+        {
+            batiments.remove("warehouse");
+        }
+        if (!depot)
+        {
+            batiments.remove("depot_regional");
+        }
+        etat(key, batiments, faites, force.ouverts(), force.payes(), suivi);
+        GesteHud.forcerManque(false);
     }
 
     /**
@@ -688,6 +857,8 @@ public final class TutoShots
             final Minecraft mc = Minecraft.getInstance();
             CarteHud.poser();
             CarteHud.forcerPret(null);
+            GesteHud.forcerManque(null);
+            caissesForce = null;
             // The test world's own boss bars would push every card down
             CarteHud.forcerBarres(0);
             // Nor the nudge of a player stuck: the captures of a same state follow each other for more than 40 s
@@ -777,6 +948,8 @@ public final class TutoShots
         targets.add(new UiScenarios.Target(target, SETTLE, () -> {
             CarteHud.poser();
             CarteHud.forcerPret(null);
+            GesteHud.forcerManque(null);
+            caissesForce = null;
             carteNom = null;
             rivale(null, null);
             open.run();
@@ -920,14 +1093,19 @@ public final class TutoShots
         etat(key, batiments, faites, Set.of("townhall", "warehouse"), payes, suivi);
     }
 
-    /** Everything the three pauses tell has happened, in a town of this region and this level; one habitation upgraded. */
+    /** Everything the pauses of peace tell has happened, in a town of this region and this level; one habitation upgraded, no road yet. */
     private static void explication(final String key, final String region, final int hotel)
     {
         apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE), Parcours.DECORATION);
         final Map<String, List<Integer>> batiments = new HashMap<>(force.batiments());
         batiments.put("townhall", List.of(hotel));
-        appliquer(new TutorialSyncPayload(key, "Bourg-Épine", true, false, false, batiments, force.actions(), force.ouverts(), force.payes(), Set.of(),
+        batiments.put("relais_commercial", List.of(1));
+        batiments.put("kitchen", List.of(1));
+        final Set<String> faites = new java.util.HashSet<>(force.actions());
+        faites.add(Parcours.CARAVANE);
+        appliquer(new TutorialSyncPayload(key, "Bourg-Épine", true, false, false, batiments, faites, force.ouverts(), force.payes(), Set.of(),
           Parcours.DECORATION, 0, region));
+        rivale(null, null);
         Bandeaux.vider();
     }
 
@@ -1025,6 +1203,10 @@ public final class TutoShots
     @SubscribeEvent
     public static void onTick(final ClientTickEvent.Post event)
     {
+        if (caissesForce != null)
+        {
+            fr.kodistan.interregne.client.ClientCrateStock.set(caissesForce);
+        }
         if (carteNom != null)
         {
             if (force != null && ClientTutorial.state() != force)

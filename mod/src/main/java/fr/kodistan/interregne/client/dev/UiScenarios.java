@@ -12,6 +12,7 @@ import fr.kodistan.interregne.client.blocks.BoardScreen;
 import fr.kodistan.interregne.client.blocks.ThroneScreen;
 import fr.kodistan.interregne.network.OpenBoardPayload;
 import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
+import fr.kodistan.interregne.client.hud.AlertesHud;
 import fr.kodistan.interregne.client.hut.AppearanceScreen;
 import fr.kodistan.interregne.client.hut.CitizenScreen;
 import fr.kodistan.interregne.client.hut.ClipboardScreen;
@@ -30,6 +31,7 @@ import fr.kodistan.interregne.routes.RoadStatePayload;
 import fr.kodistan.interregne.commerce.RelaisStatePayload;
 import fr.kodistan.interregne.client.commerce.KingdomMapScreen;
 import fr.kodistan.interregne.commerce.MapStatePayload;
+import fr.kodistan.interregne.commerce.MapTracesPayload;
 import fr.kodistan.interregne.network.OpenComptoirPayload;
 import fr.kodistan.interregne.network.OpenFarmCropPayload;
 import fr.kodistan.interregne.network.OpenMarketPayload;
@@ -38,6 +40,7 @@ import fr.kodistan.interregne.network.OpenThronePayload;
 import fr.kodistan.interregne.region.Crate;
 import fr.kodistan.interregne.client.build.BuildModeScreen;
 import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
+import fr.kodistan.interregne.colony.AlerteGenre;
 import fr.kodistan.interregne.colony.BuildingUnlocks;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import org.jetbrains.annotations.Nullable;
@@ -73,12 +76,14 @@ import java.util.function.Supplier;
  * <li>{@code citizen:<n>}: the n-th citizen's sheet (0 by default).</li>
  * <li>{@code hud}: no screen, the in-game HUD alone.</li>
  * <li>{@code hud-war}: the HUD with the war indicator forced on.</li>
+ * <li>{@code alertes}: the Intendance's banners and the G tab's badge, over the HUD.</li>
  * <li>{@code tir-abandon}: the HUD of a shooter at the archery range holding Shift, above a fake action bar.</li>
  * <li>{@code block:<name>|all}: our blocks' screens with fake data (bank, regionalbank, comptoir-*, depot-recolte-*, mine-*, market,
  * throne, relais-*, garnison-*, crops...). They
  * send nothing to the server unless a button is clicked, and captures never click.</li>
  * <li>{@code catalogue[:<town hall level>[:<category>]]}: the build catalogue, optionally with a faked town hall level.</li>
  * <li>{@code creatif[:<tab id>]}: the creative inventory on one tab, the city's {@code interregne:cite_kit} by default.</li>
+ * <li>{@code deplacer}: moving a building, from its sheet to the banner, see {@link Deplacer}.</li>
  * <li>{@code war}: the end-of-war recap, as the winner, the loser, and after a capitulation.</li>
  * <li>{@code liaison*}, {@code niveau*}: the Spell Binding Table and the level-up screen, see LiaisonUiShots and
  * NiveauUiShots.</li>
@@ -197,6 +202,29 @@ public final class UiScenarios
         }));
     }
 
+    /** The Intendance's banners at rest, one opening and one flying to the G tab, then the badge at 1, 2 and 12. */
+    private static void alertes(final List<Target> targets)
+    {
+        alerte(targets, "alerte-malade", () -> AlertesHud.figer(AlerteGenre.MALADE, 1, 2000));
+        alerte(targets, "alerte-faim", () -> AlertesHud.figer(AlerteGenre.FAIM, 2, 2000));
+        alerte(targets, "alerte-outil", () -> AlertesHud.figer(AlerteGenre.OUTIL, 1, 2000));
+        alerte(targets, "alerte-entree", () -> AlertesHud.figer(AlerteGenre.MALADE, 1, 700));
+        alerte(targets, "alerte-vol", () -> AlertesHud.figer(AlerteGenre.MALADE, 1, 4750));
+        for (final int n : new int[] {1, 2, 12})
+        {
+            alerte(targets, "alerte-pastille-" + n, () -> AlertesHud.figerPastille(n));
+        }
+    }
+
+    private static void alerte(final List<Target> targets, final String nom, final Runnable figer)
+    {
+        targets.add(new Target(nom, 5, () -> {
+            Minecraft.getInstance().setScreen(null);
+            figer.run();
+            apresCapture(AlertesHud::defiger);
+        }, java.util.Objects::isNull));
+    }
+
     public static List<Target> targets(final String specs, final IColonyView colony)
     {
         final List<Target> targets = new ArrayList<>();
@@ -312,6 +340,7 @@ public final class UiScenarios
                     Minecraft.getInstance().setScreen(null);
                     DevOverrides.war = true;
                 }, java.util.Objects::isNull));
+                case "alertes" -> alertes(targets);
                 case "tir-abandon" -> targets.add(new Target("tir-abandon", 0, UiScenarios::archeryQuitBar, java.util.Objects::isNull));
                 case "block" -> blocks(targets, arg, colony);
                 case "ecurie" -> {
@@ -433,8 +462,11 @@ public final class UiScenarios
                 case "admin" -> AdminShots.add(targets, arg);
                 case "tuto" -> TutoShots.add(targets, colony);
                 case "maq" -> MaquetteCarte.add(targets, colony);
+                case "barre" -> BarreShots.add(targets, colony);
+                case "camps" -> CampsShots.add(targets, colony);
                 case "terra" -> TerraShots.add(targets, colony);
                 case "chemin" -> CheminShots.add(targets, colony);
+                case "deplacer" -> Deplacer.add(targets, colony);
                 case "pnj-editeur", "pnj-editeur-hud", "pnj-editeur-liste" -> {
                     // The NPC editor (F7): its overlay with a long-named NPC selected, a pending move, one aimed at and the
                     // server's answer; and its list of twelve made-up NPCs
@@ -1320,6 +1352,70 @@ public final class UiScenarios
           List.of(new RelaisStatePayload.Dock(3L, 3_100, RelaisStatePayload.Dock.OPEN, 3_840, true, 0, 630)), entrepotHdv()));
     }
 
+    private static void routeEnChantier(final IColonyView colony, final List<RelaisStatePayload.Tier> tiers, final int poses, final int total, final int secondes)
+    {
+        fr.kodistan.interregne.client.hut.PageRoute.preview(-1);
+        relais(colony, "empire", 1, 2, 1_002, "", List.of(), cid -> List.of(), tiers, 0, imperial(new int[] {140, 100, 60, 100, 100},
+          List.of(new RelaisStatePayload.Dock(3L, 3_100, RelaisStatePayload.Dock.BUILDING, 3_840, true, 0, 0, poses, total, secondes))));
+    }
+
+    private static void caisseOfferte(final IColonyView colony, final List<RelaisStatePayload.Tier> tiers, final String tab, final boolean offre,
+      final java.util.function.IntFunction<List<RelaisStatePayload.Row>> caravanes)
+    {
+        fr.kodistan.interregne.client.ClientCrateStock.set(List.of(4, 0, 23, 2, 0));
+        RelaisBody.previewEmpire(true, 1, 5);
+        final RelaisStatePayload.Imperial i = porteSud(RelaisStatePayload.Dock.OPEN, 0, 0);
+        relais(colony, tab, 1, 2, 0, "", List.of(), caravanes, tiers, 0, new RelaisStatePayload.Imperial(i.routeCost(), i.maxCrates(), i.stock(), i.curve(), i.buyCurve(),
+          i.vitesse(), i.joinRefund(), i.docks(), i.goods(), offre));
+    }
+
+    /**
+     * The Relais' window at one click of the tutorial's trades (TutoShots): this page ({@code null}: the overview), the road
+     * in this state, the Empire's gift still there or not, {@code pleins} contracts under way out of 2.
+     *
+     * @param arrivee the page « Route ouverte ! » comes first
+     */
+    static void relaisTuto(final IColonyView colony, @org.jetbrains.annotations.Nullable final String tab, final int route, final boolean achat, final boolean offre,
+      final boolean arrivee, final int pleins)
+    {
+        relaisTuto(colony, tab, route, achat, offre, arrivee, pleins, 1_002);
+    }
+
+    static void relaisTuto(final IColonyView colony, @org.jetbrains.annotations.Nullable final String tab, final int route, final boolean achat, final boolean offre,
+      final boolean arrivee, final int pleins, final long tresor)
+    {
+        if (arrivee)
+        {
+            fr.kodistan.interregne.client.hut.PageRoute.preview(4);
+        }
+        HutBodies.previewRelaisChosen(List.of());
+        RelaisBody.previewEmpire(achat, 2, 1);
+        final RelaisStatePayload.Imperial i = porteSud(route, 100, 0);
+        relais(colony, tab, 1, 2, tresor, "", List.of(), cid -> java.util.stream.IntStream.range(0, pleins).mapToObj(n -> caravane(n + 1, cid, false, 2, 10, 0.2 + 0.3 * n)).toList(),
+          List.of(new RelaisStatePayload.Tier(150, 2, 1)), 0, new RelaisStatePayload.Imperial(i.routeCost(), i.maxCrates(), i.stock(), i.curve(), i.buyCurve(), i.vitesse(),
+            i.joinRefund(), i.docks(), i.goods(), offre));
+    }
+
+    /** The kitchen's recipes as the integrated server works them out, framed in the town's kitchen or its town hall. */
+    static void cuisineTuto(final IColonyView colony)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        final var server = mc.getSingleplayerServer();
+        if (server == null)
+        {
+            throw new IllegalStateException("tuto-cuisine needs a single-player world");
+        }
+        final net.minecraft.nbt.CompoundTag state = server.submit(() -> fr.kodistan.interregne.production.ArtisanNetwork.preview(server.overworld(), "kitchen", 1)).join();
+        for (final net.minecraft.nbt.Tag each : state.getList("entries", net.minecraft.nbt.Tag.TAG_COMPOUND))
+        {
+            // A menu with room: the page would open on the dish that waits for some
+            ((net.minecraft.nbt.CompoundTag) each).putBoolean("a", false);
+        }
+        fr.kodistan.interregne.client.hut.ArtisanRecipesScreen.preview(state);
+        cleanup = () -> fr.kodistan.interregne.client.hut.ArtisanRecipesScreen.preview(null);
+        fr.kodistan.interregne.client.hut.ArtisanRecipesScreen.open(firstOfEachType(colony).getOrDefault("kitchen", colony.getTownHall()), state.getString("module"), null);
+    }
+
     /** A caravan of the Empire tab, {@code trajet} trips done: 0.45 almost half way out, 1.45 almost half way back. */
     private static RelaisStatePayload.Row caravane(final long id, final int ville, final boolean achat, final int caisse, final int nombre, final double trajet)
     {
@@ -1540,10 +1636,31 @@ public final class UiScenarios
         blocks.put("relais-empire-jonction", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0,
           porteSud(RelaisStatePayload.Dock.CLOSED, 100, 2)));
         blocks.put("relais-empire-chantier", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.BUILDING)));
+        // The road's works at three moments of the server's count, then « Route ouverte ! » (fin: seconds after the opening)
+        blocks.put("relais-route-etude", () -> routeEnChantier(colony, tiers, 0, 0, 0));
+        blocks.put("relais-route-10", () -> routeEnChantier(colony, tiers, 158, 1_576, 54));
+        blocks.put("relais-route-50", () -> routeEnChantier(colony, tiers, 788, 1_576, 30));
+        blocks.put("relais-route-90", () -> routeEnChantier(colony, tiers, 1_418, 1_576, 6));
+        for (final double fin : new double[] {0.1, 0.6, 1.5, 4})
+        {
+            blocks.put("relais-route-ouverte-" + (int) (fin * 10), () -> {
+                fr.kodistan.interregne.client.hut.PageRoute.preview(fin);
+                relais(colony, "empire", 1, 2, 1_002, "", List.of(), cid -> List.of(), tiers, 0, porteSud(RelaisStatePayload.Dock.OPEN, 100, 0));
+            });
+        }
+        // The Empire's gift: out of stock, no purse, all contracts taken, and still for the taking
+        blocks.put("relais-caisse-offerte", () -> caisseOfferte(colony, tiers, "empire", true, cid -> List.of()));
+        blocks.put("relais-caisse-offerte-complet", () -> caisseOfferte(colony, tiers, "empire", true,
+          cid -> List.of(caravane(1, cid, false, 2, 10, 0.45), caravane(2, cid, false, 0, 4, 0.2))));
+        blocks.put("relais-caisse-offerte-partie", () -> caisseOfferte(colony, tiers, "", false, cid -> {
+            final RelaisStatePayload.Row r = caravane(1, cid, true, 1, 1, 0.45);
+            return List.of(new RelaisStatePayload.Row(r.id(), r.seller(), r.sellerName(), r.buyer(), r.buyerName(), r.crate(), r.quantity(), 0, r.state(), r.percent(), 0, 0,
+              r.goods(), 0, r.phase(), r.progress(), r.length(), false, true));
+        }));
         blocks.put("relais-empire-echec", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.FAILED)));
         blocks.put("relais-empire-loin", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.TOO_FAR)));
         blocks.put("relais-hdv", () -> {
-            HutBodies.previewRelaisChosen(List.of(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND),
+            HutBodies.previewRelaisChosen(List.of(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 12),
               new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT)));
             relais(colony, "hdv", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.OPEN));
         });
@@ -1564,13 +1681,13 @@ public final class UiScenarios
           new fr.kodistan.interregne.garrison.GarrisonStatePayload(b.getColony().getID(), 1, 0, 0, 5_000, 0, 0, 4, ""))));
         blocks.put("relais-chantier", () -> relais(colony, null, 0, 0, 0, "", List.of(), cid -> List.of(), tiers, 0));
         blocks.put("carte", () -> Minecraft.getInstance().setScreen(KingdomMapScreen.preview(fakeMap(), fakeRoads())));
-        blocks.put("carte-vide", () -> Minecraft.getInstance().setScreen(KingdomMapScreen.preview(new MapStatePayload(List.of(), List.of(), List.of()), List.of())));
+        blocks.put("carte-vide", () -> Minecraft.getInstance().setScreen(KingdomMapScreen.preview(new MapStatePayload(List.of(), List.of(), List.of()), MapTracesPayload.de(List.of()))));
         // A lone town and the imperial city, no road yet: the first evening of a server
         blocks.put("carte-seule", () -> Minecraft.getInstance().setScreen(KingdomMapScreen.preview(new MapStatePayload(
-          List.of(new MapStatePayload.Colony(1, "Ville de Duncan", 640, 410)),
-          List.of(new MapStatePayload.Place(MapStatePayload.CITE, "Cité impériale", -70, -70, 70, 70),
-            new MapStatePayload.Place(MapStatePayload.DOCK, "Entrepôts de la Couronne", 0, 80, 0, 80)),
-          List.of()), List.of())));
+          List.of(new MapStatePayload.Colony(1, "Ville de Duncan", 640, 64, 410, 5)),
+          List.of(new MapStatePayload.Place(MapStatePayload.CITE, "Cité impériale", 64, -70, -70, 70, 70),
+            new MapStatePayload.Place(MapStatePayload.DOCK, "Entrepôts de la Couronne", 64, 0, 80, 0, 80)),
+          List.of()), MapTracesPayload.de(List.of()))));
         final var perks = List.of("+10 % de vitesse", "+20 % de vitesse · chute de +0 bloc sans dégât", "+30 % de vitesse · +5 % de saut · chute de +1 bloc sans dégât",
           "+40 % de vitesse · +10 % de saut · chute de +2 blocs sans dégât · régénération",
           "+50 % de vitesse · +15 % de saut · monte les marches sans sauter · chute de +3 blocs sans dégât · régénération et résistance");
@@ -1693,29 +1810,29 @@ public final class UiScenarios
     private static MapStatePayload fakeMap()
     {
         return new MapStatePayload(List.of(
-          new MapStatePayload.Colony(1, "Vielle Ville", 0, 0), new MapStatePayload.Colony(2, "Ville Neuve", 600, 120),
-          new MapStatePayload.Colony(3, "Marches de l'Ouest", -420, 380), new MapStatePayload.Colony(4, "Val-de-Loire", 180, -520)),
-          List.of(new MapStatePayload.Place(MapStatePayload.CITE, "Cité impériale", -330, -170, -190, -60),
-            new MapStatePayload.Place(MapStatePayload.DOCK, "Entrepôts de la Couronne", -260, -50, -260, -50)),
-          List.of(new MapStatePayload.Caravan(1, 1, 2, "Vielle Ville → Ville Neuve : 40 × caisse de bois", 270, 55, -75, 45, 2, false),
-            new MapStatePayload.Caravan(2, 3, 1, "Marches de l'Ouest → Vielle Ville : 25 × caisse de pierre", -250, 230, 140, 40, 0, false),
-            new MapStatePayload.Caravan(3, 4, 1, "Val-de-Loire → Vielle Ville : 8 × caisse de minerai", 90, -260, 10, 50, 3, true)));
+          new MapStatePayload.Colony(1, "Vielle Ville", 0, 64, 0, 24), new MapStatePayload.Colony(2, "Ville Neuve", 600, 64, 120, 9),
+          new MapStatePayload.Colony(3, "Marches de l'Ouest", -420, 64, 380, 1), new MapStatePayload.Colony(4, "Val-de-Loire", 180, 64, -520, 14)),
+          List.of(new MapStatePayload.Place(MapStatePayload.CITE, "Cité impériale", 64, -330, -170, -190, -60),
+            new MapStatePayload.Place(MapStatePayload.DOCK, "Entrepôts de la Couronne", 64, -260, -50, -260, -50)),
+          List.of(new MapStatePayload.Caravan(1, 1, 2, "Vielle Ville → Ville Neuve : 40 × caisse de bois", 270, 64, 55, -75, 45, 2, false),
+            new MapStatePayload.Caravan(2, 3, 1, "Marches de l'Ouest → Vielle Ville : 25 × caisse de pierre", -250, 64, 230, 140, 40, 0, false),
+            new MapStatePayload.Caravan(3, 4, 1, "Val-de-Loire → Vielle Ville : 8 × caisse de minerai", 90, 64, -260, 10, 50, 3, true)));
     }
 
-    /** Straight roads from the first colony to each of the others, a cell per block. */
-    private static List<int[]> fakeRoads()
+    /** Straight roads from the first colony to each of the others, a square of land around each. */
+    private static MapTracesPayload fakeRoads()
     {
-        final List<int[]> cells = new ArrayList<>();
-        final int[][] ends = {{600, 120, 2}, {-420, 380, 3}, {180, -520, 4}};
-        for (final int[] end : ends)
+        final List<MapTracesPayload.Trace> traces = new ArrayList<>();
+        final int[][] villes = {{0, 0, 1}, {600, 120, 2}, {-420, 380, 3}, {180, -520, 4}};
+        for (final int[] ville : villes)
         {
-            final int length = (int) Math.round(Math.hypot(end[0], end[1]));
-            for (int i = 0; i <= length; i++)
-            {
-                cells.add(new int[] {Math.round((float) end[0] * i / length), Math.round((float) end[1] * i / length), 1, end[2]});
-            }
+            final int x = ville[0];
+            final int z = ville[1];
+            traces.add(new MapTracesPayload.Trace(MapTracesPayload.ROUTE, 0, new int[][] {{0, 64, 0}, {x, 64, z}}));
+            traces.add(new MapTracesPayload.Trace(MapTracesPayload.FRONTIERE, ville[2],
+              new int[][] {{x - 80, 64, z - 80}, {x + 80, 64, z - 80}, {x + 80, 64, z + 80}, {x - 80, 64, z + 80}, {x - 80, 64, z - 80}}));
         }
-        return cells;
+        return MapTracesPayload.de(traces);
     }
 
     private static int[] series(final int length, final int start, final int step)
@@ -2034,5 +2151,303 @@ public final class UiScenarios
     static String describe()
     {
         return Arrays.toString(new String[] {"hub:<page|all>", "hubtool:<tool|all>", "building:<type|all>", "aide:<type|all|exemple>", "citizen:<n>", "artisans:<hut>[@niveau]", "hud", "hud-war", "hud-caisses", "block:<name|all> (dont relais, relais-escorte, carte)", "catalogue", "ecrans", "tuto", "terra", "chemin", "creatif[:<onglet>]", "boutique[:<vendeur>] (-riche, -categorie, -revente, -fiche, -rachat)", "services (hdv-achat, hdv-vente, -riche, -fiche, -rachat)", "casino", "inventaire", "conteneur"});
+    }
+
+    /**
+     * {@code deplacer}: a building of the town moved to a free spot, by the clicks and the keys of a player. The server's answers are
+     * made up ({@link fr.kodistan.interregne.client.build.DeplacementMode#simuler}): nothing moves, in {@code deplacer-fini} neither.
+     */
+    @net.neoforged.fml.common.EventBusSubscriber(modid = fr.kodistan.interregne.InterregneMod.MODID, value = net.neoforged.api.distmarker.Dist.CLIENT)
+    public static final class Deplacer
+    {
+        private static final int DISTANCE_LIBRE = 24;
+        private static final Map<Integer, Runnable> ETAPES = new java.util.HashMap<>();
+        private static int ticks;
+
+        private Deplacer()
+        {
+        }
+
+        private static void add(final List<Target> targets, final IColonyView colony)
+        {
+            final IBuildingView batiment = colony == null ? null : choisir(colony);
+            if (batiment == null)
+            {
+                throw new IllegalStateException("deplacer : il faut une ville avec un bâtiment construit et chargé (SandboxV2)");
+            }
+            final BlockPos libre = place(colony, batiment);
+            // The first one waits for the « Nouvelle(s) recette(s) » toasts of a world just opened to go
+            final java.util.function.Predicate<net.minecraft.client.gui.screens.Screen> vue = fr.kodistan.interregne.client.build.BuildModeScreen.class::isInstance;
+            targets.add(new Target("deplacer-fiche", 160, () -> HutScreen.open(batiment), HutScreen.class::isInstance));
+            targets.add(new Target("deplacer-carte", 60, () -> {
+                final var grounds = fr.kodistan.interregne.client.catalogue.CatalogueIndex.Need.GROUNDS;
+                fr.kodistan.interregne.client.catalogue.CatalogueScreen.openForUiShot(Minecraft.getInstance().player.blockPosition(), grounds);
+                if (Minecraft.getInstance().screen instanceof fr.kodistan.interregne.client.catalogue.CatalogueScreen catalogue)
+                {
+                    catalogue.categoryForUiShot(grounds);
+                }
+            }, fr.kodistan.interregne.client.catalogue.CatalogueScreen.class::isInstance));
+            targets.add(new Target("deplacer-survol", 90, () -> jouer(Map.of(
+              5, () -> {
+                  fr.kodistan.interregne.client.build.DeplacementMode.ouvrir();
+                  cadrer(batiment.getPosition(), 34);
+              },
+              30, () -> souris(batiment.getPosition(), false))), vue));
+            for (final String moment : List.of("pose", "refus", "avertissement", "fini"))
+            {
+                targets.add(new Target("deplacer-" + moment, 130, () -> scene(batiment, libre, moment), vue));
+            }
+            // From the sheet while the view was already open elsewhere (contre-visite 2, 066): the building must come into the picture
+            targets.add(new Target("deplacer-vue-ouverte", 130, () -> jouer(Map.of(
+              5, fr.kodistan.interregne.client.build.DeplacementMode::ouvrir,
+              10, () -> cadrer(batiment.getPosition().offset(60, 0, 40), 40),
+              50, () -> {
+                  HutScreen.open(batiment);
+                  fr.kodistan.interregne.client.build.DeplacementMode.prendre(batiment, Minecraft.getInstance().screen);
+              })), vue));
+            // The door under the card, then under the buttons while the answer is awaited: « Entrée » must cover neither
+            targets.add(new Target("deplacer-entree-carte", 170, () -> porteSous(batiment, libre, 0.14, 0.14, false), vue));
+            targets.add(new Target("deplacer-entree-boutons", 170, () -> porteSous(batiment, libre, 0.55, 0.9, true), vue));
+            // A delivery of the warehouse's network over a hut's roof, hands empty then with the hut in hand (reseau/request.properties
+            // keeps them coming)
+            final IBuildingView ferme = colony.getBuildings().stream().filter(b -> b.getBuildingType().getRegistryName().getPath().equals("farmer")
+                                                                                  && b.getBuildingLevel() > 0).findFirst().orElse(null);
+            for (int i = 0; ferme != null && i < 4; i++)
+            {
+                final boolean prise = i >= 2;
+                targets.add(new Target("deplacer-cercle-" + (prise ? "pose-" : "vue-") + (i % 2 + 1), 110 + 37 * (i % 2), () -> jouer(Map.of(
+                  5, () -> {
+                      fr.kodistan.interregne.client.build.DeplacementMode.ouvrir();
+                      cadrer(ferme.getPosition(), 45);
+                  },
+                  20, () -> {
+                      if (prise)
+                      {
+                          fr.kodistan.interregne.client.build.DeplacementMode.prendre(ferme, null);
+                      }
+                  },
+                  40, () -> souris(ferme.getPosition().offset(6, 0, 3), false),
+                  50, () -> souris(ferme.getPosition().offset(6, 0, 3), prise))), vue));
+            }
+            targets.add(new Target("deplacer-annexe-fiche", 100, () -> annexe(colony, batiment, false), HutScreen.class::isInstance));
+            targets.add(new Target("deplacer-annexe", 200, () -> annexe(colony, batiment, true), vue));
+        }
+
+        /**
+         * « Déplacer » from the sheet of an annexe, a few blocks aside: the whole building is in hand, and does not touch itself. The
+         * annexe is a barracks tower really set on the building's roof by the server, taken away after the capture.
+         */
+        private static void annexe(final IColonyView colony, final IBuildingView batiment, final boolean prise)
+        {
+            final Minecraft mc = Minecraft.getInstance();
+            final var server = mc.getSingleplayerServer();
+            final var monde = mc.level.dimension();
+            final BlockPos la = batiment.getPosition();
+            final BlockPos ici = new BlockPos(la.getX() + 1, mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, la.getX() + 1, la.getZ()) + 1,
+              la.getZ());
+            final Map<Integer, Runnable> etapes = new java.util.HashMap<>();
+            etapes.put(5, () -> server.execute(() -> {
+                final var level = server.getLevel(monde);
+                final var bloc = com.minecolonies.api.blocks.ModBlocks.blockHutBarracksTower;
+                level.setBlock(ici, bloc.defaultBlockState(), 3);
+                bloc.setPlacedBy(level, ici, bloc.defaultBlockState(), null, net.minecraft.world.item.ItemStack.EMPTY);
+                final var tour = com.minecolonies.api.colony.IColonyManager.getInstance().getColonyByWorld(colony.getID(), level).getBuildingManager().getBuilding(ici);
+                tour.setParent(la);
+                tour.setBuildingLevel(1);
+            }));
+            etapes.put(60, () -> {
+                final IBuildingView tour = colony.getBuilding(ici);
+                if (tour == null || !la.equals(tour.getParent()))
+                {
+                    fr.kodistan.interregne.InterregneMod.LOGGER.error("[deplacer] l'annexe n'est pas arrivée chez le client : {}", tour);
+                    return;
+                }
+                HutScreen.open(tour);
+                if (prise)
+                {
+                    fr.kodistan.interregne.client.build.DeplacementMode.prendre(tour, mc.screen);
+                    cadrer(la, 40);
+                }
+            });
+            if (prise)
+            {
+                // Half over its own place: taken alone, the annexe was told « Touche » its own building there
+                etapes.put(90, () -> souris(la.offset(5, 0, 4), false));
+                etapes.put(100, () -> souris(la.offset(5, 0, 4), true));
+            }
+            fr.kodistan.interregne.client.build.DeplacementMode.simuler(demande -> mc.tell(() -> fr.kodistan.interregne.client.build.DeplacementMode.recevoir(
+              fr.kodistan.interregne.deplacement.DeplacementReponsePayload.accord(demande, List.of()))));
+            jouer(etapes);
+            final Runnable fin = cleanup;
+            apresCapture(() -> {
+                fin.run();
+                server.execute(() -> {
+                    final var level = server.getLevel(monde);
+                    final var tour = com.minecolonies.api.colony.IColonyManager.getInstance().getColonyByWorld(colony.getID(), level).getBuildingManager().getBuilding(ici);
+                    if (tour != null)
+                    {
+                        tour.destroy();
+                    }
+                    level.removeBlock(ici, false);
+                });
+            });
+        }
+
+        private static IBuildingView choisir(final IColonyView colony)
+        {
+            // The regional huts of SandboxV2 were built from an older plan: their ghost, drawn from today's, does not fill their lot
+            final List<String> preferes = List.of("tavern", "residence");
+            IBuildingView choisi = null;
+            for (final IBuildingView b : colony.getBuildings())
+            {
+                if (fr.kodistan.interregne.client.build.DeplacementMode.bouton(b) == fr.kodistan.interregne.client.build.DeplacementMode.Bouton.ACTIF
+                      && b.getBuildingLevel() > 0 && !b.isBuilding()
+                      && (choisi == null || preferes.indexOf(b.getBuildingType().getRegistryName().getPath())
+                      > preferes.indexOf(choisi.getBuildingType().getRegistryName().getPath())))
+                {
+                    choisi = b;
+                }
+            }
+            return choisi;
+        }
+
+        /** The free ground of the town nearest to the building, away from every other. */
+        private static BlockPos place(final IColonyView colony, final IBuildingView batiment)
+        {
+            final Minecraft mc = Minecraft.getInstance();
+            final BlockPos la = batiment.getPosition();
+            for (int r = DISTANCE_LIBRE; r <= 96; r += 4)
+            {
+                for (int dx = -r; dx <= r; dx += 4)
+                {
+                    for (int dz = -r; dz <= r; dz += Math.abs(dx) == r ? 4 : 2 * r)
+                    {
+                        final int x = la.getX() + dx;
+                        final int z = la.getZ() + dz;
+                        if (colony.getBuildings().stream().map(IBuildingView::getPosition).allMatch(b -> Math.max(Math.abs(b.getX() - x), Math.abs(b.getZ() - z)) >= DISTANCE_LIBRE)
+                              && java.util.stream.Stream.of(new BlockPos(x - 12, 64, z - 12), new BlockPos(x + 12, 64, z - 12), new BlockPos(x - 12, 64, z + 12),
+                            new BlockPos(x + 12, 64, z + 12)).allMatch(c -> mc.level.hasChunk(c.getX() >> 4, c.getZ() >> 4) && colony.isCoordInColony(mc.level, c)))
+                        {
+                            return new BlockPos(x, 0, z);
+                        }
+                    }
+                }
+            }
+            throw new IllegalStateException("deplacer : pas de place libre dans la ville");
+        }
+
+        private static void scene(final IBuildingView batiment, final BlockPos libre, final String moment)
+        {
+            final BlockPos la = batiment.getPosition();
+            final List<BlockPos> blocs = List.of(la.offset(1, 0, 0), la.offset(1, 1, 0), la.offset(0, 0, 1), la.offset(-1, 0, 1));
+            fr.kodistan.interregne.client.build.DeplacementMode.simuler(demande -> Minecraft.getInstance().tell(() ->
+              fr.kodistan.interregne.client.build.DeplacementMode.recevoir(
+                moment.equals("refus") ? fr.kodistan.interregne.deplacement.DeplacementReponsePayload.refus(demande,
+                  net.minecraft.network.chat.Component.literal("Une route passe ici."))
+                  : moment.equals("avertissement") && !demande.averti() && !demande.controle()
+                      ? fr.kodistan.interregne.deplacement.DeplacementReponsePayload.avertissement(demande, blocs)
+                      : fr.kodistan.interregne.deplacement.DeplacementReponsePayload.accord(demande, List.of()))));
+            final Map<Integer, Runnable> etapes = new java.util.HashMap<>();
+            etapes.put(5, () -> {
+                HutScreen.open(batiment);
+                fr.kodistan.interregne.client.build.DeplacementMode.prendre(batiment, Minecraft.getInstance().screen);
+                final double ecart = Math.sqrt(la.atY(0).distSqr(libre));
+                cadrer(new BlockPos((la.getX() + libre.getX()) / 2, la.getY(), (la.getZ() + libre.getZ()) / 2), Math.max(45, ecart * 1.6));
+            });
+            etapes.put(30, () -> souris(libre, false));
+            etapes.put(40, () -> souris(libre, true));
+            etapes.put(46, () -> touche(org.lwjgl.glfw.GLFW.GLFW_KEY_R));
+            if (moment.equals("avertissement") || moment.equals("fini"))
+            {
+                etapes.put(90, () -> touche(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER));
+            }
+            jouer(etapes);
+        }
+
+        /** The building set down, then the view slid until its door is at this place of the screen. */
+        private static void porteSous(final IBuildingView batiment, final BlockPos libre, final double fx, final double fy, final boolean attente)
+        {
+            scene(batiment, libre, "pose");
+            if (attente)
+            {
+                // The order leaves and is never answered
+                fr.kodistan.interregne.client.build.DeplacementMode.simuler(demande -> {});
+                ETAPES.put(110, () -> touche(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER));
+            }
+            // From higher up, or the corner of the screen is the sky
+            ETAPES.put(60, () -> fr.kodistan.interregne.client.camera.AerialCamera.rotate(0, 30));
+            for (final int quand : new int[] {65, 95})
+            {
+                ETAPES.put(quand, () -> {
+                    final var porte = fr.kodistan.interregne.client.build.DeplacementMode.entreePourUiShot();
+                    final var la = fr.kodistan.interregne.client.camera.AerialCamera.pick(fx, fy);
+                    if (porte == null || la == null)
+                    {
+                        fr.kodistan.interregne.InterregneMod.LOGGER.error("[deplacer] porte {} ou sol {} introuvable", porte, la);
+                        return;
+                    }
+                    fr.kodistan.interregne.client.camera.AerialCamera.glisser(porte.x - la.getLocation().x, porte.z - la.getLocation().z);
+                });
+            }
+        }
+
+        private static void jouer(final Map<Integer, Runnable> etapes)
+        {
+            DevOverrides.hover = new int[] {-1000, -1000};
+            ETAPES.clear();
+            ETAPES.putAll(etapes);
+            ticks = 0;
+            apresCapture(() -> {
+                ETAPES.clear();
+                fr.kodistan.interregne.client.build.DeplacementMode.simuler(null);
+            });
+        }
+
+        private static void cadrer(final BlockPos sur, final double distance)
+        {
+            fr.kodistan.interregne.client.camera.AerialCamera.start(sur, 180, 200);
+            fr.kodistan.interregne.client.camera.AerialCamera.zoom(distance / fr.kodistan.interregne.client.camera.AerialCamera.distance());
+            fr.kodistan.interregne.client.camera.AerialCamera.rotate(0, 52 - fr.kodistan.interregne.client.camera.AerialCamera.pitch());
+        }
+
+        private static void souris(final BlockPos colonne, final boolean clic)
+        {
+            final Minecraft mc = Minecraft.getInstance();
+            final int y = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, colonne.getX(), colonne.getZ());
+            final double[] f = fr.kodistan.interregne.client.camera.AerialCamera.ecran(new net.minecraft.world.phys.Vec3(colonne.getX() + 0.5, y, colonne.getZ() + 0.5));
+            if (f == null || mc.screen == null)
+            {
+                fr.kodistan.interregne.InterregneMod.LOGGER.error("[deplacer] {} hors de l'écran", colonne);
+                return;
+            }
+            final double x = f[0] * mc.getWindow().getGuiScaledWidth();
+            final double yEcran = f[1] * mc.getWindow().getGuiScaledHeight();
+            DevOverrides.hover = new int[] {(int) x, (int) yEcran};
+            if (clic)
+            {
+                SimulatedMouse.click(mc.screen, x, yEcran);
+            }
+        }
+
+        private static void touche(final int code)
+        {
+            final var ecran = Minecraft.getInstance().screen;
+            if (ecran != null)
+            {
+                final int scan = org.lwjgl.glfw.GLFW.glfwGetKeyScancode(code);
+                ecran.keyPressed(code, scan, 0);
+                ecran.keyReleased(code, scan, 0);
+            }
+        }
+
+        @net.neoforged.bus.api.SubscribeEvent
+        public static void onTick(final net.neoforged.neoforge.client.event.ClientTickEvent.Post event)
+        {
+            final Runnable etape = ETAPES.isEmpty() ? null : ETAPES.get(++ticks);
+            if (etape != null)
+            {
+                etape.run();
+            }
+        }
     }
 }

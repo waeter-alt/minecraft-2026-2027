@@ -53,6 +53,9 @@ public final class WallRegistry extends SavedData
      */
     private final java.util.Set<String> offerUsed = new java.util.HashSet<>();
 
+    /** By dimension, worked out again once a wall has changed. */
+    private final Map<String, WallFootprint> emprises = new HashMap<>();
+
     public static WallRegistry get(final MinecraftServer server)
     {
         return server.overworld().getDataStorage().computeIfAbsent(new Factory<>(WallRegistry::new, WallRegistry::load, null), NAME);
@@ -74,14 +77,21 @@ public final class WallRegistry extends SavedData
         return walls;
     }
 
+    public WallFootprint emprise(final net.minecraft.server.level.ServerLevel level)
+    {
+        return emprises.computeIfAbsent(level.dimension().location().toString(), key -> WallFootprint.of(level, walls));
+    }
+
     public void put(final IColony colony, final Wall wall)
     {
+        emprises.clear();
         walls.put(RegionalTreasury.keyOf(colony), wall);
         setDirty();
     }
 
     public void remove(final IColony colony)
     {
+        emprises.clear();
         walls.remove(RegionalTreasury.keyOf(colony));
         unfinished.remove(RegionalTreasury.keyOf(colony));
         setDirty();
@@ -90,6 +100,7 @@ public final class WallRegistry extends SavedData
     /** A deleted colony's wall is forgotten (by key): a town founded later under the same id must not demolish it for a refund. */
     public void forget(final String key)
     {
+        emprises.clear();
         final boolean offer = offerUsed.remove(key);
         if (walls.remove(key) != null | unfinished.remove(key) | offer)
         {

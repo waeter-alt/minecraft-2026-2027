@@ -23,7 +23,7 @@ public record MapStatePayload(List<Colony> colonies, List<Place> places, List<Ca
     /**
      * A place of the Empire: the imperial city (an area), its south gate or an Entrepôts de la Couronne (a point, min = max).
      */
-    public record Place(int kind, String name, int minX, int minZ, int maxX, int maxZ)
+    public record Place(int kind, String name, int y, int minX, int minZ, int maxX, int maxZ)
     {
         public int x()
         {
@@ -36,7 +36,7 @@ public record MapStatePayload(List<Colony> colonies, List<Place> places, List<Ca
         }
     }
 
-    public record Colony(int id, String name, int x, int z)
+    public record Colony(int id, String name, int x, int y, int z, int habitants)
     {
     }
 
@@ -47,7 +47,7 @@ public record MapStatePayload(List<Colony> colonies, List<Place> places, List<Ca
      * @param escort  the escort tier, 0 for none
      * @param fighting whether its escort is fighting right now
      */
-    public record Caravan(long id, int seller, int buyer, String label, int x, int z, int yaw, int percent, int escort, boolean fighting)
+    public record Caravan(long id, int seller, int buyer, String label, int x, int y, int z, int yaw, int percent, int escort, boolean fighting)
     {
     }
 
@@ -63,13 +63,16 @@ public record MapStatePayload(List<Colony> colonies, List<Place> places, List<Ca
             buf.writeVarInt(colony.id);
             buf.writeUtf(colony.name);
             buf.writeInt(colony.x);
+            buf.writeInt(colony.y);
             buf.writeInt(colony.z);
+            buf.writeVarInt(colony.habitants);
         }
         buf.writeVarInt(p.places.size());
         for (final Place place : p.places)
         {
             buf.writeVarInt(place.kind);
             buf.writeUtf(place.name);
+            buf.writeInt(place.y);
             buf.writeInt(place.minX);
             buf.writeInt(place.minZ);
             buf.writeInt(place.maxX);
@@ -83,6 +86,7 @@ public record MapStatePayload(List<Colony> colonies, List<Place> places, List<Ca
             buf.writeVarInt(caravan.buyer);
             buf.writeUtf(caravan.label);
             buf.writeInt(caravan.x);
+            buf.writeInt(caravan.y);
             buf.writeInt(caravan.z);
             buf.writeVarInt(caravan.yaw + 360);
             buf.writeVarInt(caravan.percent);
@@ -96,17 +100,17 @@ public record MapStatePayload(List<Colony> colonies, List<Place> places, List<Ca
         final List<Colony> colonies = new ArrayList<>();
         for (int i = buf.readVarInt(); i > 0; i--)
         {
-            colonies.add(new Colony(buf.readVarInt(), buf.readUtf(), buf.readInt(), buf.readInt()));
+            colonies.add(new Colony(buf.readVarInt(), buf.readUtf(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readVarInt()));
         }
         final List<Place> places = new ArrayList<>();
         for (int i = buf.readVarInt(); i > 0; i--)
         {
-            places.add(new Place(buf.readVarInt(), buf.readUtf(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt()));
+            places.add(new Place(buf.readVarInt(), buf.readUtf(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readInt()));
         }
         final List<Caravan> caravans = new ArrayList<>();
         for (int i = buf.readVarInt(); i > 0; i--)
         {
-            caravans.add(new Caravan(buf.readVarLong(), buf.readVarInt(), buf.readVarInt(), buf.readUtf(), buf.readInt(), buf.readInt(), buf.readVarInt() - 360, buf.readVarInt(),
+            caravans.add(new Caravan(buf.readVarLong(), buf.readVarInt(), buf.readVarInt(), buf.readUtf(), buf.readInt(), buf.readInt(), buf.readInt(), buf.readVarInt() - 360, buf.readVarInt(),
               buf.readVarInt(), buf.readBoolean()));
         }
         return new MapStatePayload(colonies, places, caravans);

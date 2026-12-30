@@ -79,6 +79,10 @@ public final class Batiments
             // The card says « Hôtel de ville › Membres »: the tool, accompanied; with its sentence once stuck
             return ctx.cale() ? Conseil.sur("hub.membres", Anchors.HUB_TOOL_MEMBERS, MEMBRES_ICI) : Conseil.cadre("hub.membres", Anchors.HUB_TOOL_MEMBERS);
         }
+        if (ctx.tache() != null && ctx.tache().cle().equals(Parcours.CARTE) && ctx.visible(Anchors.HUB_TOOL_CARTE))
+        {
+            return Conseil.cadre("hub.carte", Anchors.HUB_TOOL_CARTE);
+        }
         if (action(ctx.tache(), Parcours.SOIN))
         {
             if (!ctx.vu(fr.kodistan.interregne.tutorial.Tutorial.DOLEANCE_DITE))
@@ -209,7 +213,8 @@ public final class Batiments
                     {
                         return Conseil.cadre("depot.encaisser", Anchors.DEPOT_BONUS);
                     }
-                    if (ctx.visible(Anchors.DEPOT_HARVEST))
+                    // Come back for a crate to sell, the reserve may be empty: « Récolter » is greyed
+                    if (ctx.visible(Anchors.DEPOT_HARVEST) && !"non".equals(ctx.fait("recoltable", null)))
                     {
                         return Conseil.sur("depot.recolter", Anchors.DEPOT_HARVEST, JEU_DEPOT);
                     }

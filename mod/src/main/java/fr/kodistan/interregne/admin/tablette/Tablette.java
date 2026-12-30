@@ -163,7 +163,18 @@ public final class Tablette
         {
             return "Tu as déjà ta tablette.";
         }
-        if (!player.getInventory().add(create(player)))
+        // In the hotbar if it has room, its first slot too: he asked for it, tutorial.CaseUne is for what comes unasked
+        final Inventory inventory = player.getInventory();
+        int place = 0;
+        while (place < Inventory.getSelectionSize() && !inventory.getItem(place).isEmpty())
+        {
+            place++;
+        }
+        if (place < Inventory.getSelectionSize())
+        {
+            inventory.setItem(place, create(player));
+        }
+        else if (!inventory.add(create(player)))
         {
             return "Inventaire plein : libère une case pour recevoir la tablette.";
         }

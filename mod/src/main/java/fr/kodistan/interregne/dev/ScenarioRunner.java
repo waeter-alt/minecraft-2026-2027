@@ -55,6 +55,9 @@ public final class ScenarioRunner
       Map.entry("mur-route", WallRoadScenario::new),
       Map.entry("tourelles", TourelleScenario::new),
       Map.entry("garnison-crash", GarnisonCrashScenario::new),
+      Map.entry("deplacement-coupure", DeplacementCoupureScenario::new),
+      Map.entry("deplacement-mesure", DeplacementCoupureScenario.Mesure::new),
+      Map.entry("deplacement-multi", DeplacementMultiScenario::new),
       Map.entry("guerre-correctifs", GuerreCorrectifsScenario::new),
       Map.entry("cite", CiteScenario::new),
       Map.entry("citemap", CiteMapScenario::new),
@@ -71,6 +74,7 @@ public final class ScenarioRunner
       Map.entry("territoire-mesure", TerritoireMesure::new),
       Map.entry("rivale-sites", RivaleSites::new),
       Map.entry("reseau", ReseauScenario::new),
+      Map.entry("routes-villes", RouteVilles::new),
       Map.entry("rpg", RpgScenario::new));
 
     /**

@@ -191,6 +191,17 @@ class WallRoadCrossingTest
         assertTrue(!r.refused() && r.cut() == 0, r.toString());
     }
 
+    /** The road gone, the standing wall keeps its gate; a road that crosses elsewhere still gets its own. */
+    @Test
+    void standingWallKeepsTheGateOfARoadGone()
+    {
+        final WallLayout.Accommodement a = plan(RING, true, List.of(), new Road().line(0, -50, 0, 0)).accommodement();
+        assertEquals(1, a.gates().size());
+        assertTrue(WallLayout.passent(a.points(), true, a.gates(), cell -> false));
+        assertTrue(WallLayout.passent(a.points(), true, a.gates(), new Road().line(0, -50, 0, 0).centre::contains));
+        assertTrue(!WallLayout.passent(a.points(), true, a.gates(), new Road().line(0, 50, 0, 0).centre::contains));
+    }
+
     @Test
     void ringRoadStopsInside()
     {

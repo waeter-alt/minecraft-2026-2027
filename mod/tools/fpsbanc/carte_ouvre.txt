@@ -1,0 +1,21 @@
+# La carte ouverte trois fois au même endroit, puis une fois ailleurs : le gel de l'ouverture revient-il ? (tools/carte_banc.sh, SCENARIO=carte_ouvre)
+mode spectator
+heure 6000
+tp 56 125 1979 -90 15
+attendre 600
+mesure ouverture_1 6 raccourci key.interregne.carte
+attendre 100
+fermer
+attendre 100
+mesure ouverture_2 6 raccourci key.interregne.carte
+attendre 100
+fermer
+attendre 100
+mesure ouverture_3 6 raccourci key.interregne.carte
+attendre 100
+fermer
+tp 700 120 2900 -90 25
+attendre 400
+mesure ouverture_ailleurs 6 raccourci key.interregne.carte
+image carte_ailleurs
+fermer

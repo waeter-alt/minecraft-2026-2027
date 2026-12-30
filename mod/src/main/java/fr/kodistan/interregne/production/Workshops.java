@@ -10,9 +10,11 @@ import com.minecolonies.api.util.InventoryUtils;
 import com.minecolonies.api.util.ItemStackUtils;
 import com.minecolonies.core.colony.buildings.modules.AbstractCraftingBuildingModule;
 import fr.kodistan.interregne.Config;
+import fr.kodistan.interregne.deplacement.RemappageMod;
 import fr.kodistan.interregne.mixin.AbstractCraftingBuildingModuleAccessor;
 import fr.kodistan.interregne.region.CrateStores;
 import fr.kodistan.interregne.warehouse.MagicNetwork;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import com.minecolonies.api.items.ModItems;
 import net.minecraft.world.item.Item;
@@ -60,6 +62,22 @@ public final class Workshops
     {
         final String prefix = colony + ":";
         HEAT.keySet().removeIf(key -> key.startsWith(prefix));
+    }
+
+    /**
+     * A moved hut keeps the fuel it lit and what is known of its meshes: {@link #supplyMeshes} gives a new mesh to a sifter it
+     * knows nothing about, so moving the hut after taking its mesh out would make meshes for free.
+     */
+    public static void transferer(final ServerLevel level, final int colony, final BlockPos before, final BlockPos after)
+    {
+        RemappageMod.transferer(HEAT, colony + ":" + before.asLong(), colony + ":" + after.asLong());
+        for (int tier = 0; tier < meshes().length; tier++)
+        {
+            final String from = sifterKey(level, before) + "#" + tier;
+            final String to = sifterKey(level, after) + "#" + tier;
+            RemappageMod.transferer(MESH_LIFE, from, to);
+            RemappageMod.transferer(MESH_GONE_SINCE, from, to);
+        }
     }
 
     public static void craftSurplus(final IColony colony, final IBuilding building)
@@ -247,7 +265,12 @@ public final class Workshops
 
     private static String sifterKey(final ServerLevel level, final IBuilding building)
     {
-        return level.dimension().location() + "|" + building.getPosition().asLong();
+        return sifterKey(level, building.getPosition());
+    }
+
+    private static String sifterKey(final ServerLevel level, final BlockPos sifter)
+    {
+        return level.dimension().location() + "|" + sifter.asLong();
     }
 
     private static int budgetOf(final IBuilding building)

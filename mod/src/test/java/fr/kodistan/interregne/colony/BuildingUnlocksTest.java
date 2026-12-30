@@ -123,6 +123,18 @@ class BuildingUnlocksTest
         assertNull(BuildingUnlocks.hutRefusal("brand_new_hut", 1));
     }
 
+    /** R52: at any level; it is in no category either. */
+    @Test
+    void theUniversityIsRefusedAtEveryLevel()
+    {
+        assertEquals(Set.of("university"), BuildingUnlocks.RETIRES);
+        assertFalse(BuildingUnlocks.known("university"));
+        for (int level = 0; level <= BuildingUnlocks.MAX_LEVEL; level++)
+        {
+            assertEquals(BuildingUnlocks.RETIRE_REFUSAL, BuildingUnlocks.hutRefusal("university", level));
+        }
+    }
+
     @Test
     void theUniqueHutsAreInTheTable()
     {
@@ -142,7 +154,7 @@ class BuildingUnlocksTest
         try (InputStreamReader reader = new InputStreamReader(getClass().getResourceAsStream("/assets/interregne/building_info.json"), StandardCharsets.UTF_8))
         {
             JsonParser.parseReader(reader).getAsJsonObject().keySet().forEach(id -> {
-                if (!id.startsWith("_") && !id.equals("university") && !BuildingUnlocks.known(id))
+                if (!id.startsWith("_") && !BuildingUnlocks.RETIRES.contains(id) && !BuildingUnlocks.known(id))
                 {
                     missing.add(id);
                 }
@@ -157,8 +169,7 @@ class BuildingUnlocksTest
         assertEquals(1, BuildingUnlocks.GROUNDS_LEVEL);
         assertEquals(2, BuildingUnlocks.DECORATION_LEVEL);
         assertEquals(2, BuildingUnlocks.WALLS_LEVEL);
-        // The town hall's own map has opened from level 2 since the maps were made: the kingdom map follows it
-        assertEquals(ColonyMaps.UNLOCK_LEVEL, BuildingUnlocks.MAPS_LEVEL);
+        assertEquals(2, BuildingUnlocks.MAPS_LEVEL);
 
         assertNotNull(BuildingUnlocks.wallRefusal(1));
         assertNull(BuildingUnlocks.wallRefusal(2));

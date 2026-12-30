@@ -10,6 +10,7 @@ Règle d'or : on ne dit pas « c'est fait » sur un changement de gameplay ou d'
 | de la logique serveur sans colonie (paiements, paquets) | GameTests | ~1 min |
 | un écran, un HUD, un menu | UiShot | 1–3 min |
 | un comportement de colonie (production, faim, guerre…) | Scénario | ~36 s par jour de jeu |
+| le déplacement d'un bâtiment | GameTests `Deplacement*`, puis `tools/deplacement_coupure.sh` (section 4) | ~1 min, puis ~1 min par arrêt |
 | un parcours joué par une personne (tuto, enchaînement d'écrans) | Jouer en direct (4 ter) | quelques s par geste |
 | une arène : rendu, ou action d'un vrai combattant | RouteShot / PlayDriver (section 3 ter) | quelques minutes |
 
@@ -67,6 +68,7 @@ grep -a -E "required tests passed|tests failed|failed at" run/gametest.log
 - Il n'y a **aucune colonie** sur ce serveur : pour tout ce qui en demande une, utilise un scénario (section 4), ou une colonie de remplacement (un `Proxy` d'`IColony` qui ne connaît que son numéro, sa dimension, son nom et son centre, voir `ImperialTradeTests`).
 - Une vraie route se trace et se construit en GameTest : `RouteButtonTests` (« Tracer la route » entre deux alliés, et route impériale vers le Marché posé sur un monde neuf). Le monde de test est un vide où chaque test est enfermé dans des barrières : le test pose son propre sol de pierre et retire ses barrières, sinon l'étude ne trouve aucun tracé. Chacun a son `batch` pour tourner seul.
 - La règle de mort est couverte par `DeathRuleTests` (GameTests : l'or porté tombe, tué par un monstre, une chute ou un joueur, avec et sans `keepInventory` ; il est détruit dans le vide et la lave, joueur en cause ou non ; une arène, une dimension « sans perte » et les donjons ouverts ne coûtent rien, accessoires et XP compris ; rien n'est dupliqué).
+- Déplacer un bâtiment : `DeplacementTypesTests` prend **chaque type du registre** (un type ajouté est testé d'office, un type sans plan fait échouer), le remplit, l'habite, le règle, le déplace et compare tout ; la liste des types passe au journal (`grep -a "deplacement types"`). `DeplacementDerouleTests` : quatre rotations, un bloc de décalage, aller-retour, livraison en route, mineur qui creuse, coffre ouvert par un autre joueur, vingt déplacements sans rien coûter ni donner, route voisine, file d'attente, échecs. L'écriture sur le disque et l'arrêt du serveur y sont remplacés (`Deplacement.outils`), sauf dans `leVraiJournal`. Le sol rendu : `DeplacementMondeTests` (plat, pente, rive, sable, neige, terre nue sous les murs).
 - L'Influence de colonie est couverte par `InfluenceColonyTests` (GameTests : deux membres voient la même valeur, un joueur sans colonie ne gagne ni ne dépense, la déclaration de guerre et l'intendance débitent la colonie, le classement liste des colonies, la mort en PvP ne retire plus d'Influence) et `InfluenceSourcesTests`.
 - Champ des fermes : `FarmFieldTests`, `batch = "farmField"` (les 25 fermes servies portent leur champ et restent alignées sur la hutte, culture plantée mûre qui suit blé, riz puis maïs sur une pose tournée, résistance au piétinement et à la casse hors créatif, refus des plans à épouvantail même hors colonie).
 - Joueur de test : `FakePlayerFactory` suffit pour un simple porteur d'objets. Dès qu'il faut un vrai joueur (mort, dégâts, changement de dimension, déconnexion puis reconnexion, fichier du joueur), prendre le joueur des `ArenaSessionTests` : construit comme `makeMockServerPlayerInLevel`, mais avec `NetworkRegistry.configureMockConnection` sur sa connexion (sans ça, nos paquets de synchronisation à la connexion font planter le test) et un profil choisi (même UUID à la reconnexion). Le monde de test est en créatif par défaut : le repasser en survie.
@@ -151,7 +153,7 @@ ONESHOT_SLOTS=1 bash ~/.claude/skills/oneshot/heavy.sh "banc fps" -- bash tools/
 - Scénario `amenagement` : une carrière avec un trésor trop maigre (ordre `tresor N`), elle doit être refusée puis payée. Scénario `acoup` : l'entrepôt déplacé pendant qu'un gros fantôme voisin apparaît.
 - Sans `heavy.sh` : `bash tools/fps_banc.sh pose`. Résultats : `run/fps-banc/<nom>/mesures.csv` et les captures.
 - Variables : `MONDE`, `MODESTE=1` (distance 8, 3 Go, 4 cœurs : une approximation, la carte graphique reste celle de la machine), `DH=0`, `DHRAYON=128`, `SHADERS=1`, `COUPER="motif de jar"`, `PROFIL=1` (piles d'appels, lues par `python tools/fpsbanc/piles.py run/fps-banc/<nom> <mesure>`).
-- Scénarios : `tools/fpsbanc/*.txt`, un ordre par ligne (liste dans `client/dev/BancFps.java`).
+- Scénarios : `tools/fpsbanc/*.txt`, un ordre par ligne (liste dans `client/dev/BancFps.java`). `deplacer` (à lancer avec `MONDE=Essai_creatif`, dont la ville a un entrepôt) compare l'outil « Déplacer » (entrepôt en main) à la vue de construction sans rien en main.
 - `parcours` et `fondation` ne mesurent rien : ils jouent la pose à la souris (bâtiment unique, maison, pente ; hôtel de ville puis étapes du tuto avec `TUTO=true NEUF=1`, un joueur sans ville) et laissent une capture par étape, à regarder.
 - `refus` (prix, manque d'argent, un seul Échap, outil ouvert loin de la ville), `pose2` (côté de l'entrée, R, choix de culture annulé, vue dézoomée ; `STYLE=Fortress`) et `casino` : captures à regarder aussi. Ordres utiles : `ecrire <texte>` dans la fenêtre ouverte, `hutte <type>` ouvre l'écran d'une hutte de la ville, `etat` écrit l'écran et la vue dans `done.txt`.
 - Plusieurs passages sous un seul verrou : `bash tools/fps_lot.sh "DH=0 monde sans-dh" "PROFIL=1 pose apres-pose"`. Objets créés entre deux captures mémoire : `tools/fpsbanc/objets.py`.
@@ -178,6 +180,8 @@ quit
 ```
 
 Les trois premières lignes après l'attente sont nécessaires : un monde sauvé en spectateur ou dans une dimension d'arène refuse l'entrée. On peut aussi lancer le script sans `ORDRES` et écrire au fur et à mesure dans `run/client1/playdriver/inbox.txt`, une fois `run/client1/uishot/done.txt` écrit (son « ERROR timed out » est normal). Réponses dans `playdriver/outbox.txt`, images dans `playdriver/out/`, journal dans `run/pilote-arene.log`. Finir par `quit`, sinon le client reste ouvert jusqu'au délai du verrou.
+
+**Herses des murailles** : `bash tools/herses_captures.sh` (sous `heavy.sh`, `SOLAS=1` possible ; `MARCHE=1` : à la place, les troupes en marche au contour bleu puis rouge) refait une copie de `Fermes_galerie`, y bâtit une ville murée et son ennemie (`/herses_banc`, `dev/HersesBanc`) et capture en première personne la porte ouverte et fermée aux 5 niveaux dans les deux sens, de près, à 7 et à 20 blocs, le vrai clic droit à 7 blocs sceptre puis épée en main (l'écran ouvert se lit dans les lignes `state`), la chute et la remontée image par image, la bulle et le bandeau aux échelles 2 et 3, puis la bulle et le bandeau pendant le tuto (`/herses_banc tuto`, `bandeau`) et un étranger enfermé qui sort (`/herses_banc etranger`, avant/après dans les lignes `state` de `outbox.txt`). Images dans `run/client1/playdriver/out/`.
 
 ## 4. Scénarios : une colonie qui tourne en accéléré
 
@@ -227,6 +231,29 @@ Pour tout ce qui a besoin d'une vraie colonie. Le jeu tourne aussi vite que la m
 
 4. Lance `./gradlew runClient`, attends `run/client/scenario/done.txt` : mise en place, mesures dans le temps, puis PASS / FAIL.
 
+   **Déplacer un bâtiment pendant que le serveur est tué** (`deplacement-coupure`, `DeplacementCoupureScenario`). Le script crée lui-même un monde plat neuf dans `run/server/world` (rien à copier ni à préparer) : une ville, un entrepôt plein, un joueur dans l'arène, un autre à l'étage de l'entrepôt. Il relance `runServer` autant de fois qu'il faut ; chaque passage vérifie ce que le précédent a laissé, rejoue le même déplacement et tue la JVM à l'étape suivante, sans arrêt propre.
+
+   ```bash
+   ./tools/deplacement_coupure.sh                  # toutes les étapes, une ligne PASS / FAIL chacune
+   ETAPES=7,12-chunks,fini ./tools/deplacement_coupure.sh   # seulement celles-là
+   ```
+
+   - `1` à `14` : la fin de cette étape. 1 à 5 : préparation dans une copie du monde ; 6 : journal annoncé ; 7 : bâtiment déplacé en mémoire ; 8 à 11 : montré, éclairé, photographié ; 12 : journal complet ; 13 : chunks à leur place ; 14 : il ne manque que la ville. Suffixes `-chunks`, `-donnees`, `-tout` : l'enregistrement automatique du jeu passe à ce moment-là, en partie ou en entier. `fini` : journal effacé. Jusqu'à la 10, le bâtiment doit être resté ; à partir de la 12, il doit être arrivé ; à la 11, l'un ou l'autre, jamais un mélange. Arrivé, il repart dans l'autre sens au passage suivant.
+   - Vérifié à chaque fois : un seul entrepôt dans la ville et dans le monde, chaque case et chaque coffre comme avant, aucun objet en double, le sol de l'autre place intact, les deux joueurs à leur place avec leur inventaire.
+   - Journaux : `run/deplacement-coupure-<passage>.log`. Les réglages de `run/server/server.properties` sont remis à la fin ; `run/server/world` est écrasé.
+
+   **Ce qu'un déplacement ajoute à chaque tick** (`deplacement-mesure`) : déplace, par une vraie demande de joueur, les plus grands bâtiments de la plus grande ville d'un monde, puis un entrepôt niveau 5 et une carrière moyenne dans une ville qu'il fonde lui-même (un monde sans ville convient donc), et écrit la durée des ticks avec et sans déplacement, et la pire part de chaque phase. Le script travaille sur une copie, le monde donné n'est pas touché. `FAIL` si un déplacement ajoute plus de 50 ms à un tick.
+
+   ```bash
+   NOMBRE=4 ./tools/deplacement_coupure.sh mesure run/client/saves/SandboxV2
+   ```
+
+   **À deux vrais joueurs** (`deplacement-multi`) : serveur dédié et deux clients cachés, Luca se bat pendant que Duncan déplace une maison, une ferme et un entrepôt niveau 5, d'abord à 400 blocs puis à côté de lui. Verdict, durée de chaque tick et images par seconde de chaque client dans `run/deplacement-multi/`. Toute partie sur serveur dédié peut écrire ses ticks avec la variable `INTERREGNE_TICKS=<fichier>`.
+   ```bash
+   ONESHOT_SEUL=1 bash ~/.claude/skills/oneshot/heavy.sh "deplacer multi runPilote1+2" -- bash tools/deplacement_multi.sh run/client/saves/SandboxV2
+   ```
+
+
 **Ajouter un scénario** : une classe qui implémente `Scenario` dans `dev/`, puis une ligne dans la table `SCENARIOS` de `ScenarioRunner`. Une classe par chaîne de production ou par mécanique.
 
 ---
@@ -261,6 +288,21 @@ Achat à l'Empire par la route : prix = prix du comptoir des Entrepôts pour ces
 Page Empire du Relais (`SuiviCaravaneTest`, `VenteRetourTests`, `OrPorteTests` pour l'or porté) : UiShot `screen=block:relais-suivi-achat-repos`, `-achat-aller`, `-achat-retour`, `-vente-repos`, `-vente-aller`, `-vente-retour`, `-deux`, `-pauvre`.
 
 La marche d'une caravane vue d'un client, tick par tick (cheval, charrette, conducteur, escorte) : `bash ~/.claude/skills/oneshot/heavy.sh "caravane" -- bash tools/caravane_recul.sh tools/caravane_recul.txt releve`. L'ordre PlayDriver `caravane <ticks> <fichier>` écrit les positions, `tools/caravane_recul.py` compte les reculs et les à-coups.
+
+**L'image de l'écran « Les caravanes »** (`textures/gui/tutoriel/caravanes.png`, 730x224) est une vraie prise en jeu. Pour la refaire, rien à préparer à la main :
+
+```bash
+ONESHOT_SEUL=1 bash ~/.claude/skills/oneshot/heavy.sh "image caravanes" -- bash tools/capture_caravanes.sh
+PRISE=run/client1/playdriver/out/caravanes-2.png LIVRER=1 bash tools/capture_caravanes.sh   # redécoupe et met l'image dans le mod
+```
+
+- **Monde** : copie neuve de `ColoniesV2` sur un serveur dédié local, matin (`time set 3500`), temps clair. Deux clients cachés et muets : Duncan (ville 1) photographie en spectateur, Solas allumé, interface et noms masqués (F1) ; Luca (ville 2) joue l'ennemi, épée de fer en main. Environ 8 Go de mémoire : la prise s'arrête seule (code 3) si un jeu démarre ou si la mémoire manque, il suffit de relancer. Même monde, même mod Icy's Better Horses : sans lui, la caravane a sa mule de repli et le script refuse de partir.
+- **Commandes** : `/commerce relais 1 3`, `/commerce tresor 1 20000`, `/commerce empire 1 route`, puis `/commerce empire 1 acheter bois 20`. C'est le **retour** de cette caravane, vers l'est, qu'on photographie, 115 s après l'achat : conducteur vers x 45, z 304,8, sur la ligne droite. `/tick rate 2` ralentit alors le jeu pour saisir chaque instant du coup d'épée.
+- **Contour rouge** : c'est celui du jeu, rien n'est dessiné après coup. Il n'existe que pendant un assaut (`CampsSync`), d'où `/diplomatie guerre 2 1 true` puis `/war assaut-de 2 1 1 0`. Hors assaut, un joueur ennemi n'a **pas** de contour, même en guerre.
+- **Position**, par rapport au conducteur : caméra `~1.8 ~0.6 ~4.6`, lacet 145, inclinaison 4 ; ennemi `~-1.9 ~1.1 ~2.8`, lacet -120, inclinaison -20, poussé de 0,6 bloc entre deux prises pour que ses jambes courent. Les herbes et les fleurs du premier plan sont retirées.
+- **Seule retouche de la scène** : la robe du cheval est mise à l'alezan de la maquette (`BH_Coat:4`) ; en jeu, le cheval d'une caravane est noir.
+- **Découpe** : prise 2560x1440, cadre de 1380 px de large à partir de (620, 590), réduit à 730x224 (Lanczos). Trois prises sont faites, la deuxième est la bonne ; `run/caravanes/planche.png` les montre découpées. L'épée se lève au tick près : si la deuxième tombe mal, prendre une autre avec `PRISE=`, ou recadrer avec `DECOUPE="gauche haut largeur"`. `INTERACTIF=1` laisse la scène ouverte pour chercher un autre cadre.
+- **Déroulé complet** : rejoué d'un bout à l'autre le 2026-12-29 (8 PASS, 0 FAIL). L'image livrée vient d'une séance précédente, menée ordre par ordre.
 
 Vente à l'Hôtel des Ventes par la route : les `HdvCaravaneTests` (GameTests) couvrent la caravane de marchandises payée au prix fixe annoncé au départ, ses objets posés sur les étagères, la revente d'un objet plus cher avec la marge versée au Trésor impérial, l'arrivée par le tick, le pillage (les objets tombent) et la sauvegarde ; `ContractHdvTest` (JUnit) le prix fixe du contrat. UiShot : `screen=block:relais-hdv` (grille de l'entrepôt, deux objets chargés) et `relais-hdv-ferme` ; l'onglet Économie de `/admin` : `screen=admin:economie`.
 
@@ -331,6 +373,10 @@ Fichiers d'échange (`run/joueur/pilote/`) : `partie.txt` (écrit par l'arbitre)
 
 **Rejouer un geste de joueur** : `bash ~/.claude/skills/oneshot/heavy.sh <étiquette> -- bash tools/pilote_essai.sh <monde> <ordres|main> <dossier d'images> [copie]` joue des ordres PlayDriver sur une copie d'un monde de `run/client/saves` (client `pilote1` caché) et garde la copie. Ordres utiles : `survol X Y` (souris sans clic, à faire avant un geste), `maintenir X Y ticks [droit] [nom]`, `glisser X1 Y1 X2 Y2 ticks [droit] [nom]`, `fps N` (moyenne, 1 % bas et pire image sur N ticks, plafond d'images levé), `say /fonder_ici` (commande d'op : fonde une ville là où l'on se tient, avec la vraie chaîne de fondation, même si le joueur en a déjà une).
 
+**Jouer le passage au niveau 2 du tuto** : dans une ville (`/fonder_ici` par exemple), `/interregne dev tuto niveau2` coche tout ce qui vient avant, sans récompense ; reste l'hôtel de ville à monter, puis « Ouvre la carte ». `/interregne dev tuto guerre` va jusqu'à la guerre.
+
+**Carte du royaume** : `docs/carte-relief.md` (fond Diorama, ce qui est fermé, mesure).
+
 **Mesurer le terrain d'un monde fermé** : `python -X utf8 tools/terrain_carte.py <dossier du monde> <x> <z> <rayon> [image.png] [--grille]` lit les régions et compte les colonnes seules (2 blocs ou plus au-dessus de leurs quatre voisines) et les feuilles sans tronc, dessine le relief, et avec `--grille` écrit les hauteurs. Les feuilles au bord du carré peuvent avoir leur tronc dehors.
 
 Le sol automatique, le lissage du territoire et l'aperçu de pose se jugent sur un vrai relief : `tools/monde_accidente.sh` (Git Bash, depuis `mod/`, client fermé, sous `heavy.sh` pour un agent) fabrique tout lui-même, rien n'est supposé en place dans `run/`. **Ne pas modifier le script pendant qu'il tourne** : Bash le relit en cours de route.
@@ -360,6 +406,16 @@ Le sol automatique, le lissage du territoire et l'aperçu de pose se jugent sur 
 **Interrupteur de l'aperçu de pose** (client de dev seulement) : la propriété système `interregne.apercu`, posée au lancement (`-D`) ou en jeu par la commande client `/apercu_dev <jetons>` (PlayDriver : `say /apercu_dev v1,sansvoile`), `/apercu_dev` seule la vide. Jetons, séparés par des virgules : `v1` remet l'aperçu de la v1 (voile sur toute l'emprise, déblai sous le fantôme dans sa couleur vu à travers le sol, pas de fosse), avec `sansvoile`, `sanscreux` ou `sansterrain` (le relief au-dessus du sol futur coupé : la fosse dessinée) pour couper une couche à la fois : c'est le diagnostic de la capture 1 (conception 1.2) ; `sansporte` force le repli d'un plan sans porte trouvée (face du bloc de hutte) ; `journal` écrit une fois par seconde, pendant que la fosse est dessinée, l'état OpenGL réel trouvé juste avant elle et la taille du déblai (`grep -a "\[apercu_dev\] fosse"`). `/apercu_dev shaders true|false` allume Solas (premier `Solas*.zip` du dossier `shaderpacks`) ou coupe le shader, et réécrit `config/iris.properties` du client : toujours finir par `false`. Les ordres de T6 (diagnostic, quatre côtés, face avant, `raide16`, `creux24`, sans porte, deux images sous Solas) : `ORDRES=<fichier> bash tools/monde_accidente.sh captures-pose <dossier>` ; seules les images `pose-*` sont recopiées.
 
 **Refaire les mêmes images après un changement** : les poses RouteShot du monde « avant » sont écrites par le scénario (`terrain-avant-shots.txt`) ; pour comparer à cadrage identique, garder ce fichier et le repasser tel quel (`shots=` de RouteShot). Les ordres de `captures-pose` sont écrits par la fonction `ordres_pose` du script (repères en tête de la fonction) ; `ORDRES=<fichier>` en passe d'autres, `ORDRES=main` n'en envoie aucun, pour chercher un cadrage à la main dans `run/client1/playdriver/inbox.txt`. Le champ de vision du client de test est large (96° en hauteur) : une caméra à plus de 10 blocs d'un mur rend le bâtiment minuscule.
+
+## 4 quater. Routes et territoires des villes
+
+Une route n'entre dans une ville que de sa frontière à sa porte. `routes/TerresRoutes` porte la règle, `routes/TerresVeille` la fait respecter quand une ville grandit (recul, détour, tunnel sous la ville, fermeture) et `routes/RouteMemoire` rend le terrain.
+
+- JUnit : `./gradlew test --tests "*routes*"` (`TerresRoutesTest`, `TunnelVilleTest`).
+- GameTests : `RouteTerresTests` (une route de chaque sorte, avec et sans murailles) et `RouteVeilleTests` (villes qui grandissent, caravane en route, redémarrage, embranchement, route de guerre du tuto). Ils se jouent sur `BancRoutes` : une plaine à eux, relue bloc par bloc avant et après.
+- Images : `bash tools/routes_villes.sh captures <dossier>` crée le monde (terrain naturel, graine fixe), fait grandir une ville sur trois routes et photographie avant et après aux mêmes endroits, à hauteur de joueur. `bash tools/routes_villes.sh monde` s'arrête aux mondes `Routes_avant` et `Routes_apres`.
+
+Une route enregistrée à la main par un test, sans chantier, n'a pas de mémoire du terrain : la veille l'ignore. Passer le `RouteBuilder` à `RouteRegistry.record` pour qu'elle la suive.
 
 ## 5. Outils de routes (à venir)
 

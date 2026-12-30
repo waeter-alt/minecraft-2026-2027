@@ -2278,11 +2278,16 @@ public final class WallPlannerScreen extends Screen
      */
     private WallLayout.Accommodement accommode(final List<WallTrace.Point> points, final boolean closed)
     {
-        final String key = points + "|" + closed + "|" + gates + "|" + ClientRoads.version() + "|" + (maquetteRoute == null ? 0 : maquetteRoute.size());
+        final String dessin = points + "|" + closed + "|" + gates;
+        final String key = dessin + "|" + ClientRoads.version() + "|" + (maquetteRoute == null ? 0 : maquetteRoute.size()) + "|" + System.identityHashCode(existing);
         if (!key.equals(allGatesKey))
         {
             allGatesKey = key;
-            accommodement = routes() && !points.isEmpty() ? WallLayout.accommoder(points, closed, List.copyOf(gates), this::onRoad)
+            final List<WallTrace.Point> debout = existing != null && dessin.equals(originalKey) ? WallTrace.unflat(existing.points()) : List.of();
+            final List<WallTrace.Point> portes = debout.isEmpty() ? List.of() : WallTrace.unflat(existing.gates());
+            // The wall as it stands, unless a road waits for its gate: what the server does with an unchanged drawing
+            accommodement = !debout.isEmpty() && WallLayout.passent(debout, closed, portes, this::onRoad) ? new WallLayout.Accommodement(debout, portes, List.of())
+                              : routes() && !points.isEmpty() ? WallLayout.accommoder(points, closed, List.copyOf(gates), this::onRoad)
                               : new WallLayout.Accommodement(List.copyOf(points), List.copyOf(gates), List.of());
         }
         return accommodement;

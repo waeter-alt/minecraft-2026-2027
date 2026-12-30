@@ -252,6 +252,12 @@ public final class DepotCollect
         return DepotReserve.settle(stock, carry, percent, stored);
     }
 
+    /** The Dépôt moved during a game: the game goes on at its new place. */
+    public static void transferer(final BlockPos before, final BlockPos after)
+    {
+        STARTS.replaceAll((player, start) -> start.depot().equals(before) ? new Start(after.immutable(), start.millis()) : start);
+    }
+
     /**
      * Record that this player started a game at this Dépôt.
      */

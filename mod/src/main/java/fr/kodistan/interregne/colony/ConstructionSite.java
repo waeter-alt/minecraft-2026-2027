@@ -173,6 +173,15 @@ public final class ConstructionSite implements Site
      * Opening of the show: clear the ground of players, turn them toward the site, and announce it.
      */
     @Override
+    public net.minecraft.world.level.levelgen.structure.BoundingBox emprise()
+    {
+        final Blueprint blueprint = handler.getBluePrint();
+        final BlockPos origin = order.getLocation().subtract(blueprint.getPrimaryBlockOffset());
+        return net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(origin,
+          origin.offset(blueprint.getSizeX() - 1, blueprint.getSizeY() - 1, blueprint.getSizeZ() - 1));
+    }
+
+    @Override
     public BlockPos anchor()
     {
         return building != null ? building.getPosition() : order.getLocation();

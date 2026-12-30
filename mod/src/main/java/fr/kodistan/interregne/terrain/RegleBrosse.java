@@ -246,7 +246,7 @@ public final class RegleBrosse
     }
 
     /** Du pavé que le monde a fait. Un rocher de taïga : du pavé moussu sans rien d'autre de construit autour (une route ou un mur en mêle toujours plusieurs). */
-    static boolean rocher(final Level level, final int x, final int y, final int z, final BlockState sol)
+    public static boolean rocher(final Level level, final int x, final int y, final int z, final BlockState sol)
     {
         if (sol.is(Blocks.COBBLESTONE) || sol.is(Blocks.OBSIDIAN))
         {

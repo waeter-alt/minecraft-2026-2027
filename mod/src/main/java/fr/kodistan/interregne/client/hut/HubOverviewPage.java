@@ -19,7 +19,7 @@ import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.client.CrateRows;
 import fr.kodistan.interregne.colony.BuildCosts;
-import fr.kodistan.interregne.colony.ColonyMaps;
+import fr.kodistan.interregne.colony.BuildingUnlocks;
 import com.minecolonies.core.client.gui.WindowBuildBuilding;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -242,7 +242,7 @@ final class HubOverviewPage
         final int buttonW = wide ? 112 : (width - 2 * pad - 4) / 2;
         final int textW = wide ? (width - 2 * pad - 2 * gap - buttonW) / 3 : width - 2 * pad;
         final String unlock = offer == null ? "" : "+ Bâtiments jusqu'au niveau " + offer.target();
-        final boolean map = offer != null && offer.target() == ColonyMaps.UNLOCK_LEVEL;
+        final boolean map = offer != null && offer.target() == BuildingUnlocks.MAPS_LEVEL;
         final boolean niveau2 = offer != null && offer.target() == 2;
         final int unlockH = offer == null ? 0 : (hub.font().split(Component.literal(unlock), textW).size() + (map ? 1 : 0)
                                                   + (niveau2 ? hub.font().split(Component.literal(NIVEAU_2), textW).size() : 0)) * 10;
@@ -334,7 +334,7 @@ final class HubOverviewPage
         }
         if (map)
         {
-            ly = Ui.wrapped(graphics, hub.font(), Component.literal("+ Carte de la ville"), c1, ly, textW, Palette.GREEN, 10);
+            ly = Ui.wrapped(graphics, hub.font(), Component.literal("+ Carte"), c1, ly, textW, Palette.GREEN, 10);
         }
         final int priceY = wide ? bodyY : ly + 6;
         if (wide)

@@ -1,6 +1,8 @@
 package fr.kodistan.interregne.mines;
 
 import com.minecolonies.api.colony.buildings.IBuilding;
+import fr.kodistan.interregne.deplacement.RemappageMod;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -174,6 +176,16 @@ public final class MinesData extends SavedData
     {
         final MinesData data = of();
         if (data != null)
+        {
+            data.setDirty();
+        }
+    }
+
+    /** A moved hut keeps its settings, the goods waiting for it and its expedition under way. */
+    public static void transferer(final MinecraftServer server, final int colony, final BlockPos before, final BlockPos after)
+    {
+        final MinesData data = of(server);
+        if (RemappageMod.transferer(data.huts, colony + ":" + before.asLong(), colony + ":" + after.asLong()))
         {
             data.setDirty();
         }

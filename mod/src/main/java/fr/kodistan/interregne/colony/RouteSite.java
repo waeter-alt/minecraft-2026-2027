@@ -5,6 +5,7 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.cite.CiteGarde;
 import fr.kodistan.interregne.routes.RouteBuilder;
 import fr.kodistan.interregne.routes.RouteWork;
+import fr.kodistan.interregne.routes.RouteMemoire;
 import fr.kodistan.interregne.routes.RouteStep;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -19,6 +20,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FallingBlock;
@@ -59,6 +61,7 @@ public final class RouteSite implements Site
 
     private final ServerLevel level;
     private final RouteWork builder;
+    private final RouteMemoire memoire;
     private final int cells;
     private final int durationTicks;
     /** Laid at once ({@link #poser}): no bar, no flying block, no works sound. */
@@ -88,6 +91,7 @@ public final class RouteSite implements Site
     {
         this.level = level;
         this.builder = builder;
+        this.memoire = RouteMemoire.get(level.getServer());
         this.cells = builder.cells();
         this.high = cells - 1;
         this.durationTicks = durationTicks;
@@ -280,9 +284,11 @@ public final class RouteSite implements Site
             // Last net: the planner already keeps every road off the imperial city's lands (RouteCite)
             return;
         }
+        final BlockState avant = level.getBlockState(pos);
         if (step.state().isAir())
         {
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            memoire.noter(pos.asLong(), avant, level.getBlockState(pos), builder.memoire());
             return;
         }
         BlockState state = Block.updateFromNeighbourShapes(step.state(), level, pos);
@@ -290,7 +296,14 @@ public final class RouteSite implements Site
         {
             state = step.state();
         }
+        // Grass covered over turns to earth
+        final BlockState dessous = level.getBlockState(pos.below());
         level.setBlock(pos, state, Block.UPDATE_ALL);
+        memoire.noter(pos.asLong(), avant, level.getBlockState(pos), builder.memoire());
+        if (dessous.is(BlockTags.DIRT))
+        {
+            memoire.noter(pos.below().asLong(), dessous, level.getBlockState(pos.below()), builder.memoire());
+        }
         last = step;
         solid++;
         liftPlayersAt(pos);

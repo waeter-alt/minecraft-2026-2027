@@ -1,8 +1,12 @@
 package fr.kodistan.interregne.client.tutorial;
 
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
+import fr.kodistan.interregne.client.ClientCrateStock;
 import fr.kodistan.interregne.client.build.BaguettePortee;
+import fr.kodistan.interregne.client.tutorial.conseils.Cartes;
+import fr.kodistan.interregne.client.tutorial.conseils.ManqueCaisses;
 import fr.kodistan.interregne.client.tutorial.conseils.Monde;
+import fr.kodistan.interregne.region.Crate;
 import fr.kodistan.interregne.tutorial.Parcours;
 import net.minecraft.Util;
 import net.minecraft.client.DeltaTracker;
@@ -33,6 +37,8 @@ public final class GesteHud
     private static final ResourceLocation WAND = ResourceLocation.fromNamespaceAndPath("structurize", "sceptergold");
     private static final ResourceLocation TOWN_HALL_BLOCK = ResourceLocation.fromNamespaceAndPath("minecolonies", "blockhuttownhall");
     private static final long ENTREE_MS = 220;
+    /** Under this height, the icon of the weapon's spell (spell_engine/hud_config.json) comes up to where the gesture is. */
+    private static final int PLACE_SOUS_LE_VISEUR = 290;
 
     @Nullable
     private static Geste dernier;
@@ -41,8 +47,46 @@ public final class GesteHud
     @Nullable
     private static int[] boite;
 
+    private static final ManqueCaisses MANQUE = new ManqueCaisses();
+    @Nullable
+    private static Boolean manqueForce;
+
     private GesteHud()
     {
+    }
+
+    /** The task the card writes: the followed one, or the one that brings what it misses ({@link Cartes#tacheAffichee}). */
+    @Nullable
+    public static Parcours.Tache tache()
+    {
+        return Cartes.tacheAffichee(ClientTutorial.tache(), ClientTutorial.etat(), sansCaisse());
+    }
+
+    /** « Vends une caisse » is followed and the town has none. */
+    static boolean sansCaisse()
+    {
+        final Parcours.Tache suivie = ClientTutorial.tache();
+        if (suivie == null || !Parcours.VENTE_CAISSE.equals(suivie.cle()))
+        {
+            MANQUE.oublier();
+            return false;
+        }
+        if (manqueForce != null)
+        {
+            return manqueForce;
+        }
+        int caisses = 0;
+        for (final Crate each : Crate.values())
+        {
+            caisses += ClientCrateStock.get(each);
+        }
+        return MANQUE.lire(caisses, ClientTutorial.loinDeChezSoi(), Util.getMillis());
+    }
+
+    /** Captures: no crate to sell held (true, false), or read from the town (null). */
+    public static void forcerManque(@Nullable final Boolean value)
+    {
+        manqueForce = value;
     }
 
     /**
@@ -78,7 +122,10 @@ public final class GesteHud
             dernier = null;
             return;
         }
-        final Geste geste = Monde.geste(contexte(minecraft));
+        final boolean dessus = g.guiHeight() < PLACE_SOUS_LE_VISEUR && !net.spell_engine.client.input.SpellHotbar.INSTANCE.slots.isEmpty();
+        // Over the crosshair is the gate's hint: with no room left for both, the one for what he aims at stays
+        final Geste geste = dessus && fr.kodistan.interregne.client.walls.HerseHint.visible() ? null
+          : fr.kodistan.interregne.client.walls.HerseHint.sansConflit(Monde.geste(contexte(minecraft)));
         final long now = Util.getMillis();
         if (geste == null)
         {
@@ -90,7 +137,7 @@ public final class GesteHud
             dernier = geste;
             depuis = now;
         }
-        dessiner(g, minecraft.font, g.guiWidth(), g.guiHeight(), geste, Dessin.doux((now - depuis) / (float) ENTREE_MS), now);
+        dessiner(g, minecraft.font, g.guiWidth(), g.guiHeight(), geste, Dessin.doux((now - depuis) / (float) ENTREE_MS), now, dessus);
     }
 
     /**
@@ -123,11 +170,12 @@ public final class GesteHud
                   net.minecraft.network.chat.Component.translatable(aimed.getBuildingDisplayName()).getString()));
             }
         }
-        final Parcours.Tache tache = ClientTutorial.tache();
+        final Parcours.Tache tache = tache();
         final boolean aBatir = !ClientTutorial.villeFondee() || tache != null && tache.type() == Parcours.Tache.Type.BATIR;
         faits.put("caleMonde", Secours.caleMonde(aBatir, Secours.depuisMonde()) ? "oui" : "non");
         faits.put("loin", ClientTutorial.loinDeChezSoi() ? "oui" : "non");
         faits.putAll(PremierChevalClient.faits());
+        faits.putAll(ClientTutorial.faitsFondation());
         final int sortie = ClientTutorial.sortieCite();
         if (sortie > 0)
         {
@@ -145,15 +193,13 @@ public final class GesteHud
         {
             return "main";
         }
-        for (int i = 0; i < Inventory.getSelectionSize(); i++)
+        final int place = caseDuSceptre(minecraft);
+        if (place >= 0)
         {
-            if (wand(inv.getItem(i)))
-            {
-                // The digit row by its digit: on an AZERTY keyboard the 7 is « È », read as the inventory's E on a key cap
-                final com.mojang.blaze3d.platform.InputConstants.Key touche = minecraft.options.keyHotbarSlots[i].getKey();
-                return touche.getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM && touche.getValue() == org.lwjgl.glfw.GLFW.GLFW_KEY_1 + i
-                         ? Integer.toString(i + 1) : touche.getDisplayName().getString();
-            }
+            // The digit row by its digit: on an AZERTY keyboard the 7 is « È », read as the inventory's E on a key cap
+            final com.mojang.blaze3d.platform.InputConstants.Key touche = minecraft.options.keyHotbarSlots[place].getKey();
+            return touche.getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM && touche.getValue() == org.lwjgl.glfw.GLFW.GLFW_KEY_1 + place
+                     ? Integer.toString(place + 1) : touche.getDisplayName().getString();
         }
         for (int i = Inventory.getSelectionSize(); i < inv.items.size(); i++)
         {
@@ -163,6 +209,24 @@ public final class GesteHud
             }
         }
         return wand(minecraft.player.getOffhandItem()) ? minecraft.options.keySwapOffhand.getTranslatedKeyMessage().getString() : null;
+    }
+
+    /** The slot of the hotbar that holds the wand, the one in hand first, or -1. */
+    static int caseDuSceptre(final Minecraft minecraft)
+    {
+        final Inventory inv = minecraft.player.getInventory();
+        if (wand(inv.getSelected()))
+        {
+            return inv.selected;
+        }
+        for (int i = 0; i < Inventory.getSelectionSize(); i++)
+        {
+            if (wand(inv.getItem(i)))
+            {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private static boolean wand(final ItemStack stack)
@@ -176,7 +240,7 @@ public final class GesteHud
     @Nullable
     static String cibleType()
     {
-        final Parcours.Tache tache = ClientTutorial.tache();
+        final Parcours.Tache tache = tache();
         if (tache == null)
         {
             return null;
@@ -189,12 +253,15 @@ public final class GesteHud
         }
         return switch (tache.type())
         {
-            case OUVRIR -> tache.cle();
+            // The map opens by its key from anywhere; the arrow only leads to its other way in
+            case OUVRIR -> !tache.cle().equals(Parcours.CARTE) ? tache.cle() : fr.kodistan.interregne.client.commerce.MapKey.touche() == null ? "townhall" : null;
             case ACTION -> switch (tache.cle())
             {
                 case Parcours.RECOLTE -> "depot_regional";
                 case Parcours.FILONS -> "mine_couronnes";
                 case Parcours.RECRUTEMENT -> "combatacademy";
+                case Parcours.ROUTE, Parcours.ACHAT_CAISSE, Parcours.VENTE_CAISSE, Parcours.VENTE_OBJET -> "relais_commercial";
+                case Parcours.PLAT -> "kitchen";
                 // The binôme is invited from the town hall's Membres page
                 case Parcours.INVITATION, Parcours.SOIN -> "townhall";
                 // Done with the wand, which opens in the town only
@@ -238,25 +305,29 @@ public final class GesteHud
         {
             return aimed.getBuildingType().getRegistryName().getPath();
         }
-        // The imperial road is opened from the Relais, which is no target of the arrow
-        final Parcours.Tache tache = ClientTutorial.tache();
-        final String hutte = cible == null && tache != null && Parcours.ROUTE.equals(tache.cle()) ? "relais_commercial" : cible;
-        final IBuildingView view = hutte == null ? null : ClientTutorial.building(hutte);
-        return view != null && pos != null && view.getPosition().equals(pos) ? hutte : null;
+        final IBuildingView view = cible == null ? null : ClientTutorial.building(cible);
+        return view != null && pos != null && view.getPosition().equals(pos) ? cible : null;
     }
 
     // --- Drawing ---
 
     static void dessiner(final GuiGraphics g, final Font font, final int width, final int height, final Geste geste, final float entree, final long now)
     {
+        dessiner(g, font, width, height, geste, entree, now, false);
+    }
+
+    private static void dessiner(final GuiGraphics g, final Font font, final int width, final int height, final Geste geste, final float entree, final long now,
+      final boolean dessus)
+    {
         if (geste.discret())
         {
             // Another building than the task's: a small pale line under the crosshair, no pill, no mouse
             final String ligne = "Clic droit : " + Character.toLowerCase(geste.texte().charAt(0)) + geste.texte().substring(1);
             final int lx = (width - font.width(ligne)) / 2;
-            g.drawString(font, ligne, lx, height / 2 + 16, Dessin.alpha(0xFFF3E6C4, 0.6f * entree), true);
+            final int ly = dessus ? height / 2 - 20 : height / 2 + 16;
+            g.drawString(font, ligne, lx, ly, Dessin.alpha(0xFFF3E6C4, 0.6f * entree), true);
             // The edge arrow's label keeps clear of it too (« Pont-levis · 320 blocs » ran over it, finitions)
-            boite = new int[] {lx, height / 2 + 15, lx + font.width(ligne), height / 2 + 26};
+            boite = new int[] {lx, ly - 1, lx + font.width(ligne), ly + 10};
             return;
         }
         final float pulse = 0.5f + 0.5f * Mth.sin(now / 220f);
@@ -266,7 +337,7 @@ public final class GesteHud
         final int w = 6 + iconW + 6 + textW + 7;
         final int h = Math.max(iconH, 9) + 8;
         final int x = (width - w) / 2;
-        int y = height / 2 + 14 + Math.round((1 - entree) * 6);
+        int y = (dessus ? height / 2 - 12 - h : height / 2 + 14) + Math.round((1 - entree) * 6);
         // Never over the quest card nor the plate of a change of task (P9): just under them
         for (final int[] each : CarteHud.boites())
         {

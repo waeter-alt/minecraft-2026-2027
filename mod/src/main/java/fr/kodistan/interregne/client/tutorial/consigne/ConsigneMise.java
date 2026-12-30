@@ -109,6 +109,8 @@ public final class ConsigneMise
     static final int ONGLET_H = 12;
     /** Half a boss bar. */
     private static final int DEMI_BARRE = 91;
+    /** How much wider a card with a place gets, at most, to keep its reason on one line. */
+    private static final int RAISON_ENTIERE = 20;
 
     private ConsigneMise()
     {
@@ -210,10 +212,12 @@ public final class ConsigneMise
         final int min = Math.max(120, pied);
         final int max = Math.max(min, largeurMax(place.largeur()));
         // Wide enough for the task on one line, and for the pale sentences on two: a short task does not make a narrow, tall card
+        // Two bare lines (« Fonde ta ville », mock-up barre.html): each stays whole
+        final boolean nue = c.icone() == null && c.chapitre().isEmpty();
         int voulu = m.largeur(c.texte(), !c.attente()) + place1;
         for (final String each : new String[] {second, c.note()})
         {
-            voulu = Math.max(voulu, each == null ? 0 : surDeuxLignes(m, each));
+            voulu = Math.max(voulu, each == null ? 0 : nue ? m.largeur(Dessin.insecables(each), false) : surDeuxLignes(m, each));
         }
         // Measured as written: the unbreakable space before « : » is not as wide as a plain one (« Cité impériale : boutiques,
         // arène. » broke for one pixel, finitions)
@@ -228,6 +232,9 @@ public final class ConsigneMise
         if (ou != null)
         {
             voulu = Math.max(voulu, m.largeur(ou.texte(), false) + (ou.categorie() != null ? 11 : 0));
+            // A reason barely longer than the place written under it stays whole (mock-up VUE-achete)
+            final int entiere = second == null ? 0 : m.largeur(Dessin.insecables(second), false);
+            voulu = entiere <= voulu + RAISON_ENTIERE ? Math.max(voulu, entiere) : voulu;
         }
         int w = Math.max(min, Math.min(max, 2 * PAD + col + voulu));
         // A word is never broken: the card widens for the longest one

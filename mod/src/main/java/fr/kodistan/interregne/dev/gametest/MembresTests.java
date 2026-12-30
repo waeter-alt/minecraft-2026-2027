@@ -86,7 +86,11 @@ public final class MembresTests
             if (!(component.getContents() instanceof final net.minecraft.network.chat.contents.TranslatableContents t
                   && (t.getKey().startsWith("multiplayer.player.") || t.getKey().startsWith("chat.type.advancement."))))
             {
-                chat.add(component);
+                // Sent to every login and drawn as nothing: not a message of this feature
+                if (!component.getString().equals(fr.kodistan.interregne.commerce.SansRadar.FAIR_PLAY))
+                {
+                    chat.add(component);
+                }
             }
             super.sendSystemMessage(component, bypassHiddenChat);
         }

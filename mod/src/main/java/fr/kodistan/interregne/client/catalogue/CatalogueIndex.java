@@ -176,6 +176,12 @@ public final class CatalogueIndex
      */
     private static final Set<String> HIDDEN = Set.of("builder", "deliveryman", "barrackstower");
 
+    /** Whether the catalogue never shows this hut: those above, and those the server refuses ({@link BuildingUnlocks#RETIRES}). */
+    static boolean masque(final String buildingId)
+    {
+        return HIDDEN.contains(buildingId) || BuildingUnlocks.RETIRES.contains(buildingId);
+    }
+
     /**
      * The Fortress author's layout templates (a dotted outline and four signs « 1 chunk », « 2 × 2 »), shipped among the
      * decorations: nothing to decorate with.
@@ -337,7 +343,7 @@ public final class CatalogueIndex
             {
                 final String id = hut.getBuildingEntry().getRegistryName().getPath();
                 // The barracks is offered only where its towers are merged in: elsewhere it would put down tower huts
-                if (HIDDEN.contains(id) || fr.kodistan.interregne.garrison.Caserne.ID.equals(id) && !fr.kodistan.interregne.garrison.Caserne.converted(ref.file()))
+                if (masque(id) || fr.kodistan.interregne.garrison.Caserne.ID.equals(id) && !fr.kodistan.interregne.garrison.Caserne.converted(ref.file()))
                 {
                     continue;
                 }

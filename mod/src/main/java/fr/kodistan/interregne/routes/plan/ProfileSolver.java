@@ -40,9 +40,17 @@ final class ProfileSolver
     private final int[] centreBed;
     private final boolean[] centreWet;
     private final boolean[] centreBlocked;
+    /** Per cell, the highest a tunnel may run where nothing else may, Integer.MAX_VALUE where the cell is free. */
+    private final int[] plafond;
 
     ProfileSolver(final HeightField field, final Footprint footprint, final int[] xs, final int[] zs)
     {
+        this(field, footprint, xs, zs, null);
+    }
+
+    ProfileSolver(final HeightField field, final Footprint footprint, final int[] xs, final int[] zs, final int[] plafond)
+    {
+        this.plafond = plafond;
         this.field = field;
         this.n = xs.length;
         this.dry = new int[n][];
@@ -105,7 +113,7 @@ final class ProfileSolver
     float surface(final int i, final int y)
     {
         final int[] g = dry[i];
-        if (hard[i] || centreWet[i] || centreBlocked[i] || g.length == 0 || wet[i] > Tuning.WET_MAX || (wet[i] > 0 && y <= water[i]))
+        if (sous(i) || hard[i] || centreWet[i] || centreBlocked[i] || g.length == 0 || wet[i] > Tuning.WET_MAX || (wet[i] > 0 && y <= water[i]))
         {
             return INF;
         }
@@ -136,7 +144,7 @@ final class ProfileSolver
     float bridge(final int i, final int y, final float surfaceCost)
     {
         final int[] g = dry[i];
-        if (hard[i] || blocked[i] > 0 || centreBlocked[i])
+        if (sous(i) || hard[i] || blocked[i] > 0 || centreBlocked[i])
         {
             return INF;
         }
@@ -155,8 +163,17 @@ final class ProfileSolver
         return Tuning.BRIDGE_CELL + Tuning.pier(y - (centreWet[i] ? centreBed[i] : centre[i]));
     }
 
+    private boolean sous(final int i)
+    {
+        return plafond != null && plafond[i] != Integer.MAX_VALUE;
+    }
+
     float tunnel(final int i, final int y)
     {
+        if (sous(i))
+        {
+            return y > plafond[i] || hard[i] ? INF : Tuning.TUNNEL_CELL;
+        }
         final int[] g = dry[i];
         if (hard[i] || blocked[i] > 0 || centreBlocked[i] || wet[i] > 0 || g.length == 0)
         {

@@ -480,7 +480,55 @@ public final class Tutorial
      */
     public static void onRoute(final IColony colony, @Nullable final ServerPlayer player)
     {
+        onRouteImpossible(colony, false);
         action(colony, player, Parcours.ROUTE);
+    }
+
+    /**
+     * Hook of {@code commerce}: no road to the Empire is possible from this town (no way found, or every destination too
+     * far), or a new attempt was paid and its study starts. Saved with the town: a restart does not open the step again.
+     */
+    public static void onRouteImpossible(final IColony colony, final boolean impossible)
+    {
+        final MinecraftServer server = serverOf(colony);
+        if (server == null || !enabled())
+        {
+            return;
+        }
+        final TutorialData data = TutorialData.get(server);
+        final TutorialData.Colony entry = entry(server, colony);
+        if (entry.horsTuto() || impossible && entry.actions().contains(Parcours.ROUTE))
+        {
+            return;
+        }
+        if (impossible ? data.act(entry, Parcours.ROUTE_IMPOSSIBLE) : data.desact(entry, List.of(Parcours.ROUTE_IMPOSSIBLE)))
+        {
+            syncColony(server, colony);
+        }
+    }
+
+    /**
+     * Hook of {@code commerce.Contracts}, once the contract exists: a caravan of this town left.
+     *
+     * @param player   who sent it, if anyone
+     * @param actionId {@link Parcours#ACHAT_CAISSE}, {@link Parcours#VENTE_CAISSE} or {@link Parcours#VENTE_OBJET}; null for a
+     *                 trade between towns, which is no step (called for the seller's town: the caravan is his)
+     */
+    public static void onCaravane(final IColony colony, @Nullable final ServerPlayer player, @Nullable final String actionId)
+    {
+        action(colony, player, Parcours.CARAVANE);
+        if (actionId != null)
+        {
+            action(colony, player, actionId);
+        }
+    }
+
+    /**
+     * Hook of the kitchen: a player lit a dish.
+     */
+    public static void onPlat(final IColony colony, @Nullable final ServerPlayer player)
+    {
+        action(colony, player, Parcours.PLAT);
     }
 
     /**
@@ -949,7 +997,7 @@ public final class Tutorial
             }
             if (Parcours.NIVEAU2.equals(objectif.id()))
             {
-                banner(player, colony.getName() + " — niveau 2", "Armée, commerce et murailles débloqués", true);
+                banner(player, colony.getName() + " — niveau\u00A02", "Armée, commerce, murailles et carte débloqués", true);
             }
             if (!Parcours.FIN.equals(objectif.id()))
             {
@@ -992,15 +1040,10 @@ public final class Tutorial
         }
     }
 
-    /** Keeps « Règle une doléance » doable ({@link Doleance}) and tells who just fell sick. */
+    /** Keeps « Règle une doléance » doable ({@link Doleance}). Who just fell sick is told by the Intendance's alert, once. */
     private static void doleance(final MinecraftServer server, final IColony colony, final TutorialData.Colony entry)
     {
-        final List<ServerPlayer> presents = suiveurs(server, colony, Parcours.DOLEANCES);
-        final com.minecolonies.api.colony.ICitizenData malade = Doleance.tenir(server, colony, entry, presents);
-        if (malade != null)
-        {
-            presents.forEach(player -> banner(player, malade.getName() + " est malade", "", false));
-        }
+        Doleance.tenir(server, colony, entry, suiveurs(server, colony, Parcours.DOLEANCES));
     }
 
     /** The town's online members whose card is at this objective. */
@@ -1022,7 +1065,7 @@ public final class Tutorial
     {
         final TutorialData.Colony entry = entry(server, colony);
         final Parcours.Etat etat = etat(server, colony, player);
-        final Parcours.Objectif suivi = Parcours.suivi(etat, suivi(TutorialData.get(server).player(player.getUUID()), entry, etat));
+        final Parcours.Objectif suivi = Parcours.suivi(etat, suivi(TutorialData.get(server).player(player.getUUID()), entry, etat, routePayable(player, colony)));
         return suivi != null && suivi.id().equals(objectifId);
     }
 
@@ -1046,6 +1089,19 @@ public final class Tutorial
     public static boolean suitSansVille(final ServerPlayer player)
     {
         return player.getServer() != null && follows(player.getServer(), player) && referenceColony(player) == null;
+    }
+
+    /** Whether this player is in the course: he follows it, and his town, if he has one, has not finished it. */
+    static boolean enCours(final ServerPlayer player)
+    {
+        final MinecraftServer server = player.getServer();
+        if (server == null || !follows(server, player))
+        {
+            return false;
+        }
+        final IColony colony = referenceColony(player);
+        final TutorialData.Colony entry = colony == null ? null : entry(server, colony);
+        return entry == null || !entry.horsTuto() && !entry.fini();
     }
 
     // --- Sync ---
@@ -1080,7 +1136,7 @@ public final class Tutorial
         final boolean actif = enabled() && (entry == null || !entry.horsTuto());
         return new TutorialSyncPayload(colony == null ? "" : RegionalTreasury.keyOf(colony), colony == null ? "" : colony.getName(), actif,
           state.passe(), etat.fini(), etat.batiments(), etat.actions(), etat.ouverts(), etat.payes(), etat.vus(),
-          suivi(state, entry, etat), entry == null ? 0 : entry.caissesEnAttenteTotal(), region(server, colony));
+          suivi(state, entry, etat, routePayable(player, colony)), entry == null ? 0 : entry.caissesEnAttenteTotal(), region(server, colony));
     }
 
     private static String region(final MinecraftServer server, @Nullable final IColony colony)
@@ -1099,17 +1155,28 @@ public final class Tutorial
 
     /**
      * The objective the card follows: the last one this player moved (a town's move moves every online member's), while
-     * it is open; else the town's last one; else none (the rules then take the first open one).
+     * it is open, or what follows it in the trade with the Empire; else the town's last one; else none (the rules then take
+     * the first open one).
      */
-    static String suivi(final TutorialData.Player state, @Nullable final TutorialData.Colony entry, final Parcours.Etat etat)
+    static String suivi(final TutorialData.Player state, @Nullable final TutorialData.Colony entry, final Parcours.Etat etat, final boolean routePayable)
     {
         final Parcours.Objectif mine = Parcours.byId(state.dernierAvance());
         if (mine != null && Parcours.ouvert(mine, etat))
         {
             return mine.id();
         }
+        final Parcours.Objectif suite = Parcours.suiteCommerce(mine, etat, routePayable);
+        if (suite != null)
+        {
+            return suite.id();
+        }
         final Parcours.Objectif town = entry == null ? null : Parcours.byId(entry.dernierAvance());
         return town != null && Parcours.ouvert(town, etat) ? town.id() : "";
+    }
+
+    private static boolean routePayable(final ServerPlayer player, @Nullable final IColony colony)
+    {
+        return colony != null && fr.kodistan.interregne.economy.TreasuryPayment.available(player, colony) >= Config.IMPERIAL_ROAD_COST.get();
     }
 
     public static void sync(final ServerPlayer player)
@@ -1273,10 +1340,7 @@ public final class Tutorial
         {
             return false;
         }
-        if (!player.getInventory().add(wand))
-        {
-            player.drop(wand, false);
-        }
+        fr.kodistan.interregne.colony.Rangement.sceptre(player, wand, true);
         WAND_GIVEN.put(id, now);
         WAND_MISSING.remove(id);
         player.displayClientMessage(Component.literal("Voici un nouveau sceptre de bâtisseur."), true);

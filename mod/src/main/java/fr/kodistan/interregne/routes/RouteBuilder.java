@@ -1,9 +1,10 @@
 package fr.kodistan.interregne.routes;
 
-import com.minecolonies.api.colony.IColonyManager;
-
+import fr.kodistan.interregne.routes.plan.HeightField;
 import fr.kodistan.interregne.routes.plan.RoutePlan;
 import fr.kodistan.interregne.walls.Terrain;
+import fr.kodistan.interregne.walls.WallFootprint;
+import fr.kodistan.interregne.walls.WallRegistry;
 import fr.kodistan.interregne.world.TreeFelling;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -18,6 +19,7 @@ import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.levelgen.Heightmap;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -72,7 +74,7 @@ public final class RouteBuilder implements RouteWork
     final ServerLevel level;
     final RoutePlan plan;
     final RoadStyle style;
-    /** The registry index of the road being rebuilt one level up, -1 for a new road. */
+    /** The registry index of the road being laid again, whole or in part, -1 for a new road. */
     final int rebuilding;
     final int n;
     final Direction[] travel;
@@ -86,24 +88,65 @@ public final class RouteBuilder implements RouteWork
     private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
     private final RoadDecor decor;
 
-    public RouteBuilder(final ServerLevel level, final RoutePlan plan)
+    private final int memoire;
+    /** Which town's land each cell may lie on ({@link TerresRoutes#permis}). */
+    private final int[] permis;
+    private final TerresRoutes.Terres terres;
+    private final TerresRoutes.Bout boutA;
+    private final TerresRoutes.Bout boutB;
+
+    /**
+     * A new road between two ends, at level 1.
+     */
+    public RouteBuilder(final ServerLevel level, final RoutePlan plan, @Nullable final RouteEnds.End endA, @Nullable final RouteEnds.End endB)
     {
-        this(level, plan, RoadStyle.PATH, -1);
+        this(level, plan, endA, endB, false);
     }
 
     /**
      * @param war a war road: built straight in the war style, otherwise a road at level 1
      */
-    public RouteBuilder(final ServerLevel level, final RoutePlan plan, final boolean war)
+    public RouteBuilder(final ServerLevel level, final RoutePlan plan, @Nullable final RouteEnds.End endA, @Nullable final RouteEnds.End endB, final boolean war)
     {
-        this(level, plan, war ? RoadStyle.WAR : RoadStyle.PATH, -1);
+        this(level, plan, war ? RoadStyle.WAR : RoadStyle.PATH, -1, RouteMemoire.get(level.getServer()).ouvrir(), TerresRoutes.bout(level, endA), plan.joined ? TerresRoutes.Bout.LIBRE : TerresRoutes.bout(level, endB));
     }
 
     /**
-     * @param rebuilding the registry index of the road this plan already stands as (raised to this style), or -1
+     * A standing road laid again over its own plan in this style.
+     *
+     * @param rebuilding its registry index
      */
     public RouteBuilder(final ServerLevel level, final RoutePlan plan, final RoadStyle style, final int rebuilding)
     {
+        this(level, plan, style, rebuilding, derniere(RouteRegistry.get(level.getServer()).memoires(rebuilding)), RouteRegistry.get(level.getServer()).bout(level, rebuilding, true),
+          RouteRegistry.get(level.getServer()).bout(level, rebuilding, false));
+    }
+
+    /**
+     * A stretch laid with a number of its own in {@link RouteMemoire}.
+     *
+     * @param rebuilding the registry index of the road this plan stands as, or will be a stretch of: its slabs do not stop the
+     *                   new ones and its blocks are looked through; -1 for a new road
+     * @param a          the town the first cell leads to; same for b at the last one
+     */
+    public RouteBuilder(final ServerLevel level, final RoutePlan plan, final RoadStyle style, final int rebuilding, final TerresRoutes.Bout a, final TerresRoutes.Bout b)
+    {
+        this(level, plan, style, rebuilding, RouteMemoire.get(level.getServer()).ouvrir(), a, b);
+    }
+
+    private static int derniere(final int[] memoires)
+    {
+        return memoires.length == 0 ? 0 : memoires[memoires.length - 1];
+    }
+
+    private RouteBuilder(final ServerLevel level, final RoutePlan plan, final RoadStyle style, final int rebuilding, final int memoire, final TerresRoutes.Bout a,
+      final TerresRoutes.Bout b)
+    {
+        this.terres = TerresRoutes.terres(level);
+        this.boutA = a;
+        this.boutB = b;
+        this.permis = TerresRoutes.permis(plan.x, plan.z, terres, a, b);
+        this.memoire = memoire;
         this.style = style;
         this.rebuilding = rebuilding;
         this.level = level;
@@ -235,6 +278,12 @@ public final class RouteBuilder implements RouteWork
         return new BlockPos(plan.x[i], plan.y[i], plan.z[i]);
     }
 
+    @Override
+    public int memoire()
+    {
+        return memoire;
+    }
+
     public RoutePlan plan()
     {
         return plan;
@@ -247,16 +296,11 @@ public final class RouteBuilder implements RouteWork
     public List<RouteStep> slice(final int i)
     {
         final List<RouteStep> out = new ArrayList<>(256);
-        // Rebuilt without the third-party claims it was planned around: a cell on a colony's land keeps what it has
-        if (rebuilding >= 0 && IColonyManager.getInstance().getColonyByPosFromWorld(level, new BlockPos(plan.x[i], plan.y[i], plan.z[i])) != null)
-        {
-            return out;
-        }
         final RouteRegistry registry = RouteRegistry.get(level.getServer());
         final Direction dir = travel[i];
         // A cell riding a road that is already there (its steps, a deck) adds nothing beside it: no bank is raised
         // along an existing bridge, no shoulder cut twice
-        final boolean riding = plan.mode[i] == RoutePlan.SURFACE && probe(plan.x[i], plan.z[i]).blocked();
+        final boolean riding = plan.mode[i] == RoutePlan.SURFACE && probe(plan.x[i], plan.z[i]).built();
         for (int dz = -REACH; dz <= REACH; dz++)
         {
             for (int dx = -REACH; dx <= REACH; dx++)
@@ -309,8 +353,19 @@ public final class RouteBuilder implements RouteWork
         {
             decor.portal(out, i);
         }
+        final WallFootprint murs = WallRegistry.get(level.getServer()).emprise(level);
+        out.removeIf(step -> !permise(murs, i, step.pos().getX(), step.pos().getZ()) || BlocsPoses.tient(level, step.pos()));
         registry.lay(out);
         return out;
+    }
+
+    /**
+     * Whether a block of cell i may go in this column: shoulders, felled trees and decor are held to the same rule as the road,
+     * and none touches a standing wall, whose stone would pass for an older style's.
+     */
+    private boolean permise(final WallFootprint murs, final int i, final int x, final int z)
+    {
+        return plan.mode[i] == RoutePlan.TUNNEL && (roles[i] & PORTAL) == 0 || !murs.mur(x, z) && TerresRoutes.admet(terres, x, z, permis[i], boutA, boutB);
     }
 
     boolean inOtherBand(final RouteRegistry registry, final int x, final int z)

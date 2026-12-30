@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 
 /**
  * Where the farm fields lie in one dimension: each field cell (its farmland) and the farmer hut it belongs to. Kept flat
@@ -72,6 +73,20 @@ public final class FarmFieldsData extends SavedData
             cellsOfHut.put(hut.immutable(), own);
         }
         setDirty();
+    }
+
+    /** A moved farm keeps its field: the crops are already at their new place, nothing is planted. */
+    public void transferer(final BlockPos before, final BlockPos after, final UnaryOperator<BlockPos> move)
+    {
+        final Set<BlockPos> cells = cellsOfHut.get(before);
+        if (cells == null)
+        {
+            return;
+        }
+        final Set<BlockPos> moved = new HashSet<>();
+        cells.forEach(cell -> moved.add(move.apply(cell)));
+        removeCells(before);
+        replace(after, moved);
     }
 
     /**

@@ -58,6 +58,11 @@ public final class Amelioration
         {
             return;
         }
+        if (!CrateStores.lisible(colony))
+        {
+            // Nobody is in the town: what it owns is unknown, and nothing can be upgraded from afar
+            return;
+        }
         final Map<Crate, Integer> prix = CrateRequirements.forLevel(NIVEAU);
         // Paid from one player's inventory and the warehouse: the member closest to it is the one helped
         ServerPlayer aide = null;

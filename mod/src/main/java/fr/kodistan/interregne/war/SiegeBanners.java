@@ -21,6 +21,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -54,6 +55,8 @@ public final class SiegeBanners
     private static final int STEP = 10;
     private static final int FALLEN_SHOWN = 60;
     private static final int CAP = 3;
+    private static final int BACK_STEP = 16;
+    private static final int BACK_MAX = 128;
 
     private static final class Banner
     {
@@ -185,6 +188,24 @@ public final class SiegeBanners
         final double side = Math.max(1, Math.sqrt(sideX * sideX + sideZ * sideZ));
         final int cx = base.getX() + (int) Math.round(sideX / side * 11);
         final int cz = base.getZ() + (int) Math.round(sideZ / side * 11);
+        final double outX = cx - defender.getCenter().getX();
+        final double outZ = cz - defender.getCenter().getZ();
+        final double out = Math.max(1, Math.sqrt(outX * outX + outZ * outZ));
+        // A town that grew owns land well past its first radius: back away from it until the ground is free
+        for (int back = 0; back <= BACK_MAX; back += BACK_STEP)
+        {
+            final BlockPos found = flatSpotAround(level, cx + (int) Math.round(outX / out * back), cz + (int) Math.round(outZ / out * back));
+            if (found != null)
+            {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static BlockPos flatSpotAround(final ServerLevel level, final int cx, final int cz)
+    {
         for (int r = 0; r <= 12; r++)
         {
             for (int dx = -r; dx <= r; dx++)
@@ -243,7 +264,8 @@ public final class SiegeBanners
 
     // --- Taking ---
 
-    @SubscribeEvent
+    /** After {@link WarAssaults}, with {@link CampsSync}. */
+    @SubscribeEvent(priority = EventPriority.LOW)
     public static void onServerTick(final ServerTickEvent.Post event)
     {
         final MinecraftServer server = event.getServer();
@@ -396,11 +418,11 @@ public final class SiegeBanners
             created.moveTo(banner.pos.getX() + 0.5, banner.pos.getY(), banner.pos.getZ() + 0.5, banner.yaw, 0F);
             created.setYRot(banner.yaw);
             banner.entity = created.getUUID();
-            created.show(banner.progress, banner.color);
+            created.show(banner.progress, banner.color, banner.defender);
             level.addFreshEntity(created);
             entity = created;
         }
-        ((SiegeBannerEntity) entity).show(banner.progress, banner.color);
+        ((SiegeBannerEntity) entity).show(banner.progress, banner.color, banner.defender);
     }
 
     private static void removeEntity(final ServerLevel level, final Banner banner)

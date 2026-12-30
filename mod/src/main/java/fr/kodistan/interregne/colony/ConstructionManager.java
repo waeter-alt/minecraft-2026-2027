@@ -37,6 +37,30 @@ public final class ConstructionManager
         resync(site);
     }
 
+    /**
+     * Whether a site works over these columns, whatever its height. One that only knows its anchor counts when that is within
+     * {@code portee} blocks.
+     *
+     * @param sauf the anchors left out
+     */
+    public static boolean siteSur(final net.minecraft.world.level.levelgen.structure.BoundingBox boite, final int portee,
+      final java.util.function.Predicate<BlockPos> sauf)
+    {
+        for (final Site site : SITES)
+        {
+            if (sauf.test(site.anchor()))
+            {
+                continue;
+            }
+            final var emprise = site.emprise();
+            if (emprise == null ? boite.inflatedBy(portee).isInside(site.anchor()) : PlacementOverlap.memesColonnes(boite, emprise))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Whether a site already works at this position (a building's, or a decoration's anchor). */
     public static boolean siteAt(final net.minecraft.core.BlockPos pos)
     {

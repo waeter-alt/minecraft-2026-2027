@@ -19,6 +19,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.BossEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
@@ -59,18 +60,21 @@ public final class RoutePlanning
      */
     private static final List<Study> PENDING_IMPERIAL = new ArrayList<>();
 
+    /** A stretch sewn to its own road goes all the way: it would else meet the very stretch it replaces. */
+    static final int SEULE = -2;
+
     private static final class Study
     {
         private final BlockPos a;
         private final BlockPos b;
         private final ServerLevel level;
-        @Nullable
         private final RouteEnds.End endA;
-        @Nullable
         private final RouteEnds.End endB;
+        /** The only road this one may end on, -1 for whichever leads where it goes ({@link RouteRegistry#joinRoads}), {@link #SEULE} for none. */
+        private final int rejoint;
         private final Consumer<RoutePlan> done;
         private final ServerBossEvent bar;
-        /** Farthest the two ends may stand apart, also for the fallback study. */
+        /** Farthest the two ends may stand apart. */
         private final int maxDistance;
         private final long budgetMillis;
         @Nullable
@@ -78,11 +82,17 @@ public final class RoutePlanning
         @Nullable
         private CompletableFuture<RoutePlan> planning;
         private int ticks;
-        /** This study already stands in for one whose ends no route could reach. */
-        private boolean fallback;
+        private HeightField field;
+        /** The field's flags before the towns were marked, to mark them again otherwise. */
+        private byte[] relief;
+        @Nullable
+        private byte[] join;
+        /** The corridors to the gates led nowhere: the land outside the walls is open. */
+        private boolean large;
+        private int reprises;
 
-        private Study(final ServerLevel level, final BlockPos a, final BlockPos b, @Nullable final RouteEnds.End endA,
-          @Nullable final RouteEnds.End endB, @Nullable final ServerPlayer watcher, final int maxDistance, final long budgetMillis,
+        private Study(final ServerLevel level, final BlockPos a, final BlockPos b, final RouteEnds.End endA,
+          final RouteEnds.End endB, final int rejoint, @Nullable final ServerPlayer watcher, final int maxDistance, final long budgetMillis,
           final Consumer<RoutePlan> done)
         {
             this.a = a;
@@ -90,6 +100,7 @@ public final class RoutePlanning
             this.level = level;
             this.endA = endA;
             this.endB = endB;
+            this.rejoint = rejoint;
             this.done = done;
             this.maxDistance = maxDistance;
             this.budgetMillis = budgetMillis;
@@ -186,7 +197,7 @@ public final class RoutePlanning
     public static boolean study(final ServerLevel level, final BlockPos a, final BlockPos b, @Nullable final ServerPlayer watcher,
       final Consumer<RoutePlan> done)
     {
-        return study(level, a, b, null, null, watcher, MAX_DISTANCE, PLAN_BUDGET_MILLIS, done);
+        return study(level, new RouteEnds.End(a, null, 0, -1, false), new RouteEnds.End(b, null, 0, -1, false), watcher, done);
     }
 
     /**
@@ -196,7 +207,7 @@ public final class RoutePlanning
     public static boolean study(final ServerLevel level, final RouteEnds.End endA, final RouteEnds.End endB, @Nullable final ServerPlayer watcher,
       final Consumer<RoutePlan> done)
     {
-        return study(level, endA.at(), endB.at(), endA, endB, watcher, MAX_DISTANCE, PLAN_BUDGET_MILLIS, done);
+        return study(level, endA, endB, -1, watcher, MAX_DISTANCE, PLAN_BUDGET_MILLIS, done);
     }
 
     /**
@@ -207,37 +218,31 @@ public final class RoutePlanning
     public static boolean study(final ServerLevel level, final RouteEnds.End endA, final RouteEnds.End endB, @Nullable final ServerPlayer watcher,
       final int maxDistance, final long budgetMillis, final Consumer<RoutePlan> done)
     {
-        return study(level, endA.at(), endB.at(), endA, endB, watcher, maxDistance, budgetMillis, done);
+        return study(level, endA, endB, -1, watcher, maxDistance, budgetMillis, done);
     }
 
-    private static boolean study(final ServerLevel level, BlockPos a, BlockPos b, @Nullable RouteEnds.End endA,
-      @Nullable RouteEnds.End endB, @Nullable final ServerPlayer watcher, final int maxDistance, final long budgetMillis,
-      final Consumer<RoutePlan> done)
+    /**
+     * Same, for a branch cut off from the road it ended on: it may meet {@code rejoint} square on wherever that is cheapest,
+     * {@link #SEULE} for a road that meets none.
+     */
+    public static boolean study(final ServerLevel level, final RouteEnds.End endA, final RouteEnds.End endB, final int rejoint, final Consumer<RoutePlan> done)
+    {
+        return study(level, endA, endB, rejoint, null, MAX_DISTANCE, PLAN_BUDGET_MILLIS, done);
+    }
+
+    static boolean study(final ServerLevel level, final RouteEnds.End givenA, final RouteEnds.End givenB, final int rejoint,
+      @Nullable final ServerPlayer watcher, final int maxDistance, final long budgetMillis, final Consumer<RoutePlan> done)
     {
         // An end in the imperial city's lands (a dock or post set there) stops at their edge, by the south bridge
-        if (endA != null)
-        {
-            endA = RouteCite.horsDesTerres(level, endA);
-            a = endA.at();
-        }
-        else
-        {
-            a = RouteCite.horsDesTerres(level, a);
-        }
-        if (endB != null)
-        {
-            endB = RouteCite.horsDesTerres(level, endB);
-            b = endB.at();
-        }
-        else
-        {
-            b = RouteCite.horsDesTerres(level, b);
-        }
+        final RouteEnds.End endA = RouteCite.horsDesTerres(level, givenA);
+        final RouteEnds.End endB = RouteCite.horsDesTerres(level, givenB);
+        final BlockPos a = endA.at();
+        final BlockPos b = endB.at();
         if (depasse(a, b, maxDistance))
         {
             return false;
         }
-        final Study study = new Study(level, a, b, endA, endB, watcher, maxDistance, budgetMillis, done);
+        final Study study = new Study(level, a, b, endA, endB, rejoint, watcher, maxDistance, budgetMillis, done);
         if (study.imperial() && (imperialRunning() || !PENDING_IMPERIAL.isEmpty()))
         {
             PENDING_IMPERIAL.add(study);
@@ -276,7 +281,6 @@ public final class RoutePlanning
     {
         final Iterator<Study> iterator = STUDIES.iterator();
         final List<Runnable> callbacks = new ArrayList<>();
-        final List<Study> retries = new ArrayList<>();
         while (iterator.hasNext())
         {
             final Study study = iterator.next();
@@ -287,33 +291,13 @@ public final class RoutePlanning
                 study.bar.setProgress(SURVEY_SHARE * study.survey.progress());
                 if (surveyed)
                 {
-                    final HeightField field = study.survey.field();
                     InterregneMod.LOGGER.info("Route surveyed in {} ticks: {} chunks, {} of them loaded or generated", study.ticks, study.survey.chunks(),
                       study.survey.generated());
+                    study.field = study.survey.field();
                     study.survey = null;
-                    final RouteRegistry registry = RouteRegistry.get(event.getServer());
-                    registry.overlay(field);
-                    // A road that already leads to B may be met square on instead of run alongside to B's gate
-                    final List<int[][]> joinable = study.endB == null ? List.of() : registry.joinRoads(study.endA == null ? 0 : study.endA.colony(),
-                      study.endB.colony());
-                    final byte[] join = joinable.isEmpty() ? null : RoutePlanner.joinMask(field, joinable);
-                    for (final BlockPos end : new BlockPos[] {study.a, study.b})
-                    {
-                        field.set(end.getX(), end.getZ(), end.getY(), end.getY(), 0);
-                    }
-                    if (study.endA != null && study.endB != null)
-                    {
-                        RouteEnds.exclude(study.level, field, study.endA, study.endB);
-                    }
-                    RouteCite.exclude(field, RouteCite.zone(study.level), CiteGarde.marge());
-                    final Lead leadA = study.endA == null ? null : study.endA.lead();
-                    final Lead leadB = study.endB == null ? null : study.endB.lead();
                     study.bar.setName(Component.literal("Étude de la route"));
-                    final BlockPos a = study.a;
-                    final BlockPos b = study.b;
-                    final long budget = study.budgetMillis;
-                    study.planning = CompletableFuture.supplyAsync(
-                      () -> RoutePlanner.plan(field, a.getX(), a.getZ(), b.getX(), b.getZ(), budget, leadA, leadB, join), Util.backgroundExecutor());
+                    preparer(study);
+                    planifier(study);
                 }
             }
             else if (study.planning != null && study.planning.isDone())
@@ -330,19 +314,13 @@ public final class RoutePlanning
                 InterregneMod.LOGGER.info("Route studied from {} to {} in {} ticks: {}", study.a.toShortString(), study.b.toShortString(), study.ticks,
                   plan == null ? "no route" : plan.length() + " cells, " + plan.count(RoutePlan.BRIDGE) + " bridges, " + plan.count(RoutePlan.TUNNEL)
                                                 + " tunnels");
-                final Study retry = plan == null ? fallback(study) : null;
-                final List<ServerPlayer> watchers = new ArrayList<>(study.bar.getPlayers());
-                study.bar.removeAllPlayers();
-                iterator.remove();
-                if (retry != null)
+                if (reprendre(study, plan))
                 {
-                    // A town hall's door the road cannot get out of: the road stops at the edge of that colony's land
-                    InterregneMod.LOGGER.info("Route from {} to {}: no way out of a town hall's door, trying from {} to {} (edge of the colony's land)",
-                      study.a.toShortString(), study.b.toShortString(), retry.a.toShortString(), retry.b.toShortString());
-                    watchers.forEach(retry.bar::addPlayer);
-                    retries.add(retry);
                     continue;
                 }
+                plan = study.reprises < 0 ? null : plan;
+                study.bar.removeAllPlayers();
+                iterator.remove();
                 final RoutePlan result = plan;
                 callbacks.add(() -> study.done.accept(result));
             }
@@ -351,7 +329,6 @@ public final class RoutePlanning
                 study.bar.setProgress(Math.min(0.99F, study.bar.getProgress() + 0.002F));
             }
         }
-        STUDIES.addAll(retries);
         if (!PENDING_IMPERIAL.isEmpty() && !imperialRunning())
         {
             STUDIES.add(PENDING_IMPERIAL.remove(0).start());
@@ -360,33 +337,93 @@ public final class RoutePlanning
         callbacks.forEach(Runnable::run);
     }
 
-    /**
-     * The same study with each end at a town hall's door moved to the edge of its colony's land, null when neither
-     * end can be moved or this study is already such a fallback.
-     */
-    @Nullable
-    private static Study fallback(final Study study)
+    /** Draws on the surveyed relief the roads and what is out of bounds, and which roads the line may end on. */
+    private static void preparer(final Study study)
     {
-        if (study.fallback || study.endA == null || study.endB == null)
+        final HeightField field = study.field;
+        final RouteRegistry registry = RouteRegistry.get(study.level.getServer());
+        registry.overlay(field);
+        for (final BlockPos end : new BlockPos[] {study.a, study.b})
         {
-            return null;
+            field.set(end.getX(), end.getZ(), end.getY(), end.getY(), 0);
         }
-        final RouteEnds.End movedA = RouteEnds.fallback(study.level, study.endA, study.endB.at());
-        final RouteEnds.End movedB = RouteEnds.fallback(study.level, study.endB, study.endA.at());
-        if (movedA == null && movedB == null)
+        RouteCite.exclude(field, RouteCite.zone(study.level), CiteGarde.marge());
+        study.relief = study.endA.lead() == null && study.endB.lead() == null ? null : field.flags.clone();
+        RouteEnds.exclude(study.level, field, study.endA, study.endB, false);
+        // A road that already leads to B may be met square on instead of run alongside to B's gate, but not on a town's land
+        final List<int[][]> joinable = study.rejoint == SEULE ? List.of() : study.rejoint >= 0 ? java.util.Collections.singletonList(registry.cells(study.rejoint))
+                                                                : registry.joinRoads(study.endA.colony(), study.endB.colony());
+        if (!joinable.isEmpty())
         {
-            return null;
+            study.join = RoutePlanner.joinMask(field, joinable);
+            final TerresRoutes.Terres terres = TerresRoutes.terres(study.level);
+            for (int i = 0; i < study.join.length; i++)
+            {
+                if (study.join[i] != 0 && terres.de(field.x0 + i % field.w, field.z0 + i / field.w) != 0)
+                {
+                    study.join[i] = 0;
+                }
+            }
         }
-        final RouteEnds.End endA = movedA == null ? study.endA : movedA;
-        final RouteEnds.End endB = movedB == null ? study.endB : movedB;
-        if (depasse(endA.at(), endB.at(), study.maxDistance) || endA.at().equals(endB.at()))
+    }
+
+    private static void planifier(final Study study)
+    {
+        final HeightField field = study.field;
+        final BlockPos a = study.a;
+        final BlockPos b = study.b;
+        final long budget = study.budgetMillis;
+        final Lead leadA = study.endA.lead();
+        final Lead leadB = study.endB.lead();
+        final byte[] join = study.join;
+        study.planning = CompletableFuture.supplyAsync(() -> RoutePlanner.plan(field, a.getX(), a.getZ(), b.getX(), b.getZ(), budget, leadA, leadB, join),
+          Util.backgroundExecutor());
+    }
+
+    /** Times a line that comes back onto a town's land is looked for again without the cells it did so on. */
+    private static final int MAX_REPRISES = 4;
+
+    /**
+     * Whether the study starts over: no way through the corridor to a gate (the rest of the land outside the wall is then
+     * tried), or a line that leaves a town's land and comes back onto it. {@code reprises} at -1 says the line is not allowed.
+     */
+    private static boolean reprendre(final Study study, @Nullable final RoutePlan plan)
+    {
+        if (plan != null)
         {
-            return null;
+            final TerresRoutes.Terres terres = TerresRoutes.terres(study.level);
+            final boolean[] interdites = TerresRoutes.interdites(plan.x, plan.z, plan.mode, terres, TerresRoutes.bout(study.level, study.endA),
+              plan.joined ? TerresRoutes.Bout.LIBRE : TerresRoutes.bout(study.level, study.endB));
+            boolean fautive = false;
+            for (int i = 0; i < interdites.length; i++)
+            {
+                if (interdites[i])
+                {
+                    fautive = true;
+                    study.field.mark(plan.x[i], plan.z[i], HeightField.FOREIGN);
+                }
+            }
+            if (!fautive)
+            {
+                return false;
+            }
+            if (++study.reprises <= MAX_REPRISES)
+            {
+                planifier(study);
+                return true;
+            }
         }
-        final Study retry = new Study(study.level, endA.at(), endB.at(), endA, endB, null, study.maxDistance, study.budgetMillis, study.done).start();
-        retry.fallback = true;
-        retry.ticks = study.ticks;
-        return retry;
+        if (!study.large && study.relief != null)
+        {
+            study.large = true;
+            study.reprises = 0;
+            System.arraycopy(study.relief, 0, study.field.flags, 0, study.relief.length);
+            RouteEnds.exclude(study.level, study.field, study.endA, study.endB, true);
+            planifier(study);
+            return true;
+        }
+        study.reprises = -1;
+        return false;
     }
 
     @SubscribeEvent
@@ -402,6 +439,14 @@ public final class RoutePlanning
         }
         STUDIES.clear();
         PENDING_IMPERIAL.forEach(study -> study.bar.removeAllPlayers());
+        PENDING_IMPERIAL.clear();
+    }
+
+    /** A site finished at the stop may have asked for a study after the others were dropped. */
+    @SubscribeEvent
+    public static void onServerStopped(final ServerStoppedEvent event)
+    {
+        STUDIES.clear();
         PENDING_IMPERIAL.clear();
     }
 }

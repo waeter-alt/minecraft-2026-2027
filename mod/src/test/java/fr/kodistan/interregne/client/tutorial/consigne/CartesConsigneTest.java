@@ -124,7 +124,7 @@ class CartesConsigneTest
     private static E avantAmeliorer()
     {
         return avantOr().bati("townhall", 2).bati("banque_regionale", 1).bati("mine_couronnes", 1).action(Parcours.FILONS).bati("chickenherder", 1).bati("cook", 1)
-          .paye(Parcours.OR, Parcours.NOURRIR, Parcours.NIVEAU2);
+          .paye(Parcours.OR, Parcours.NOURRIR, Parcours.NIVEAU2, Parcours.CARTE).ouvert(Parcours.CARTE);
     }
 
     private static String ou(final Consigne c)
@@ -152,6 +152,22 @@ class CartesConsigneTest
         assertEquals(2, c.total());
         assertEquals(0, c.faites());
         assertNull(c.ou());
+    }
+
+    /** R56: the moment to found, words of the validated mock-up; before it the card keeps leading him. */
+    @Test
+    void auMomentDeFonderPrendsTonSceptre()
+    {
+        final Consigne prendre = new E().fait(Cartes.SCEPTRE, Cartes.DANS_LA_BARRE).fait(Cartes.TERRAIN, "non").consigne(false);
+        assertEquals("Fonde ta ville", prendre.texte());
+        assertEquals("Prends ton sceptre.", prendre.raison());
+        assertEquals("", prendre.chapitre());
+        final Consigne enMain = new E().fait(Cartes.SCEPTRE, Cartes.EN_MAIN).consigne(false);
+        assertEquals("Fonde ta ville", enMain.texte());
+        assertEquals("Clic droit : le catalogue", enMain.raison());
+        assertEquals("Sors de la cité", new E().fait(Cartes.SCEPTRE, Cartes.DANS_LA_BARRE).fait(Cartes.SORTIE, "480").fait("dansLesMurs", "oui").consigne(false).texte());
+        assertEquals("Trouve où fonder ta ville", new E().fait(Cartes.SCEPTRE, Cartes.DANS_LA_BARRE).fait(Cartes.TERRAIN, "oui").consigne(false).texte());
+        assertEquals("Nomme ta ville", new E().fait(Cartes.SCEPTRE, Cartes.EN_MAIN).fait("vise", "nom").consigne(false).texte());
     }
 
     @Test
@@ -427,6 +443,18 @@ class CartesConsigneTest
         assertTrue(chantier.attente());
     }
 
+    /** Right after level 2: the map, by the player's own key, or by the town hall alone when he left it none. */
+    @Test
+    void laCarteParSaToucheOuParLHotelDeVille()
+    {
+        final E e = avantOr().bati("townhall", 2).bati("banque_regionale", 1).bati("mine_couronnes", 1).action(Parcours.FILONS).bati("chickenherder", 1).bati("cook", 1)
+          .paye(Parcours.OR, Parcours.NOURRIR, Parcours.NIVEAU2);
+        final Consigne c = e.fait(Cartes.TOUCHE_CARTE, "M").consigne();
+        assertEquals("Ouvre la carte", c.texte());
+        assertEquals("[M] ou à l'hôtel de ville", ou(c));
+        assertNull(c.raison());
+    }
+
     @Test
     void acte3DoleanceGarnisonMuraillesCaissesDecoration()
     {
@@ -434,8 +462,9 @@ class CartesConsigneTest
         assertEquals("Règle une doléance", doleance.texte());
         assertEquals("Un habitant est malade.", doleance.raison());
         assertEquals(Cartes.INTENDANCE, ou(doleance));
+        assertEquals("Appuie sur G", ou(niveau2().fait(Cartes.TOUCHE_INTENDANCE, "G").consigne()));
         assertEquals(Cartes.GRANDIR, doleance.chapitre());
-        assertEquals(6, doleance.total());
+        assertEquals(7, doleance.total());
 
         final E g = niveau2().action(Parcours.SOIN).paye(Parcours.DOLEANCES);
         final Consigne caserne = g.consigne();
@@ -461,7 +490,7 @@ class CartesConsigneTest
         assertEquals("Trace une muraille", muraille.texte());
         assertEquals("Offerte, quelle que soit sa taille : entoure toute ta ville.", muraille.raison());
         assertEquals("Catalogue › Murailles", ou(muraille));
-        assertEquals(3, muraille.faites());
+        assertEquals(4, muraille.faites());
 
         final E d = m.action(Parcours.MURAILLE).paye(Parcours.MURAILLES);
         final Consigne depot = d.consigne();
@@ -563,7 +592,7 @@ class CartesConsigneTest
     private static E toutFait()
     {
         return finAtteinte().bati("farmer", 1).bati("lumberjack", 1).bati("guardtower", 1).bati("tavern", 1).bati("relais_commercial", 1)
-          .action(Parcours.ROUTE).paye(Parcours.FERME, Parcours.BUCHERON, Parcours.TOUR, Parcours.TAVERNE, Parcours.RELAIS, Parcours.ROUTE_IMPERIALE);
+          .action(Parcours.ROUTE).action(Parcours.ACHAT_CAISSE).action(Parcours.VENTE_CAISSE).action(Parcours.VENTE_OBJET).paye(Parcours.FERME, Parcours.BUCHERON, Parcours.TOUR, Parcours.TAVERNE, Parcours.RELAIS, Parcours.ROUTE_IMPERIALE);
     }
 
     @Test
@@ -577,6 +606,8 @@ class CartesConsigneTest
         assertEquals(Cartes.ALLIES, toutFait().fait(Cartes.AUTRE_VILLE, "oui").consigne().pas().get(1).texte());
         assertTrue(ConsigneMise.calculer(POLICE, Style.A, c, new Place(388, 252, 0, 347), false).blocs().stream().noneMatch(b -> b.genre() == ConsigneMise.Genre.PIED));
         assertEquals(Cartes.FIN_NOTE, c.note());
+        assertEquals("Vise le niveau 3 : la cuisine.", c.pas().get(0).texte());
+        assertEquals(Cartes.CUISINE, toutFait().bati("townhall", 3).consigne().pas().get(0).texte(), "le niveau 3 est atteint");
         assertEquals(4, toutFait().fait("classe", "non").fait(Cartes.AUTRE_VILLE, "oui").consigne().pas().size());
         // Seven lines at Duncan's scale 4, the class line included: title, four ideas, the note on two
         final Consigne classe = toutFait().fait("classe", "non").fait(Cartes.AUTRE_VILLE, "oui").consigne();
@@ -597,6 +628,7 @@ class CartesConsigneTest
     {
         // The victory first ends the course; once read, the optional ones, the Relais and its road before the others (T7)
         assertEquals("Tutoriel terminé", finAtteinte().consigne().texte());
+        assertEquals(Cartes.COMMERCE, finAtteinte().consigne().pas().get(0).texte(), "le commerce n'est pas encore essayé");
         final E e = finAtteinte().paye(Parcours.FIN);
         final Consigne relais = e.consigne();
         assertEquals("Construis un relais", relais.texte());
@@ -606,8 +638,8 @@ class CartesConsigneTest
         assertEquals("Catalogue › Fondamentaux", ou(relais));
         final Consigne route = e.bati("relais_commercial", 1).consigne();
         assertEquals("Ouvre la route impériale", route.texte());
-        assertEquals(Cartes.ONGLET_EMPIRE, ou(route));
-        final Consigne ferme = e.action(Parcours.ROUTE).consigne();
+        assertEquals("Relais commercial › Empire", ou(route));
+        final Consigne ferme = e.action(Parcours.ROUTE).action(Parcours.ACHAT_CAISSE).action(Parcours.VENTE_CAISSE).action(Parcours.VENTE_OBJET).consigne();
         assertEquals("Construis une ferme", ferme.texte());
         assertEquals(Cartes.DECOUVRIR, ferme.chapitre());
         assertEquals(0, ferme.total());
@@ -616,6 +648,62 @@ class CartesConsigneTest
         assertEquals("Construis une tour", tour.texte());
         assertEquals("Catalogue › Armée", ou(tour));
         assertEquals("Construis une taverne", e.bati("guardtower", 1).consigne().texte());
+    }
+
+    private static E commerce(final String... faites)
+    {
+        final E e = finAtteinte().paye(Parcours.FIN).bati("relais_commercial", 1).bati("depot_regional", 1).action(Parcours.ROUTE);
+        List.of(faites).forEach(e::action);
+        return e;
+    }
+
+    /** The three trades word for word, as the mock-ups VUE-achete, VUE-vends-caisse and VUE-vends-objet write them. */
+    @Test
+    void lesTroisEtapesDuRelais()
+    {
+        final Consigne achat = commerce().consigne();
+        assertEquals("Achète une caisse", achat.texte());
+        assertEquals("L'Empire t'offre la première.", achat.raison());
+        assertEquals("Relais commercial › Empire", ou(achat));
+        assertEquals("Facultatif", achat.chapitre());
+        final Consigne caisse = commerce(Parcours.ACHAT_CAISSE).consigne();
+        assertEquals("Vends une caisse", caisse.texte());
+        assertNull(caisse.raison());
+        assertEquals("Relais commercial › Empire", ou(caisse));
+        final Consigne objet = commerce(Parcours.ACHAT_CAISSE, Parcours.VENTE_CAISSE).consigne();
+        assertEquals("Vends un objet", objet.texte());
+        assertEquals("Choisis dans ton entrepôt.", objet.raison());
+        assertEquals("Relais commercial › Ventes", ou(objet));
+        assertEquals("Relais commercial", commerce().fait("cible", "relais_commercial").fait("distanceCible", "40").consigne().cible().nom());
+    }
+
+    /** What the step misses is written instead of it; the objective followed does not move, so the step comes back alone. */
+    @Test
+    void sansCaisseLaCarteMontreCommentEnAvoir()
+    {
+        final E vente = commerce(Parcours.ACHAT_CAISSE).fait(Cartes.SANS_CAISSE, "oui");
+        final Consigne recolte = vente.consigne();
+        assertEquals("Récolte les caisses", recolte.texte());
+        assertNull(recolte.raison());
+        assertEquals(Parcours.VENTE_CAISSE, vente.ctx(true).suivi().id());
+        assertEquals("Vends une caisse", vente.fait(Cartes.SANS_CAISSE, "non").consigne().texte());
+        // Buying needs no crate
+        assertEquals("Achète une caisse", commerce().fait(Cartes.SANS_CAISSE, "oui").consigne().texte());
+
+        final E sansDepot = commerce(Parcours.ACHAT_CAISSE).fait(Cartes.SANS_CAISSE, "oui");
+        sansDepot.batiments.remove("depot_regional");
+        assertEquals("Construis le dépôt", sansDepot.consigne().texte());
+        final Consigne chantier = sansDepot.bati("depot_regional", 0).consigne();
+        assertTrue(chantier.attente(), "le dépôt monte : rien à poser de plus");
+
+        final E sansEntrepot = commerce();
+        sansEntrepot.batiments.remove("warehouse");
+        final Consigne entrepot = sansEntrepot.consigne();
+        assertEquals("Construis un entrepôt", entrepot.texte());
+        assertNull(entrepot.raison(), "la raison de l'étape ne vaut pas pour ce qui la remplace");
+        final E sansRelais = commerce(Parcours.ACHAT_CAISSE);
+        sansRelais.batiments.remove("relais_commercial");
+        assertEquals("Construis un relais", sansRelais.consigne().texte());
     }
 
     // --- Every task of the table holds on the card ---
@@ -671,6 +759,14 @@ class CartesConsigneTest
         toutes.add(apresFin.consigne());
         toutes.add(apresFin.bati("farmer", 1).bati("lumberjack", 1).consigne());
         toutes.add(apresFin.bati("guardtower", 1).bati("tavern", 1).consigne());
+        for (final String cible : new String[] {null, "relais_commercial"})
+        {
+            for (final E e : List.of(commerce(), commerce(Parcours.ACHAT_CAISSE), commerce(Parcours.ACHAT_CAISSE, Parcours.VENTE_CAISSE)))
+            {
+                toutes.add((cible == null ? e : e.fait("cible", cible).fait("distanceCible", "120")).consigne());
+            }
+        }
+        toutes.add(commerce(Parcours.ACHAT_CAISSE).fait(Cartes.SANS_CAISSE, "oui").fait("cible", "depot_regional").fait("distanceCible", "120").consigne());
         final List<String> ecarts = new ArrayList<>();
         for (final Consigne c : toutes)
         {

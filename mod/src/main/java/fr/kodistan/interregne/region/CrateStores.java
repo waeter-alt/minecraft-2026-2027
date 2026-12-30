@@ -57,6 +57,26 @@ public final class CrateStores
     }
 
     /**
+     * Whether what the warehouse holds can be counted: false while one is built but not loaded, with its racks (every member
+     * is far from the town). {@link #warehouseRacks} then sees nothing, or a part: that is not an empty warehouse.
+     */
+    public static boolean lisible(final IColony colony)
+    {
+        if (!(colony.getWorld() instanceof ServerLevel level))
+        {
+            return false;
+        }
+        for (final IBuilding building : colony.getBuildingManager().getBuildings().values())
+        {
+            if (building instanceof IWareHouse && !(level.isLoaded(building.getPosition()) && building.getContainers().stream().allMatch(level::isLoaded)))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Crates of this type the warehouse racks can still take, by the rule {@link TileEntityWareHouse#getRackForStack}
      * files by: only loaded racks with a free slot count (an empty slot for a full stack, a partial stack of the same type
      * for what it lacks); racks without a free slot are never chosen, whatever partial stacks they hold. 0 without a

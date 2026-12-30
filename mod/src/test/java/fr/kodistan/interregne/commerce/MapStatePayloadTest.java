@@ -16,10 +16,10 @@ class MapStatePayloadTest
     void townsPlacesAndCaravansComeBackAsSent()
     {
         final MapStatePayload sent = new MapStatePayload(
-          List.of(new MapStatePayload.Colony(3, "Ville de con", 640, -410)),
-          List.of(new MapStatePayload.Place(MapStatePayload.CITE, "Cité impériale", -70, -80, 70, 60),
-            new MapStatePayload.Place(MapStatePayload.DOCK, "Entrepôts de la Couronne", 0, 80, 0, 80)),
-          List.of(new MapStatePayload.Caravan(9, 3, -1, "Ville de con → l'Hôtel des Ventes : 12 objets", 300, -200, -90, 40, 2, false)));
+          List.of(new MapStatePayload.Colony(3, "Ville de con", 640, 71, -410, 12)),
+          List.of(new MapStatePayload.Place(MapStatePayload.CITE, "Cité impériale", 64, -70, -80, 70, 60),
+            new MapStatePayload.Place(MapStatePayload.DOCK, "Entrepôts de la Couronne", 65, 0, 80, 0, 80)),
+          List.of(new MapStatePayload.Caravan(9, 3, -1, "Ville de con → l'Hôtel des Ventes : 12 objets", 300, 68, -200, -90, 40, 2, false)));
         final RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
         MapStatePayload.STREAM_CODEC.encode(buf, sent);
         final MapStatePayload got = MapStatePayload.STREAM_CODEC.decode(buf);

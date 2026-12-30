@@ -34,7 +34,7 @@ public final class Parcours
      * One task.
      *
      * @param type   what it asks
-     * @param cle    MineColonies building id ({@code warehouse}…) for BATIR and OUVRIR, action id for ACTION
+     * @param cle    MineColonies building id ({@code warehouse}…) for BATIR and OUVRIR (or {@link #CARTE}), action id for ACTION
      * @param niveau level to reach for BATIR with {@code nombre == 1}; ignored otherwise
      * @param nombre buildings asked for BATIR; above 1 they only need to be placed (site finished or not)
      * @param texte  the task as the card writes it
@@ -135,6 +135,8 @@ public final class Parcours
     public static final String NOURRIR   = "nourrir";
     public static final String CAISSES   = "caisses";
     public static final String NIVEAU2   = "niveau2";
+    /** The kingdom map, both an objective and the « window » of its OUVRIR task: opened by its key or from the town hall. */
+    public static final String CARTE     = "carte";
     public static final String CHEMINS   = "chemins";
     public static final String TERRAFORMATION = "terraformation";
     public static final String AMELIORER = "ameliorer";
@@ -149,8 +151,15 @@ public final class Parcours
     public static final String BUCHERON  = "bucheron";
     public static final String TOUR      = "tour_de_garde";
     public static final String TAVERNE   = "taverne";
+    /** Open from the town hall's level that unlocks the kitchen ({@code colony.BuildingUnlocks}). */
+    public static final String CUISINE   = "cuisine";
+    public static final int NIVEAU_CUISINE = 3;
     public static final String RELAIS    = "relais";
     public static final String ROUTE_IMPERIALE = "route_imperiale";
+    /** The three trades of the Relais, each both an objective and its action: met when the caravan leaves, never undone after. */
+    public static final String ACHAT_CAISSE = "achat_caisse";
+    public static final String VENTE_CAISSE = "vente_caisse";
+    public static final String VENTE_OBJET  = "vente_objet";
 
     /** Action ids. */
     public static final String RECOLTE     = "recolte";
@@ -166,6 +175,15 @@ public final class Parcours
     public static final String MURAILLE    = "muraille";
     /** The road to the Empire opened from the Relais commercial. */
     public static final String ROUTE       = "route";
+    /**
+     * No road to the Empire can be opened from this town (too far, or no way found): {@link #ROUTE_IMPERIALE} is closed, and
+     * the trades after it, until a new attempt starts. Not a task: outside the objectives, like {@link #AMELIORATION_LACHEE}.
+     */
+    public static final String ROUTE_IMPOSSIBLE = "route.impossible";
+    /** A first caravan of the town left, whatever it carries (the page « Les caravanes »). Not a task. */
+    public static final String CARAVANE    = "caravane";
+    /** A first dish lit in the kitchen (the arrow after its page). */
+    public static final String PLAT        = "plat";
     public static final String DECORE      = "decoration";
     /** The rival town's assault repelled (objective {@link #DEFENSE}). */
     public static final String REPOUSSE    = "repousse";
@@ -219,6 +237,9 @@ public final class Parcours
         // Doable as soon as the crates are there; listed after the three, so the card proposes it last
         add(new Objectif(NIVEAU2, Acte.NIVEAU_2, "Passe ta ville au niveau 2", "",
           List.of(batir("townhall", 2, 1, "Améliore l'hôtel de ville")), List.of(STOCK), false));
+        // Level 2 has just unlocked it. Nothing comes after it: neither the war nor the end waits for it
+        add(new Objectif(CARTE, Acte.DEFENDRE, "Ouvre la carte", "",
+          List.of(ouvrir(CARTE, "Ouvre la carte")), List.of(NIVEAU2), false));
         // The town hall has just shown what upgrading is: the same gesture on another building, before anything else. Any
         // building does (bati); « niveau2 » brings what it costs, and Amelioration what was spent elsewhere
         add(new Objectif(AMELIORER, Acte.DEFENDRE, "Améliore une habitation", "Un lit de plus !",
@@ -252,6 +273,15 @@ public final class Parcours
         add(new Objectif(ROUTE_IMPERIALE, Acte.DECOUVRIR, "Ouvre la route impériale",
           "Depuis ton Relais commercial : tes caravanes vendent et achètent des caisses à l'Empire.",
           List.of(action(ROUTE, "Ouvre la route impériale")), List.of(RELAIS), true));
+        add(new Objectif(ACHAT_CAISSE, Acte.DECOUVRIR, "Achète une caisse", "L'Empire t'offre la première.",
+          List.of(action(ACHAT_CAISSE, "Achète une caisse")), List.of(ROUTE_IMPERIALE), true));
+        add(new Objectif(VENTE_CAISSE, Acte.DECOUVRIR, "Vends une caisse", "",
+          List.of(action(VENTE_CAISSE, "Vends une caisse")), List.of(ACHAT_CAISSE), true));
+        add(new Objectif(VENTE_OBJET, Acte.DECOUVRIR, "Vends un objet", "Choisis dans ton entrepôt.",
+          List.of(action(VENTE_OBJET, "Vends un objet")), List.of(VENTE_CAISSE), true));
+        // Before the other optional ones: level 3 has just unlocked it, it was proposed four buildings later
+        add(new Objectif(CUISINE, Acte.DECOUVRIR, "Cuisine un plat", "",
+          List.of(batir("kitchen", 1, 1, "Construis une cuisine"), action(PLAT, "Active un plat")), List.of(NIVEAU2), true));
         add(new Objectif(FERME, Acte.DECOUVRIR, "Construis une ferme", "",
           List.of(batir("farmer", 1, 1, "Construis une ferme")), List.of(STOCK), true));
         add(new Objectif(BUCHERON, Acte.DECOUVRIR, "Construis un bûcheron", "",
@@ -304,6 +334,20 @@ public final class Parcours
     public static Objectif byId(@Nullable final String id)
     {
         return id == null ? null : BY_ID.get(id);
+    }
+
+    /**
+     * The page of the Relais where one of its objectives is done (the card's « où » line), or null for any other objective.
+     */
+    @Nullable
+    public static String ou(final String objectifId)
+    {
+        return switch (objectifId)
+        {
+            case ROUTE_IMPERIALE, ACHAT_CAISSE, VENTE_CAISSE -> "Relais commercial › Empire";
+            case VENTE_OBJET -> "Relais commercial › Ventes";
+            default -> null;
+        };
     }
 
     /**
@@ -479,11 +523,16 @@ public final class Parcours
     }
 
     /**
-     * Whether an objective is open: not done, and those it comes after done (by this player, or paid for his town).
+     * Whether an objective is open: not done, and those it comes after done (by this player, or paid for his town). The road
+     * to the Empire is not while none is possible, nor the kitchen while it is locked: the card would hold the player on a
+     * step he cannot do.
      */
     public static boolean ouvert(final Objectif objectif, final Etat etat)
     {
-        if (fait(objectif, etat))
+        if (fait(objectif, etat) || ROUTE_IMPERIALE.equals(objectif.id()) && etat.actions().contains(ROUTE_IMPOSSIBLE)
+              || CUISINE.equals(objectif.id()) && etat.niveau("townhall") < NIVEAU_CUISINE
+              // Never opened by the time the rival attacks: the card has better to say from then on
+              || CARTE.equals(objectif.id()) && (ouvert(BY_ID.get(DEFENSE), etat) || fait(BY_ID.get(DEFENSE), etat)))
         {
             return false;
         }
@@ -573,6 +622,31 @@ public final class Parcours
             }
         }
         return ouverts.isEmpty() ? null : ouverts.get(0);
+    }
+
+    /** The trade with the Empire, step by step. */
+    private static final List<String> COMMERCE = List.of(RELAIS, ROUTE_IMPERIALE, ACHAT_CAISSE, VENTE_CAISSE, VENTE_OBJET);
+
+    /**
+     * What the card follows once this step of the trade with the Empire is done: the next one, even while the main course is
+     * unfinished (a Relais built early). Null out of the trade, at its end, or while the town cannot pay the road.
+     */
+    @Nullable
+    public static Objectif suiteCommerce(@Nullable final Objectif fini, final Etat etat, final boolean routePayable)
+    {
+        if (fini == null || !COMMERCE.contains(fini.id()) || !fait(fini, etat))
+        {
+            return null;
+        }
+        for (final String id : COMMERCE)
+        {
+            final Objectif suite = BY_ID.get(id);
+            if (ouvert(suite, etat))
+            {
+                return id.equals(ROUTE_IMPERIALE) && !routePayable ? null : suite;
+            }
+        }
+        return null;
     }
 
     /**

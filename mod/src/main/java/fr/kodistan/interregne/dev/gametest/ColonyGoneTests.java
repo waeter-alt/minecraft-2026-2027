@@ -226,4 +226,33 @@ public final class ColonyGoneTests
         contracts.all().remove(elsewhere);
         helper.succeed();
     }
+
+    /**
+     * The Empire's free crate: a deleted town's is forgotten, by its purge or, that one missed, when a town is founded under
+     * the same id; an abandoned town keeps it spent.
+     */
+    @GameTest(template = "empty")
+    public static void theOfferedCrateGoesWithADeletedTownNotAnAbandonedOne(final GameTestHelper helper)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        final Contracts contracts = Contracts.get(server);
+        final int id = 9241;
+        final IColony town = colony(id);
+        final long[] path = {0L, 1L};
+        contracts.oublierOffre(id);
+
+        check(helper, contracts.envoyerOffre(server, null, town, Crate.BOIS, path) == null, "set-up: the offer leaves");
+        ColonyGone.endRelations(server, id, other -> null, "test");
+        check(helper, contracts.of(id).isEmpty(), "an abandoned town's caravan is over");
+        check(helper, !contracts.offreDisponible(id), "an abandoned town must not get a second crate");
+
+        ColonyGone.purge(server, id, "Disparue", other -> null);
+        check(helper, contracts.offreDisponible(id), "the next town of this id must have its own offer after a purge");
+
+        check(helper, contracts.envoyerOffre(server, null, town, Crate.BOIS, path) == null, "set-up: taken again");
+        contracts.all().removeIf(contract -> contract.buyer == id);
+        ColonyGone.onFounded(server, town);
+        check(helper, contracts.offreDisponible(id), "a town founded under an id whose purge was missed must have its own offer");
+        helper.succeed();
+    }
 }

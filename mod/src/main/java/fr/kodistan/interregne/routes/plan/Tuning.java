@@ -24,6 +24,8 @@ final class Tuning
     static final int WET_MAX = 2;
     static final float WET_COLUMN = 4F;
     static final float BLOCKED_COLUMN = 30F;
+    static final float POSE_COLUMN = 15F;
+    static final float POSE_CENTRE = 60F;
     /** A cell of road that already exists: cheaper than the best new ground, so routes share a trunk and a bridge. */
     static final float EXISTING_ROAD = 0.6F;
 

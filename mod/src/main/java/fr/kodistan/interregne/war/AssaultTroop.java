@@ -80,7 +80,10 @@ public abstract class AssaultTroop extends AbstractEntityMinecoloniesRaider impl
         entityData.set(LEVEL, Math.max(1, Math.min(MAX_LEVEL, level)));
     }
 
-    /** Tints the troop's glow with its colony's color: {@link #getColony()} is the defender, not the sender. */
+    /**
+     * Tints the troop's glow with its colony's color, for who has no side in its assault (see {@link CampsVus}):
+     * {@link #getColony()} is the defender, not the sender.
+     */
     public void setSenderColor(final int rgb)
     {
         entityData.set(COLOR, rgb);
@@ -89,6 +92,11 @@ public abstract class AssaultTroop extends AbstractEntityMinecoloniesRaider impl
     @Override
     public int getTeamColor()
     {
+        final Integer camp = CampsVus.contour(this);
+        if (camp != null)
+        {
+            return camp;
+        }
         final int color = entityData.get(COLOR);
         return color < 0 ? super.getTeamColor() : color;
     }
@@ -258,6 +266,17 @@ public abstract class AssaultTroop extends AbstractEntityMinecoloniesRaider impl
         if (isRemoved() && getColony() == null && tag.getInt("colony") == 0)
         {
             revive();
+        }
+    }
+
+    /** Its first tick gives it MineColonies' raider stats, over whatever was set at its birth. */
+    @Override
+    public void registerWithColony()
+    {
+        super.registerWithColony();
+        if (getColony() != null && level().getServer() != null && fr.kodistan.interregne.tutorial.Rivale.estRivale(level().getServer(), getColony().getID()))
+        {
+            fr.kodistan.interregne.tutorial.Rivale.equiper(this);
         }
     }
 

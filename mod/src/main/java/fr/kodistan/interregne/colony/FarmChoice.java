@@ -6,11 +6,13 @@ import com.minecolonies.api.colony.workorders.IServerWorkOrder;
 import com.minecolonies.api.colony.workorders.WorkOrderType;
 import com.minecolonies.core.colony.workorders.WorkOrderBuilding;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.deplacement.RemappageMod;
 import fr.kodistan.interregne.network.FarmCropPayload;
 import fr.kodistan.interregne.network.OpenFarmCropPayload;
 import fr.kodistan.interregne.production.Farms;
 import fr.kodistan.interregne.production.Huts;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -126,6 +128,12 @@ public final class FarmChoice
     public static Farms.Crop takeChosenCrop(final IBuilding farm)
     {
         return PENDING_CROP.remove(key(farm));
+    }
+
+    /** A moved farm keeps the crop chosen for its site. */
+    public static void transferer(final int colony, final BlockPos before, final BlockPos after)
+    {
+        RemappageMod.transferer(PENDING_CROP, colony + ":" + before.asLong(), colony + ":" + after.asLong());
     }
 
     private static String key(final IBuilding farm)

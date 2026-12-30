@@ -27,6 +27,7 @@ import fr.kodistan.interregne.colony.UniqueHuts;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.client.build.BuildMode;
 import fr.kodistan.interregne.client.build.BuildModeScreen;
+import fr.kodistan.interregne.client.build.DeplacementMode;
 import fr.kodistan.interregne.client.build.PathCard;
 import fr.kodistan.interregne.client.build.BaguettePortee;
 import fr.kodistan.interregne.network.WallSyncPayload;
@@ -780,8 +781,8 @@ public final class CatalogueScreen extends ParchmentScreen
 
     private int cardsTop()
     {
-        // The amenities start with two big cards, the path traced by hand and the terraforming, which have no plan to choose
-        return headTop() + (pathCardShown() && !headScrolled() ? headHeight() + HEAD_GAP : 0);
+        // The amenities start with the big cards, the path traced by hand, the terraforming and the moving, which have no plan to choose
+        return headTop() + (pathCardShown() && !headScrolled() ? headTotal(headHeight()) + HEAD_GAP : 0);
     }
 
     private boolean headScrolled()
@@ -800,17 +801,45 @@ public final class CatalogueScreen extends ParchmentScreen
      */
     private int headHeight()
     {
-        final int under = y0 + h - 6 - headTop();
+        final int under = y0 + h - 6 - headTop() - headTotal(0);
         final int room = under - HEAD_ROOM >= PathCard.MIN_HEIGHT ? under - HEAD_ROOM : under - HEAD_ROOM_LOW;
         return Math.max(PathCard.MIN_HEIGHT, Math.min(room, Math.min(PathCard.MAX_HEIGHT, headWidth())));
     }
 
     private int headWidth()
     {
-        return (centerWidth() - GAP) / 2;
+        return threeAcross() ? thirdWidth() : (centerWidth() - GAP) / 2;
     }
 
-    /** The two big cards head the amenities, once that category is unlocked. */
+    private int thirdWidth()
+    {
+        return (centerWidth() - 2 * GAP) / 3;
+    }
+
+    private boolean threeAcross()
+    {
+        return PathCard.fits(font, thirdWidth());
+    }
+
+    /** The room of big cards {@code cards} high, with the moving one under them when three do not fit side by side. */
+    private int headTotal(final int cards)
+    {
+        return cards + (threeAcross() ? 0 : GAP + PathCard.LINE_HEIGHT);
+    }
+
+    /** The moving card, {x, y, width, height}. */
+    private int[] moveRect()
+    {
+        return threeAcross() ? new int[] {centerLeft() + centerWidth() - headWidth(), headTop(), headWidth(), headHeight()}
+                 : new int[] {centerLeft(), headTop() + headHeight() + GAP, centerWidth(), PathCard.LINE_HEIGHT};
+    }
+
+    private int terraLeft()
+    {
+        return threeAcross() ? centerLeft() + headWidth() + GAP : centerLeft() + centerWidth() - headWidth();
+    }
+
+    /** The big cards head the amenities, once that category is unlocked. */
     private boolean pathCardShown()
     {
         return !fresh && need == CatalogueIndex.Need.GROUNDS && !categoryLocked(need);
@@ -823,14 +852,20 @@ public final class CatalogueScreen extends ParchmentScreen
 
     private boolean overTerraCard(final double mouseX, final double mouseY)
     {
-        return pathCardShown() && !headScrolled() && inside(mouseX, mouseY, centerLeft() + centerWidth() - headWidth(), headTop(), headWidth(), headHeight());
+        return pathCardShown() && !headScrolled() && inside(mouseX, mouseY, terraLeft(), headTop(), headWidth(), headHeight());
+    }
+
+    private boolean overMoveCard(final double mouseX, final double mouseY)
+    {
+        final int[] r = moveRect();
+        return pathCardShown() && !headScrolled() && inside(mouseX, mouseY, r[0], r[1], r[2], r[3]);
     }
 
     private ScrollGrid grid()
     {
         // Two columns only when each card still has room for a building's name
         grid.setColumns(centerWidth() >= 2 * CARD_MIN_W + GAP ? 2 : 1);
-        grid.setHead(pathCardShown() ? headHeight() + HEAD_GAP : 0);
+        grid.setHead(pathCardShown() ? headTotal(headHeight()) + HEAD_GAP : 0);
         grid.layout(centerLeft(), headTop(), centerWidth(), y0 + h - 6, CARD_H);
         return grid;
     }
@@ -899,8 +934,9 @@ public final class CatalogueScreen extends ParchmentScreen
             final int headW = headWidth();
             final int headH = headHeight();
             // Scrolled away, the path's card is above the list: the tutorial says « Fais défiler »
-            Anchors.mark(Anchors.CATALOGUE_PATH, left, headScrolled() ? headTop() - headH - HEAD_GAP : headTop(), headW, headH, headTop(), y0 + h - 6);
-            Anchors.mark(Anchors.CATALOGUE_TERRA, left + centerWidth() - headW, headScrolled() ? headTop() - headH - HEAD_GAP : headTop(), headW, headH,
+            final int headY = headScrolled() ? headTop() - headTotal(headH) - HEAD_GAP : headTop();
+            Anchors.mark(Anchors.CATALOGUE_PATH, left, headY, headW, headH, headTop(), y0 + h - 6);
+            Anchors.mark(Anchors.CATALOGUE_TERRA, terraLeft(), headY, headW, headH,
               headTop(), y0 + h - 6);
         }
         if (pathCardShown() && !headScrolled())
@@ -908,7 +944,9 @@ public final class CatalogueScreen extends ParchmentScreen
             final int headW = headWidth();
             final int headH = headHeight();
             PathCard.path(graphics, font, left, headTop(), headW, headH, overPathCard(mouseX, mouseY));
-            PathCard.terraforming(graphics, font, left + centerWidth() - headW, headTop(), headW, headH, overTerraCard(mouseX, mouseY));
+            PathCard.terraforming(graphics, font, terraLeft(), headTop(), headW, headH, overTerraCard(mouseX, mouseY));
+            final int[] move = moveRect();
+            PathCard.moving(graphics, font, move[0], move[1], move[2], move[3], overMoveCard(mouseX, mouseY));
         }
         if (entries.isEmpty() && !loaded)
         {
@@ -1446,6 +1484,11 @@ public final class CatalogueScreen extends ParchmentScreen
         if (overTerraCard(mouseX, mouseY))
         {
             BuildMode.openTerra();
+            return true;
+        }
+        if (overMoveCard(mouseX, mouseY))
+        {
+            DeplacementMode.ouvrir();
             return true;
         }
         final List<CatalogueIndex.Entry> list = visible();

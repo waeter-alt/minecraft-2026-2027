@@ -23,10 +23,14 @@ public final class HeightField
     public static final int UNKNOWN = 16;
     /** An existing road or bridge deck, its {@link #ground} the level one walks on: a new route may follow it. */
     public static final int ROAD = 32;
-    /** Another colony's land, or a town's own wall and streets: a route goes around, never through. */
+    /** A town's land, but for the corridor to the gate the route is hooked to: it goes around, never through. */
     public static final int FOREIGN = 64;
-    /** The land of an end colony without a wall: the road goes in to its town hall's door, two blocks wide. */
-    public static final int TOWN = 128;
+
+    /**
+     * A player's block on the ground or in its place, water he poured, a tree he planted: the road leaves it as it stands, so a
+     * line through it would have a hole. Gone round at a price; still passed when there is no other way.
+     */
+    public static final int POSE = 128;
 
     private static final int MAGIC = 0x52544552;
 

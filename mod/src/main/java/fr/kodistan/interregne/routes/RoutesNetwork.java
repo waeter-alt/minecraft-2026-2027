@@ -14,6 +14,7 @@ public final class RoutesNetwork
         r.playToServer(fr.kodistan.interregne.terrain.TerraHistoirePayload.TYPE, fr.kodistan.interregne.terrain.TerraHistoirePayload.STREAM_CODEC, fr.kodistan.interregne.terrain.Terraformation::onHistoire);
         Net.toClient(r, fr.kodistan.interregne.terrain.TerraEtatPayload.TYPE, fr.kodistan.interregne.terrain.TerraEtatPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.build.ClientTerra.put(p));
         Net.toClient(r, RoadStatePayload.TYPE, RoadStatePayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.routes.RoadScreen.open(p));
+        Net.toClient(r, RetourRoutePayload.TYPE, RetourRoutePayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.routes.RetourRoute.put(p.attendu()));
         Net.toClient(r, RoadLinesPayload.TYPE, RoadLinesPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.walls.ClientRoads.put(p));
     }
 
