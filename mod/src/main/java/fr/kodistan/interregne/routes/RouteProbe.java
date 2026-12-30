@@ -22,6 +22,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * Reads one column of terrain the way a route sees it: where the ground is once trees and plants are set aside,
@@ -49,6 +50,12 @@ public final class RouteProbe
         }
 
         public boolean blocked()
+        {
+            return (flags & (HeightField.BLOCKED | HeightField.POSE)) != 0;
+        }
+
+        /** Something built stands there, more than what a player put down on the ground or planted in it. */
+        public boolean built()
         {
             return (flags & HeightField.BLOCKED) != 0;
         }
@@ -91,7 +98,8 @@ public final class RouteProbe
     public static Column of(final ServerLevel level, final int x, final int z)
     {
         final ChunkAccess chunk = level.getChunk(x >> 4, z >> 4);
-        return scan(level::getBlockState, BlocsPoses.de(chunk), chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15), level.getMinBuildHeight(), x, z);
+        return scan(level::getBlockState, BlocsPoses.de(chunk), pos -> BlocsPoses.tient(level, pos), chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15),
+          chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15), level.getMinBuildHeight(), x, z);
     }
 
     /**
@@ -105,7 +113,8 @@ public final class RouteProbe
         return scan(pos -> {
             final BlockState state = level.getBlockState(pos);
             return ignore.test(state) ? air : state;
-        }, BlocsPoses.de(chunk), chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15), level.getMinBuildHeight(), x, z);
+        }, BlocsPoses.de(chunk), pos -> BlocsPoses.tient(level, pos), chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15),
+          chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15), level.getMinBuildHeight(), x, z);
     }
 
     /**
@@ -126,10 +135,15 @@ public final class RouteProbe
         };
         final Columns columns = new Columns(new short[256], new short[256], new byte[256]);
         final Map<Integer, Block> poses = BlocsPoses.de(chunk);
+        final Predicate<BlockPos> posee = pos -> {
+            final ChunkAccess ici = pos.getX() >> 4 == cx && pos.getZ() >> 4 == cz ? chunk : level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+            return ici != null && BlocsPoses.tient(BlocsPoses.de(ici), pos.getX(), pos.getY(), pos.getZ(), ici.getBlockState(pos));
+        };
         final int min = level.getMinBuildHeight();
         for (int i = 0; i < 256; i++)
         {
-            store(columns, i, scan(blocks, poses, chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, i & 15, i >> 4), min, (cx << 4) + (i & 15), (cz << 4) + (i >> 4)));
+            store(columns, i, scan(blocks, poses, posee, chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, i & 15, i >> 4),
+              chunk.getHeight(Heightmap.Types.WORLD_SURFACE, i & 15, i >> 4), min, (cx << 4) + (i & 15), (cz << 4) + (i >> 4)));
         }
         return columns;
     }
@@ -207,6 +221,7 @@ public final class RouteProbe
         };
         final Columns columns = new Columns(new short[256], new short[256], new byte[256]);
         final Map<Integer, Block> poses = BlocsPoses.de(tag);
+        final Predicate<BlockPos> posee = pos -> BlocsPoses.tient(poses, pos.getX(), pos.getY(), pos.getZ(), reader.apply(pos));
         final int top = highest < 0 ? minY : minY + (highest << 4) + 15;
         final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int i = 0; i < 256; i++)
@@ -219,7 +234,7 @@ public final class RouteProbe
             {
                 y--;
             }
-            store(columns, i, scan(reader, poses, y, minY, x, z));
+            store(columns, i, scan(reader, poses, posee, y, y, minY, x, z));
         }
         return columns;
     }
@@ -231,20 +246,49 @@ public final class RouteProbe
         columns.flags()[i] = (byte) column.flags();
     }
 
-    /** What a player piled up two blocks high or more is a build like any other, even in earth or stone. */
-    private static Column scan(final Function<BlockPos, BlockState> blocks, final Map<Integer, Block> poses, final int top, final int min, final int x, final int z)
+    /**
+     * What a player piled up two blocks high or more is a build like any other, even in earth or stone. Less than that, water he
+     * poured or a tree he planted: the road goes round when it can, and never touches it.
+     *
+     * @param posee whether the block standing somewhere, in this chunk or the next, is a player's
+     * @param haut  y of the highest block of the column, flowers and torches included
+     */
+    private static Column scan(final Function<BlockPos, BlockState> blocks, final Map<Integer, Block> poses, final Predicate<BlockPos> posee, final int top, final int haut,
+      final int min, final int x, final int z)
     {
         final Column column = scan(blocks, top, min, x, z);
-        if (poses.isEmpty() || column.flags() != 0 || !BlocsPoses.tient(poses, x, column.ground(), z, blocks.apply(new BlockPos(x, column.ground(), z))))
+        if (column.built())
         {
             return column;
         }
-        final BlockState air = Blocks.AIR.defaultBlockState();
-        final Column dessous = scan(pos -> {
-            final BlockState state = blocks.apply(pos);
-            return BlocsPoses.tient(poses, pos.getX(), pos.getY(), pos.getZ(), state) ? air : state;
-        }, column.ground(), min, x, z);
-        return column.ground() - dessous.ground() >= RAPPORTE ? new Column(column.ground(), column.bed(), HeightField.BLOCKED) : column;
+        final BlockPos surface = new BlockPos(x, column.ground(), z);
+        final BlockState sol = blocks.apply(surface);
+        if (!sol.getFluidState().isEmpty() && !sol.getFluidState().isSource() && BlocsPoses.coule(blocks, posee, surface))
+        {
+            return new Column(column.ground(), column.bed(), column.flags() | HeightField.POSE);
+        }
+        if (poses.isEmpty())
+        {
+            return column;
+        }
+        if (column.flags() == 0 && BlocsPoses.tient(poses, x, column.ground(), z, sol))
+        {
+            final BlockState air = Blocks.AIR.defaultBlockState();
+            final Column dessous = scan(pos -> {
+                final BlockState state = blocks.apply(pos);
+                return state != null && pos.getX() == x && pos.getZ() == z && BlocsPoses.tient(poses, x, pos.getY(), z, state) ? air : state;
+            }, column.ground(), min, x, z);
+            return new Column(column.ground(), column.bed(), column.ground() - dessous.ground() >= RAPPORTE ? HeightField.BLOCKED : HeightField.POSE);
+        }
+        final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int y = haut; y >= column.base(); y--)
+        {
+            if (BlocsPoses.tient(poses, x, y, z, blocks.apply(pos.set(x, y, z))))
+            {
+                return new Column(column.ground(), column.bed(), column.flags() | HeightField.POSE);
+            }
+        }
+        return column;
     }
 
     private static Column scan(final Function<BlockPos, BlockState> blocks, final int top, final int min, final int x, final int z)

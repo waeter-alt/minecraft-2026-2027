@@ -194,15 +194,21 @@ public final class RouteVeilleTests
         final IColony[] villes = new IColony[2];
         final Object[] releve = new Object[1];
         final int[] route = {-1};
+        final List<BlockPos> anciens = new java.util.ArrayList<>();
+        final Map<BlockPos, BlockState> poses = new java.util.HashMap<>();
         banc.etape(() -> {
             villes[0] = banc.ville("Recul A", 72, 72, 2);
             villes[1] = banc.ville("Recul B", 312, 72, 1);
+            anciens.addAll(anciens(banc, banc.at(264, 0, 72)));
+            poser(banc, banc.joueurs.get(0), poses, banc.at(280, 0, 72), net.minecraft.world.item.Items.COARSE_DIRT);
             releve[0] = banc.releve(PROFOND);
             AllianceRoad.start(banc.level.getServer(), villes[0], villes[1]);
         });
         @SuppressWarnings("unchecked") final Map<Long, BlockState> avant = (Map<Long, BlockState>) releve[0];
         new Suite(banc, quand("route construite", () -> banc.route() >= 0, () -> {
             route[0] = banc.route();
+            helper.assertTrue(anciens.stream().anyMatch(pos -> banc.level.getBlockState(pos) != avant.get(pos.asLong())), "mise en place : la route ne passe pas sur les anciens blocs");
+            poses.forEach((pos, state) -> helper.assertTrue(banc.level.getBlockState(pos) == state, "la route a pris le bloc du joueur en " + pos.toShortString()));
             banc.terres(villes[1], 3);
             helper.assertTrue(!horsDe(banc, route[0], villes[1]), "mise en place : la ville n'a pas grandi sur la route");
             if (porte)
@@ -821,6 +827,29 @@ public final class RouteVeilleTests
     @GameTest(template = "empty", batch = "route_veille_16", timeoutTicks = TICKS)
     public static void laRouteDeGuerreLaisseLesBlocsDesJoueurs(final GameTestHelper helper)
     {
+        blocsDesJoueurs(helper, true);
+    }
+
+    @GameTest(template = "empty", batch = "route_veille_20", timeoutTicks = TICKS)
+    public static void laRouteCommercialeLaisseLesBlocsDesJoueurs(final GameTestHelper helper)
+    {
+        blocsDesJoueurs(helper, false);
+    }
+
+    private static void ouvrir(final BancRoutes banc, final IColony a, final IColony b, final boolean guerre)
+    {
+        if (guerre)
+        {
+            WarRoad.start(banc.level, a, b, null);
+        }
+        else
+        {
+            AllianceRoad.start(banc.level.getServer(), a, b);
+        }
+    }
+
+    private static void blocsDesJoueurs(final GameTestHelper helper, final boolean guerre)
+    {
         final BancRoutes banc = new BancRoutes(helper, 400, 96, 8);
         final IColony[] villes = new IColony[2];
         final Map<Long, BlockState> avant = new java.util.HashMap<>();
@@ -828,12 +857,15 @@ public final class RouteVeilleTests
         final BlockPos[][] cells = new BlockPos[1][];
         final int[][] memoires = new int[1][];
         final int[] route = {-1};
+        final long[] tick = new long[1];
+        final BlockPos[] perchoir = new BlockPos[1];
+        final List<BlockPos> anciens = new java.util.ArrayList<>();
         banc.etape(() -> {
             villes[0] = banc.ville("Blocs A", 40, 40, 1);
             villes[1] = banc.ville("Blocs B", 344, 40, 1);
         });
         final ServerPlayer joueur = banc.joueurs.get(0);
-        new Suite(banc, quand("le terrain posé", () -> helper.getTick() > 40, () -> WarRoad.start(banc.level, villes[0], villes[1], null)),
+        new Suite(banc, quand("le terrain posé", () -> helper.getTick() > 40, () -> ouvrir(banc, villes[0], villes[1], guerre)),
           quand("première route", () -> banc.route() >= 0, () -> {
               cells[0] = registre(banc).path(banc.route());
               memoires[0] = memoires(banc, banc.route()).clone();
@@ -862,27 +894,132 @@ public final class RouteVeilleTests
               final CompoundTag sauve = net.minecraft.world.level.chunk.storage.ChunkSerializer.write(banc.level, banc.level.getChunk(motte));
               helper.assertTrue(sauve.getCompound(net.neoforged.neoforge.attachment.AttachmentHolder.ATTACHMENTS_NBT_KEY).contains("interregne:blocs_poses"),
                 "les blocs posés ne sont pas sauvés avec leur chunk");
+              // Sand dropped from a perch
+              perchoir[0] = cells[0][milieu + 25].atY(BancRoutes.SOL + 4);
+              banc.level.setBlock(perchoir[0], Blocks.STONE.defaultBlockState(), 3);
+              poser(banc, joueur, new java.util.HashMap<>(), perchoir[0], net.minecraft.world.item.Items.SAND);
+              // A pond of nine blocks filled from its corners, and a ditch fed at one end
+              final BlockPos mare = cells[0][milieu + 45].atY(BancRoutes.SOL);
+              for (int dx = -1; dx <= 1; dx++)
+              {
+                  for (int dz = -1; dz <= 1; dz++)
+                  {
+                      banc.level.setBlock(mare.offset(dx, 0, dz), Blocks.AIR.defaultBlockState(), 3);
+                  }
+              }
+              for (int coin = 0; coin < 4; coin++)
+              {
+                  verser(banc, joueur, mare.offset(coin % 2 * 2 - 1, 0, coin / 2 * 2 - 1));
+              }
+              final BlockPos rigole = cells[0][milieu + 60].atY(BancRoutes.SOL);
+              for (int dz = -3; dz <= 2; dz++)
+              {
+                  banc.level.setBlock(rigole.offset(0, 0, dz), Blocks.AIR.defaultBlockState(), 3);
+              }
+              verser(banc, joueur, rigole.offset(0, 0, -3));
+              // A tree from a sapling
+              final BlockPos arbre = cells[0][milieu + 80].atY(BancRoutes.SOL);
+              poser(banc, joueur, new java.util.HashMap<>(), arbre, net.minecraft.world.item.Items.OAK_SAPLING);
+              final BlockPos pousse = arbre.above();
+              boolean grand = false;
+              for (int essai = 0; essai < 20 && !grand; essai++)
+              {
+                  grand = net.minecraft.world.level.block.grower.TreeGrower.OAK.growTree(banc.level, banc.level.getChunkSource().getGenerator(), pousse, banc.level.getBlockState(pousse),
+                    banc.level.random);
+              }
+              helper.assertTrue(grand, "l'arbre n'a pas poussé");
+              // All across the plain: the road no longer runs where the first one did
+              for (int z = 6; z < banc.h - 6; z += 6)
+              {
+                  anciens.addAll(anciens(banc, new BlockPos(cells[0][milieu - 75].getX(), BancRoutes.SOL, banc.z0 + z)));
+              }
+              tick[0] = helper.getTick();
+          }), quand("sable posé sur son perchoir", () -> helper.getTick() > tick[0] + 10, () -> {
+              banc.level.setBlock(perchoir[0], Blocks.AIR.defaultBlockState(), 3);
+              tick[0] = helper.getTick();
+          }), quand("sable tombé, mare et rigole pleines", () -> helper.getTick() > tick[0] + 100, () -> {
+              final int milieu = cells[0].length / 2;
+              final BlockPos tombe = perchoir[0].atY(BancRoutes.SOL + 1);
+              helper.assertTrue(banc.level.getBlockState(tombe).is(Blocks.SAND), "mise en place : le sable n'est pas tombé");
+              poses.put(tombe, banc.level.getBlockState(tombe));
+              final BlockPos mare = cells[0][milieu + 45].atY(BancRoutes.SOL);
+              for (final BlockPos pos : BlockPos.betweenClosed(mare.offset(-1, 0, -1), mare.offset(1, 0, 1)))
+              {
+                  helper.assertTrue(banc.level.getFluidState(pos).isSource(), "mise en place : la mare n'est pas pleine");
+                  poses.put(pos.immutable(), banc.level.getBlockState(pos));
+              }
+              final BlockPos rigole = cells[0][milieu + 60].atY(BancRoutes.SOL);
+              for (int dz = -3; dz <= 2; dz++)
+              {
+                  helper.assertTrue(!banc.level.getFluidState(rigole.offset(0, 0, dz)).isEmpty(), "mise en place : la rigole est à sec");
+                  poses.put(rigole.offset(0, 0, dz), banc.level.getBlockState(rigole.offset(0, 0, dz)));
+              }
+              final BlockPos arbre = cells[0][milieu + 80].atY(BancRoutes.SOL);
+              int bois = 0;
+              for (final BlockPos pos : BlockPos.betweenClosed(arbre.offset(-4, 1, -4), arbre.offset(4, 12, 4)))
+              {
+                  final BlockState state = banc.level.getBlockState(pos);
+                  if (state.is(net.minecraft.tags.BlockTags.LOGS) || state.is(net.minecraft.tags.BlockTags.LEAVES))
+                  {
+                      bois++;
+                      poses.put(pos.immutable(), state);
+                  }
+              }
+              helper.assertTrue(bois > 20, "mise en place : l'arbre n'a que " + bois + " blocs");
               avant.putAll(banc.releve(7));
-              WarRoad.start(banc.level, villes[0], villes[1], null);
+              ouvrir(banc, villes[0], villes[1], guerre);
           }), quand("seconde route", () -> banc.route() >= 0, () -> {
               route[0] = banc.route();
               memoires[0] = memoires(banc, route[0]).clone();
               final int changes = BancRoutes.ecarts(avant, banc.releve(7)).size();
-              helper.assertTrue(changes > 1200, "la route n'a changé que " + changes + " blocs");
+              helper.assertTrue(changes > (guerre ? 1200 : 600), "la route n'a changé que " + changes + " blocs");
               poses.forEach((pos, state) -> {
-                  helper.assertTrue(banc.level.getBlockState(pos) == state, "la route de guerre a pris le bloc du joueur en " + pos.toShortString() + " : " + banc.level.getBlockState(pos));
-                  helper.assertTrue(poses.containsKey(pos.above()) || banc.level.getBlockState(pos.above()).isAir(), "le bloc du joueur en " + pos.toShortString() + " est recouvert");
+                  helper.assertTrue(banc.level.getBlockState(pos) == state, "la route a pris le bloc du joueur en " + pos.toShortString() + " : " + banc.level.getBlockState(pos));
+                  helper.assertTrue(banc.level.getBlockState(pos.above()) == avant.getOrDefault(pos.above().asLong(), Blocks.AIR.defaultBlockState()), "le bloc du joueur en " + pos.toShortString() + " est recouvert");
               });
               final BlockPos cabane = cells[0][cells[0].length / 2].atY(BancRoutes.SOL);
               for (int dx = -3; dx <= 3; dx += 6)
               {
                   helper.assertTrue(banc.level.getBlockState(cabane.offset(dx, 3, 0)).isAir(), "la cabane du joueur est enterrée");
               }
+              helper.assertTrue(anciens.stream().anyMatch(pos -> banc.level.getBlockState(pos) != avant.get(pos.asLong())), "mise en place : la route évite aussi les blocs d'avant le registre");
               TerresVeille.effacer(banc.level, route[0]);
           }), quand("terrain rendu après la seconde", () -> rendu(banc, memoires[0]), () -> {
               final List<BlockPos> traces = traces(banc, avant, null, List.of());
               vide(banc, traces, "le terrain n'est pas revenu");
           }));
+    }
+
+    /** Sand, earth, water and a tree nobody is written to have put there: what players built before their blocks were noted. */
+    private static List<BlockPos> anciens(final BancRoutes banc, final BlockPos sol)
+    {
+        final Map<BlockPos, BlockState> out = new java.util.LinkedHashMap<>();
+        for (int dz = -1; dz <= 1; dz++)
+        {
+            out.put(sol.offset(0, 0, dz), Blocks.SAND.defaultBlockState());
+            out.put(sol.offset(0, 1, dz), Blocks.SAND.defaultBlockState());
+            out.put(sol.offset(1, 1, dz), Blocks.COARSE_DIRT.defaultBlockState());
+        }
+        out.put(sol.offset(4, 0, 3), Blocks.WATER.defaultBlockState());
+        final BlockPos tronc = sol.offset(8, 1, 1);
+        for (int y = 0; y < 4; y++)
+        {
+            out.put(tronc.above(y), Blocks.OAK_LOG.defaultBlockState());
+        }
+        final BlockState feuilles = Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE, 1);
+        for (final net.minecraft.core.Direction side : net.minecraft.core.Direction.Plane.HORIZONTAL)
+        {
+            out.put(tronc.above(3).relative(side), feuilles);
+        }
+        out.put(tronc.above(4), feuilles);
+        out.forEach((pos, state) -> banc.level.setBlock(pos, state, 2 | 16));
+        return List.copyOf(out.keySet());
+    }
+
+    private static void verser(final BancRoutes banc, final ServerPlayer joueur, final BlockPos pos)
+    {
+        final net.minecraft.world.item.ItemStack seau = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WATER_BUCKET);
+        banc.helper.assertTrue(((net.minecraft.world.item.BucketItem) seau.getItem()).emptyContents(joueur, banc.level, pos, null, seau), "le seau ne s'est pas vidé en " + pos.toShortString());
     }
 
     /** The player clicks on the top of {@code sur} with this block. */
