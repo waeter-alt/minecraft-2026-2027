@@ -68,7 +68,7 @@ public final class MapKey
         final int niveau = townHallLevel(minecraft);
         if (villeVue == ville.getID() && niveauVu > 0 && niveauVu < BuildingUnlocks.MAPS_LEVEL && niveau >= BuildingUnlocks.MAPS_LEVEL && !ClientTutorial.actif())
         {
-            Bandeaux.montrer(ville.getName() + " — niveau " + BuildingUnlocks.MAPS_LEVEL,
+            Bandeaux.montrer(ville.getName() + " — niveau\u00A0" + BuildingUnlocks.MAPS_LEVEL,
               "Armée, commerce, murailles et carte " + (touche() == null ? "" : "[" + touche() + "] ") + "débloqués", true);
         }
         villeVue = ville.getID();

@@ -334,7 +334,7 @@ final class HubOverviewPage
         }
         if (map)
         {
-            ly = Ui.wrapped(graphics, hub.font(), Component.literal("+ Carte de la ville"), c1, ly, textW, Palette.GREEN, 10);
+            ly = Ui.wrapped(graphics, hub.font(), Component.literal("+ Carte"), c1, ly, textW, Palette.GREEN, 10);
         }
         final int priceY = wide ? bodyY : ly + 6;
         if (wide)

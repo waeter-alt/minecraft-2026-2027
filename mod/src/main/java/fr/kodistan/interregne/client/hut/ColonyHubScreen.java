@@ -662,11 +662,14 @@ public final class ColonyHubScreen extends ParchmentScreen
         final int room = bottom - top;
         final int step = Ui.NAV_ROW + 1;
         final List<Tool> tools = new ArrayList<>(tools());
-        // A column too short to show every tool: the two the tutorial sends to come first, never under the fold
+        // A column too short to show every tool: those the tutorial sends to come first, never under the fold
         // (naif-1 of tuto-suite, GUI scale 3: « Hôtel de ville › Membres » was two rows below the last visible tool)
         if (Page.values().length * step + SEPARATOR + tools.size() * step > y0 + h - 6 - (y0 + HDR + 7))
         {
-            tools.sort(java.util.Comparator.comparingInt(t -> MembresScreen.TITRE.equals(t.label()) ? 0 : TutorialScreen.TITLE.equals(t.label()) ? 1 : 2));
+            final var tache = fr.kodistan.interregne.client.tutorial.ClientTutorial.tache();
+            final int carte = tache != null && fr.kodistan.interregne.tutorial.Parcours.CARTE.equals(tache.cle()) ? -1 : 2;
+            tools.sort(java.util.Comparator.comparingInt(t -> MembresScreen.TITRE.equals(t.label()) ? 0 : TutorialScreen.TITLE.equals(t.label()) ? 1
+              : CARTE.equals(t.label()) ? carte : 3));
         }
 
         final int pagesH = Page.values().length * step;

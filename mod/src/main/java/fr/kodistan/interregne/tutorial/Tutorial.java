@@ -997,7 +997,7 @@ public final class Tutorial
             }
             if (Parcours.NIVEAU2.equals(objectif.id()))
             {
-                banner(player, colony.getName() + " — niveau 2", "Armée, commerce, murailles et carte débloqués", true);
+                banner(player, colony.getName() + " — niveau\u00A02", "Armée, commerce, murailles et carte débloqués", true);
             }
             if (!Parcours.FIN.equals(objectif.id()))
             {
