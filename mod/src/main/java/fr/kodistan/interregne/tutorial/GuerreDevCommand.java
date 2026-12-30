@@ -60,6 +60,8 @@ public final class GuerreDevCommand
             source.sendFailure(Component.literal("Pas de ville."));
             return 0;
         }
+        // A town founded by a test command is out of the tutorial
+        TutorialData.get(source.getServer()).setHorsTuto(Tutorial.entry(source.getServer(), colony), false);
         fait((ServerPlayer) source.getEntity(), colony, objectif -> !Parcours.NIVEAU2.equals(objectif.id())
           && (objectif.acte() == Parcours.Acte.FONDER || objectif.acte() == Parcours.Acte.NIVEAU_2));
         Tutorial.syncColony(source.getServer(), colony);
