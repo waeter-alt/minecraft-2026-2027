@@ -19,6 +19,8 @@
     "MontureLienMixin",
     "MontureSecondeChanceMixin",
     "MontureSiffletMixin",
+    "SeauPoseMixin",
+    "ArbrePlanteMixin",
     "HerseMixin",
     "CheminHerseMixin",
     "GameTestInfoMixin",

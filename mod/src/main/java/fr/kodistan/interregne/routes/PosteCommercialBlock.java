@@ -46,8 +46,11 @@ import java.util.UUID;
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class PosteCommercialBlock extends Block
 {
-    /** A studied route is kept this long, so building right after the description does not study it again. */
-    private static final long PLAN_TICKS = 20 * 60 * 5;
+    /**
+     * A studied route is kept this long, so building right after the description does not study it again. No longer: what is
+     * placed on the line meanwhile would end up in the middle of the road (cv11, 105).
+     */
+    private static final long PLAN_TICKS = 20 * 10;
     private static final int MIN_SECONDS = 3;
     private static final int MAX_SECONDS = 10;
     /** A post this close to one of its colony's roads raises it once the colony has nothing new to join. */
