@@ -149,8 +149,29 @@ public final class ClientTutorial
     @Nullable
     public static Parcours.Objectif suivi()
     {
-        return state == null ? null : Parcours.suivi(etat(), state.suivi(), niveau2Pret());
+        if (state == null)
+        {
+            return null;
+        }
+        final boolean pret = niveau2Pret();
+        if (state != suiviDe || pret != suiviPret)
+        {
+            suivi = Parcours.suivi(etat(), state.suivi(), pret);
+            tache = Parcours.tache(suivi, etat());
+            suiviDe = state;
+            suiviPret = pret;
+        }
+        return suivi;
     }
+
+    /** What {@link #suivi} and {@link #tache} said of this state: asked some twenty times a frame, they went through the whole course each time. */
+    @Nullable
+    private static Object suiviDe;
+    private static boolean suiviPret;
+    @Nullable
+    private static Parcours.Objectif suivi;
+    @Nullable
+    private static Parcours.Tache tache;
 
     private static long pretLu;
     private static boolean pret;
@@ -176,7 +197,7 @@ public final class ClientTutorial
     @Nullable
     public static Parcours.Tache tache()
     {
-        return Parcours.tache(suivi(), etat());
+        return suivi() == null ? null : tache;
     }
 
     public static List<Parcours.Objectif> ouverts()

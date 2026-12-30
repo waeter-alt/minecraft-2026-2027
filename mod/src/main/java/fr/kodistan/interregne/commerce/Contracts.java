@@ -348,6 +348,7 @@ public final class Contracts extends SavedData
         contract.swordsmenLeft = Escort.swordsmen(contract.escort);
         contract.archersLeft = Escort.archers(contract.escort);
         contract.state = Contract.TRANSIT;
+        aPied(contract);
         setDirty();
         final String what = contract.quantity + " × " + crate.displayName().toLowerCase();
         Diplomacy.notifyMembers(server, seller, "La caravane de " + what + " part vers " + buyer.getName() + ".");
@@ -570,6 +571,11 @@ public final class Contracts extends SavedData
         for (final Iterator<Contract> it = contracts.contracts.iterator(); it.hasNext(); )
         {
             final Contract contract = it.next();
+            if (contract.state == Contract.TRANSIT && contracts.traverser(level, contract, check, id -> IColonyManager.getInstance().getColonyByWorld(id, level)))
+            {
+                changed |= check;
+                continue;
+            }
             if (contract.imperial() || contract.achatImperial())
             {
                 // The Empire needs no alliance: its caravans have a road of their own and never turn back
@@ -636,6 +642,99 @@ public final class Contracts extends SavedData
         {
             contracts.setDirty();
         }
+    }
+
+    /** Longest wait for a way across a town: after it the caravan goes by the edge of its land, as if there were none. */
+    private static final int ATTENTE_MAX = 20 * 20;
+    /** Cells before the town where its way in is asked for, so that the caravan finds it ready. */
+    private static final int ENTREE_AVANT = 45;
+
+    /** This caravan, just sent, forms at the Relais and walks to the road; between two towns it also walks to the other Relais. */
+    public static void aPied(final Contract contract)
+    {
+        contract.aPied = true;
+        contract.sortie = true;
+        contract.entree = !contract.imperial() && !contract.achatImperial();
+    }
+
+    /**
+     * The two ends of the caravan's way that lie in a town. The road stops at the edge of the land: what is between it and the
+     * Relais is walked over the ground, and by the edge alone when no way is found, so that a caravan always gets there.
+     * Public for the GameTests.
+     *
+     * @return true while it waits for a way: it does not move on this tick
+     */
+    public boolean traverser(final ServerLevel level, final Contract contract, final boolean check, final java.util.function.IntFunction<IColony> colonies)
+    {
+        if (contract.sortie)
+        {
+            final IColony ville = colonies.apply(contract.achatImperial() ? contract.buyer : contract.seller);
+            final long[] chemin = ville == null ? null : Traversees.demander(level, ville, contract.cell(0));
+            if (chemin == Traversees.EN_COURS && ++contract.attente < ATTENTE_MAX)
+            {
+                return true;
+            }
+            contract.attente = 0;
+            contract.sortie = false;
+            if (chemin != null && chemin.length > 0)
+            {
+                final long[] path = java.util.Arrays.copyOf(chemin, chemin.length + contract.path.length);
+                System.arraycopy(contract.path, 0, path, chemin.length, contract.path.length);
+                contract.path = path;
+                contract.dansDepart = chemin.length;
+            }
+            setDirty();
+            // The whole of it is seen leaving, not half a second later
+            showOrHide(level.getServer(), level, contract, playerNear(level, contract.cell(0)));
+            return false;
+        }
+        final int bord = contract.path.length - 1 - contract.dansArrivee;
+        if (!contract.entree || contract.progress < bord - ENTREE_AVANT)
+        {
+            return false;
+        }
+        final IColony ville = colonies.apply(contract.imperial() ? contract.seller : contract.buyer);
+        if (contract.dansArrivee > 0 && ville != null)
+        {
+            if (contract.progress < bord - 1.5)
+            {
+                return false;
+            }
+            if (Traversees.tient(level, ville, java.util.Arrays.copyOfRange(contract.path, bord + 1, contract.path.length)))
+            {
+                contract.entree = false;
+                return false;
+            }
+        }
+        final long[] aller = ville == null ? null : Traversees.demander(level, ville, contract.cell(bord));
+        if (aller == Traversees.EN_COURS && ++contract.attente < ATTENTE_MAX)
+        {
+            if (contract.progress < bord - 1.5)
+            {
+                return false;
+            }
+            if (check)
+            {
+                showOrHide(level.getServer(), level, contract, playerNear(level, contract.cell((int) contract.progress)));
+            }
+            else
+            {
+                movePuppet(level, contract);
+            }
+            return true;
+        }
+        final int dedans = aller == null ? 0 : aller.length;
+        final long[] path = java.util.Arrays.copyOf(contract.path, bord + 1 + dedans);
+        for (int i = 0; i < dedans; i++)
+        {
+            path[bord + 1 + i] = aller[dedans - 1 - i];
+        }
+        contract.path = path;
+        contract.dansArrivee = dedans;
+        contract.attente = 0;
+        contract.entree = false;
+        setDirty();
+        return false;
     }
 
     /**
@@ -1380,7 +1479,7 @@ public final class Contracts extends SavedData
         {
             warehouse.markDirty();
         }
-        dispatchImperial(server, seller.getID(), crate, quantity, path);
+        aPied(dispatchImperial(server, seller.getID(), crate, quantity, path));
         Diplomacy.notifyMembers(server, seller, "La caravane de " + quantity + " × " + crate.displayName().toLowerCase() + " part vendre à l'Empire.");
         ImperialRoutes.tuto(seller, () -> Tutorial.onCaravane(seller, player, Parcours.VENTE_CAISSE));
         return null;
@@ -1502,6 +1601,9 @@ public final class Contracts extends SavedData
         contract.path = back;
         contract.progress = 0;
         contract.phase = Contract.RETOUR;
+        contract.dansArrivee = contract.dansDepart;
+        contract.dansDepart = 0;
+        contract.entree = contract.aPied;
         final Entity animal = contract.puppet == null ? null : level.getEntity(contract.puppet);
         if (animal != null)
         {
@@ -1592,6 +1694,7 @@ public final class Contracts extends SavedData
         final Contract contract = orderImperial(server, buyer.getID(), crate, quantity, path, prix);
         contract.prixBourse = paid.paiement().fromPurse();
         contract.payeur = paid.payeur();
+        aPied(contract);
         Diplomacy.notifyMembers(server, buyer, "Achat à l'Empire : " + quantity + " × " + crate.displayName().toLowerCase() + " pour " + prix
                                                  + ". La caravane part les chercher à la porte de la Cité impériale.");
         ImperialRoutes.tuto(buyer, () -> Tutorial.onCaravane(buyer, player, Parcours.ACHAT_CAISSE));
@@ -1664,6 +1767,7 @@ public final class Contracts extends SavedData
         offresPrises.add(buyer.getID());
         final Contract contract = achat(buyer.getID(), crate, 1, path, 0, 0);
         contract.offerte = true;
+        aPied(contract);
         Diplomacy.notifyMembers(server, buyer, "Caisse offerte par l'Empire : 1 × " + crate.displayName().toLowerCase() + ".");
         ImperialRoutes.tuto(buyer, () -> Tutorial.onCaravane(buyer, player, Parcours.ACHAT_CAISSE));
         return null;
@@ -1907,7 +2011,7 @@ public final class Contracts extends SavedData
         {
             warehouse.markDirty();
         }
-        dispatchHotelVentes(seller.getID(), taken, path);
+        aPied(dispatchHotelVentes(seller.getID(), taken, path));
         int units = 0;
         for (final ItemStack good : taken)
         {

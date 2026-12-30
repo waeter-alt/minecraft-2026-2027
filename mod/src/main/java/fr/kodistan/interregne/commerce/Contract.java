@@ -97,6 +97,18 @@ public final class Contract
      */
     public boolean offerte;
 
+    /** It walks across the towns on foot ({@link Traversees}), from the front of the Relais to the road and back. */
+    public boolean aPied;
+    /** The way out of the town is not known yet: the caravan is forming. */
+    public boolean sortie;
+    /** The way into the town it arrives at is still to check. */
+    public boolean entree;
+    /** The cells of {@link #path} in the town it leaves, then in the one it arrives at: what is between is the road. */
+    public int dansDepart;
+    public int dansArrivee;
+    /** Ticks spent waiting for a way (not saved). */
+    public int attente;
+
     public Contract(final long id, final int seller, final int buyer, final String crate, final int quantity, final long unitPrice)
     {
         this.id = id;
@@ -223,6 +235,11 @@ public final class Contract
             tag.putUUID("payeur", payeur);
         }
         tag.putBoolean("offerte", offerte);
+        tag.putBoolean("aPied", aPied);
+        tag.putBoolean("sortie", sortie);
+        tag.putBoolean("entree", entree);
+        tag.putInt("dansDepart", dansDepart);
+        tag.putInt("dansArrivee", dansArrivee);
         return tag;
     }
 
@@ -247,6 +264,11 @@ public final class Contract
         contract.prixBourse = tag.getLong("prixBourse");
         contract.payeur = tag.hasUUID("payeur") ? tag.getUUID("payeur") : null;
         contract.offerte = tag.getBoolean("offerte");
+        contract.aPied = tag.getBoolean("aPied");
+        contract.sortie = tag.getBoolean("sortie");
+        contract.entree = tag.getBoolean("entree");
+        contract.dansDepart = tag.getInt("dansDepart");
+        contract.dansArrivee = tag.getInt("dansArrivee");
         return contract;
     }
 }

@@ -186,6 +186,10 @@ public final class RelaisDesk
                                 : dock.distance() > reach ? RelaisStatePayload.Dock.TOO_FAR
                                 : ImperialRoutes.failed(colony.getID(), dock.pos()) ? RelaisStatePayload.Dock.FAILED : RelaisStatePayload.Dock.CLOSED;
             final long[] path = routes.pathOf(colony.getID(), dock.pos());
+            if (path != null && path.length > 1 && colony.getWorld() instanceof net.minecraft.server.level.ServerLevel level)
+            {
+                Traversees.preparer(level, colony, BlockPos.of(path[0]));
+            }
             int roads = 0;
             for (final int other : routes.colonyIds())
             {
