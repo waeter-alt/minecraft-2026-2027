@@ -42,6 +42,20 @@ class ReglesTouchesTest
     }
 
     @Test
+    void talkingIsAloneOnV() throws IOException
+    {
+        final List<ReglesTouches.Touche> touches = ReglesTouches.appliquer(releve());
+        assertEquals(List.of("key.push_to_talk"), surTouche(touches, "key.keyboard.v"));
+        assertTrue(surTouche(touches, "key.keyboard.x").containsAll(List.of("key.donjon.lest", "key.icys-better-horses.gear")));
+        assertEquals(List.of("key.icys-better-horses.gear_down"), surTouche(touches, "key.keyboard.z"));
+    }
+
+    private static List<String> surTouche(final List<ReglesTouches.Touche> touches, final String touche)
+    {
+        return touches.stream().filter(t -> t.touche().equals(touche) && t.modificateur().equals("NONE")).map(ReglesTouches.Touche::nom).toList();
+    }
+
+    @Test
     void aNewModIsCaught() throws IOException
     {
         final List<ReglesTouches.Touche> touches = new ArrayList<>(ReglesTouches.appliquer(releve()));
