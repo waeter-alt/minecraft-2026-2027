@@ -806,6 +806,17 @@ class TestRetouches(unittest.TestCase):
                                   [libre, (41, 60, 40), (42, 60, 40), courant, roue, porte])
         self.assertEqual(vus, {libre: ("donjon:pierre_blonde", ()), (41, 60, 40): ("minecraft:air", ())})   # ajoute, et casse
 
+    def test_un_monde_pose_avant_les_retouches_ne_les_efface_pas(self):
+        """Les retouches de Luca sont sur GitHub : quelqu'un dont la Tour date d'avant y a encore les buches qu'il a retirees."""
+        buche, pierre = ("minecraft:oak_log", (("axis", "y"),)), ("donjon:pierre_blonde", ())
+        a, b, c, d = ((40 + i, 60, 40) for i in range(4))
+        pose = {p: buche for p in (a, b, c, d)}
+        gardees = {a: AIR, b: AIR, c: AIR}
+        vu = {a: buche,                                                          # sa Tour a encore la buche : ce n'est pas une retouche
+              b: AIR,                                                             # deja retiree, comme dans le fichier
+              c: pierre, d: pierre}                                               # posees a la main dans ce monde : deux vraies retouches
+        self.assertEqual(capture.nouvelles_retouches(vu.get, pose, gardees, set(), list(pose)), {c: pierre, d: pierre})
+
     def test_la_capture_refuse_un_monde_pas_rouvert_depuis_la_derniere_installation(self):
         """Capturer alors prendrait l'ancien decor pour des retouches (58 000 faux blocs le 1/12) : un monde installe ne se reprend qu'apres
         avoir ete ouvert puis ferme, c'est-a-dire une fois reposé."""
