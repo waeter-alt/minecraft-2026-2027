@@ -87,6 +87,8 @@ public final class RouteProbe
     }
 
     private static final int RAPPORTE = 2;
+    /** Headroom: what a player put higher than this over the ground does not stop a road. */
+    private static final int PASSAGE = 2;
 
     private RouteProbe()
     {
@@ -281,7 +283,8 @@ public final class RouteProbe
             return new Column(column.ground(), column.bed(), column.ground() - dessous.ground() >= RAPPORTE ? HeightField.BLOCKED : HeightField.POSE);
         }
         final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (int y = haut; y >= column.base(); y--)
+        // The leaves of his tree hang over the road without stopping it: only the trunk is in its way (cv11, 125)
+        for (int y = Math.min(haut, column.ground() + PASSAGE); y >= column.base(); y--)
         {
             if (BlocsPoses.tient(poses, x, y, z, blocks.apply(pos.set(x, y, z))))
             {

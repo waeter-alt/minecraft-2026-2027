@@ -983,6 +983,11 @@ public final class RouteVeilleTests
                   helper.assertTrue(banc.level.getBlockState(cabane.offset(dx, 3, 0)).isAir(), "la cabane du joueur est enterrée");
               }
               helper.assertTrue(anciens.stream().anyMatch(pos -> banc.level.getBlockState(pos) != avant.get(pos.asLong())), "mise en place : la route évite aussi les blocs d'avant le registre");
+              for (final BlockPos cell : registre(banc).path(route[0]))
+              {
+                  helper.assertTrue(poses.keySet().stream().noneMatch(pos -> pos.getX() == cell.getX() && pos.getZ() == cell.getZ() && pos.getY() <= BancRoutes.SOL + 3),
+                    "un bloc du joueur est au milieu de la route en " + cell.toShortString());
+              }
               TerresVeille.effacer(banc.level, route[0]);
           }), quand("terrain rendu après la seconde", () -> rendu(banc, memoires[0]), () -> {
               final List<BlockPos> traces = traces(banc, avant, null, List.of());
