@@ -378,6 +378,8 @@ public final class CommerceCommands
             say(ctx, "Ville " + colony.getID() + " " + colony.getName() + " : relais niv " + Contracts.relaisLevel(colony) + ", trésor "
                        + RegionalTreasury.get(ctx.getSource().getServer()).balance(colony) + ", entrepôt" + crates);
         }
+        final double[] mesure = Traversees.mesure();
+        say(ctx, String.format("Chemins en ville : %.0f ticks de calcul depuis la dernière lecture, %.2f ms en moyenne, %.2f ms au pire", mesure[2], mesure[1], mesure[0]));
         if (contracts.all().isEmpty())
         {
             return say(ctx, "Aucun contrat.");

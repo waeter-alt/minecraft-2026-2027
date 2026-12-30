@@ -109,6 +109,8 @@ public final class ConsigneMise
     static final int ONGLET_H = 12;
     /** Half a boss bar. */
     private static final int DEMI_BARRE = 91;
+    /** How much wider a card with a place gets, at most, to keep its reason on one line. */
+    private static final int RAISON_ENTIERE = 20;
 
     private ConsigneMise()
     {
@@ -230,6 +232,9 @@ public final class ConsigneMise
         if (ou != null)
         {
             voulu = Math.max(voulu, m.largeur(ou.texte(), false) + (ou.categorie() != null ? 11 : 0));
+            // A reason barely longer than the place written under it stays whole (mock-up VUE-achete)
+            final int entiere = second == null ? 0 : m.largeur(Dessin.insecables(second), false);
+            voulu = entiere <= voulu + RAISON_ENTIERE ? Math.max(voulu, entiere) : voulu;
         }
         int w = Math.max(min, Math.min(max, 2 * PAD + col + voulu));
         // A word is never broken: the card widens for the longest one

@@ -93,6 +93,17 @@ class VisiteTest
         }
     }
 
+    /** Two pauses due together: the second counts its own quiet from the end of the first. */
+    @Test
+    void anotherPauseOpeningStartsTheQuietAgain()
+    {
+        final Visite visite = new Visite(1);
+        assertFalse(ouvre(visite, CALME, Visite.CALME - 1));
+        visite.deranger();
+        assertFalse(ouvre(visite, CALME, Visite.CALME - 1));
+        assertTrue(visite.tick(CALME));
+    }
+
     @Test
     void aBlowAnAssaultOrAnArenaClosesIt()
     {

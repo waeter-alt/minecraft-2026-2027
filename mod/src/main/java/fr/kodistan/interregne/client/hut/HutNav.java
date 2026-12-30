@@ -104,6 +104,7 @@ public final class HutNav
         x += plateW + 6;
         final boolean over = Ui.inside(mouseX, mouseY, x - 2, y0 + 4, 12, 12);
         graphics.drawString(font, "✎", x, y0 + 7, over ? Palette.SELECTED : textColor, false);
+        fr.kodistan.interregne.client.tutorial.Anchors.mark(fr.kodistan.interregne.client.tutorial.Anchors.PREFIX_VOISIN + "crayon", x - 2, y0 + 4, 12, 12);
         hits.add(x - 2, y0 + 4, 12, 12, () -> new WindowHutNameEntry(building).open());
     }
 

@@ -149,8 +149,29 @@ public final class ClientTutorial
     @Nullable
     public static Parcours.Objectif suivi()
     {
-        return state == null ? null : Parcours.suivi(etat(), state.suivi(), niveau2Pret());
+        if (state == null)
+        {
+            return null;
+        }
+        final boolean pret = niveau2Pret();
+        if (state != suiviDe || pret != suiviPret)
+        {
+            suivi = Parcours.suivi(etat(), state.suivi(), pret);
+            tache = Parcours.tache(suivi, etat());
+            suiviDe = state;
+            suiviPret = pret;
+        }
+        return suivi;
     }
+
+    /** What {@link #suivi} and {@link #tache} said of this state: asked some twenty times a frame, they went through the whole course each time. */
+    @Nullable
+    private static Object suiviDe;
+    private static boolean suiviPret;
+    @Nullable
+    private static Parcours.Objectif suivi;
+    @Nullable
+    private static Parcours.Tache tache;
 
     private static long pretLu;
     private static boolean pret;
@@ -176,7 +197,7 @@ public final class ClientTutorial
     @Nullable
     public static Parcours.Tache tache()
     {
-        return Parcours.tache(suivi(), etat());
+        return suivi() == null ? null : tache;
     }
 
     public static List<Parcours.Objectif> ouverts()
@@ -949,6 +970,54 @@ public final class ClientTutorial
         send(TutorialActionPayload.of(TutorialActionPayload.Kind.REPLAY));
     }
 
+    /** When this player last clicked to send a caravan ({@code Util.getMillis}), 0 for never. */
+    static long caravaneEnvoyeeA;
+
+    /**
+     * This player just sent a caravan from the Relais: the town's action comes back to every member without saying who sent
+     * it, and « Les caravanes » opens over the window of the sender only.
+     */
+    public static void caravaneEnvoyee()
+    {
+        caravaneEnvoyeeA = net.minecraft.Util.getMillis();
+    }
+
+    /** The town's kitchens standing, in the order they were built as far as this session saw it: the newest last. */
+    private static final Set<BlockPos> CUISINES = new java.util.LinkedHashSet<>();
+
+    static void suivreCuisines()
+    {
+        final IColonyView colony = colony();
+        if (colony == null)
+        {
+            return;
+        }
+        final Set<BlockPos> debout = new HashSet<>();
+        for (final IBuildingView view : colony.getBuildings())
+        {
+            if (view.getBuildingType() != null && "kitchen".equals(view.getBuildingType().getRegistryName().getPath()) && view.getBuildingLevel() >= 1)
+            {
+                debout.add(view.getPosition());
+            }
+        }
+        CUISINES.retainAll(debout);
+        CUISINES.addAll(debout);
+    }
+
+    /** The town's newest kitchen standing, or null without one or before its view is loaded. */
+    @Nullable
+    static IBuildingView cuisine()
+    {
+        suivreCuisines();
+        final IColonyView colony = colony();
+        BlockPos derniere = null;
+        for (final BlockPos pos : CUISINES)
+        {
+            derniere = pos;
+        }
+        return colony == null || derniere == null ? null : colony.getBuilding(derniere);
+    }
+
     private static void sendOnce(final String key, final TutorialActionPayload payload)
     {
         final long now = net.minecraft.Util.getMillis();
@@ -1105,6 +1174,8 @@ public final class ClientTutorial
         {
             state = null;
             fonderDepuis = 0;
+            caravaneEnvoyeeA = 0;
+            CUISINES.clear();
             TutorialSyncPayload.lastReceived = null;
             RivaleSyncPayload.lastReceived = RivaleSyncPayload.VIDE;
             PremierChevalClient.receive(null);

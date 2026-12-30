@@ -14,6 +14,7 @@ import fr.kodistan.interregne.region.Crate;
 import fr.kodistan.interregne.region.CrateSink;
 import fr.kodistan.interregne.region.CrateStores;
 import fr.kodistan.interregne.region.ImperialMarket;
+import fr.kodistan.interregne.tutorial.Tutorial;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -452,6 +453,8 @@ public final class ImperialAchatTests
             market.slideGameTime(12_000);
             market.setStock(crate, 40);
             final long prix = Contracts.prixAchatImperial(server, crate, 5);
+            // The warehouse just built pays its own tutorial step now, not when the order moves the tutorial on
+            Tutorial.advance(server, town, null);
             EcoTests.drain(treasury, town);
             treasury.credit(town, prix);
             final String refusal = contracts.commanderImperial(server, null, town, crate, 5, road(helper, 6));

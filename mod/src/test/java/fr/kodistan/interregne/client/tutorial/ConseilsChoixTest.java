@@ -589,9 +589,151 @@ class ConseilsChoixTest
         final Contexte ctx = finAtteinte().bati("farmer", 1).bati("lumberjack", 1).bati("guardtower", 1).bati("tavern", 1).bati("relais_commercial", 1)
           .action(Parcours.LUE).ctx(true);
         assertEquals(Parcours.ROUTE_IMPERIALE, ctx.suivi().id());
-        assertEquals(Anchors.RELAIS_ROUTE, Acte1.route(visibles(ctx, Anchors.RELAIS_ROUTE)).ancre());
-        assertNull(Acte1.route(ctx));
-        assertNull(Acte1.route(visibles(niveau2().ctx(true), Anchors.RELAIS_ROUTE)));
+        assertEquals(Anchors.RELAIS_ROUTE, relais(ctx, Anchors.RELAIS_ROUTE, Anchors.RELAIS_ONGLET_VENTES));
+        assertEquals(Anchors.RELAIS_ONGLET_EMPIRE, relais(ctx, Anchors.RELAIS_ONGLET_EMPIRE, Anchors.RELAIS_ONGLET_VENTES));
+        // The works under way, too far, or the purse too thin: no button to click
+        assertNull(relais(ctx, Anchors.RELAIS_ONGLET_VENTES));
+        assertNull(relais(niveau2().ctx(true), Anchors.RELAIS_ROUTE, Anchors.RELAIS_ONGLET_EMPIRE));
+    }
+
+    /** A Relais built as soon as the catalogue allows it, long before the card asks: its window guides all the same. */
+    @Test
+    void relaisBatiTotGuideDansSaFenetre()
+    {
+        final Contexte tot = niveau2().bati("relais_commercial", 1).ctx(true);
+        assertNull(Parcours.ou(tot.suivi().id()), "la carte est ailleurs");
+        assertEquals(Anchors.RELAIS_ONGLET_EMPIRE, relais(tot, Anchors.RELAIS_ONGLET_EMPIRE, Anchors.RELAIS_ONGLET_VENTES));
+        assertEquals(Anchors.RELAIS_ROUTE, relais(tot, Anchors.RELAIS_ROUTE, Anchors.RELAIS_ONGLET_VENTES));
+        final Contexte route = niveau2().bati("relais_commercial", 1).action(Parcours.ROUTE).ctx(true);
+        assertEquals(Anchors.RELAIS_ENVOYER, relais(route, Anchors.RELAIS_VOLET_VENDRE, Anchors.RELAIS_ENVOYER));
+        final Contexte achat = niveau2().bati("relais_commercial", 1).action(Parcours.ROUTE).action(Parcours.ACHAT_CAISSE).ctx(true);
+        assertEquals(Anchors.RELAIS_VOLET_VENDRE, relais(achat, Anchors.RELAIS_VOLET_VENDRE, Anchors.RELAIS_ENVOYER));
+    }
+
+    private static final String OUVERTE = "relais.ouverte";
+
+    /** The one frame of the Relais' window for these targets marked. */
+    private static String relais(final Contexte ctx, final String... ancres)
+    {
+        final Conseil c = Acte1.relais(visibles(ctx, ancres));
+        if (c == null)
+        {
+            return null;
+        }
+        assertNull(c.texte(), "chaque bouton dit ce qu'il fait");
+        assertTrue(List.of(ancres).contains(c.ancre()), "jamais de cadre sur ce que la fenêtre n'a pas marqué");
+        return c.ancre();
+    }
+
+    /** The Relais, the road and these trades done: the next one followed. */
+    private static E commerce(final String... faites)
+    {
+        final E e = finAtteinte().bati("relais_commercial", 1).action(Parcours.LUE).action(Parcours.ROUTE);
+        List.of(faites).forEach(e::action);
+        return e;
+    }
+
+    @Test
+    void acheteUneCaisseClicParClic()
+    {
+        final Contexte ctx = commerce().ctx(true);
+        assertEquals(Parcours.ACHAT_CAISSE, ctx.suivi().id());
+        assertEquals(Anchors.RELAIS_ONGLET_EMPIRE, relais(ctx, Anchors.RELAIS_ONGLET_EMPIRE, Anchors.RELAIS_ONGLET_VENTES));
+        // From the Ventes page, its own targets are not this step's
+        assertEquals(Anchors.RELAIS_ONGLET_EMPIRE, relais(ctx, Anchors.RELAIS_ONGLET_EMPIRE, Anchors.RELAIS_OBJET));
+        assertEquals(OUVERTE, relais(ctx, OUVERTE, Anchors.RELAIS_ONGLET_VENTES));
+        assertEquals(Anchors.RELAIS_VOLET_ACHETER, relais(ctx, Anchors.RELAIS_VOLET_ACHETER, Anchors.RELAIS_ENVOYER));
+        assertEquals(Anchors.RELAIS_ENVOYER, relais(ctx, Anchors.RELAIS_VOLET_VENDRE, Anchors.RELAIS_ENVOYER));
+        // Greyed: its reason is written, no frame
+        assertNull(relais(ctx, Anchors.RELAIS_VOLET_VENDRE));
+    }
+
+    @Test
+    void vendsUneCaisseClicParClic()
+    {
+        final Contexte ctx = commerce(Parcours.ACHAT_CAISSE).ctx(true);
+        assertEquals(Parcours.VENTE_CAISSE, ctx.suivi().id());
+        assertEquals(Anchors.RELAIS_ONGLET_EMPIRE, relais(ctx, Anchors.RELAIS_ONGLET_EMPIRE, Anchors.RELAIS_ONGLET_VENTES));
+        // A second member who has not seen the road open yet
+        assertEquals(OUVERTE, relais(ctx, OUVERTE));
+        assertEquals(Anchors.RELAIS_VOLET_VENDRE, relais(ctx, Anchors.RELAIS_VOLET_VENDRE, Anchors.RELAIS_ENVOYER));
+        assertEquals(Anchors.RELAIS_ENVOYER, relais(ctx, Anchors.RELAIS_VOLET_ACHETER, Anchors.RELAIS_ENVOYER));
+        // Contracts full, or not a crate in stock
+        assertNull(relais(ctx, Anchors.RELAIS_VOLET_ACHETER));
+    }
+
+    @Test
+    void vendsUnObjetClicParClic()
+    {
+        final Contexte ctx = commerce(Parcours.ACHAT_CAISSE, Parcours.VENTE_CAISSE).ctx(true);
+        assertEquals(Parcours.VENTE_OBJET, ctx.suivi().id());
+        assertEquals(Anchors.RELAIS_ONGLET_VENTES, relais(ctx, Anchors.RELAIS_ONGLET_VENTES, Anchors.RELAIS_ENVOYER));
+        assertEquals(Anchors.RELAIS_OBJET, relais(ctx, Anchors.RELAIS_ONGLET_EMPIRE, Anchors.RELAIS_OBJET));
+        assertEquals(Anchors.RELAIS_CARGAISON, relais(ctx, Anchors.RELAIS_ONGLET_EMPIRE, Anchors.RELAIS_CARGAISON));
+        // An empty warehouse, or a load too heavy: the page says it
+        assertNull(relais(ctx, Anchors.RELAIS_ONGLET_EMPIRE));
+        // The three trades done, the window has no more frame
+        assertNull(relais(commerce(Parcours.ACHAT_CAISSE, Parcours.VENTE_CAISSE, Parcours.VENTE_OBJET).ctx(true), Anchors.RELAIS_ONGLET_EMPIRE, Anchors.RELAIS_OBJET));
+    }
+
+    @Test
+    void cuisineLePlatPuisActiverJusquAuPremierPlat()
+    {
+        final E e = niveau2().bati("kitchen", 1);
+        assertEquals(Anchors.CUISINE_PLAT, Acte1.cuisine(visibles(e.ctx(true), Anchors.CUISINE_PLAT)).ancre());
+        // Chosen, its tile is still marked: the button only
+        assertEquals(Anchors.CUISINE_ACTIVER, Acte1.cuisine(visibles(e.ctx(true), Anchors.CUISINE_PLAT, Anchors.CUISINE_ACTIVER)).ancre());
+        assertNull(Acte1.cuisine(e.ctx(true)), "aucun plat visé : la page s'ouvre simplement");
+        assertNull(Acte1.cuisine(visibles(e.action(Parcours.PLAT).ctx(true), Anchors.CUISINE_PLAT, Anchors.CUISINE_ACTIVER)));
+    }
+
+    @Test
+    void depotVideSansCadreSurRecolterGrise()
+    {
+        final Contexte ctx = visibles(avec(niveau2().bati("depot_regional", 1).ctx(Parcours.CAISSES), "hutte", "depot_regional"), Anchors.DEPOT_HARVEST);
+        assertEquals(Parcours.RECOLTE, ctx.tache().cle());
+        assertEquals(Anchors.DEPOT_HARVEST, Batiments.hutte(avec(ctx, "recoltable", "oui")).ancre());
+        assertNull(Batiments.hutte(avec(ctx, "recoltable", "non")));
+    }
+
+    /** What a step of the Relais misses is brought by the course's own task; a wall, a road or a farm is left as it is. */
+    @Test
+    void laTacheAfficheeApporteCeQuiManque()
+    {
+        final Parcours.Tache vendre = commerce(Parcours.ACHAT_CAISSE).ctx(true).tache();
+        final Parcours.Etat complet = commerce(Parcours.ACHAT_CAISSE).etat();
+        assertEquals(vendre, Cartes.tacheAffichee(vendre, complet, false));
+        assertEquals(Parcours.RECOLTE, Cartes.tacheAffichee(vendre, complet, true).cle());
+        final E sansDepot = commerce(Parcours.ACHAT_CAISSE);
+        sansDepot.batiments.remove("depot_regional");
+        assertEquals("depot_regional", Cartes.tacheAffichee(vendre, sansDepot.etat(), true).cle());
+        final E sansEntrepot = commerce();
+        sansEntrepot.batiments.remove("warehouse");
+        assertEquals("warehouse", Cartes.tacheAffichee(commerce().ctx(true).tache(), sansEntrepot.etat(), false).cle());
+        final E sansRelais = commerce();
+        sansRelais.batiments.remove("relais_commercial");
+        assertEquals("relais_commercial", Cartes.tacheAffichee(commerce().ctx(true).tache(), sansRelais.etat(), false).cle());
+        final Parcours.Tache ferme = Parcours.byId(Parcours.FERME).taches().get(0);
+        assertEquals(ferme, Cartes.tacheAffichee(ferme, sansRelais.etat(), true));
+        assertNull(Cartes.tacheAffichee(null, complet, true));
+    }
+
+    /** The server's count reads zero far from the town, and every 5 s only: the card must not switch back and forth. */
+    @Test
+    void leManqueDeCaissesNOscillePas()
+    {
+        final fr.kodistan.interregne.client.tutorial.conseils.ManqueCaisses m = new fr.kodistan.interregne.client.tutorial.conseils.ManqueCaisses();
+        assertFalse(m.lire(0, false, 1_000), "pas encore de compte du serveur");
+        assertFalse(m.lire(0, false, 5_000));
+        assertFalse(m.lire(3, false, 6_000));
+        assertFalse(m.lire(0, true, 7_000));
+        assertFalse(m.lire(0, true, 90_000), "loin de la ville, l'entrepôt n'est pas chargé");
+        assertFalse(m.lire(0, false, 91_000), "de retour : le vrai compte n'est pas encore arrivé");
+        assertFalse(m.lire(2, false, 94_000));
+        assertFalse(m.lire(0, false, 100_000));
+        assertTrue(m.lire(0, false, 106_000));
+        assertTrue(m.lire(0, true, 107_000), "loin, la dernière réponse tient");
+        assertFalse(m.lire(1, false, 108_000), "la caisse livrée rend l'étape aussitôt");
     }
 
     @Test
@@ -674,17 +816,17 @@ class ConseilsChoixTest
         assertNull(Monde.geste(avec(ouvrir, "cible", Cartes.RIVALE, "baguette", "3")));
     }
 
-    /** The imperial road is opened from the Relais, which no arrow shows: its gestures are as loud as a target's. */
+    /** The Relais is the arrow's target for its road and its trades: the wand first, then its own gesture. */
     @Test
     void laRouteImperialeInviteAuSceptrePuisAuRelais()
     {
         final Contexte ctx = finAtteinte().bati("farmer", 1).bati("lumberjack", 1).bati("guardtower", 1).bati("tavern", 1).bati("relais_commercial", 1)
           .action(Parcours.LUE).ctx(true);
-        assertEquals(Monde.PRENDRE, Monde.geste(avec(ctx, "baguette", "3")).texte());
-        final Geste relais = Monde.geste(avec(ctx, "baguette", "main", "vise", "relais_commercial"));
+        assertEquals(Monde.PRENDRE, Monde.geste(avec(ctx, "cible", "relais_commercial", "baguette", "3")).texte());
+        final Geste relais = Monde.geste(avec(ctx, "cible", "relais_commercial", "baguette", "main", "vise", "relais_commercial"));
         assertEquals("Ouvrir le relais commercial", relais.texte());
         assertFalse(relais.discret());
-        assertTrue(Monde.geste(avec(ctx, "baguette", "main", "vise", "townhall")).discret());
+        assertTrue(Monde.geste(avec(ctx, "cible", "relais_commercial", "baguette", "main", "vise", "townhall")).discret());
     }
 
     // --- Secours ---

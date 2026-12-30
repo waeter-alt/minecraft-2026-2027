@@ -51,8 +51,8 @@ public final class Cartes
     public static final String GRANDIR = "Fais grandir ta ville";
     /** Where the binôme is invited (mock-up {@code carteTuto}). */
     public static final String MEMBRES = "Hôtel de ville › Membres";
-    /** Where the road to the Empire is opened. */
-    public static final String ONGLET_EMPIRE = "Relais commercial › Empire";
+    /** Fact: « oui » once the town's warehouse holds no crate to sell ({@code ManqueCaisses}). */
+    public static final String SANS_CAISSE = "sansCaisse";
     /** Where the grievances are settled. */
     public static final String INTENDANCE = "Hôtel de ville › Intendance";
     /** The fact naming the G key while it opens the Intendance: absent (a war, a proposal, no key), the town hall is said. */
@@ -68,8 +68,12 @@ public final class Cartes
     // Short, he read it in passing (naif-4); from this card on the build mode draws the neighbours' maximum level again
     // (ClientTutorial.guide), without a line to say it: nobody found them by it
     public static final List<String> FIN = List.of(
-      "Vise le niveau 3.",
+      "Vise le niveau 3 : la cuisine.",
       "Cité impériale : boutiques, arène.");
+    /** In place of the first, once the town hall is at that level. */
+    public static final String CUISINE = "Construis une cuisine.";
+    /** One more idea, until the trade with the Empire has been tried. */
+    public static final String COMMERCE = "Relais : vends à l'Empire.";
     /** One more idea, when there is a town to ally with (fact {@link #AUTRE_VILLE}); the tutorial's rival is none. */
     public static final String ALLIES = "Trouve des alliés : touche G.";
     public static final String AUTRE_VILLE = "autreVille";
@@ -125,6 +129,33 @@ public final class Cartes
             return site == null || t.type() == Parcours.Tache.Type.BATIR ? t : site;
         }
         return site != null ? site : Parcours.tache(o, etat);
+    }
+
+    /**
+     * The task the card writes and the arrows follow for this one. A step of the Relais may miss what it is done with: the
+     * Relais itself (demolished), the warehouse, a crate to sell. The course's own task that brings it stands for it; the
+     * objective followed stays the same, so the step comes back by itself.
+     */
+    @Nullable
+    public static Parcours.Tache tacheAffichee(@Nullable final Parcours.Tache tache, final Parcours.Etat etat, final boolean sansCaisse)
+    {
+        if (tache != null && tache.cle().equals(Parcours.PLAT))
+        {
+            return etat.niveau("kitchen") < 1 ? Parcours.byId(Parcours.CUISINE).taches().get(0) : tache;
+        }
+        if (tache == null || tache.type() != Parcours.Tache.Type.ACTION || Parcours.ou(tache.cle().equals(Parcours.ROUTE) ? Parcours.ROUTE_IMPERIALE : tache.cle()) == null)
+        {
+            return tache;
+        }
+        if (etat.niveau("relais_commercial") < 1)
+        {
+            return Parcours.byId(Parcours.RELAIS).taches().get(0);
+        }
+        if (!tache.cle().equals(Parcours.ROUTE) && etat.niveau("warehouse") < 1)
+        {
+            return Parcours.byId(Parcours.STOCK).taches().get(0);
+        }
+        return tache.cle().equals(Parcours.VENTE_CAISSE) && sansCaisse ? Parcours.byId(Parcours.CAISSES).taches().get(etat.niveau("depot_regional") < 1 ? 0 : 1) : tache;
     }
 
     /**
@@ -223,9 +254,22 @@ public final class Cartes
         {
             final List<Consigne.Pas> idees = new ArrayList<>();
             FIN.forEach(each -> idees.add(new Consigne.Pas(each, Consigne.Etat.IDEE)));
+            if (etat.niveau("townhall") >= Parcours.NIVEAU_CUISINE)
+            {
+                // The level is there: the kitchen itself, or nothing once it cooks
+                idees.remove(0);
+                if (!Parcours.fait(Parcours.byId(Parcours.CUISINE), etat))
+                {
+                    idees.add(0, new Consigne.Pas(CUISINE, Consigne.Etat.IDEE));
+                }
+            }
             if (ctx.oui(AUTRE_VILLE))
             {
-                idees.add(1, new Consigne.Pas(ALLIES, Consigne.Etat.IDEE));
+                idees.add(idees.size() - 1, new Consigne.Pas(ALLIES, Consigne.Etat.IDEE));
+            }
+            if (!Parcours.fait(Parcours.byId(Parcours.VENTE_OBJET), etat) && !etat.actions().contains(Parcours.ROUTE_IMPOSSIBLE))
+            {
+                idees.add(0, new Consigne.Pas(COMMERCE, Consigne.Etat.IDEE));
             }
             if ("non".equals(ctx.fait("classe", null)))
             {
@@ -238,11 +282,13 @@ public final class Cartes
         {
             return sansVille(ctx, icone, ch);
         }
-        final Parcours.Tache t = enCours(suivi, etat);
+        final Parcours.Tache suivie = enCours(suivi, etat);
+        final Parcours.Tache t = tacheAffichee(suivie, etat, ctx.oui(SANS_CAISSE));
         if (t == null)
         {
             return null;
         }
+        final boolean remplacee = !t.equals(suivie);
         final String cible = ctx.fait("cible", null);
         final Consigne.Cible vers = cible == null ? null
           : new Consigne.Cible(RIVALE.equals(cible) ? ctx.fait(RIVALE_NOM, "Ville rivale") : Monde.titre(cible), ctx.nombre("distanceCible"));
@@ -252,7 +298,8 @@ public final class Cartes
         final String loin = cible == null ? null : dehors ? "Suis la flèche."
           : "Suis la flèche, ou ouvre-" + Monde.pronom(cible) + " avec le sceptre.";
         final List<Consigne.Pas> pas = pas(suivi, t, etat);
-        if (chantier(t, etat))
+        // Its own objective was paid long ago: the site is read on the town
+        if (chantier(t, etat) || remplacee && t.type() == Parcours.Tache.Type.BATIR && etat.poses(t.cle()) > 0)
         {
             // Nothing to do but wait: pale, no verb; the step counter only where a single site can be meant
             final boolean unSeul = suivi.taches().stream().filter(x -> x.type() == Parcours.Tache.Type.BATIR).count() == 1;
@@ -261,7 +308,7 @@ public final class Cartes
         }
         String texte = t.texte();
         // A reason cut on the server is empty: no pale line for it
-        String raison = suivi.raison().isEmpty() ? null : suivi.raison();
+        String raison = remplacee || suivi.raison().isEmpty() ? null : suivi.raison();
         String relance = null;
         Consigne.Ou ou = null;
         Consigne.Compteur compteur = null;
@@ -355,7 +402,21 @@ public final class Cartes
                     {
                         raison = "Tes caravanes y vendront et achèteront des caisses.";
                         image = icone.apply("relais_commercial");
-                        ou = new Consigne.Ou(ONGLET_EMPIRE, null);
+                        ou = new Consigne.Ou(Parcours.ou(suivi.id()), null);
+                        relance = loin;
+                    }
+                    case Parcours.ACHAT_CAISSE, Parcours.VENTE_CAISSE, Parcours.VENTE_OBJET ->
+                    {
+                        image = icone.apply("relais_commercial");
+                        ou = new Consigne.Ou(Parcours.ou(suivi.id()), null);
+                        relance = loin;
+                    }
+                    case Parcours.PLAT ->
+                    {
+                        raison = "Il rejoint le menu du restaurant.";
+                        image = icone.apply("kitchen");
+                        ou = new Consigne.Ou("Cuisine › Recettes", null);
+                        relance = loin;
                     }
                     case Parcours.DECORE ->
                     {
@@ -441,6 +502,7 @@ public final class Cartes
                         texte = "Construis une tour";
                     }
                     case "tavern" -> texte = "Construis une taverne";
+                    case "kitchen" -> texte = "Construis une cuisine";
                     case "relais_commercial" ->
                     {
                         texte = "Construis un relais";

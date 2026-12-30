@@ -169,10 +169,10 @@ public final class Bulle
         if (texte == null && !confirmer)
         {
             // A frame alone: its arrow from the first side that hides no other target, or none (the frame is enough)
-            final int libre = cible == null ? -1 : coteLibre(cible, width, height, cote);
-            if (libre >= 0)
+            final Libre libre = cible == null ? null : coteLibre(cible, width, height, cote);
+            if (libre != null)
             {
-                fleche(g, cible, libre, rebond(now), width, height, entree);
+                fleche(g, libre.rect(), libre.side(), rebond(now), width, height, entree);
             }
             return new Rendu(null, null, null, null, null, target, null, false, List.of(), null, null);
         }
@@ -461,18 +461,40 @@ public final class Bulle
         return out;
     }
 
-    private static int coteLibre(final Anchors.Rect rect, final int width, final int height, final int prefere)
+    /** Where an arrow hides nothing: the side, and the part of the target it points at. */
+    record Libre(Anchors.Rect rect, int side)
     {
-        final List<Box> voisins = voisins(rect, width, height);
+    }
+
+    /**
+     * The first side free of neighbours, the preferred one first. Above or below a wide target the arrow may also stand
+     * at a third of it, rather than leave for another side.
+     */
+    @Nullable
+    private static Libre coteLibre(final Anchors.Rect rect, final int width, final int height, final int prefere)
+    {
+        return coteLibre(rect, voisins(rect, width, height), width, height, prefere);
+    }
+
+    @Nullable
+    static Libre coteLibre(final Anchors.Rect rect, final List<Box> voisins, final int width, final int height, final int prefere)
+    {
         for (final int side : new int[] {prefere, 0, 1, 2, 3})
         {
-            final Box fleche = Box.of(boiteFleche(rect, side, width, height));
-            if (taille(rect, side, width, height) > 0 && voisins.stream().noneMatch(fleche::intersects))
+            final int tiers = rect.width() / 3;
+            final List<Anchors.Rect> parts = side < 2 || tiers < FLECHE ? List.of(rect)
+              : List.of(rect, new Anchors.Rect(rect.x() + rect.width() - tiers, rect.y(), tiers, rect.height(), 0),
+                new Anchors.Rect(rect.x(), rect.y(), tiers, rect.height(), 0));
+            for (final Anchors.Rect part : parts)
             {
-                return side;
+                final Box fleche = Box.of(boiteFleche(part, side, width, height));
+                if (taille(part, side, width, height) > 0 && voisins.stream().noneMatch(fleche::intersects))
+                {
+                    return new Libre(part, side);
+                }
             }
         }
-        return -1;
+        return null;
     }
 
     private static boolean duCote(final Anchors.Rect rect, final Box bulle, final int side)

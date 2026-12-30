@@ -126,7 +126,7 @@ public final class CarteHud
     private static String etape()
     {
         final Parcours.Objectif suivi = ClientTutorial.suivi();
-        final Parcours.Tache tache = ClientTutorial.tache();
+        final Parcours.Tache tache = GesteHud.tache();
         return (suivi == null ? "" : suivi.id()) + "|" + (tache == null ? "" : tache.cle() + tache.type());
     }
 
@@ -543,7 +543,7 @@ public final class CarteHud
      */
     static Contexte contexte()
     {
-        final Contexte base = new Contexte(ClientTutorial.etat(), ClientTutorial.suivi(), ClientTutorial.tache(), java.util.Set.of(), Map.of(), false,
+        final Contexte base = new Contexte(ClientTutorial.etat(), ClientTutorial.suivi(), GesteHud.tache(), java.util.Set.of(), Map.of(), false,
           ClientTutorial.villeFondee(), ClientTutorial.etat().vus());
         final Minecraft minecraft = Minecraft.getInstance();
         final Map<String, String> plus = new HashMap<>();
@@ -551,6 +551,7 @@ public final class CarteHud
         // Stuck in the world (40 s without the wand nor progress) while a building is to go into: the wand is offered too
         plus.put("caleMonde", ClientTutorial.cibleMonde() != null && Secours.caleMonde(true, Secours.depuisMonde()) ? "oui" : "non");
         plus.put("seul", seul() ? "oui" : "non");
+        plus.put(Cartes.SANS_CAISSE, GesteHud.sansCaisse() ? "oui" : "non");
         plus.put(Cartes.AUTRE_VILLE, ClientTutorial.autreVille(ClientTutorial.colony()) ? "oui" : "non");
         // Out of the town the wand stays closed: the card does not offer it
         plus.put("horsDeSaVille", GesteHud.horsDeSaVille() ? "oui" : "non");

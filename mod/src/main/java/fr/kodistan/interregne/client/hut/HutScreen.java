@@ -504,6 +504,20 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         {
             Anchors.mark(Anchors.HUT_TOOLS, x0 + 5, toolsTop, navW() - 8, hits.get(hits.size() - 1).y() + Ui.NAV_ROW - toolsTop);
         }
+        if (body instanceof RelaisBody)
+        {
+            // The pages follow the overview, one row each (HutNav.nav); the open one is no button
+            int y = y0 + (Ui.rail(navW()) ? 26 : 36);
+            for (final HutBody.Tab page : bodyTabs())
+            {
+                y += Ui.NAV_ROW + 1;
+                final String ancre = page.key().equals(tab) ? null : RelaisBody.ancreOnglet(page.key());
+                if (ancre != null)
+                {
+                    Anchors.mark(ancre, x0 + 5, y, navW() - 8, Ui.NAV_ROW);
+                }
+            }
+        }
     }
 
     boolean fromHub()
@@ -1184,6 +1198,43 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         return new ArrayList<>(found.values());
     }
 
+    /** A dish ordered from this kitchen that it cannot cook, and the page of its recipes. */
+    private record Attente(String plat, String module)
+    {
+    }
+
+    @Nullable
+    private Attente attente;
+    private long attenteDemandee = Long.MIN_VALUE / 2;
+
+    /** The server's answer to {@link #platEnAttente}. */
+    void platBloque(final net.minecraft.nbt.CompoundTag tag)
+    {
+        if (tag.getLong("pos") == building.getPosition().asLong())
+        {
+            final String plat = tag.getString("bloque");
+            attente = plat.isEmpty() ? null : new Attente(net.minecraft.core.registries.BuiltInRegistries.ITEM
+              .get(net.minecraft.resources.ResourceLocation.parse(plat)).getDescription().getString(), tag.getString("module"));
+        }
+    }
+
+    /**
+     * The dish on here that the restaurant ordered and that waits for ingredients: the kitchen said « Tout va bien », the order
+     * showing at the restaurant only. Asked of the server every three seconds while the window is open.
+     */
+    @Nullable
+    private Attente platEnAttente()
+    {
+        final long now = net.minecraft.Util.getMillis();
+        if (now - attenteDemandee > 3000)
+        {
+            attenteDemandee = now;
+            PacketDistributor.sendToServer(new fr.kodistan.interregne.production.ArtisanNetwork.Action(building.getColony().getID(), building.getPosition(), "",
+              fr.kodistan.interregne.production.ArtisanNetwork.Action.BLOQUE, ""));
+        }
+        return attente;
+    }
+
     /**
      * The building's state in one line, worst first.
      */
@@ -1240,10 +1291,19 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             return new Banner(Ui.State.BAD, "Ralenti", citizen.getName() + " est " + why + " : " + Malus.times(worst) + " moins vite. "
               + (citizen.isSick() ? "L'hôpital le soigne, ou l'Intendance contre de l'or." : "L'Intendance le nourrit contre de l'or."), null, null);
         }
+        final Attente attente = "kitchen".equals(idOf(building)) ? platEnAttente() : null;
+        if (attente != null)
+        {
+            return new Banner(Ui.State.WAIT, "Ingrédients manquants", attente.plat(), "Recettes ›",
+              () -> ArtisanRecipesScreen.open(building, attente.module(), this));
+        }
         if (!requests.isEmpty())
         {
             final String missing = requests.get(0).getShortDisplayString().getString();
-            return new Banner(Ui.State.WAIT, "En attente", "il manque " + missing, null, null);
+            // A minimum stock is ordered again as long as it is not full: « il manque 16 » stood over 48 of them
+            return requests.get(0).getRequest() instanceof com.minecolonies.api.colony.requestsystem.requestable.MinimumStack
+              ? new Banner(Ui.State.WAIT, "Réassort", missing, null, null)
+              : new Banner(Ui.State.WAIT, "En attente", "il manque " + missing, null, null);
         }
         for (final Worker worker : workers)
         {
@@ -1297,6 +1357,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         y = levelHeading(graphics, x, y, width, heading, target);
 
         final UpgradeOffer offer = UpgradeOffer.of(building);
+        final int gainsTop = y;
         if (offer.refusal() != null)
         {
             y = Ui.wrapped(graphics, font, Component.literal(offer.refusal()), x, y, width, Palette.RED, 9) + 3;
@@ -1328,6 +1389,11 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
                     graphics.drawString(font, fit("+ Récoltes ×" + format(Yields.outputMultiplier(target)), width), x, y, Palette.GREEN, false);
                     y += 10;
                 }
+                if ("relais_commercial".equals(idOf(building)))
+                {
+                    graphics.drawString(font, fit("+ " + fr.kodistan.interregne.commerce.Contracts.PAR_NIVEAU + " contrats", width), x, y, Palette.GREEN, false);
+                    y += 10;
+                }
                 graphics.drawString(font, fit("+ Vitesse ×" + format(Yields.speedMultiplier(target)), width), x, y, Palette.GREEN, false);
                 y += 12;
             }
@@ -1341,6 +1407,8 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             }
         }
 
+        Anchors.mark(Anchors.PREFIX_VOISIN + "debloque", x, gainsTop, width, y - gainsTop);
+        final int priceTop = y;
         Ui.label(graphics, font, "PRIX", x, y);
         y += 11;
         y = Ui.priceLine(graphics, font, x, y, width, offer.price(), offer.affordable());
@@ -1348,6 +1416,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         {
             y = Ui.crateLine(graphics, font, x, y, width, row);
         }
+        Anchors.mark(Anchors.PREFIX_VOISIN + "prix", x, priceTop, width, y - priceTop);
 
         moveButton(graphics, mouseX, mouseY, x, secondaryY - Ui.BUTTON_H - 3, width);
         Anchors.mark(Anchors.HUT_REPAIR, x, secondaryY, width, Ui.BUTTON_H);

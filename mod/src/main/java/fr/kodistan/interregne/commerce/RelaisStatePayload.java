@@ -38,10 +38,20 @@ public record RelaisStatePayload(int colony, String colonyName, int level, int c
      * @param progress blocks walked on the current leg
      * @param length   blocks of that leg
      * @param engaged  its escort is fighting: it stands still
+     * @param offerte  the crate the Empire offered: free, and it takes no place among the contracts
      */
     public record Row(long id, int seller, String sellerName, int buyer, String buyerName, int crate, int quantity, long unitPrice, int state, int percent, int escort,
-      int soldiers, net.minecraft.world.item.ItemStack goods, long total, int phase, double progress, int length, boolean engaged)
+      int soldiers, net.minecraft.world.item.ItemStack goods, long total, int phase, double progress, int length, boolean engaged, boolean offerte)
     {
+        /** A contract that is not the offered crate. */
+        public Row(final long id, final int seller, final String sellerName, final int buyer, final String buyerName, final int crate, final int quantity,
+          final long unitPrice, final int state, final int percent, final int escort, final int soldiers, final net.minecraft.world.item.ItemStack goods,
+          final long total, final int phase, final double progress, final int length, final boolean engaged)
+        {
+            this(id, seller, sellerName, buyer, buyerName, crate, quantity, unitPrice, state, percent, escort, soldiers, goods, total, phase, progress, length,
+              engaged, false);
+        }
+
         public boolean hotelVentes()
         {
             return !goods.isEmpty();
@@ -66,10 +76,16 @@ public record RelaisStatePayload(int colony, String colonyName, int level, int c
         }
     }
 
-    /** The contracts that take a place at the Relais. */
-    public List<Row> enCours()
+    /** The caravans to list in the window: the offered crate is among them, though {@link #enCours()} does not count it. */
+    public List<Row> affichees()
     {
         return contracts.stream().filter(row -> !row.retourAVide()).toList();
+    }
+
+    /** The contracts that take a place at the Relais: for the count, never for the list ({@link #affichees()}). */
+    public List<Row> enCours()
+    {
+        return contracts.stream().filter(row -> !row.retourAVide() && !row.offerte()).toList();
     }
 
     /** No place left for one more contract. */
@@ -109,10 +125,18 @@ public record RelaisStatePayload(int colony, String colonyName, int level, int c
      *                 dearer the road is ({@code Contracts.imperialBuyMarkup})
      * @param vitesse  blocks a caravan walks in a second
      * @param joinRefund what a road that ends on another one leading to the Empire gets back of its price
+     * @param offre    the Empire still offers this town its first crate
      */
     public record Imperial(long routeCost, int maxCrates, int[] stock, double[] curve, double[] buyCurve, double vitesse, long joinRefund, List<Dock> docks,
-      List<Good> goods)
+      List<Good> goods, boolean offre)
     {
+        /** Without an offered crate. */
+        public Imperial(final long routeCost, final int maxCrates, final int[] stock, final double[] curve, final double[] buyCurve, final double vitesse,
+          final long joinRefund, final List<Dock> docks, final List<Good> goods)
+        {
+            this(routeCost, maxCrates, stock, curve, buyCurve, vitesse, joinRefund, docks, goods, false);
+        }
+
         public static final Imperial NONE = new Imperial(0, 0, new int[0], new double[5], new double[BUY_CURVE], 1, 0, List.of(), List.of());
 
         /**
@@ -156,9 +180,18 @@ public record RelaisStatePayload(int colony, String colonyName, int level, int c
      * @param porteSud the south gate of the imperial city, not an Entrepôts de la Couronne
      * @param roads    how many other towns already have a road open to it (a new one may end on theirs)
      * @param length   blocks of the open road, 0 while there is none
+     * @param poses    while {@link #BUILDING}, blocks of the road's line already laid
+     * @param total    blocks of that line, 0 while the way is still being studied (nothing to count yet)
+     * @param secondesRestantes seconds left on the site, as the server reckons them
      */
-    public record Dock(long pos, int distance, int state, int reach, boolean porteSud, int roads, int length)
+    public record Dock(long pos, int distance, int state, int reach, boolean porteSud, int roads, int length, int poses, int total, int secondesRestantes)
     {
+        /** A road with no site to follow. */
+        public Dock(final long pos, final int distance, final int state, final int reach, final boolean porteSud, final int roads, final int length)
+        {
+            this(pos, distance, state, reach, porteSud, roads, length, 0, 0, 0);
+        }
+
         public static final int CLOSED = 0;
         public static final int BUILDING = 1;
         public static final int OPEN = 2;
@@ -208,6 +241,7 @@ public record RelaisStatePayload(int colony, String colonyName, int level, int c
             buf.writeDouble(row.progress);
             buf.writeVarInt(row.length);
             buf.writeBoolean(row.engaged);
+            buf.writeBoolean(row.offerte);
         }
         buf.writeVarInt(p.tiers.size());
         for (final Tier tier : p.tiers)
@@ -243,6 +277,9 @@ public record RelaisStatePayload(int colony, String colonyName, int level, int c
             buf.writeBoolean(dock.porteSud);
             buf.writeVarInt(dock.roads);
             buf.writeVarInt(dock.length);
+            buf.writeVarInt(dock.poses);
+            buf.writeVarInt(dock.total);
+            buf.writeVarInt(dock.secondesRestantes);
         }
         buf.writeVarInt(p.imperial.goods.size());
         for (final Good good : p.imperial.goods)
@@ -251,6 +288,7 @@ public record RelaisStatePayload(int colony, String colonyName, int level, int c
             buf.writeVarInt(good.count);
             buf.writeVarLong(good.unit);
         }
+        buf.writeBoolean(p.imperial.offre);
     }
 
     private static RelaisStatePayload read(final RegistryFriendlyByteBuf buf)
@@ -271,7 +309,7 @@ public record RelaisStatePayload(int colony, String colonyName, int level, int c
         {
             rows.add(new Row(buf.readVarLong(), buf.readVarInt(), buf.readUtf(), buf.readVarInt(), buf.readUtf(), buf.readVarInt(), buf.readVarInt(),
               buf.readVarLong(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), net.minecraft.world.item.ItemStack.OPTIONAL_STREAM_CODEC.decode(buf),
-              buf.readVarLong(), buf.readVarInt(), buf.readDouble(), buf.readVarInt(), buf.readBoolean()));
+              buf.readVarLong(), buf.readVarInt(), buf.readDouble(), buf.readVarInt(), buf.readBoolean(), buf.readBoolean()));
         }
         final List<Tier> tiers = new ArrayList<>();
         for (int i = buf.readVarInt(); i > 0; i--)
@@ -300,7 +338,8 @@ public record RelaisStatePayload(int colony, String colonyName, int level, int c
         final List<Dock> docks = new ArrayList<>();
         for (int i = buf.readVarInt(); i > 0; i--)
         {
-            docks.add(new Dock(buf.readVarLong(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean(), buf.readVarInt(), buf.readVarInt()));
+            docks.add(new Dock(buf.readVarLong(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean(), buf.readVarInt(), buf.readVarInt(),
+              buf.readVarInt(), buf.readVarInt(), buf.readVarInt()));
         }
         final List<Good> goods = new ArrayList<>();
         for (int i = buf.readVarInt(); i > 0; i--)
@@ -308,7 +347,7 @@ public record RelaisStatePayload(int colony, String colonyName, int level, int c
             goods.add(new Good(net.minecraft.world.item.ItemStack.STREAM_CODEC.decode(buf), buf.readVarInt(), buf.readVarLong()));
         }
         return new RelaisStatePayload(colony, name, level, capacity, available, notice, partners, rows, tiers, new Imperial(routeCost, maxCrates, stock, curve, buyCurve, vitesse,
-          joinRefund, docks, goods));
+          joinRefund, docks, goods, buf.readBoolean()));
     }
 
     @Override

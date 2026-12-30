@@ -58,6 +58,9 @@ public final class ArtisanRecipes
     public static final Set<String> HUTS = Set.of("baker", "sawmill", "stonemason", "kitchen", "crusher", "stonesmeltery", "glassblower", "blacksmith",
       "smeltery", "fletcher", "sifter", "concretemixer", "mechanic", "dyer", "alchemist");
 
+    /** MineColonies' id of the kitchen, whose dishes join the restaurant's menu ({@link MenuCuisine}). */
+    static final String KITCHEN = "kitchen";
+
     /** At most this many variants of one recipe (one per kind of wood). */
     private static final int MAX_VARIANTS = 12;
 
@@ -428,6 +431,30 @@ public final class ArtisanRecipes
             disabled += module.isDisabled(token) ? 1 : 0;
         }
         return RecipeLevels.state(entry.level(), building.getBuildingLevel(), tokens.size(), disabled);
+    }
+
+    /**
+     * What every recipe a module holds switched on makes from what, read once to ask {@link #allumee} of many entries.
+     */
+    static Set<String> actives(final AbstractCraftingBuildingModule module)
+    {
+        final IRecipeManager manager = IColonyManager.getInstance().getRecipeManager();
+        final Set<String> actives = new HashSet<>();
+        for (final IToken<?> token : module.getRecipes())
+        {
+            final IRecipeStorage storage = module.isDisabled(token) ? null : manager.getRecipe(token);
+            if (storage != null)
+            {
+                actives.add(signature(storage));
+            }
+        }
+        return actives;
+    }
+
+    /** Whether {@link #state} would say this entry is on, from its module's {@link #actives}. */
+    static boolean allumee(final IBuilding building, final Set<String> actives, final Entry entry)
+    {
+        return entry.level() <= building.getBuildingLevel() && entry.variants().stream().anyMatch(variant -> actives.contains(signature(variant)));
     }
 
     /**

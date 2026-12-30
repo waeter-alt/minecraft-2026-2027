@@ -1351,6 +1351,70 @@ public final class UiScenarios
           List.of(new RelaisStatePayload.Dock(3L, 3_100, RelaisStatePayload.Dock.OPEN, 3_840, true, 0, 630)), entrepotHdv()));
     }
 
+    private static void routeEnChantier(final IColonyView colony, final List<RelaisStatePayload.Tier> tiers, final int poses, final int total, final int secondes)
+    {
+        fr.kodistan.interregne.client.hut.PageRoute.preview(-1);
+        relais(colony, "empire", 1, 2, 1_002, "", List.of(), cid -> List.of(), tiers, 0, imperial(new int[] {140, 100, 60, 100, 100},
+          List.of(new RelaisStatePayload.Dock(3L, 3_100, RelaisStatePayload.Dock.BUILDING, 3_840, true, 0, 0, poses, total, secondes))));
+    }
+
+    private static void caisseOfferte(final IColonyView colony, final List<RelaisStatePayload.Tier> tiers, final String tab, final boolean offre,
+      final java.util.function.IntFunction<List<RelaisStatePayload.Row>> caravanes)
+    {
+        fr.kodistan.interregne.client.ClientCrateStock.set(List.of(4, 0, 23, 2, 0));
+        RelaisBody.previewEmpire(true, 1, 5);
+        final RelaisStatePayload.Imperial i = porteSud(RelaisStatePayload.Dock.OPEN, 0, 0);
+        relais(colony, tab, 1, 2, 0, "", List.of(), caravanes, tiers, 0, new RelaisStatePayload.Imperial(i.routeCost(), i.maxCrates(), i.stock(), i.curve(), i.buyCurve(),
+          i.vitesse(), i.joinRefund(), i.docks(), i.goods(), offre));
+    }
+
+    /**
+     * The Relais' window at one click of the tutorial's trades (TutoShots): this page ({@code null}: the overview), the road
+     * in this state, the Empire's gift still there or not, {@code pleins} contracts under way out of 2.
+     *
+     * @param arrivee the page « Route ouverte ! » comes first
+     */
+    static void relaisTuto(final IColonyView colony, @org.jetbrains.annotations.Nullable final String tab, final int route, final boolean achat, final boolean offre,
+      final boolean arrivee, final int pleins)
+    {
+        relaisTuto(colony, tab, route, achat, offre, arrivee, pleins, 1_002);
+    }
+
+    static void relaisTuto(final IColonyView colony, @org.jetbrains.annotations.Nullable final String tab, final int route, final boolean achat, final boolean offre,
+      final boolean arrivee, final int pleins, final long tresor)
+    {
+        if (arrivee)
+        {
+            fr.kodistan.interregne.client.hut.PageRoute.preview(4);
+        }
+        HutBodies.previewRelaisChosen(List.of());
+        RelaisBody.previewEmpire(achat, 2, 1);
+        final RelaisStatePayload.Imperial i = porteSud(route, 100, 0);
+        relais(colony, tab, 1, 2, tresor, "", List.of(), cid -> java.util.stream.IntStream.range(0, pleins).mapToObj(n -> caravane(n + 1, cid, false, 2, 10, 0.2 + 0.3 * n)).toList(),
+          List.of(new RelaisStatePayload.Tier(150, 2, 1)), 0, new RelaisStatePayload.Imperial(i.routeCost(), i.maxCrates(), i.stock(), i.curve(), i.buyCurve(), i.vitesse(),
+            i.joinRefund(), i.docks(), i.goods(), offre));
+    }
+
+    /** The kitchen's recipes as the integrated server works them out, framed in the town's kitchen or its town hall. */
+    static void cuisineTuto(final IColonyView colony)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        final var server = mc.getSingleplayerServer();
+        if (server == null)
+        {
+            throw new IllegalStateException("tuto-cuisine needs a single-player world");
+        }
+        final net.minecraft.nbt.CompoundTag state = server.submit(() -> fr.kodistan.interregne.production.ArtisanNetwork.preview(server.overworld(), "kitchen", 1)).join();
+        for (final net.minecraft.nbt.Tag each : state.getList("entries", net.minecraft.nbt.Tag.TAG_COMPOUND))
+        {
+            // A menu with room: the page would open on the dish that waits for some
+            ((net.minecraft.nbt.CompoundTag) each).putBoolean("a", false);
+        }
+        fr.kodistan.interregne.client.hut.ArtisanRecipesScreen.preview(state);
+        cleanup = () -> fr.kodistan.interregne.client.hut.ArtisanRecipesScreen.preview(null);
+        fr.kodistan.interregne.client.hut.ArtisanRecipesScreen.open(firstOfEachType(colony).getOrDefault("kitchen", colony.getTownHall()), state.getString("module"), null);
+    }
+
     /** A caravan of the Empire tab, {@code trajet} trips done: 0.45 almost half way out, 1.45 almost half way back. */
     private static RelaisStatePayload.Row caravane(final long id, final int ville, final boolean achat, final int caisse, final int nombre, final double trajet)
     {
@@ -1571,10 +1635,31 @@ public final class UiScenarios
         blocks.put("relais-empire-jonction", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0,
           porteSud(RelaisStatePayload.Dock.CLOSED, 100, 2)));
         blocks.put("relais-empire-chantier", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.BUILDING)));
+        // The road's works at three moments of the server's count, then « Route ouverte ! » (fin: seconds after the opening)
+        blocks.put("relais-route-etude", () -> routeEnChantier(colony, tiers, 0, 0, 0));
+        blocks.put("relais-route-10", () -> routeEnChantier(colony, tiers, 158, 1_576, 54));
+        blocks.put("relais-route-50", () -> routeEnChantier(colony, tiers, 788, 1_576, 30));
+        blocks.put("relais-route-90", () -> routeEnChantier(colony, tiers, 1_418, 1_576, 6));
+        for (final double fin : new double[] {0.1, 0.6, 1.5, 4})
+        {
+            blocks.put("relais-route-ouverte-" + (int) (fin * 10), () -> {
+                fr.kodistan.interregne.client.hut.PageRoute.preview(fin);
+                relais(colony, "empire", 1, 2, 1_002, "", List.of(), cid -> List.of(), tiers, 0, porteSud(RelaisStatePayload.Dock.OPEN, 100, 0));
+            });
+        }
+        // The Empire's gift: out of stock, no purse, all contracts taken, and still for the taking
+        blocks.put("relais-caisse-offerte", () -> caisseOfferte(colony, tiers, "empire", true, cid -> List.of()));
+        blocks.put("relais-caisse-offerte-complet", () -> caisseOfferte(colony, tiers, "empire", true,
+          cid -> List.of(caravane(1, cid, false, 2, 10, 0.45), caravane(2, cid, false, 0, 4, 0.2))));
+        blocks.put("relais-caisse-offerte-partie", () -> caisseOfferte(colony, tiers, "", false, cid -> {
+            final RelaisStatePayload.Row r = caravane(1, cid, true, 1, 1, 0.45);
+            return List.of(new RelaisStatePayload.Row(r.id(), r.seller(), r.sellerName(), r.buyer(), r.buyerName(), r.crate(), r.quantity(), 0, r.state(), r.percent(), 0, 0,
+              r.goods(), 0, r.phase(), r.progress(), r.length(), false, true));
+        }));
         blocks.put("relais-empire-echec", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.FAILED)));
         blocks.put("relais-empire-loin", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.TOO_FAR)));
         blocks.put("relais-hdv", () -> {
-            HutBodies.previewRelaisChosen(List.of(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND),
+            HutBodies.previewRelaisChosen(List.of(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 12),
               new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT)));
             relais(colony, "hdv", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.OPEN));
         });

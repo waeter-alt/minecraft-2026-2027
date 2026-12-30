@@ -6,10 +6,10 @@ import com.minecolonies.api.crafting.ItemStorage;
 import com.minecolonies.api.items.IMinecoloniesFoodItem;
 import com.minecolonies.api.util.FoodUtils;
 import com.minecolonies.core.colony.buildings.moduleviews.RestaurantMenuModuleView;
-import com.minecolonies.core.network.messages.server.colony.building.AlterRestaurantMenuItemMessage;
 import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
+import fr.kodistan.interregne.production.ArtisanNetwork;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -17,6 +17,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -125,13 +126,19 @@ public final class MenuScreen extends ModuleScreen
     private void add(final ItemStorage dish)
     {
         module.getMenu().add(dish);
-        AlterRestaurantMenuItemMessage.addMenuItem(building, dish.getItemStack(), moduleId).sendToServer();
+        send(dish, true);
     }
 
     private void remove(final ItemStorage dish)
     {
         module.getMenu().remove(dish);
-        AlterRestaurantMenuItemMessage.removeMenuItem(building, dish.getItemStack(), moduleId).sendToServer();
+        send(dish, false);
+    }
+
+    private void send(final ItemStorage dish, final boolean added)
+    {
+        PacketDistributor.sendToServer(new ArtisanNetwork.MenuAction(building.getColony().getID(), building.getPosition(), moduleId,
+          dish.getItemStack().copyWithCount(1), added));
     }
 
     @Override
@@ -163,7 +170,7 @@ public final class MenuScreen extends ModuleScreen
         for (final ItemStorage dish : menu)
         {
             final ItemStack stack = dish.getItemStack();
-            final String name = fit(stack.getHoverName().getString(), 110);
+            final String name = fit(stack.getHoverName().getString(), width - 2 * (font.width("AU MENU") + 8) - 26);
             final int cw = 16 + font.width(name) + font.width(" ✕") + 10;
             if (cx + cw > x + width)
             {
@@ -233,7 +240,21 @@ public final class MenuScreen extends ModuleScreen
             final String badge = "Niv. " + level;
             right -= font.width(badge) + 12;
             Ui.levelBadge(graphics, font, right, cy + 4, badge, level);
-            graphics.drawString(font, fit(stack.getHoverName().getString(), right - cx - 26), cx + 22, cy + 6, Palette.INK, false);
+            final String name = stack.getHoverName().getString();
+            final int room = right - cx - 26;
+            final String first = font.width(name) <= room ? name : font.getSplitter().splitLines(name, room, net.minecraft.network.chat.Style.EMPTY).get(0).getString().strip();
+            graphics.drawString(font, first, cx + 22, first.equals(name) ? cy + 6 : cy + 2, Palette.INK, false);
+            if (!first.equals(name))
+            {
+                final String rest = name.substring(first.length()).strip();
+                // A little smaller rather than cut
+                final float scale = Math.clamp(room / (float) font.width(rest), 0.75F, 1);
+                graphics.pose().pushPose();
+                graphics.pose().translate(cx + 22, cy + 11, 0);
+                graphics.pose().scale(scale, scale, 1);
+                graphics.drawString(font, fit(rest, (int) (room / scale) + 1), 0, 0, Palette.INK, false);
+                graphics.pose().popPose();
+            }
 
             if (served)
             {

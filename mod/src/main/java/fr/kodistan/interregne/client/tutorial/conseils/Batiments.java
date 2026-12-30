@@ -209,7 +209,8 @@ public final class Batiments
                     {
                         return Conseil.cadre("depot.encaisser", Anchors.DEPOT_BONUS);
                     }
-                    if (ctx.visible(Anchors.DEPOT_HARVEST))
+                    // Come back for a crate to sell, the reserve may be empty: « Récolter » is greyed
+                    if (ctx.visible(Anchors.DEPOT_HARVEST) && !"non".equals(ctx.fait("recoltable", null)))
                     {
                         return Conseil.sur("depot.recolter", Anchors.DEPOT_HARVEST, JEU_DEPOT);
                     }

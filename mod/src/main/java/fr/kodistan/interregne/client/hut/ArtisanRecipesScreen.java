@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.client.hut;
 
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
+import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.production.ArtisanNetwork;
@@ -33,9 +34,16 @@ public final class ArtisanRecipesScreen extends ModuleScreen
     private static final int CELL = 24;
     private static final int PLATE = 22;
 
-    /** A recipe as the server sent it. */
+    private static final String MENU_FULL = "Menu du restaurant complet : retire un plat d'abord.";
+    private static final String MENU_KEPT = "Le menu garde sa dernière place à ce que cuit le restaurant : ajoute ce plat depuis le restaurant.";
+
+    /**
+     * A recipe as the server sent it; {@code waiting}: a dish that is on but finds no room on the restaurant's menu,
+     * {@code held}: one the menu keeps its last place from. {@code other}: a kitchen's recipe that is no dish;
+     * {@code missing}: what neither the warehouse nor this kitchen holds for it.
+     */
     private record Entry(String key, int level, RecipeLevels.State state, boolean custom, List<ItemStack> outputs, List<List<ItemStack>> variants,
-                         String needs)
+                         String needs, boolean waiting, boolean held, boolean other, List<ItemStack> missing)
     {
         ItemStack icon()
         {
@@ -59,6 +67,10 @@ public final class ArtisanRecipesScreen extends ModuleScreen
     private int level;
     @Nullable
     private String selected;
+    /** The dish the tutorial's arrow points at, chosen by the server; empty for none. */
+    private String target = "";
+    /** Where the scrolled grid starts on screen this frame. */
+    private int gridTop;
 
     private ArtisanRecipesScreen(final IBuildingView building, final String moduleId, @Nullable final Screen parent)
     {
@@ -91,6 +103,14 @@ public final class ArtisanRecipesScreen extends ModuleScreen
      */
     public static void receive(final CompoundTag state)
     {
+        if (state.contains("bloque"))
+        {
+            if (Minecraft.getInstance().screen instanceof HutScreen hutte)
+            {
+                hutte.platBloque(state);
+            }
+            return;
+        }
         if (Minecraft.getInstance().screen instanceof ArtisanRecipesScreen open && !open.previewing
               && open.building.getColony().getID() == state.getInt("colony") && open.building.getPosition().asLong() == state.getLong("pos")
               && open.moduleId.equals(state.getString("module")))
@@ -122,6 +142,7 @@ public final class ArtisanRecipesScreen extends ModuleScreen
             return;
         }
         level = state.getInt("level");
+        final boolean kitchen = state.getBoolean("cuisine");
         final List<Entry> parsed = new ArrayList<>();
         for (final Tag raw : state.getList("entries", Tag.TAG_COMPOUND))
         {
@@ -133,14 +154,30 @@ public final class ArtisanRecipesScreen extends ModuleScreen
             }
             final RecipeLevels.State[] states = RecipeLevels.State.values();
             parsed.add(new Entry(tag.getString("k"), tag.getInt("l"), states[Math.max(0, Math.min(states.length - 1, tag.getInt("s")))], tag.getBoolean("c"),
-              stacks(tag.getList("o", Tag.TAG_COMPOUND), registries), variants, tag.getString("n")));
+              stacks(tag.getList("o", Tag.TAG_COMPOUND), registries), variants, tag.getString("n"), tag.getBoolean("a"), tag.getBoolean("r"),
+              kitchen && !tag.getBoolean("p"), stacks(tag.getList("m", Tag.TAG_COMPOUND), registries)));
         }
         // The server sorts by English names: by the player's language here
-        parsed.sort(java.util.Comparator.comparingInt(Entry::level).thenComparing(Entry::name, String.CASE_INSENSITIVE_ORDER));
+        parsed.sort(java.util.Comparator.comparing(Entry::other).thenComparingInt(Entry::level).thenComparing(Entry::name, String.CASE_INSENSITIVE_ORDER));
         entries = parsed;
+        target = state.getString("vise");
+        if (previewing)
+        {
+            // UiShot: the card that says the menu is full, when there is one
+            parsed.stream().filter(Entry::waiting).findFirst().ifPresent(entry -> selected = entry.key());
+        }
+        // The dish the tutorial proposes is on the card already: its arrow goes to the button, not over the grid
+        final var suivi = fr.kodistan.interregne.client.tutorial.ClientTutorial.suivi();
+        final boolean propose = previewing || suivi != null && suivi.id().equals(fr.kodistan.interregne.tutorial.Parcours.CUISINE);
+        if (selected == null && propose && parsed.stream().anyMatch(entry -> entry.key().equals(target)))
+        {
+            selected = target;
+        }
         if (selected == null && !parsed.isEmpty())
         {
-            selected = parsed.get(0).key();
+            // One that is on, first the one that lacks something: of two dishes of the same name, the other read as his, cut
+            selected = parsed.stream().filter(entry -> entry.state() == RecipeLevels.State.ON)
+              .min(java.util.Comparator.comparing(entry -> entry.missing().isEmpty())).orElse(parsed.get(0)).key();
         }
     }
 
@@ -197,6 +234,12 @@ public final class ArtisanRecipesScreen extends ModuleScreen
             y += Ui.banner(graphics, font, x, y, width, Ui.State.WAIT, "Chargement…", "");
             return y + 20;
         }
+        gridTop = summary(graphics, mouseX, mouseY, x, y, width);
+        return gridTop;
+    }
+
+    private int summary(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, int y, final int width)
+    {
         int on = 0;
         int known = 0;
         for (final Entry entry : entries)
@@ -239,6 +282,11 @@ public final class ArtisanRecipesScreen extends ModuleScreen
             right -= bw;
             button(graphics, mouseX, mouseY, right, ry + 1, action, entry.state() == RecipeLevels.State.OFF ? Ui.ButtonStyle.PRIMARY : Ui.ButtonStyle.SECONDARY,
               !previewing, null, () -> toggle(entry));
+            // Another dish than the one proposed does as well
+            if (!target.isEmpty() && entry.state() == RecipeLevels.State.OFF && !entry.other())
+            {
+                Anchors.mark(Anchors.CUISINE_ACTIVER, right, ry + 1, bw, 14);
+            }
             right -= 4;
         }
         else
@@ -308,9 +356,10 @@ public final class ArtisanRecipesScreen extends ModuleScreen
         ry += 18;
         for (final String line : notes(entry))
         {
+            final int color = line.equals(MENU_FULL) ? Palette.RED : Palette.MUTED;
             for (final var part : font.split(Component.literal(line), width - 8))
             {
-                graphics.drawString(font, part, x + 4, ry, Palette.MUTED, false);
+                graphics.drawString(font, part, x + 4, ry, color, false);
                 ry += 10;
             }
         }
@@ -327,6 +376,19 @@ public final class ArtisanRecipesScreen extends ModuleScreen
     private List<String> notes(final Entry entry)
     {
         final List<String> notes = new ArrayList<>();
+        if (entry.waiting())
+        {
+            notes.add(MENU_FULL);
+        }
+        if (entry.held())
+        {
+            notes.add(MENU_KEPT);
+        }
+        if (!entry.missing().isEmpty())
+        {
+            notes.add("Il manque : " + entry.missing().stream().map(s -> s.getCount() + " " + s.getHoverName().getString())
+              .collect(java.util.stream.Collectors.joining(", ")) + ".");
+        }
         if (!entry.needs().isEmpty())
         {
             notes.add("Il lui faut : " + Component.translatable(entry.needs()).getString());
@@ -411,7 +473,7 @@ public final class ArtisanRecipesScreen extends ModuleScreen
             final List<Entry> in = new ArrayList<>();
             for (final Entry entry : entries)
             {
-                if (Math.max(1, Math.min(RecipeLevels.MAX, entry.level())) == tier)
+                if (!entry.other() && Math.max(1, Math.min(RecipeLevels.MAX, entry.level())) == tier)
                 {
                     in.add(entry);
                 }
@@ -432,6 +494,17 @@ public final class ArtisanRecipesScreen extends ModuleScreen
                 tile(graphics, mouseX, mouseY, x + (i % cols) * CELL, y + (i / cols) * CELL, in.get(i));
             }
             y += (in.size() + cols - 1) / cols * CELL + 4;
+        }
+        final List<Entry> others = entries.stream().filter(Entry::other).toList();
+        if (!others.isEmpty())
+        {
+            Ui.label(graphics, font, "AUTRES RECETTES", x + 1, y + 2);
+            y += 15;
+            for (int i = 0; i < others.size(); i++)
+            {
+                tile(graphics, mouseX, mouseY, x + (i % cols) * CELL, y + (i / cols) * CELL, others.get(i));
+            }
+            y += (others.size() + cols - 1) / cols * CELL + 4;
         }
         return y;
     }
@@ -459,11 +532,13 @@ public final class ArtisanRecipesScreen extends ModuleScreen
             {
                 Ui.lock(graphics, x + PLATE - Ui.LOCK_W - 1, y + PLATE - Ui.LOCK_H - 1, Palette.INK);
             }
-            else
-            {
-                // Switched off: a small red bar in the corner
-                graphics.fill(x + PLATE - 7, y + PLATE - 4, x + PLATE - 2, y + PLATE - 2, Palette.RED);
-            }
+            graphics.pose().popPose();
+        }
+        else
+        {
+            graphics.pose().pushPose();
+            graphics.pose().translate(0, 0, 250);
+            graphics.drawString(font, "✔", x + PLATE - 8, y + PLATE - 9, Palette.GREEN, false);
             graphics.pose().popPose();
         }
         if (over)
@@ -476,6 +551,11 @@ public final class ArtisanRecipesScreen extends ModuleScreen
                 case WAITING -> "attend une recherche";
             };
             hint = entry.name() + " — " + state;
+        }
+        if (entry.key().equals(target))
+        {
+            // The visible band of the grid, as PageScreen cuts it
+            Anchors.mark(Anchors.CUISINE_PLAT, x, y, PLATE, PLATE, gridTop, y0 + h - 5);
         }
         addHit(x, y, PLATE, PLATE, () -> {
             if (Screen.hasShiftDown())

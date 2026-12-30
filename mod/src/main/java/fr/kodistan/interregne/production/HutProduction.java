@@ -58,6 +58,18 @@ public final class HutProduction
             {
                 continue;
             }
+            if (kitchen)
+            {
+                try
+                {
+                    // By town, not by hut: a restaurant with no cook or far from the players follows the kitchen too
+                    MenuCuisine.tick(colony);
+                }
+                catch (final RuntimeException e)
+                {
+                    InterregneMod.LOGGER.error("Menu of town {} failed", colony.getID(), e);
+                }
+            }
             for (final IBuilding building : new ArrayList<>(colony.getBuildingManager().getBuildings().values()))
             {
                 if (!Huts.staffed(building) || !level.isLoaded(building.getPosition()))
