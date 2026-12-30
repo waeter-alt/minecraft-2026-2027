@@ -157,6 +157,48 @@ public final class RouteRegistry extends SavedData
             return new Shape(plan.x.clone(), plan.y.clone(), plan.z.clone(), plan.mode.clone(), half, bend);
         }
 
+        /**
+         * The line of a road recorded before plans were kept: its cells, and a straight tunnel where they stop and start again. Its
+         * widths are unknown (-1): it has a line, no plan to be laid again from.
+         */
+        static Shape sansPlan(final int[] x, final int[] y, final int[] z)
+        {
+            final java.util.List<int[]> cells = new ArrayList<>();
+            for (int i = 0; i < x.length; i++)
+            {
+                final int saut = i == 0 ? 0 : Math.max(Math.abs(x[i] - x[i - 1]), Math.abs(z[i] - z[i - 1]));
+                for (int k = 1; k < saut; k++)
+                {
+                    cells.add(new int[] {x[i - 1] + Math.round((x[i] - x[i - 1]) * k / (float) saut), y[i - 1] + Math.round((y[i] - y[i - 1]) * k / (float) saut),
+                      z[i - 1] + Math.round((z[i] - z[i - 1]) * k / (float) saut), RoutePlan.TUNNEL});
+                }
+                cells.add(new int[] {x[i], y[i], z[i], RoutePlan.SURFACE});
+            }
+            final int n = cells.size();
+            final Shape out = new Shape(new int[n], new int[n], new int[n], new byte[n], new byte[n], new byte[n]);
+            for (int i = 0; i < n; i++)
+            {
+                out.x[i] = cells.get(i)[0];
+                out.y[i] = cells.get(i)[1];
+                out.z[i] = cells.get(i)[2];
+                out.mode[i] = (byte) cells.get(i)[3];
+                out.half[i] = -1;
+            }
+            return out;
+        }
+
+        boolean connu()
+        {
+            for (final byte one : half)
+            {
+                if (one < 0)
+                {
+                    return false;
+                }
+            }
+            return half.length > 0;
+        }
+
         /** The cells from first to last, both included; backwards when last comes first. */
         Shape part(final int first, final int last)
         {
@@ -938,7 +980,7 @@ public final class RouteRegistry extends SavedData
     public RoutePlan plan(final int road)
     {
         final Shape shape = roads.get(road).shape();
-        return shape == null ? null : shape.plan();
+        return shape == null || !shape.connu() ? null : shape.plan();
     }
 
     public int[][] cells(final int road)
@@ -1394,7 +1436,7 @@ public final class RouteRegistry extends SavedData
         return posts.size() > (posts.contains(from.asLong()) ? 1 : 0);
     }
 
-    private static RouteRegistry load(final CompoundTag tag, final HolderLookup.Provider registries)
+    public static RouteRegistry load(final CompoundTag tag, final HolderLookup.Provider registries)
     {
         final RouteRegistry registry = new RouteRegistry();
         for (final long packed : tag.getLongArray("posts"))
@@ -1427,7 +1469,7 @@ public final class RouteRegistry extends SavedData
               road.contains("level") ? Math.max(1, road.getInt("level")) : 1, road.contains("joinRoad") ? road.getInt("joinRoad") : -1,
               road.contains("joinAt") ? road.getInt("joinAt") : -1, road.contains("shapeMode") ? new Shape(road.getIntArray("shapeX"),
               road.getIntArray("shapeY"), road.getIntArray("shapeZ"), road.getByteArray("shapeMode"), road.getByteArray("shapeHalf"),
-              road.getByteArray("shapeBend")) : null, road.getBoolean("war"), road.getIntArray("memoires")));
+              road.getByteArray("shapeBend")) : Shape.sansPlan(road.getIntArray("x"), road.getIntArray("y"), road.getIntArray("z")), road.getBoolean("war"), road.getIntArray("memoires")));
         }
         final CompoundTag passages = tag.getCompound("passages");
         for (final String bout : passages.getAllKeys())
