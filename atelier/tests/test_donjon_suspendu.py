@@ -51,7 +51,7 @@ class TestSalle1(unittest.TestCase):
                 self.assertTrue(5 <= haut <= salle1.HAUT_PORTE)
                 for yr in range(1, haut + 1):
                     n = self.blocs[(x, salle1.Y0 + yr, z)][0]
-                    dalle, symbole = ("minecraft:" + m for m in salle1.COULEURS_PORTES[nom][:2])
+                    dalle, symbole = salle1.COULEURS_PORTES[nom][:2]
                     self.assertIn(n, (dalle, symbole), (nom, x, yr, z))
                     spirale += n == symbole
                 self.assertEqual(self.blocs[(x, salle1.Y0 + haut + 1, z)][0], "minecraft:chiseled_stone_bricks")     # l'arc qui encadre la dalle
@@ -61,9 +61,9 @@ class TestSalle1(unittest.TestCase):
 
     def test_chaque_porte_a_sa_couleur(self):
         self.assertEqual({n: c[2] for n, c in salle1.COULEURS_PORTES.items()}, {"1": "bleue", "2": "jaune", "3": "rouge"})
-        self.assertEqual(len({c[0] for c in salle1.COULEURS_PORTES.values()}), 3)
-        for dalle, symbole, _ in salle1.COULEURS_PORTES.values():                   # la spirale se lit sur la dalle
-            self.assertNotEqual(dalle, symbole)
+        # demande de Luca (2026-11-18) : la porte est un vrai modele 3D (entite donjon:porte_donjon, qui monte) ; l'arche est
+        # bouchee par des barrieres invisibles tant qu'elle est fermee
+        self.assertEqual({n: c[:2] for n, c in salle1.COULEURS_PORTES.items()}, {n: ("minecraft:barrier", "minecraft:barrier") for n in "123"})
 
     def test_la_spirale_tient_dans_un_carre_de_7(self):
         s = salle1.SPIRALE
