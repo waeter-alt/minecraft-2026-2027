@@ -359,6 +359,34 @@ public final class ArenaSafeZoneTests
     // ---------------------------------------------------------------------------------------------------------------
     // No damage either way
 
+    /** An operator's tablet opens on a balcony; the same click with a weapon, or a tablet that is not his, does not (S29). */
+    @GameTest(template = "empty", batch = BATCH, timeoutTicks = 300)
+    public static void theAdminTabletOpensInAZone(final GameTestHelper helper)
+    {
+        useZones(helper);
+        final ServerPlayer admin = fighter(helper);
+        helper.runAfterDelay(5, () -> {
+            zone(admin);
+            final ItemStack tablette = fr.kodistan.interregne.admin.tablette.Tablette.create(admin);
+            helper.assertTrue(useRefused(admin, tablette), "la tablette s'ouvre pour un joueur qui n'est pas opérateur");
+            admin.server.getPlayerList().op(admin.getGameProfile());
+            final boolean tabletteRefusee = useRefused(admin, tablette);
+            final boolean arcRefuse = useRefused(admin, new ItemStack(Items.BOW));
+            admin.server.getPlayerList().deop(admin.getGameProfile());
+            done(admin);
+            helper.assertTrue(!tabletteRefusee, "la tablette d'un opérateur est refusée dans la zone d'apparition");
+            helper.assertTrue(arcRefuse, "une arme sert dans la zone d'apparition");
+            helper.succeed();
+        });
+    }
+
+    private static boolean useRefused(final ServerPlayer player, final ItemStack stack)
+    {
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+        return net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(
+          new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem(player, net.minecraft.world.InteractionHand.MAIN_HAND)).isCanceled();
+    }
+
     @GameTest(template = "empty", batch = BATCH, timeoutTicks = 300)
     public static void blowsAreCancelledBothWays(final GameTestHelper helper)
     {
