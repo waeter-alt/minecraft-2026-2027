@@ -840,7 +840,7 @@ public final class MenuCuisine extends SavedData
             return "";
         }
         final Predicate<String> accepte = accepte(cuisine.getColony());
-        final Map<Item, Integer> stock = stock(cuisine.getColony());
+        final Map<Item, Integer> stock = stock(cuisine.getColony(), cuisine);
         String vise = "";
         int mieux = -1;
         for (final ArtisanRecipes.Entry recette : ArtisanRecipes.catalogue(level, module))
@@ -859,20 +859,26 @@ public final class MenuCuisine extends SavedData
         return vise;
     }
 
-    /** What the town's warehouse holds, by item. */
-    static Map<Item, Integer> stock(final IColony colony)
+    /** What the town's warehouse holds, with what was already brought to this kitchen or to its cooks, by item. */
+    static Map<Item, Integer> stock(final IColony colony, final IBuilding cuisine)
     {
         final Map<Item, Integer> stock = new HashMap<>();
-        final IItemHandler racks = CrateStores.warehouseRacks(colony);
-        for (int slot = 0; racks != null && slot < racks.getSlots(); slot++)
-        {
-            final ItemStack stack = racks.getStackInSlot(slot);
-            stock.merge(stack.getItem(), stack.getCount(), Integer::sum);
-        }
+        compter(stock, CrateStores.warehouseRacks(colony));
+        compter(stock, cuisine.getItemHandlerCap());
+        cuisine.getAllAssignedCitizen().forEach(cuisinier -> compter(stock, cuisinier.getInventory()));
         return stock;
     }
 
-    /** What the warehouse lacks to make this recipe once, by the variant that lacks the least; empty when it can. */
+    private static void compter(final Map<Item, Integer> stock, @Nullable final IItemHandler ou)
+    {
+        for (int slot = 0; ou != null && slot < ou.getSlots(); slot++)
+        {
+            final ItemStack stack = ou.getStackInSlot(slot);
+            stock.merge(stack.getItem(), stack.getCount(), Integer::sum);
+        }
+    }
+
+    /** What this stock lacks to make this recipe once, by the variant that lacks the least; empty when it can. */
     static List<ItemStack> manque(final ArtisanRecipes.Entry recette, final Map<Item, Integer> stock)
     {
         List<ItemStack> mieux = null;

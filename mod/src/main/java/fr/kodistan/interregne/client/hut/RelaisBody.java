@@ -41,6 +41,8 @@ public final class RelaisBody implements HutBody
     private static final String IMPERIAL = "empire";
     private static final String HDV = "hdv";
     private static final int TILE = 30;
+    /** A tile, its price under it, and room for the tutorial's frame around both. */
+    private static final int RANG = TILE + 6 + ColonyHubScreen.PRICE_ICON;
     private static final String[] CRATES = {"Bois", "Briques", "Blé", "Pierre", "Minerai"};
 
     @Nullable
@@ -742,7 +744,7 @@ public final class RelaisBody implements HutBody
         {
             final RelaisStatePayload.Good good = goods.get(i);
             final int tx = x + (i % columns) * (TILE + 2);
-            final int ty = y + (i / columns) * (TILE + 12);
+            final int ty = y + (i / columns) * RANG;
             final ItemStack pris = choisi(good.item());
             if (pris != null)
             {
@@ -755,10 +757,10 @@ public final class RelaisBody implements HutBody
             if (i == 0 && chosen.isEmpty())
             {
                 // The whole first row: any of them does, and the arrow at its end hides no tile
-                kit.anchor(Anchors.RELAIS_OBJET, tx, ty, Math.min(columns, goods.size()) * (TILE + 2) - 2, TILE + 10);
+                kit.anchor(Anchors.RELAIS_OBJET, tx, ty, Math.min(columns, goods.size()) * (TILE + 2) - 2, TILE + 2 + ColonyHubScreen.PRICE_ICON);
             }
         }
-        y += ((goods.size() + columns - 1) / columns) * (TILE + 12) + 2;
+        y += ((goods.size() + columns - 1) / columns) * RANG + 1;
         final int max = Math.max(1, imperial.maxCrates());
         if (!chosen.isEmpty())
         {

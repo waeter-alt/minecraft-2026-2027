@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.client.hut;
 
+import com.minecolonies.api.colony.ICitizenDataView;
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import com.minecolonies.api.crafting.ItemStorage;
 import com.minecolonies.core.client.render.worldevent.HighlightManager;
@@ -8,10 +9,12 @@ import com.minecolonies.core.tileentities.TileEntityRack;
 import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
+import fr.kodistan.interregne.production.Huts;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
@@ -29,7 +32,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Everything stored in a building's racks, counted together; a click shows in the world which racks hold the item.
+ * Everything stored in a building's racks, counted together; a click shows in the world which racks hold the item. In a
+ * restaurant, the dishes its cooks carry come next: a delivered dish goes from the counter into their bag, not to a rack.
  * Replaces MineColonies' « all inventory » window.
  */
 public final class StockScreen extends ModuleScreen
@@ -38,6 +42,8 @@ public final class StockScreen extends ModuleScreen
     private static final String HIGHLIGHT = "inventoryHighlight";
 
     private final List<ItemStorage> stock = new ArrayList<>();
+    /** The dishes on the restaurant's cooks. */
+    private final List<ItemStorage> portes = new ArrayList<>();
     private int sort;
     private int refresh;
 
@@ -91,14 +97,36 @@ public final class StockScreen extends ModuleScreen
                 rack.getAllContent().forEach((storage, amount) -> counted.merge(storage, amount, Integer::sum));
             }
         }
-        stock.clear();
+        ranger(counted, stock);
+        final Map<ItemStorage, Integer> surEux = new HashMap<>();
+        if (building.getBuildingType().getRegistryName().getPath().equals(Huts.COOK))
+        {
+            for (final int id : building.getAllAssignedCitizens())
+            {
+                final ICitizenDataView cuisinier = building.getColony().getCitizen(id);
+                for (int slot = 0; cuisinier != null && slot < cuisinier.getInventory().getSlots(); slot++)
+                {
+                    final ItemStack stack = cuisinier.getInventory().getStackInSlot(slot);
+                    if (stack.has(DataComponents.FOOD))
+                    {
+                        surEux.merge(new ItemStorage(stack.copy()), stack.getCount(), Integer::sum);
+                    }
+                }
+            }
+        }
+        ranger(surEux, portes);
+    }
+
+    private static void ranger(final Map<ItemStorage, Integer> counted, final List<ItemStorage> out)
+    {
+        out.clear();
         counted.forEach((storage, amount) -> {
             storage.setAmount(amount);
-            stock.add(storage);
+            out.add(storage);
         });
     }
 
-    private List<ItemStorage> visible()
+    private List<ItemStorage> visible(final List<ItemStorage> stock)
     {
         final String query = query();
         final Comparator<ItemStorage> order = sort == 0 ? Comparator.comparingInt(ItemStorage::getAmount).reversed()
@@ -120,14 +148,33 @@ public final class StockScreen extends ModuleScreen
     }
 
     @Override
-    protected int renderBody(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width)
+    protected int renderBody(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, int y, final int width)
     {
-        final List<ItemStorage> visible = visible();
-        if (visible.isEmpty())
+        final List<ItemStorage> visible = visible(stock);
+        final List<ItemStorage> surEux = visible(portes);
+        if (!visible.isEmpty())
+        {
+            y = grille(graphics, mouseX, mouseY, x, y, width, visible, true);
+        }
+        else if (surEux.isEmpty() || stock.isEmpty())
         {
             graphics.drawString(font, stock.isEmpty() ? "Les étagères sont vides." : "Rien ne correspond.", x + 2, y + 2, Palette.MUTED, false);
-            return y + 14;
+            y += 14;
         }
+        if (!surEux.isEmpty())
+        {
+            Ui.label(graphics, font, "PORTÉ PAR LE CUISINIER", x, y + 4);
+            y = grille(graphics, mouseX, mouseY, x, y + 16, width, surEux, false);
+        }
+        return y;
+    }
+
+    /**
+     * @param range on the racks: a click shows which ones
+     */
+    private int grille(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width, final List<ItemStorage> visible,
+      final boolean range)
+    {
         final int columns = Math.max(1, width / CELL);
         for (int i = 0; i < visible.size(); i++)
         {
@@ -136,13 +183,16 @@ public final class StockScreen extends ModuleScreen
             final int cy = y + (i / columns) * CELL;
             final ItemStack stack = storage.getItemStack().copy();
             stack.setCount(storage.getAmount());
-            if (Ui.inside(mouseX, mouseY, cx, cy, CELL - 2, CELL - 2))
+            if (range && Ui.inside(mouseX, mouseY, cx, cy, CELL - 2, CELL - 2))
             {
                 graphics.fill(cx, cy, cx + CELL - 2, cy + CELL - 2, Palette.CARD_HOVER);
             }
             Icon.of(stack).draw(graphics, cx + 1, cy + 1, 16);
             graphics.renderItemDecorations(font, stack, cx + 1, cy + 1, storage.getAmount() > 999 ? (storage.getAmount() / 1000) + "k" : null);
-            addHit(cx, cy, CELL - 2, CELL - 2, () -> locate(storage));
+            if (range)
+            {
+                addHit(cx, cy, CELL - 2, CELL - 2, () -> locate(storage));
+            }
             addSlot(cx + 1, cy + 1, 16, stack, mouseY);
         }
         return y + ((visible.size() + columns - 1) / columns) * CELL;

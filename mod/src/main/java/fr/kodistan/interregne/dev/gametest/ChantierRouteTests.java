@@ -83,6 +83,8 @@ public final class ChantierRouteTests
         }
         final ServerPlayer owner = ArenaSessionTests.player(helper);
         final IColony town = AdminTests.town(helper, owner, "Chantier", new BlockPos(2, 2, 2));
+        // No land: a road across a town's is taken away within 5 s (TerresVeille), some runs before the check below
+        com.minecolonies.core.util.ChunkDataHelper.staticClaimInRange((com.minecolonies.core.colony.Colony) town, false, town.getCenter(), 14, level, true);
         final int id = town.getID();
         final MarketSites docks = MarketSites.get(server);
         final List<BlockPos> sites = docks.all();

@@ -40,7 +40,7 @@ public final class ArtisanRecipesScreen extends ModuleScreen
     /**
      * A recipe as the server sent it; {@code waiting}: a dish that is on but finds no room on the restaurant's menu,
      * {@code held}: one the menu keeps its last place from. {@code other}: a kitchen's recipe that is no dish;
-     * {@code missing}: what the warehouse lacks for it.
+     * {@code missing}: what neither the warehouse nor this kitchen holds for it.
      */
     private record Entry(String key, int level, RecipeLevels.State state, boolean custom, List<ItemStack> outputs, List<List<ItemStack>> variants,
                          String needs, boolean waiting, boolean held, boolean other, List<ItemStack> missing)
@@ -386,7 +386,7 @@ public final class ArtisanRecipesScreen extends ModuleScreen
         }
         if (!entry.missing().isEmpty())
         {
-            notes.add("Il manque à l'entrepôt : " + entry.missing().stream().map(s -> s.getCount() + " " + s.getHoverName().getString())
+            notes.add("Il manque : " + entry.missing().stream().map(s -> s.getCount() + " " + s.getHoverName().getString())
               .collect(java.util.stream.Collectors.joining(", ")) + ".");
         }
         if (!entry.needs().isEmpty())

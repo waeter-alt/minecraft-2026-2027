@@ -236,7 +236,7 @@ public final class ArtisanNetwork
     /**
      * What the recipes page shows. {@code vise} is the recipe the tutorial's arrow points at in a kitchen (empty for none), and
      * {@code a} marks a dish lit that waits for room on the menu, {@code r} one kept from the last place, {@code p} a dish
-     * among the kitchen's recipes and {@code m} what the warehouse lacks for it.
+     * among the kitchen's recipes and {@code m} what neither the warehouse nor the kitchen holds for it.
      */
     public static CompoundTag state(final ServerLevel level, final IBuilding building, final AbstractCraftingBuildingModule module, final HolderLookup.Provider registries)
     {
@@ -249,7 +249,7 @@ public final class ArtisanNetwork
         final boolean kitchen = Huts.id(building).equals(ArtisanRecipes.KITCHEN);
         final Set<String> waiting = kitchen ? MenuCuisine.enAttente(building.getColony(), true) : Set.of();
         final Set<String> held = kitchen ? MenuCuisine.enAttente(building.getColony(), false) : Set.of();
-        final var stock = kitchen ? MenuCuisine.stock(building.getColony()) : null;
+        final var stock = kitchen ? MenuCuisine.stock(building.getColony(), building) : null;
         final var dish = kitchen ? MenuCuisine.mangeable() : null;
         tag.putBoolean("cuisine", kitchen);
         for (final ArtisanRecipes.Entry entry : ArtisanRecipes.catalogue(level, module))

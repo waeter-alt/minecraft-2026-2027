@@ -922,6 +922,15 @@ public final class TutorielTests
         final RegionalTreasury treasury = RegionalTreasury.get(server);
         final int prix = fr.kodistan.interregne.colony.BuildCosts.forLevel("residence", 2);
         final Map<Crate, Integer> caisses = fr.kodistan.interregne.region.CrateRequirements.forLevel(2);
+        // Far from the town, its warehouse is not loaded: it is not empty, nothing is given
+        treasury.spend(col.colony(), treasury.balance(col.colony()));
+        player.getInventory().clearContent();
+        check(helper, fr.kodistan.interregne.region.CrateStores.hasWarehouse(col.colony()) && !fr.kodistan.interregne.region.CrateStores.lisible(col.colony()),
+          "l'entrepôt est bâti, loin de tout joueur");
+        fr.kodistan.interregne.tutorial.Amelioration.aider(server, col.colony(), entry, List.of(player));
+        check(helper, player.getInventory().isEmpty(), "des caisses données alors que l'entrepôt n'est pas chargé");
+        // Without a warehouse the crates go to the player
+        col.buildings().values().removeIf(b -> b.getBuildingType().getRegistryName().getPath().equals("warehouse"));
         for (int fois = 1; fois <= fr.kodistan.interregne.tutorial.Amelioration.AIDES; fois++)
         {
             treasury.spend(col.colony(), treasury.balance(col.colony()));

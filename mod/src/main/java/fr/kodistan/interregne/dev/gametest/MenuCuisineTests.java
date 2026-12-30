@@ -484,12 +484,27 @@ public final class MenuCuisineTests
         try (Scene s = new Scene(helper, "CeQuiManque"))
         {
             final IBuilding cuisine = s.cuisine();
+            final IItemHandler placard = cuisine.getTileEntity().getInventory();
             final IItemHandler racks = s.entrepot();
             final ArtisanRecipes.Entry recette = s.plats(cuisine).getFirst();
             final CompoundTag vide = ligne(s.page(cuisine), recette);
             ok(vide.getBoolean("p") && !vide.getList("m", Tag.TAG_COMPOUND).isEmpty(), "un plat, sans ses ingrédients");
             recette.shown().getCleanedInput().forEach(i -> ItemHandlerHelper.insertItemStacked(racks, i.getItemStack().copyWithCount(i.getAmount()), false));
             ok(ligne(s.page(cuisine), recette).getList("m", Tag.TAG_COMPOUND).isEmpty(), "plus rien ne manque");
+            // Once a courier has taken them to the kitchen they are no longer in the warehouse, and still not missing
+            recette.shown().getCleanedInput().forEach(i -> {
+                for (int reste = i.getAmount(), slot = 0; slot < racks.getSlots() && reste > 0; slot++)
+                {
+                    if (racks.getStackInSlot(slot).is(i.getItem()))
+                    {
+                        final ItemStack pris = racks.extractItem(slot, reste, false);
+                        reste -= pris.getCount();
+                        ItemHandlerHelper.insertItemStacked(placard, pris, false);
+                    }
+                }
+                ok(compte(racks, i.getItem()) == 0 || CRUS.contains(i.getItem()), "l'entrepôt n'en a plus");
+            });
+            ok(ligne(s.page(cuisine), recette).getList("m", Tag.TAG_COMPOUND).isEmpty(), "livré à la cuisine : rien ne manque");
             int autres = 0;
             for (final Tag tag : s.page(cuisine).getList("entries", Tag.TAG_COMPOUND))
             {
