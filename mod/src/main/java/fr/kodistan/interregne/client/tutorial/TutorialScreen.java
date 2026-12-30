@@ -27,7 +27,7 @@ public final class TutorialScreen extends ModuleScreen
     public static final String TITLE = "Tutoriel";
 
     /** Shows again the visit of the counters top right. */
-    private static final String VISITE = "Revoir la visite de l'or";
+    private static final String VISITE = "Revoir les couronnes";
 
     private static final int ROW_H = 14;
 

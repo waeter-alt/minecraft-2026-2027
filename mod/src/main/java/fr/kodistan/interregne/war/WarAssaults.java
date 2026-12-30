@@ -1478,7 +1478,7 @@ public final class WarAssaults
             final boolean tuto = sansPillage || fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(level.getServer(), assault.attacker.getID(), assault.defender.getID());
             final Component suite = Component.literal("§r en ruines" + (loot > 0 ? " — butin " + loot + " couronnes"
                 : tuto || pillaged > 0 || !depotLine.isEmpty() ? "" : " — rien à piller")
-                + (pillaged > 0 ? " — or de la mine pillé : " + pillaged + " couronnes" : "")
+                + (pillaged > 0 ? " — pillé dans la mine : " + pillaged + " couronnes" : "")
                 + (depotLine.isEmpty() ? "" : " — " + depotLine) + ".");
             final Component nom = Component.translatableEscape(building.getBuildingDisplayName());
             announceParCamp(assault, Component.literal("§a").append(nom).append(suite), Component.literal("§c").append(nom).append(suite));

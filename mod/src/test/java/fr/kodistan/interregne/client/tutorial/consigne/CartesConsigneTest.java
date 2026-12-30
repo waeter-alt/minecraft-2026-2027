@@ -358,7 +358,7 @@ class CartesConsigneTest
 
         final Consigne dabord = avantOr().bati("mine_couronnes", 0).consigne();
         assertEquals("Construis la banque", dabord.texte());
-        assertEquals("Sans elle, impossible de ramasser l'or de la mine.", dabord.raison());
+        assertEquals("Sans elle, impossible de ramasser les couronnes.", dabord.raison());
 
         final Consigne mine = avantOr().bati("banque_regionale", 1).consigne();
         assertEquals("Construis la mine", mine.texte());
@@ -373,7 +373,7 @@ class CartesConsigneTest
         assertEquals("Banque en chantier…", avantOr().bati("banque_regionale", 0).bati("mine_couronnes", 0).consigne().texte());
 
         final Consigne ramasser = avantOr().bati("banque_regionale", 1).bati("mine_couronnes", 1).fait("cible", "mine_couronnes").fait("distanceCible", "30").consigne();
-        assertEquals("Ramasse l'or de la mine", ramasser.texte());
+        assertEquals("Ramasse les couronnes", ramasser.texte());
         assertEquals("3/3", compteur(ramasser));
         assertNull(ramasser.raison());
         assertEquals("Suis la flèche, ou ouvre-la avec le sceptre.", ramasser.texteLong());

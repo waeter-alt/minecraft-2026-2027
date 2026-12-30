@@ -264,13 +264,13 @@ public final class CitizenBits
                 case SICK -> new Chip("Malade", Palette.SICK_SOFT, Palette.SICK_TEXT, settle,
                   slower(Malus.of(kind)) + combined
                     + "\nContagieux."
-                    + "\nL'hôpital le soigne, ou l'Intendance contre de l'or.");
+                    + "\nL'hôpital le soigne, ou l'Intendance contre des couronnes.");
                 case HUNGRY -> new Chip("Affamé", Palette.AMBER_SOFT, Palette.AMBER_TEXT, settle,
                   slower(Malus.of(kind)) + combined
-                    + "\nIl mange au restaurant ; sinon l'Intendance le nourrit contre de l'or.");
+                    + "\nIl mange au restaurant ; sinon l'Intendance le nourrit contre des couronnes.");
                 case STARVING -> new Chip("Famine", Palette.RED_SOFT, Palette.RED, settle,
                   slower(Malus.of(kind)) + combined
-                    + "\nIl mange au restaurant ; sinon l'Intendance le nourrit contre de l'or.");
+                    + "\nIl mange au restaurant ; sinon l'Intendance le nourrit contre des couronnes.");
             });
         }
         // Sickness and hunger are themselves grievances: count only the others

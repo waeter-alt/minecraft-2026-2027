@@ -141,7 +141,7 @@ Pas faits : les ordres de travail (seulement pour le constructeur, retiré), la 
   - le catalogue passe à une colonne ;
   - les champs de saisie sont dessinés en cuir (`ParchmentField`).
 - **Colonne de gauche du hub** : elle tient à toutes les hauteurs. Les outils passent en grille d'icônes quand la liste ne tient pas. En dernier recours, la colonne défile ligne par ligne à la molette, y compris sur les pages ouvertes dans le cadre du hub.
-- **Bouton d'amélioration** : un libellé court (« Caisses manquantes », « Pas assez d'or », « Améliorer ») remplace la phrase longue quand elle ne tient pas. Le texte gris des boutons indisponibles n'a plus d'ombre.
+- **Bouton d'amélioration** : un libellé court (« Caisses manquantes », « Trop cher », « Améliorer ») remplace la phrase longue quand elle ne tient pas. Le texte gris des boutons indisponibles n'a plus d'ombre.
 - **Entrepôt** : il s'ouvre sur son stock (recherche, « Tout ranger », prendre une unité ou une pile). Les onglets des coursiers, les demandes et la production sont retirés. « Tout le stock » reste un outil des autres bâtiments.
 - **Carte** : la carte de la colonie est un outil de la colonne de gauche de chaque bâtiment.
 - **Retirés** : le panneau flottant des doléances et le halo des citoyens.

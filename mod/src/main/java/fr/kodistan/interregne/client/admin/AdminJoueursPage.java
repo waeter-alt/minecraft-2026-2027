@@ -43,7 +43,7 @@ final class AdminJoueursPage extends AdminPage
         y = actions(g, mx, my, x, y, width, sorted) + 8;
         final long online = p.joueurs().stream().filter(AdminJoueursPayload.JoueurRow::enLigne).count();
         y = s.section(g, x, y, width, "Tous les joueurs");
-        y = s.note(g, online + " en ligne sur " + p.joueurs().size() + ". L'or compté est celui de l'inventaire. Clique un joueur pour le choisir.",
+        y = s.note(g, online + " en ligne sur " + p.joueurs().size() + ". Les couronnes comptées sont celles de l'inventaire. Clique un joueur pour le choisir.",
           x, y, width) + 4;
         for (final AdminJoueursPayload.JoueurRow row : sorted)
         {

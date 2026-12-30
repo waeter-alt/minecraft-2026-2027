@@ -55,7 +55,7 @@ public final class VisiteScreen extends Screen
 
     private VisiteScreen(@Nullable final Screen parent)
     {
-        super(Component.literal("Visite de l'or et de l'Influence"));
+        super(Component.literal("Visite des couronnes et de l'Influence"));
         this.parent = parent;
     }
 

@@ -116,7 +116,7 @@ record UpgradeOffer(int level, int target, @Nullable String refusal, boolean fre
         }
         return TownHallCap.OUTSIDE.equals(refusal) ? "Hors ville"
                  : refusal != null ? "Hôtel niv. " + target + " requis"
-                 : !affordable ? "Pas assez d'or"
+                 : !affordable ? "Trop cher"
                      : !cratesReady ? caissesCourt
                          : level == 0 ? "Construire" : "Améliorer";
     }

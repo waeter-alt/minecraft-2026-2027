@@ -133,7 +133,7 @@ public final class BankScreen extends CounterScreen
         if (purse > 0)
         {
             priced(graphics, mouseX, mouseY, x + 6, ly, width - 12, PriceButton.H, "Tout déposer", purse, purse, true, false,
-              "Gratuit : tout l'or que tu portes passe sur ton compte.", () -> send(BankActionPayload.DEPOSIT, 0));
+              "Gratuit : toutes les couronnes que tu portes passent sur ton compte.", () -> send(BankActionPayload.DEPOSIT, 0));
         }
         else
         {

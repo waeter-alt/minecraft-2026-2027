@@ -372,7 +372,7 @@ public final class Cartes
                     }
                     case Parcours.FILONS ->
                     {
-                        texte = "Ramasse l'or de la mine";
+                        texte = "Ramasse les couronnes";
                         image = icone.apply("mine_couronnes");
                         relance = loin;
                     }
@@ -477,7 +477,7 @@ public final class Cartes
                     {
                         texte = "Construis la banque";
                         final boolean mine = etat.poses("mine_couronnes") > 0;
-                        raison = mine ? "Sans elle, impossible de ramasser l'or de la mine." : raison;
+                        raison = mine ? "Sans elle, impossible de ramasser les couronnes." : raison;
                         relance = mine ? null : baguette;
                     }
                     case "mine_couronnes" ->
@@ -732,7 +732,7 @@ public final class Cartes
             case Parcours.DIRIGER -> "Ouvre ton hôtel de ville";
             case Parcours.BINOME -> "Invite ton binôme";
             case Parcours.LOGER -> "Construis " + Parcours.HABITATIONS + " habitations";
-            case Parcours.OR -> "Ramasse l'or de la mine";
+            case Parcours.OR -> "Ramasse les couronnes";
             case Parcours.NOURRIR -> "Construis le restaurant";
             case Parcours.NIVEAU2 -> "Améliore l'hôtel de ville";
             case Parcours.GARNISON -> "Recrute " + Parcours.RECRUES + " soldats";

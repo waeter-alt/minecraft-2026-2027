@@ -331,7 +331,7 @@ public final class RelaisBody implements HutBody
             y = kit.priceButton(graphics, mouseX, mouseY, x, y, width, failed ? "Réessayer la route impériale" : "Ouvrir la route impériale", imperial.routeCost(),
               relais.available(), missing > 0 ? "Il manque " + BodyKit.couronnes(missing) + "." : null,
               () -> send(relais.colony(), RelaisActionPayload.OPEN_ROUTE, 0, target.pos(), 0, 0, 0, 0));
-            return missing > 0 && bati(building, "mine_couronnes") ? kit.note(graphics, x + 2, y, width - 4, "Ramasse l'or de ta mine.", Palette.RED) + 4 : y;
+            return missing > 0 && bati(building, "mine_couronnes") ? kit.note(graphics, x + 2, y, width - 4, "Ramasse les couronnes de ta mine.", Palette.RED) + 4 : y;
         }
         if (PageRoute.ouverteAMontrer(relais.colony(), building.getColony().getCenter(), target, live))
         {
