@@ -279,6 +279,10 @@ public final class TutoShots
             apres(key, Set.of(), Parcours.AMELIORER, false);
             mc.setScreen(null);
         });
+        carte(targets, "tuto-carte-carte", () -> {
+            apres(key, Set.of(), Parcours.CARTE, false);
+            mc.setScreen(null);
+        });
         carte(targets, "tuto-carte-chemin", () -> {
             chemins(key);
             mc.setScreen(null);
@@ -484,6 +488,10 @@ public final class TutoShots
             });
             target(targets, "tuto-hub-membres", "hub.membres", List.of(), () -> {
                 binome(key, false);
+                ColonyHubScreen.open(hall);
+            });
+            target(targets, "tuto-hub-carte", "hub.carte", List.of(), () -> {
+                apres(key, Set.of(), Parcours.CARTE, false);
                 ColonyHubScreen.open(hall);
             });
             target(targets, "tuto-membres-inviter", "membres.inviter", List.of(), () -> {
@@ -713,7 +721,7 @@ public final class TutoShots
             loger(key, 5);
             mc.setScreen(null);
             Bandeaux.vider();
-            Bandeaux.montrer("Ta ville passe au niveau 2", "Nouveaux bâtiments au catalogue", true);
+            Bandeaux.montrer("Bourg-Épine — niveau 2", "Armée, commerce, murailles et carte débloqués", true);
         }));
     }
 

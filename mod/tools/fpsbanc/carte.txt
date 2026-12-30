@@ -1,5 +1,5 @@
-# Essai d'une carte : à l'arrêt, en marche, en vol rapide sur des terres neuves puis connues, carte ouverte. La carte
-# de Diorama s'il est là, sinon la nôtre. Lancé par tools/carte_banc.sh.
+# Essai d'une carte : à l'arrêt, en marche, en vol rapide sur des terres neuves puis connues, carte
+# du royaume ouverte. Lancé par tools/carte_banc.sh.
 mode spectator
 heure 6000
 tp 56 82 2030 180 5
@@ -19,7 +19,7 @@ attendre 200
 mesure vol_connu 25 aller 400 120 2900
 tp 56 125 1979 -90 15
 attendre 300
-mesure carte_ouverture 6 raccourci key.diorama.open_map|key.interregne.carte
+mesure carte_ouverture 6 raccourci key.interregne.carte
 attendre 100
 image carte
 mesure carte_ouverte 20 fixe

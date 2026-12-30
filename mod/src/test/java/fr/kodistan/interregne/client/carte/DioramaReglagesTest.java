@@ -66,4 +66,13 @@ class DioramaReglagesTest
             assertTrue(trouve, nom);
         }
     }
+
+    /** The server's « no radar » is only worth what Diorama reads. */
+    @Test
+    void lOrdreSansRadarEstCeluiQueDioramaLit() throws ReflectiveOperationException
+    {
+        final Field ordre = Class.forName("dev.diorama.ServerRules", false, getClass().getClassLoader()).getDeclaredField("FAIR_PLAY");
+        ordre.setAccessible(true);
+        assertEquals(ordre.get(null), fr.kodistan.interregne.commerce.SansRadar.FAIR_PLAY);
+    }
 }

@@ -24,9 +24,11 @@ class DioramaTraductionTest
 {
     private static final Pattern MARQUEUR = Pattern.compile("%(?:\\d+\\$)?[sdf%]|%\\.\\d+f");
 
-    private static JsonObject langue(final String nom) throws IOException
+    private static JsonObject langue(final String nom) throws IOException, ClassNotFoundException
     {
-        try (InputStream in = DioramaTraductionTest.class.getResourceAsStream("/assets/diorama/lang/" + nom + ".json"))
+        // Two jars hold the folder: each is asked through a class of its own
+        final Class<?> chez = nom.equals("en_us") ? Class.forName("dev.diorama.Settings", false, DioramaTraductionTest.class.getClassLoader()) : Relief.class;
+        try (InputStream in = chez.getModule().getResourceAsStream("assets/diorama/lang/" + nom + ".json"))
         {
             assertNotNull(in, nom);
             return JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
@@ -46,7 +48,7 @@ class DioramaTraductionTest
     }
 
     @Test
-    void toutEstTraduit() throws IOException
+    void toutEstTraduit() throws IOException, ClassNotFoundException
     {
         final JsonObject anglais = langue("en_us");
         final JsonObject francais = langue("fr_fr");

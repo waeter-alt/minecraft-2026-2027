@@ -530,7 +530,9 @@ public final class Parcours
     public static boolean ouvert(final Objectif objectif, final Etat etat)
     {
         if (fait(objectif, etat) || ROUTE_IMPERIALE.equals(objectif.id()) && etat.actions().contains(ROUTE_IMPOSSIBLE)
-              || CUISINE.equals(objectif.id()) && etat.niveau("townhall") < NIVEAU_CUISINE)
+              || CUISINE.equals(objectif.id()) && etat.niveau("townhall") < NIVEAU_CUISINE
+              // Never opened by the time the rival attacks: the card has better to say from then on
+              || CARTE.equals(objectif.id()) && (ouvert(BY_ID.get(DEFENSE), etat) || fait(BY_ID.get(DEFENSE), etat)))
         {
             return false;
         }

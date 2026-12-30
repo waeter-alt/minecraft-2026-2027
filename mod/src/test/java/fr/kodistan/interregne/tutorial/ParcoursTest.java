@@ -111,7 +111,7 @@ class ParcoursTest
     @Test
     void table()
     {
-        assertEquals(List.of("fonder", "diriger", "stock", "binome", "loger", "terraformation", "chemins", "or", "nourrir", "niveau2", "ameliorer", "doleances", "garnison", "murailles", "caisses",
+        assertEquals(List.of("fonder", "diriger", "stock", "binome", "loger", "terraformation", "chemins", "or", "nourrir", "niveau2", "carte", "ameliorer", "doleances", "garnison", "murailles", "caisses",
           "decoration", "defense", "vengeance", "fin",
           "relais", "route_imperiale", "achat_caisse", "vente_caisse", "vente_objet", "cuisine", "ferme", "bucheron", "tour_de_garde", "taverne"), ids(Parcours.objectifs()));
         for (final Parcours.Objectif objectif : Parcours.objectifs())
@@ -215,6 +215,8 @@ class ParcoursTest
         assertEquals("niveau2", Parcours.suivi(ville.etat(), null).id());
         ville.ameliorer("townhall", 2);
         assertEquals(List.of("niveau2"), ville.payer());
+        assertEquals("carte", Parcours.suivi(ville.etat(), null).id());
+        assertEquals(List.of("carte"), ville.ouvrir("carte").payer());
         assertEquals("ameliorer", Parcours.suivi(ville.etat(), null).id());
         ville.batir("residence", 2);
         assertEquals(List.of("ameliorer"), ville.payer());
@@ -228,7 +230,7 @@ class ParcoursTest
         final Parcours.Tache tache = o("ameliorer").taches().get(0);
         assertTrue(Parcours.ameliorer(tache));
         assertFalse(Parcours.ameliorer(o("niveau2").taches().get(0)));
-        final Ville ville = new Ville().fondee().acte2().ameliorer("townhall", 2);
+        final Ville ville = new Ville().fondee().acte2().ameliorer("townhall", 2).ouvrir("carte");
         ville.payer();
         assertFalse(Parcours.fait(o("ameliorer"), ville.etat()), "l'hôtel de ville ne compte pas");
         assertEquals("ameliorer", Parcours.suivi(ville.etat(), null).id());
@@ -253,7 +255,7 @@ class ParcoursTest
     @Test
     void defenseWaitsForAmeliorerWhichIsNeverADeadEnd()
     {
-        final Ville ville = new Ville().fondee().acte2().ameliorer("townhall", 2).agir(Parcours.SOIN).batir("barracks", 1).batir("combatacademy", 1)
+        final Ville ville = new Ville().fondee().acte2().ameliorer("townhall", 2).ouvrir("carte").agir(Parcours.SOIN).batir("barracks", 1).batir("combatacademy", 1)
           .agir(Parcours.RECRUTEMENT).agir(Parcours.MURAILLE).batir("depot_regional", 1).agir(Parcours.RECOLTE).agir(Parcours.DECORE);
         ville.payer();
         assertFalse(Parcours.ouvert(o("defense"), ville.etat()));
@@ -272,7 +274,7 @@ class ParcoursTest
         assertEquals(Parcours.Acte.DEFENDRE, o("caisses").acte());
         // Level 2 bought early: act 2's leftovers stay on the card (G14)
         assertEquals("loger", Parcours.suivi(ville.etat(), null).id());
-        ville.acte2().payer();
+        ville.acte2().ouvrir("carte").payer();
         assertEquals("ameliorer", Parcours.suivi(ville.etat(), null).id());
         assertEquals(List.of("ameliorer"), ville.batir("residence", 2).payer());
         assertEquals("doleances", Parcours.suivi(ville.etat(), null).id());
@@ -475,6 +477,29 @@ class ParcoursTest
         ville.ameliorer("townhall", 2).payer();
         assertFalse(Parcours.ouvert(o("murailles"), ville.etat()));
         assertEquals("loger", Parcours.suivi(ville.etat(), null).id());
+    }
+
+    /** Told right after level 2, by each player, and out of the way once the rival attacks. */
+    @Test
+    void theMapComesRightAfterLevel2AndHoldsNothing()
+    {
+        final Ville ville = new Ville().fondee();
+        assertFalse(Parcours.ouvert(o("carte"), ville.etat()));
+        ville.ameliorer("townhall", 2).payer();
+        assertTrue(Parcours.ouvert(o("carte"), ville.etat()));
+        for (final Parcours.Objectif each : Parcours.objectifs())
+        {
+            assertFalse(each.apres().contains("carte"), each.id());
+        }
+        final List<String> ordre = Parcours.objectifs().stream().map(Parcours.Objectif::id).toList();
+        assertEquals(ordre.indexOf("niveau2") + 1, ordre.indexOf("carte"));
+        assertTrue(Parcours.fait(o("carte"), new Ville().fondee().ouvrir("carte").etat()));
+        // Never opened: it does not stay in front of the war
+        ville.acte2().batir("residence", 2).agir(Parcours.SOIN).batir("barracks", 1).batir("combatacademy", 1).agir(Parcours.RECRUTEMENT).agir(Parcours.MURAILLE)
+          .batir("depot_regional", 1).agir(Parcours.RECOLTE).agir(Parcours.DECORE).payer();
+        assertFalse(Parcours.fait(o("carte"), ville.etat()));
+        assertFalse(Parcours.ouvert(o("carte"), ville.etat()));
+        assertEquals("defense", Parcours.suivi(ville.etat(), null).id());
     }
 
     /** Walls, then the Relais, then the road to the Empire: none of the last two holds the end. */
@@ -780,7 +805,7 @@ class ParcoursTest
     {
         final Ville ville = new Ville().fondee().acte2();
         ville.actions.remove(Parcours.INVITATION);
-        ville.ameliorer("townhall", 2).batir("residence", 2).payer();
+        ville.ameliorer("townhall", 2).ouvrir("carte").batir("residence", 2).payer();
         assertTrue(Parcours.ouvert(o("binome"), ville.etat()));
         assertEquals("doleances", Parcours.suivi(ville.etat(), "binome").id());
         ville.agir(Parcours.SOIN).batir("barracks", 1).batir("combatacademy", 1).agir(Parcours.RECRUTEMENT).payer();

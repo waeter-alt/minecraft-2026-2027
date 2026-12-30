@@ -348,6 +348,10 @@ Fichiers d'échange (`run/joueur/pilote/`) : `partie.txt` (écrit par l'arbitre)
 
 **Rejouer un geste de joueur** : `bash ~/.claude/skills/oneshot/heavy.sh <étiquette> -- bash tools/pilote_essai.sh <monde> <ordres|main> <dossier d'images> [copie]` joue des ordres PlayDriver sur une copie d'un monde de `run/client/saves` (client `pilote1` caché) et garde la copie. Ordres utiles : `survol X Y` (souris sans clic, à faire avant un geste), `maintenir X Y ticks [droit] [nom]`, `glisser X1 Y1 X2 Y2 ticks [droit] [nom]`, `fps N` (moyenne, 1 % bas et pire image sur N ticks, plafond d'images levé), `say /fonder_ici` (commande d'op : fonde une ville là où l'on se tient, avec la vraie chaîne de fondation, même si le joueur en a déjà une).
 
+**Jouer le passage au niveau 2 du tuto** : dans une ville (`/fonder_ici` par exemple), `/interregne dev tuto niveau2` coche tout ce qui vient avant, sans récompense ; reste l'hôtel de ville à monter, puis « Ouvre la carte ». `/interregne dev tuto guerre` va jusqu'à la guerre.
+
+**Carte du royaume** : `docs/carte-relief.md` (fond Diorama, ce qui est fermé, mesure).
+
 **Mesurer le terrain d'un monde fermé** : `python -X utf8 tools/terrain_carte.py <dossier du monde> <x> <z> <rayon> [image.png] [--grille]` lit les régions et compte les colonnes seules (2 blocs ou plus au-dessus de leurs quatre voisines) et les feuilles sans tronc, dessine le relief, et avec `--grille` écrit les hauteurs. Les feuilles au bord du carré peuvent avoir leur tronc dehors.
 
 Le sol automatique, le lissage du territoire et l'aperçu de pose se jugent sur un vrai relief : `tools/monde_accidente.sh` (Git Bash, depuis `mod/`, client fermé, sous `heavy.sh` pour un agent) fabrique tout lui-même, rien n'est supposé en place dans `run/`. **Ne pas modifier le script pendant qu'il tourne** : Bash le relit en cours de route.

@@ -406,6 +406,8 @@ public final class KingdomMapScreen extends ParchmentScreen
             fitted = true;
         }
         placed.clear();
+        // The scale's corner: no name goes under it
+        placed.add(new int[] {mapX, mapY + mapH - 16, mapX + 110, mapY + mapH});
         survol = null;
         habitantSurvole = null;
         sourisX = mouseX;
@@ -424,12 +426,22 @@ public final class KingdomMapScreen extends ParchmentScreen
         {
             drawGrid(graphics);
         }
+        final double[] joueur = joueur();
+        if (joueur != null)
+        {
+            placed.add(new int[] {(int) joueur[0] - 7, (int) joueur[1] - 9, (int) joueur[0] + 8, (int) joueur[1] + 9});
+        }
         drawTraces(graphics);
         drawPlaces(graphics);
         drawMaVille(graphics);
         drawColonies(graphics);
         drawCaravans(graphics);
-        drawJoueur(graphics);
+        if (joueur != null)
+        {
+            final double angle = Math.toRadians(Minecraft.getInstance().player.getYRot() + 180);
+            Pinceau.fleche(graphics, joueur[0], joueur[1], 9.5, angle, CONTOUR);
+            Pinceau.fleche(graphics, joueur[0], joueur[1], 7, angle, Palette.WHITE);
+        }
         graphics.disableScissor();
         drawScaleBar(graphics);
         drawStrip(graphics);
@@ -769,21 +781,18 @@ public final class KingdomMapScreen extends ParchmentScreen
         }
     }
 
-    private void drawJoueur(final GuiGraphics graphics)
+    /** Where the player is on the map: {x, y}, null when not on it. */
+    @Nullable
+    private double[] joueur()
     {
         final LocalPlayer joueur = Minecraft.getInstance().player;
         if (!live || joueur == null || joueur.level().dimension() != Level.OVERWORLD)
         {
-            return;
+            return null;
         }
         final double x = sx(joueur.getX());
         final double y = sy(joueur.getY(), joueur.getZ());
-        if (visible(x, y, 10))
-        {
-            final double angle = Math.toRadians(joueur.getYRot() + 180);
-            Pinceau.fleche(graphics, x, y, 9.5, angle, CONTOUR);
-            Pinceau.fleche(graphics, x, y, 7, angle, Palette.WHITE);
-        }
+        return visible(x, y, 10) ? new double[] {x, y} : null;
     }
 
     private void drawScaleBar(final GuiGraphics graphics)
