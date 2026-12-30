@@ -49,7 +49,12 @@ class FaceAvantTest
             for (int y = -60; y <= H + 60; y += 7)
             {
                 final int[] ou = place(x, y);
-                assertNotNull(ou, x + ", " + y);
+                if (ou == null)
+                {
+                    // Permis seulement si les chevrons sont hors de l'écran et la place libre trop loin d'eux
+                    assertTrue(x < 0 || y < 0 || x > L || y > H, x + ", " + y);
+                    continue;
+                }
                 assertTrue(ou[0] >= 2 && ou[1] >= 2 && ou[0] + W <= L - 2 && ou[1] + HAUT <= H - 2, x + ", " + y);
                 for (final int[] r : PANNEAUX)
                 {

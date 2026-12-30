@@ -122,3 +122,5 @@ Tests existants rejoués ; ombre : vrai monde, entités et ville inchangés apr�
 | Images de Luca, par seconde | 30,0 | 30,0 (plafond du mode caché) |
 
 Les parties précédentes ne comptent pas : la mémoire manquait, ou Distant Horizons (chemin trop long dans un worktree) saturait les clients.
+
+Partie refaite le 30/12 avec Distant Horizons chez les deux joueurs, sous un nom de serveur plus court : aucune erreur de base, tick le plus long 38,6 ms, 31,4 ms ajoutées au plus, 30 images par seconde.
