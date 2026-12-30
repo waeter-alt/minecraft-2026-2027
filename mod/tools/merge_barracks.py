@@ -85,6 +85,8 @@ DRAWN_TOWERS = {
     'ancientathens': {
         'spots': {(-2, 15): ((-2, 15), 3), (10, 13): ((-2, 15), 3)},
         'boxes': {(-2, 15): (-7, -1, 11, 17)},
+        # MineColonies' own flag there (levels 4-5) stands 2 blocks lower than the left one: the pole loses rows 8 and 9
+        'without_rows': {(10, 13): (8, 10)},
         'materials': {1: {'stone_bricks': 'cobblestone', 'stone_brick_slab': 'cobblestone_slab', 'stone_brick_stairs': 'cobblestone_stairs',
                           'spruce_slab': 'oak_slab', 'spruce_planks': 'oak_planks', 'spruce_fence': 'oak_fence'}},
     },
@@ -447,6 +449,7 @@ def graft_drawn_towers(z, folder, prefix, levels, spots5, style):
                 dx, dz = rotate_xz(x - ref[0], z_ - ref[2], k)
                 moved[(x, z_)] = (hx + dx, hz + dz)
             targets = set(moved.values())
+            cut, resume = conf.get('without_rows', {}).get((hx, hz), (0, 0))
             for pos in [p for p in cells if (p[0], p[2]) in targets and not leaves(cells[p])]:
                 del cells[pos]
             for pos in [p for p in tiles if (p[0], p[2]) in targets]:
@@ -454,16 +457,16 @@ def graft_drawn_towers(z, folder, prefix, levels, spots5, style):
             entities[:] = [e for e in entities if (int(float(e['Pos'][0]) // 1), int(float(e['Pos'][2]) // 1)) not in targets]
             rotated = {}
             for (x, y, z_), entry in src_cells.items():
-                if (x, z_) in moved and not leaves(entry):
+                if (x, z_) in moved and not leaves(entry) and not cut <= y < resume:
                     key = str(entry)
                     if key not in rotated:
                         rotated[key] = in_materials(rotate_state(entry, k), conf.get('materials', {}).get(n, {}))
                     tx, tz = moved[(x, z_)]
-                    cells[(tx, hy + y - ref[1], tz)] = rotated[key]
+                    cells[(tx, hy + y - ref[1] - (resume - cut if y >= resume else 0), tz)] = rotated[key]
             for (x, y, z_), t in src_tiles.items():
-                if (x, z_) in moved and (x, y, z_) != (0, 0, 0):
+                if (x, z_) in moved and (x, y, z_) != (0, 0, 0) and not cut <= y < resume:
                     tx, tz = moved[(x, z_)]
-                    tiles[(tx, hy + y - ref[1], tz)] = Compound(t)
+                    tiles[(tx, hy + y - ref[1] - (resume - cut if y >= resume else 0), tz)] = Compound(t)
             for m, e in enumerate(src_entities):
                 if (int(float(e['Pos'][0]) // 1), int(float(e['Pos'][2]) // 1)) in moved:
                     e = shifted(turned(e, ref[0], ref[1], ref[2], k), hx, hy, hz)
