@@ -328,6 +328,10 @@ dependencies {
     // Its English texts, to check that ours (assets/diorama/lang/fr_fr.json) miss none
     testRuntimeOnly("maven.modrinth:diorama-map:L56dlAam") { transitive = false }
 
+    // Simple Voice Chat 2.6.7, the pack's version: its setup guide, opened on the first connection. Compile-only; only
+    // client/voix/VoixMod touches its types, once ModList says the mod is there.
+    compileOnly "maven.modrinth:simple-voice-chat:mBIGDJAR"
+
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }

@@ -147,6 +147,8 @@
     "client.DioramaReperesMixin",
     "client.BrouillardSansShaderMixin",
     "client.AbstractBlueprintManipulationWindowAccessor",
+    "client.AnnoncePacksMixin",
+    "client.AnnonceVoixMixin",
     "client.AbstractWindowModuleBuildingAccessor",
     "client.AbstractWindowModuleBuildingMixin",
     "client.BOWindowMixin",

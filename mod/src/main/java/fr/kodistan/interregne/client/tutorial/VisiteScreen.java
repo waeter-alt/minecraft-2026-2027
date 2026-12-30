@@ -244,6 +244,12 @@ public final class VisiteScreen extends Screen
           attente);
     }
 
+    /** Nothing on screen nor under way: a screen may open by itself, tutorial or not. */
+    public static boolean calme(final Minecraft mc, final LocalPlayer player)
+    {
+        return moment(mc, player, Visite.ID, true, true, assaut(mc, ""), false).calme();
+    }
+
     private static boolean ennemi(final LocalPlayer player)
     {
         return !player.level().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(16),
