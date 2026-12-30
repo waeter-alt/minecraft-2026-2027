@@ -109,6 +109,12 @@ public final class WarRoad
                 registry.record(chantier, endA, endB, true);
                 RouteTuto.get(level.getServer()).batie(chantier.memoire(), registry.roadCount() - 1);
                 registry.broadcast();
+                if (fr.kodistan.interregne.politics.Alliances.get(level.getServer()).areAllied(a, b))
+                {
+                    // Allied during the works: the road is a trade road at once
+                    AllianceRoad.start(level.getServer(), declarer, target);
+                    return;
+                }
                 // The tutorial's troops take no road: they already stand before the rival
                 if (!fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(level.getServer(), a, b)
                       || !fr.kodistan.interregne.war.WarMarches.marching(a, b) && !fr.kodistan.interregne.war.WarAssaults.assaulting(a, b))
