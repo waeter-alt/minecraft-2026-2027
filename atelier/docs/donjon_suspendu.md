@@ -102,7 +102,7 @@ Quatre moments sont mis en scène, sans mod (datapack seul) : **l'apparition du 
 
 `scripts/verif_ss2.py` (rez-de-chaussée et sous-sol 2 posés ensemble, porte jaune ouverte, même simulation du grappin 3, **tirs enchaînés en l'air** compris, et les piliers qui apparaissent avec les ancrages cyan : on arrive bien debout sur chacun) : l'escalier de la porte 2 fait 46 marches, une à la fois, toutes praticables, et la dernière est à la hauteur du sol du sous-sol 2 ; à pied on atteint l'île d'entrée et aucun levier ; **étape par étape** : avec les seuls ancrages bleus on atteint le levier 1 mais ni le 2 ni la clé, puis chaque levier k tiré fait atteindre le levier k+1 (et pas plus loin : l'ordre 1 à 5 est bien celui de l'énigme), le levier 5 fait atteindre le coffre de la clé, les coffres jaunes et les 17 emplacements d'ennemis ; aucune case atteignable n'est sous la lumière 5.
 
-Tests : `test-local/venv/Scripts/python.exe -m unittest atelier/tests/test_donjon_suspendu.py atelier/tests/test_suspendu_cine.py atelier/tests/test_donjon_ss1.py atelier/tests/test_donjon_ss2.py atelier/tests/test_donjon_ss3.py` (104 tests).
+Tests : `test-local/venv/Scripts/python.exe -m unittest atelier/tests/test_donjon_suspendu.py atelier/tests/test_suspendu_cine.py atelier/tests/test_donjon_ss1.py atelier/tests/test_donjon_ss2.py atelier/tests/test_donjon_ss3.py atelier/tests/test_donjon_suspendu_complet.py atelier/tests/test_donjons_portail.py` (107 tests).
 
 ## À savoir
 
