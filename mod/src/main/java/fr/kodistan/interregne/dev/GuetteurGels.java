@@ -15,17 +15,23 @@ import java.lang.management.ManagementFactory;
 import java.util.Map;
 
 /**
- * What the server is doing when a tick freezes: off unless the server runs with {@code -Dinterregne.gels=400} (milliseconds).
- * Past that, the stack of the server's thread goes to the log every quarter second. « guetteur en retard » means the whole
- * machine (or the garbage collector) stood still, not our code.
+ * What the server is doing when a tick freezes: on a dedicated server, past 400 ms, the stack of its thread goes to the log
+ * every quarter second; nothing is written otherwise. {@code -Dinterregne.gels=<ms>} changes the threshold, 0 turns it off,
+ * and turns it on in a single-player world. « guetteur en retard » means the whole machine (or the garbage collector) stood
+ * still, not our code.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class GuetteurGels
 {
     private static final Logger LOG = LoggerFactory.getLogger("interregne/gels");
-    private static final int SEUIL = Integer.getInteger("interregne.gels", 0);
+    private static final int SEUIL_SERVEUR = 400;
     private static final int PAS = 50;
     private static final int ENTRE_RELEVES = 250;
+    /** A freeze of a minute must not fill the log. */
+    private static final int RELEVES_PAR_GEL = 8;
+
+    /** Milliseconds; 0 when off. */
+    private static volatile int seuil;
 
     /** When the running tick began (nanoseconds); 0 between two ticks. */
     private static volatile long debut;
@@ -37,7 +43,8 @@ public final class GuetteurGels
     @SubscribeEvent
     public static void onStarted(final ServerStartedEvent event)
     {
-        if (SEUIL <= 0)
+        seuil = Integer.getInteger("interregne.gels", event.getServer().isDedicatedServer() ? SEUIL_SERVEUR : 0);
+        if (seuil <= 0)
         {
             return;
         }
@@ -45,13 +52,13 @@ public final class GuetteurGels
         fil.setDaemon(true);
         fil.setPriority(Thread.MAX_PRIORITY);
         fil.start();
-        LOG.info("Guetteur de gels en marche : ticks de plus de {} ms", SEUIL);
+        LOG.info("Guetteur de gels en marche : ticks de plus de {} ms", seuil);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onPre(final ServerTickEvent.Pre event)
     {
-        debut = SEUIL > 0 ? System.nanoTime() : 0;
+        debut = seuil > 0 ? System.nanoTime() : 0;
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -60,7 +67,7 @@ public final class GuetteurGels
         if (debut != 0)
         {
             final long ms = (System.nanoTime() - debut) / 1_000_000;
-            if (ms >= SEUIL)
+            if (ms >= seuil)
             {
                 LOG.warn("GEL fini : tick {} de {} ms", event.getServer().getTickCount(), ms);
             }
@@ -72,6 +79,8 @@ public final class GuetteurGels
     {
         long avant = System.nanoTime();
         long dernier = 0;
+        long gel = 0;
+        int releves = 0;
         while (server.isRunning())
         {
             try
@@ -85,12 +94,21 @@ public final class GuetteurGels
             final long now = System.nanoTime();
             final long retard = (now - avant) / 1_000_000 - PAS;
             avant = now;
-            if (retard > 200)
+            if (retard >= seuil)
             {
                 LOG.warn("guetteur en retard de {} ms (machine ou ramasse-miettes), {}", retard, ramasse());
             }
             final long tick = debut;
-            if (tick == 0 || (now - tick) / 1_000_000 < SEUIL || (now - dernier) / 1_000_000 < ENTRE_RELEVES)
+            if (tick == 0 || (now - tick) / 1_000_000 < seuil || (now - dernier) / 1_000_000 < ENTRE_RELEVES)
+            {
+                continue;
+            }
+            if (tick != gel)
+            {
+                gel = tick;
+                releves = 0;
+            }
+            if (releves++ >= RELEVES_PAR_GEL)
             {
                 continue;
             }
