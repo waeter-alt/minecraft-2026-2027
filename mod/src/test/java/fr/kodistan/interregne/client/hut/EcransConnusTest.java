@@ -116,6 +116,13 @@ class EcransConnusTest
         assertEquals(EcransConnus.Sort.REMPLACE, EcransConnus.sort("com.minecolonies.core.client.gui.WindowDecorationController"));
     }
 
+    /** The flag's window, until Duncan's new screen is there: no other may slip in beside it. */
+    @Test
+    void onlyTheFlagsWindowIsStillLetThrough()
+    {
+        assertEquals(java.util.Set.of("com.minecolonies.core.client.gui.WindowBannerPicker"), EcransConnus.PROVISOIRES);
+    }
+
     @Test
     void aWindowNobodyLookedAtStaysClosed()
     {

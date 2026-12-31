@@ -17,6 +17,8 @@ public final class EcransConnus
         REFUSE,
         /** A creation tool: for an operator in creative only. */
         OUTIL_ADMIN,
+        /** An old window still let through, only until ours is made: see {@link #PROVISOIRES}. */
+        PROVISOIRE,
         /** A chest-like inventory, drawn like the game's own: it stays. */
         INVENTAIRE
     }
@@ -50,7 +52,6 @@ public final class EcransConnus
       Map.entry(MC + "containers.WindowField", "Tes fermes ont déjà leur champ : l'épouvantail ne sert à rien ici."),
       Map.entry(MC + "questlog.WindowQuestLog", "Ce carnet ne sert à rien ici."),
       Map.entry("com.ldtteam.multipiston.WindowMultiPiston", "Le multi-piston ne se règle pas ici."),
-      Map.entry(MC + "WindowBannerPicker", PAR_DEFAUT),
       Map.entry(MC + "WindowHutAllInventory", PAR_DEFAUT),
       Map.entry(MC + "WindowHutGuide", PAR_DEFAUT),
       Map.entry(MC + "WindowInfo", PAR_DEFAUT),
@@ -76,6 +77,12 @@ public final class EcransConnus
       MC + "WindowSchematicAnalyzer", ST + "WindowBlockGetterContents", ST + "WindowExtendedBuildTool", ST + "WindowReplaceBlock", ST + "WindowScan",
       ST + "WindowShapeTool", ST + "WindowTagTool", ST + "WindowUndoRedo");
 
+    /**
+     * PROVISIONAL: the flag's window, opened by « Dessiner » ({@link AppearanceScreen}). Duncan asked for a new screen,
+     * made elsewhere: once it is there, this set goes and the window moves to {@link #REFUS}.
+     */
+    static final Set<String> PROVISOIRES = Set.of(MC + "WindowBannerPicker");
+
     private static final Set<String> INVENTAIRES = Set.of(
       MC + "containers.WindowBrewingstandCrafting", MC + "containers.WindowBuildingInventory", MC + "containers.WindowCitizenInventory",
       MC + "containers.WindowCrafting", MC + "containers.WindowFurnaceCrafting", MC + "containers.WindowGrave", MC + "containers.WindowRack",
@@ -96,12 +103,13 @@ public final class EcransConnus
     /** Whether this window was looked at: the test asks it of every window of the jars. */
     static boolean connu(final String classe)
     {
-        return REMPLACES.contains(classe) || REFUS.containsKey(classe) || OUTILS_ADMIN.contains(classe) || INVENTAIRES.contains(classe);
+        return REMPLACES.contains(classe) || REFUS.containsKey(classe) || OUTILS_ADMIN.contains(classe) || INVENTAIRES.contains(classe)
+                 || PROVISOIRES.contains(classe);
     }
 
     static Sort sort(final String classe)
     {
-        return INVENTAIRES.contains(classe) ? Sort.INVENTAIRE : OUTILS_ADMIN.contains(classe) ? Sort.OUTIL_ADMIN
+        return INVENTAIRES.contains(classe) ? Sort.INVENTAIRE : PROVISOIRES.contains(classe) ? Sort.PROVISOIRE : OUTILS_ADMIN.contains(classe) ? Sort.OUTIL_ADMIN
                  : REMPLACES.contains(classe) ? Sort.REMPLACE : Sort.REFUSE;
     }
 

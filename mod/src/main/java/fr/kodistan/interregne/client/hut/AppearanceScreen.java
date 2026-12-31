@@ -5,6 +5,8 @@ import com.ldtteam.structurize.storage.StructurePackMeta;
 import com.ldtteam.structurize.storage.StructurePacks;
 import com.minecolonies.api.colony.IColonyView;
 import com.minecolonies.api.colony.permissions.Action;
+import com.minecolonies.core.client.gui.WindowBannerPicker;
+import com.minecolonies.core.client.gui.townhall.WindowMainPage;
 import com.minecolonies.core.colony.buildings.workerbuildings.BuildingTownHall;
 import com.minecolonies.core.network.messages.server.colony.ColonyNameStyleMessage;
 import com.minecolonies.core.network.messages.server.colony.ColonyStructureStyleMessage;
@@ -23,6 +25,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 import static com.minecolonies.core.event.TextureReloadListener.TEXTURE_PACKS;
@@ -126,8 +129,10 @@ public final class AppearanceScreen extends ModuleScreen
         y += 25;
 
         // Flag and buildings' style, one line each with its button
-        y = line(graphics, mouseX, mouseY, x, y, width, "Drapeau", "", "Dessiner", allowed, why,
-          () -> DrapeauScreen.open(townHall, this));
+        y = line(graphics, mouseX, mouseY, x, y, width, "Drapeau", "", "Dessiner", allowed, why, () -> {
+            final Screen picker = new WindowBannerPicker(colony, new WindowMainPage(townHall), new AtomicBoolean(true));
+            minecraft.setScreen(picker);
+        });
         y = line(graphics, mouseX, mouseY, x, y, width, "Style des bâtiments", nomDuStyle(colony.getStructurePack()), "Changer", allowed, why,
           () -> minecraft.setScreen(StyleScreen.changer("Choisis le style de ta ville", colony.getStructurePack(), this, () -> {
               final String choisi = StructurePacks.getSelectedPack().getName();

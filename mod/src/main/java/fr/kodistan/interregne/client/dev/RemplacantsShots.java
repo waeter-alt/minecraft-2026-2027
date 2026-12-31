@@ -4,13 +4,11 @@ import com.ldtteam.structurize.blockentities.interfaces.IBlueprintDataProviderBE
 import com.minecolonies.api.colony.IColonyView;
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import com.minecolonies.api.tileentities.AbstractTileEntityPlantationField;
-import com.minecolonies.core.colony.buildings.workerbuildings.BuildingTownHall;
 import com.minecolonies.core.tileentities.TileEntityDecorationController;
 import fr.kodistan.interregne.client.catalogue.StyleScreen;
 import fr.kodistan.interregne.client.colony.NomVilleScreen;
 import fr.kodistan.interregne.client.colony.QuestionScreen;
 import fr.kodistan.interregne.client.hut.DecorationScreen;
-import fr.kodistan.interregne.client.hut.DrapeauScreen;
 import fr.kodistan.interregne.client.hut.RenommerScreen;
 import fr.kodistan.interregne.client.hut.TravauxScreen;
 import net.minecraft.client.Minecraft;
@@ -45,11 +43,6 @@ public final class RemplacantsShots
         targets.add(new UiScenarios.Target("renommer", 10, () -> RenommerScreen.batiment(hutte, null)));
         targets.add(new UiScenarios.Target("renommer-ville", 10, () -> RenommerScreen.ville(colony, null)));
         targets.add(new UiScenarios.Target("style-changer", 60, () -> mc.setScreen(StyleScreen.changer("Style de la ville", colony.getStructurePack(), null, () -> { }))));
-        for (final int motif : new int[] {0, 3})
-        {
-            targets.add(new UiScenarios.Target("drapeau-" + motif, 10,
-              () -> mc.setScreen(DrapeauScreen.pourUiShot((BuildingTownHall.View) colony.getTownHall(), null, motif))));
-        }
         targets.add(new UiScenarios.Target("question", 10, () -> mc.setScreen(new QuestionScreen("Bâtiment à l'abandon", "Il garde son niveau.", "Remettre en service", () -> { }))));
         targets.add(new UiScenarios.Target("ville-deja", 10, () -> NomVilleScreen.dejaUneVille(mc.player.blockPosition(), colony.getName())));
         final BlockPos decoration = proche(TileEntityDecorationController.class);

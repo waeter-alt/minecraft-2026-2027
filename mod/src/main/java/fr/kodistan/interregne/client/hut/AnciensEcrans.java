@@ -51,7 +51,8 @@ import org.jetbrains.annotations.Nullable;
  * No MineColonies nor Structurize window ever shows to a player (retour S2 de Duncan : « les joueurs ne doivent pas voir ça ;
  * jamais »). Whatever asks for one goes through {@link #intercepter}: our screen opens in its place when we have one;
  * otherwise nothing opens and a line over the hotbar says why. {@link EcransConnus} lists every window of these mods, and
- * its test fails when a new version of them brings one nobody looked at; even then it stays closed.
+ * its test fails when a new version of them brings one nobody looked at; even then it stays closed. One exception, for now:
+ * the flag's window ({@link EcransConnus#PROVISOIRES}).
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class AnciensEcrans
@@ -107,7 +108,7 @@ public final class AnciensEcrans
     {
         final Minecraft minecraft = Minecraft.getInstance();
         final EcransConnus.Sort sort = EcransConnus.sort(type.getName());
-        if (sort == EcransConnus.Sort.INVENTAIRE)
+        if (sort == EcransConnus.Sort.INVENTAIRE || sort == EcransConnus.Sort.PROVISOIRE)
         {
             return false;
         }
