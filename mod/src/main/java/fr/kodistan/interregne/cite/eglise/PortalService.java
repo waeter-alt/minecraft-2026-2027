@@ -77,6 +77,13 @@ public final class PortalService
 
     private static final java.util.Map<UUID, Long> WALKED_IN = new java.util.HashMap<>();
 
+    /** Players who touched a portal block during this tick, taken through it at its end ({@link #touched}). */
+    private static final java.util.Map<UUID, Touch> TOUCHED = new java.util.LinkedHashMap<>();
+
+    private record Touch(PortalDefs.Def def, ServerLevel level, BlockPos portal)
+    {
+    }
+
     public static final String JUST_BACK = "Tu reviens de l'arène : attends un instant avant d'y retourner.";
     public static final String NO_SAFE_EXIT = "Ce portail n'a pas de sortie sûre devant lui : préviens un intendant.";
     public static final String CREATIVE_WALK = "En créatif, clique sur le portail pour entrer dans l'arène.";
@@ -312,6 +319,34 @@ public final class PortalService
     }
 
     /**
+     * A player's movement brings them into a portal block: through it at the end of the tick, never from here. The server
+     * handles that movement in {@code handleMovePlayer}, which puts the player back at the walked position once the block
+     * has answered: taken to the arena meanwhile, they stood for a tick at the portal's coordinates in the arena, out of
+     * their starting room, and were thrown out of it as an intruder on arriving (A1).
+     */
+    public static void touched(final ServerPlayer player, final PortalDefs.Def def, final BlockPos portal)
+    {
+        TOUCHED.putIfAbsent(player.getUUID(), new Touch(def, player.serverLevel(), portal.immutable()));
+    }
+
+    private static void takeThrough(final MinecraftServer server)
+    {
+        if (TOUCHED.isEmpty())
+        {
+            return;
+        }
+        final java.util.Map<UUID, Touch> touched = new java.util.LinkedHashMap<>(TOUCHED);
+        TOUCHED.clear();
+        touched.forEach((id, touch) -> {
+            final ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player != null && player.isAlive() && player.level() == touch.level())
+            {
+                walkedIn(player, touch.def(), touch.portal());
+            }
+        });
+    }
+
+    /**
      * A player walks into a portal block: the same, but never leaves a line, and answers at most once a few seconds.
      * A player in creative mode is not pulled into the arena by walking through it (building the hall): a click does it.
      */
@@ -525,6 +560,7 @@ public final class PortalService
     public static void onServerTick(final ServerTickEvent.Post event)
     {
         final MinecraftServer server = event.getServer();
+        takeThrough(server);
         if (server.getTickCount() % TICK_PERIOD != 0)
         {
             return;
@@ -547,6 +583,7 @@ public final class PortalService
         // A single-player world is reopened in the same process: its lines must not outlive it
         QUEUES.clear();
         WALKED_IN.clear();
+        TOUCHED.clear();
     }
 
     @SubscribeEvent
@@ -554,5 +591,6 @@ public final class PortalService
     {
         QUEUES.leave(event.getEntity().getUUID());
         WALKED_IN.remove(event.getEntity().getUUID());
+        TOUCHED.remove(event.getEntity().getUUID());
     }
 }
