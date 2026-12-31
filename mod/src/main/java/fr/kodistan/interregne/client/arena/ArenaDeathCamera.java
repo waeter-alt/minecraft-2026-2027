@@ -7,8 +7,11 @@ import fr.kodistan.interregne.client.arena.reapparition.Trajet;
 import fr.kodistan.interregne.network.ArenaDeathPayload;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -41,6 +44,10 @@ public final class ArenaDeathCamera
     private static double retour = -1;
     private static boolean retourFige;
 
+    /** Lent to the player for the film of a cave, on this client alone. */
+    @Nullable
+    private static MobEffectInstance clarte;
+
     private ArenaDeathCamera()
     {
     }
@@ -62,6 +69,7 @@ public final class ArenaDeathCamera
     {
         final FilmReapparition fini = film;
         film = null;
+        eteindre();
         if (fini == null)
         {
             return;
@@ -105,8 +113,31 @@ public final class ArenaDeathCamera
         retourFige = false;
     }
 
+    /** The cave of the Ténèbres would show nothing: seen as with night vision. */
+    private static void eclairer()
+    {
+        final LocalPlayer joueur = Minecraft.getInstance().player;
+        if (film != null && film.tournable() && film.plan().cadrage().dedans() && joueur != null && !joueur.hasEffect(MobEffects.NIGHT_VISION))
+        {
+            clarte = new MobEffectInstance(MobEffects.NIGHT_VISION, MobEffectInstance.INFINITE_DURATION, 0, false, false, false);
+            joueur.forceAddEffect(clarte, null);
+        }
+    }
+
+    private static void eteindre()
+    {
+        final LocalPlayer joueur = Minecraft.getInstance().player;
+        // Not one the server gave meanwhile
+        if (clarte != null && joueur != null && joueur.getEffect(MobEffects.NIGHT_VISION) == clarte)
+        {
+            joueur.removeEffectNoUpdate(MobEffects.NIGHT_VISION);
+        }
+        clarte = null;
+    }
+
     private static void tourner()
     {
+        eclairer();
         if (film != null && film.tournable() && !CameraArene.active())
         {
             CameraArene.tourner(film);

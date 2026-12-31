@@ -19,6 +19,7 @@ public final class FilmReapparition implements CameraArene.Film
     /** Past the countdown the screen stays black this long, then shows the room again: the server is late. */
     private static final double NOIR = 1.2;
     private static final double RELEVE = 0.4;
+    private static final double BIAIS_MAX = 1.45;
     private static final double[] AZIMUTS = {0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6, Math.PI};
 
     private final ArenaDeathPayload mort;
@@ -37,6 +38,8 @@ public final class FilmReapparition implements CameraArene.Film
     private Trajet.Position de;
     private double tourA = -9;
     private int tour;
+    /** How far the camera turns round the flags to stay over loaded chunks; settled before it takes off. */
+    private double biais;
 
     public FilmReapparition(final ArenaDeathPayload mort)
     {
@@ -136,21 +139,48 @@ public final class FilmReapparition implements CameraArene.Film
         final CameraArene.Vue lieu = new CameraArene.Vue(depart.lerp(arrivee, k), mort.death().add(0, 0.3, 0), plan.cadrage().fov());
         // The server is late: back over the room rather than a black screen without end
         final double t = enRetard() ? duree - Trajet.PLONGEE : temps;
-        final CameraArene.Vue vue = Trajet.vue(plan, t, duree, lieu, position());
-        return new CameraArene.Vue(charge(vue.oeil()), vue.cible(), vue.fov());
+        if (fige || temps < Trajet.MORTE)
+        {
+            biais = biais();
+        }
+        final Trajet.Position position = position();
+        final CameraArene.Vue vue = Trajet.vue(plan, t, duree, lieu, position, biais);
+        final Vec3 mat = plan.centre().add(Math.cos(position.angle()) * position.distance(), vue.oeil().y, Math.sin(position.angle()) * position.distance());
+        return new CameraArene.Vue(charge(vue.oeil(), mat), vue.cible(), vue.fov());
     }
 
-    /** Sodium draws nothing at all from a chunk the client does not have: closer to the centre until there is one. */
-    private Vec3 charge(final Vec3 oeil)
+    /**
+     * At a small render distance the chunks stop just behind the rooms: the camera then looks at them from the side, the
+     * least it takes for the four of them.
+     */
+    private double biais()
+    {
+        if (monde == null || plan.cadrage().dedans())
+        {
+            return 0;
+        }
+        double pire = 0;
+        for (int i = 0; i < plan.salles().size(); i++)
+        {
+            final Trajet.Position salle = Trajet.Position.de(plan.salles().get(i), toit(i));
+            while (pire < BIAIS_MAX && !entoure(Trajet.orbite(plan, salle, pire).oeil()))
+            {
+                pire += 0.04;
+            }
+        }
+        return pire;
+    }
+
+    /** Sodium draws nothing at all from a chunk the client does not have: closer to the room until there is one. */
+    private Vec3 charge(final Vec3 oeil, final Vec3 mat)
     {
         if (monde == null)
         {
             return oeil;
         }
-        final Vec3 axe = new Vec3(plan.centre().x, oeil.y, plan.centre().z);
-        for (double k = 0; k < 0.9; k += 0.03)
+        for (double k = 0; k < 1; k += 0.01)
         {
-            final Vec3 essai = oeil.lerp(axe, k);
+            final Vec3 essai = oeil.lerp(mat, k);
             if (entoure(essai))
             {
                 return essai;

@@ -1,25 +1,32 @@
 package fr.kodistan.interregne.client.arena;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.arena.gimmick.CroissantGimmick;
 import fr.kodistan.interregne.client.arena.reapparition.FilmReapparition;
 import fr.kodistan.interregne.client.arena.reapparition.Icone;
 import fr.kodistan.interregne.client.arena.reapparition.PlanArene;
 import fr.kodistan.interregne.client.arena.reapparition.Toits;
+import fr.kodistan.interregne.network.ArenaGimmickPayload;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * What tells the four starting rooms apart from anywhere in the arena: a big flag on their roof, or a banner of light
@@ -38,6 +45,7 @@ public final class DrapeauxSalles
     private static final int OR = 0xFFFFCC40;
     private static final int CREME = 0xFFF2BF;
 
+    private static final float SANS_BROUILLARD = 10_000;
     private static final int PLIS = 14;
     private static final int LES = 12;
     private static final int COTES = 48;
@@ -104,7 +112,29 @@ public final class DrapeauxSalles
                 pose.popPose();
             }
         }
+        // Fog hides what is far, which is all these are for: a mod's haze or a short render distance made them vanish while the
+        // rooms still showed. The fogs that are part of the game stay: water, blindness, the Blizzard.
+        final float debut = RenderSystem.getShaderFogStart();
+        final float fin = RenderSystem.getShaderFogEnd();
+        if (event.getCamera().getFluidInCamera() == FogType.NONE && !aveugle(minecraft.player) && (film != null || !blizzard()))
+        {
+            RenderSystem.setShaderFogStart(SANS_BROUILLARD);
+            RenderSystem.setShaderFogEnd(SANS_BROUILLARD * 2);
+        }
         tampons.endBatch(type);
+        RenderSystem.setShaderFogStart(debut);
+        RenderSystem.setShaderFogEnd(fin);
+    }
+
+    private static boolean aveugle(@Nullable final LocalPlayer joueur)
+    {
+        return joueur != null && (joueur.hasEffect(MobEffects.BLINDNESS) || joueur.hasEffect(MobEffects.DARKNESS));
+    }
+
+    private static boolean blizzard()
+    {
+        final ArenaGimmickPayload etat = GimmickHudLayer.state();
+        return etat != null && CroissantGimmick.BLIZZARD.equals(etat.event()) && etat.phase() != ArenaGimmickPayload.REST;
     }
 
     /** Turned to the camera, so that its colour shows from everywhere. */

@@ -78,12 +78,38 @@ class TrajetTest
             for (int degre = -45; degre <= 45; degre++)
             {
                 final Trajet.Position p = new Trajet.Position(salle.angle() + Math.toRadians(degre), salle.distance(), salle.mat().y, salle.zone().minY());
-                final Vec3 oeil = Trajet.orbite(plan, p).oeil();
+                final Vec3 oeil = Trajet.orbite(plan, p, 0).oeil();
                 for (final BlockPos pres : BlockPos.betweenClosed(BlockPos.containing(oeil.add(-0.4, -0.4, -0.4)), BlockPos.containing(oeil.add(0.4, 0.4, 0.4))))
                 {
                     assertFalse(pleins.contains(pres), id + " " + salle.couleur() + " " + degre + "° : caméra dans un bloc en " + pres);
                 }
             }
+        }
+    }
+
+    /** A client that has only 4 chunks round the waiting point: every room keeps its place in the picture. */
+    @ParameterizedTest
+    @ValueSource(strings = {"feu", "jungle", "croissant", "portes", "piege", "abysses"})
+    void besideTheRoomWhenTheChunksStopBehindIt(final String id) throws IOException
+    {
+        final PlanArene plan = plan(id);
+        final Set<BlockPos> pleins = pleins(id);
+        for (final PlanArene.Salle salle : plan.salles())
+        {
+            final Trajet.Position p = Trajet.Position.de(salle, salle.mat().y);
+            final Vec3 droit = salle.mat().subtract(Trajet.orbite(plan, p, 0).oeil());
+            boolean dedans = false;
+            for (double biais = 0; biais <= 1.45 && !dedans; biais += 0.04)
+            {
+                final CameraArene.Vue vue = Trajet.orbite(plan, p, biais);
+                final Vec3 mat = salle.mat().subtract(vue.oeil());
+                assertEquals(droit.length(), mat.length(), 1e-6);
+                assertFalse(pleins.contains(BlockPos.containing(vue.oeil())), id + " " + salle.couleur() + " : caméra dans un bloc");
+                final Vec3 devant = vue.cible().subtract(vue.oeil());
+                assertEquals(0, devant.cross(new Vec3(0, 1, 0)).normalize().dot(mat), 1e-6, "in the middle of the picture");
+                dedans = Math.abs(vue.oeil().x) < 64 && Math.abs(vue.oeil().z) < 64;
+            }
+            assertTrue(dedans, id + " " + salle.couleur());
         }
     }
 
@@ -94,9 +120,9 @@ class TrajetTest
         final CameraArene.Vue mort = new CameraArene.Vue(new Vec3(18, 96, 8), new Vec3(18, 87, 0), 54);
         final PlanArene.Salle salle = plan.salles().getFirst();
         final Trajet.Position p = Trajet.Position.de(salle, salle.mat().y);
-        assertEquals(mort.oeil(), Trajet.vue(plan, 0.5, DUREE, mort, p).oeil());
-        assertEquals(0, Trajet.vue(plan, 3, DUREE, mort, p).oeil().distanceTo(Trajet.orbite(plan, p).oeil()), 1e-6);
-        assertTrue(Trajet.vue(plan, DUREE, DUREE, mort, p).oeil().distanceTo(salle.mat()) < 6);
+        assertEquals(mort.oeil(), Trajet.vue(plan, 0.5, DUREE, mort, p, 0).oeil());
+        assertEquals(0, Trajet.vue(plan, 3, DUREE, mort, p, 0).oeil().distanceTo(Trajet.orbite(plan, p, 0).oeil()), 1e-6);
+        assertTrue(Trajet.vue(plan, DUREE, DUREE, mort, p, 0).oeil().distanceTo(salle.mat()) < 6);
     }
 
     @Test
@@ -109,7 +135,7 @@ class TrajetTest
             {
                 final PlanArene.Salle salle = plan.salles().get(i);
                 final PlanArene.Salle voisine = plan.salles().get(plan.voisine(i, 1));
-                final CameraArene.Vue vue = Trajet.orbite(plan, Trajet.Position.de(salle, salle.mat().y));
+                final CameraArene.Vue vue = Trajet.orbite(plan, Trajet.Position.de(salle, salle.mat().y), 0);
                 final Vec3 devant = vue.cible().subtract(vue.oeil());
                 final Vec3 droite = devant.cross(new Vec3(0, 1, 0));
                 assertTrue(voisine.mat().subtract(vue.oeil()).dot(droite) > 0, id + " : à droite de " + salle.couleur() + ", " + voisine.couleur());

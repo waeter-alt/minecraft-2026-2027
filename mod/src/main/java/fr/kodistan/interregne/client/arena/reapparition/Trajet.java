@@ -33,7 +33,11 @@ public final class Trajet
         }
     }
 
-    public static CameraArene.Vue orbite(final PlanArene plan, final Position p)
+    /**
+     * @param biais turns the camera round the flag of the room, from straight behind it (0) to beside it (a quarter turn): the
+     *              room keeps its place and its size in the picture when the client has no chunks that far out
+     */
+    public static CameraArene.Vue orbite(final PlanArene plan, final Position p, final double biais)
     {
         final PlanArene.Cadrage c = plan.cadrage();
         final double cos = Math.cos(p.angle());
@@ -48,7 +52,12 @@ public final class Trajet
         }
         final double hauteur = p.toit() + c.hauteur() + c.hauteurMi() * mi;
         final double visee = p.distance() * c.visee();
-        return new CameraArene.Vue(plan.centre().add(cos * rayon, hauteur, sin * rayon), plan.centre().add(cos * visee, p.toit() + c.viseeHaut(), sin * visee), c.fov());
+        final Vec3 mat = plan.centre().add(cos * p.distance(), 0, sin * p.distance());
+        final double bx = Math.cos(p.angle() + biais);
+        final double bz = Math.sin(p.angle() + biais);
+        final double derriere = rayon - p.distance();
+        final double devant = p.distance() - visee;
+        return new CameraArene.Vue(mat.add(bx * derriere, hauteur, bz * derriere), mat.add(-bx * devant, p.toit() + c.viseeHaut(), -bz * devant), c.fov());
     }
 
     /** The end of the dive: at the roof of the room from outside, at its threshold from inside. */
@@ -70,9 +79,10 @@ public final class Trajet
      * @param t     seconds since the death; {@code duree}, those of the whole countdown
      * @param mort  the view over the place of death at this moment
      */
-    public static CameraArene.Vue vue(final PlanArene plan, final double t, final double duree, final CameraArene.Vue mort, final Position p)
+    public static CameraArene.Vue vue(final PlanArene plan, final double t, final double duree, final CameraArene.Vue mort, final Position p,
+      final double biais)
     {
-        final CameraArene.Vue orbite = orbite(plan, p);
+        final CameraArene.Vue orbite = orbite(plan, p, biais);
         final double vol = lisse(MORTE, MORTE + VOL, t);
         Vec3 oeil = mort.oeil().lerp(orbite.oeil(), vol).add(0, Math.sin(vol * Math.PI) * plan.cadrage().arche(), 0);
         Vec3 cible = mort.cible().lerp(orbite.cible(), lisse(MORTE, MORTE + VOL * 0.8, t));
