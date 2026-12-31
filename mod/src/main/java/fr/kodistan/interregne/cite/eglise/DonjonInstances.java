@@ -59,7 +59,8 @@ import java.util.Set;
  * <ul>
  *   <li>Only in a world with the city: its load functions at each start, then the pose, once, all of it before the
  *       first player comes in (some seconds of loading; over ticks, it froze the game for as long). Its last step, a few
- *       seconds later, marks {@code #donjon_N interregne_donjons}; a pose cut by a stop starts again at the next one.</li>
+ *       seconds later, leaves the version it laid in {@code #donjon_N interregne_donjons}: a pose cut by a stop starts again at
+ *       the next one, and a dungeon that has changed in the mod is laid over the old one.</li>
  *   <li>Its tick functions only while a player is in it, its whole zone loaded: they take a fight for won as soon as they see
  *       no monster of it ({@link #tick}).</li>
  *   <li>The first one in after the last one left finds it reset (Luca's {@code _reset}): each group gets a fresh run. Its
@@ -267,16 +268,22 @@ public final class DonjonInstances
         server.getScoreboard().getOrCreatePlayerScore(ScoreHolder.forNameOnly(holder), objective(server)).set(value);
     }
 
-    /** Whether the dungeon's pose has run to its end in this world. */
+    /** Whether the dungeon's pose has run to its end in this world, and is the one this mod brings: the old rooms do not go with the new rules. */
     public static boolean posed(final MinecraftServer server, final Instance instance)
     {
-        return score(server, instance.holder()) >= 1;
+        return score(server, instance.holder()) == version(server, instance);
+    }
+
+    /** What the dungeon's load functions give, a number that changes with its rooms. Never 0, no pose: the tests may not have run them. */
+    private static int version(final MinecraftServer server, final Instance instance)
+    {
+        return Math.max(1, score(server, instance.holder() + "_version"));
     }
 
     /** Marks the dungeon posed without posing it (tests). */
     public static void markPosed(final MinecraftServer server, final Instance instance, final boolean posed)
     {
-        setScore(server, instance.holder(), posed ? 1 : 0);
+        setScore(server, instance.holder(), posed ? version(server, instance) : 0);
         setScore(server, instance.holder() + "_utilise", 0);
     }
 
@@ -297,8 +304,8 @@ public final class DonjonInstances
     }
 
     /**
-     * Whether the loaded ground of the dungeon is still as generated. If not, a pose was cut: its terrain has to be laid
-     * again before the templates. Read from the sections' palettes, block by block would cost as much as laying it.
+     * Whether the loaded ground of the dungeon is still as generated. If not, a pose was cut, or laid another version: its terrain
+     * has to be laid again before the templates. Read from the sections' palettes, block by block would cost as much as laying it.
      */
     private static boolean untouched(final ServerLevel level)
     {
@@ -382,8 +389,8 @@ public final class DonjonInstances
                 }
                 run(server, instance, "pose");
                 spreadTicks(server.getLevel(instance.dimension()));
-                InterregneMod.LOGGER.info("Donjons : {} posé en {} ms, une seule fois par monde{}", instance.id(), (System.nanoTime() - start) / 1_000_000,
-                  resumed ? " (terrain refait : une pose avait été coupée)" : "");
+                InterregneMod.LOGGER.info("Donjons : {} posé en {} ms, une seule fois par version{}", instance.id(), (System.nanoTime() - start) / 1_000_000,
+                  resumed ? " (terrain refait : une pose coupée ou une autre version)" : "");
             }
         }
     }

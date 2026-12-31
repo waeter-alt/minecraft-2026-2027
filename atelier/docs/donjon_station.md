@@ -8,7 +8,8 @@ Fichiers : `scripts/station_acte1.py` (Hall, Vestiaire, Sas, Cuve), `scripts/sta
 ## Le monde
 
 - **« Donjon de la Station »**, superflat profond : herbe à **Y 46**. Survie, difficulté normale, apparition devant le pavillon.
-- **Monde prêt à copier** : `atelier/mondes/Donjon de la Station.zip`, à extraire dans `mod/run/client/saves/`. La pose se fait toute seule à la première ouverture (30 s de chargement puis la pose par morceaux, une à deux minutes ; ne pas mettre en pause), avec un `/tp` cliquable vers l'entrée.
+- **Avoir le donjon à jour** : `python atelier/scripts/donjon_station.py` (jeu fermé ; `pip install nbtlib` une fois) crée le monde dans `mod/run/client/saves/`. Un monde « Donjon de la Station » déjà là ne reçoit que les nouvelles règles, pas les nouvelles salles : ajouter `--monde "Un autre nom"` pour en avoir un neuf. La pose se fait toute seule à la première ouverture (30 s de chargement puis la pose par morceaux, une à deux minutes ; ne pas mettre en pause), avec un `/tp` cliquable vers l'entrée.
+- **Sur le serveur** (portail de la cité), c'est le même donjon, mis dans le mod par `python mod/tools/donjons_datapack.py` : à relancer et à commiter **avec chaque changement du donjon**, sinon le portail garde l'ancien. Un monde où l'ancien est déjà posé se met à jour tout seul au démarrage suivant.
 - Gabarit 240 × 112 × 240 posé en **-120 -62 -238** (monde = local + ce décalage). Entrée du pavillon : **(-1, 47, 0)**. Huit structures : `station_cuve`, `station_hall`, `station_drain`, `station_a`, `station_b`, `station_c`, `station_cheminee`, `station_reservoir`.
 - Remise à zéro : `/function atelier:station_reset` (tout se referme, la Cuve se vide, les monstres et le boss disparaissent). Tout reposer : `/scoreboard players set #station atelier 0` puis `/reload`.
 
