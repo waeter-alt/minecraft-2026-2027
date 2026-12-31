@@ -1,0 +1,144 @@
+# La première entrée d'un joueur neuf, jouée jusqu'au bout, puis la vie, la faim et les morts à courte distance de vue. Depuis mod/ :
+#   VUE=4 CLIENTS=1 MONDE="run/client/saves/Arene Hub" bash ~/.claude/skills/oneshot/heavy.sh "arenes parcours runPilote1" -- bash tools/partie_finale.sh fichier tools/partie_finale/arenes/parcours.txt
+== Départ
+depart monde
+serveur-start
+client-start 1
+1: connect localhost:$PORT
+rcon op Duncan
+rcon gamerule doMobSpawning false
+rcon execute in minecraft:overworld run forceload add -16 -16 16 16
+dors 5
+rcon execute in minecraft:overworld run fill -6 199 -8 6 199 8 minecraft:smooth_stone
+rcon execute in minecraft:overworld run fill -2 200 0 2 204 0 minecraft:stone_bricks
+rcon execute in minecraft:overworld run fill -1 200 0 1 203 0 interregne:portail_surface[portail=0,axis=x]
+1: tuto off
+rcon arene ouvrir feu
+dors 40
+rcon gamemode survival Duncan
+rcon execute in minecraft:overworld run tp Duncan 0.5 200 5.5 180 0
+1: wait 60
+== Une faim entamée, à retrouver à la sortie
+rcon effect give Duncan minecraft:hunger 12 60 true
+dors 14
+rcon data get entity Duncan foodLevel
+capte FAIM (\d+)$
+note faim avant l'arène : $FAIM
+== Déconnexion pendant l'accueil : il revient
+1: walk 30
+1: waitscreen 300 AccueilScreen
+ok ok :: l'accueil s'ouvre
+1: wait 40
+1: disconnect
+1: wait 60
+1: connect localhost:$PORT
+1: wait 80
+1: state
+rcon data get entity Duncan foodLevel
+ok-rcon $FAIM$ :: faim rendue après une déconnexion
+1: wait 140
+rcon execute in minecraft:overworld run tp Duncan 0.5 200 5.5 180 0
+1: wait 40
+== L'accueil joué jusqu'au bout
+1: walk 30
+1: waitscreen 300 AccueilScreen
+ok ok :: l'accueil revient après une déconnexion
+1: wait 60
+capture 1 accueil-1
+1: click Suivant
+1: wait 70
+capture 1 accueil-2
+1: click Suivant
+1: wait 100
+capture 1 accueil-3
+1: click Suivant
+1: wait 60
+capture 1 accueil-4
+1: click Suivant
+1: wait 50
+capture 1 accueil-5
+1: click Choisir
+1: wait 20
+capture 1 accueil-plongee
+1: wait 50
+1: state
+ok écran aucun :: la main est rendue après l'accueil
+capture 1 guichetier
+1: useent guichet
+1: wait 20
+1: screen
+ok ArenaKitScreen :: le guichet s'ouvre
+1: key 256
+1: wait 20
+capture 1 guichetier-apres
+== La vie revient après 8 s sans coup, la faim ne bouge pas
+rcon data get entity Duncan foodLevel
+ok-rcon 20$ :: faim pleine en arène
+rcon damage Duncan 10 minecraft:generic_kill
+dors 6
+rcon data get entity Duncan Health
+ok-rcon 10\.0f :: rien avant 8 s
+capture 1 vie-basse
+dors 7
+rcon data get entity Duncan Health
+ok-rcon 1[2-7]\.0f :: la vie remonte d'un demi-cœur par seconde
+dors 12
+rcon data get entity Duncan Health
+ok-rcon 20\.0f :: vie pleine
+== Mort pendant l'accueil
+1: say /arene dev accueil
+1: waitscreen 200 AccueilScreen
+1: wait 40
+rcon kill Duncan
+1: wait 60
+capture 1 mort-pendant-accueil
+1: wait 90
+1: state
+ok écran aucun :: en vie, sans écran, après une mort pendant l'accueil
+capture 1 apres-mort-accueil
+== Choix d'une autre salle
+marque
+rcon kill Duncan
+1: wait 45
+1: tape 68
+1: wait 25
+capture 1 choix-salle
+1: wait 80
+1: state
+capture 1 choix-arrivee
+1: say /arene quitter
+1: wait 60
+rcon data get entity Duncan foodLevel
+ok-rcon $FAIM$ :: faim d'avant rendue à la sortie
+== Jungle
+rcon arene ouvrir jungle
+dors 40
+rcon execute in minecraft:overworld run tp Duncan 0.5 200 5.5 180 0
+1: wait 60
+1: walk 30
+1: wait 120
+rcon kill Duncan
+1: wait 45
+capture 1 jungle-mort-2
+1: wait 30
+capture 1 jungle-mort-3
+1: wait 60
+1: say /arene quitter
+1: wait 80
+== Ténèbres
+rcon arene ouvrir tenebres
+dors 40
+rcon execute in minecraft:overworld run tp Duncan 0.5 200 5.5 180 0
+1: wait 60
+1: walk 30
+1: wait 120
+rcon kill Duncan
+1: wait 45
+capture 1 tenebres-mort-2
+1: wait 30
+capture 1 tenebres-mort-3
+1: wait 60
+1: state
+== Fin
+client-quit 1
+serveur-stop
