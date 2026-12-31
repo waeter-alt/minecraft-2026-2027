@@ -753,7 +753,8 @@ public final class Config
 
     public static final ModConfigSpec.IntValue ARENA_RESPAWN_SECONDS = BUILDER
       .comment("Countdown between a death in the arena and the respawn at the chosen point")
-      .defineInRange("respawnSeconds", 4, 3, 5);
+      // Was respawnSeconds, 4: a new name, or the servers that already wrote their file would have kept the 4
+      .defineInRange("reapparitionSeconds", 5, 4, 10);
 
     public static final ModConfigSpec.IntValue ARENA_SPAWN_PROTECTION_TICKS = BUILDER
       .comment("Invulnerability after a respawn in the arena, lost at the first hit given")

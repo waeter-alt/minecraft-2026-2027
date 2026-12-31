@@ -1,116 +1,211 @@
 package fr.kodistan.interregne.client.arena;
 
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.arena.cine.CameraArene;
+import fr.kodistan.interregne.client.arena.reapparition.FilmReapparition;
+import fr.kodistan.interregne.client.arena.reapparition.Trajet;
+import fr.kodistan.interregne.network.ArenaDeathPayload;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.Mth;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.Marker;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvents;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderHandEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The view of a player dead in the arena: a local entity, never added to the world, rises from the place of death to a
- * point above and behind it and looks down on it ({@code Minecraft.setCameraEntity}). The player themselves is far away
- * at the arena's death view point, invisible. Back to the player at the respawn or when leaving the arena.
+ * The death under way on this client: keeps its film running and the camera on it, then gives the player their eyes back
+ * with a flash of the room's colour. The player themselves waits far away at the arena's death view point, invisible.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class ArenaDeathCamera
 {
-    private static final double UP = 10;
-    private static final double BACK = 8;
-    private static final long RISE_MS = 900;
+    private static final double ECLAT = 0.35;
+    private static final double RECADRAGE = 0.6;
+    /** The view opens this much wider at the respawn, then settles. */
+    private static final double OUVERTURE = 1.55 / 1.2 - 1;
 
     @Nullable
-    private static Marker camera;
-    private static Vec3 from = Vec3.ZERO;
-    private static Vec3 to = Vec3.ZERO;
-    private static float startPitch;
-    private static float pitch;
-    private static long startedAt;
+    private static FilmReapparition film;
+    private static long image;
+    private static int dernierBip;
+
+    private static int eclatRgb;
+    /** Seconds since the respawn, negative when none is being shown. */
+    private static double retour = -1;
+    private static boolean retourFige;
 
     private ArenaDeathCamera()
     {
     }
 
-    static void start(final Vec3 death)
+    /** The film of this death and its screen, from its first second. */
+    static FilmReapparition start(final ArenaDeathPayload mort)
     {
-        final Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null || minecraft.player == null)
-        {
-            return;
-        }
-        final float yaw = minecraft.player.getYRot();
-        final double radians = Math.toRadians(yaw);
-        from = death.add(0, minecraft.player.getEyeHeight(), 0);
-        // Behind the place of death along the way the player looked, so the view keeps their bearings
-        final Vec3 wanted = new Vec3(death.x + Math.sin(radians) * BACK, death.y + UP, death.z - Math.cos(radians) * BACK);
-        // Under a ceiling or a bridge the point above would be inside the blocks: stop half a block short of them
-        final HitResult hit = minecraft.level.clip(new ClipContext(from, wanted, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, minecraft.player));
-        to = hit.getType() == HitResult.Type.MISS ? wanted : from.lerp(hit.getLocation(), Math.max(0, 1 - 0.5 / Math.max(0.5, from.distanceTo(hit.getLocation()))));
-        pitch = (float) Math.toDegrees(Math.atan2(to.y - death.y, Math.max(0.01, Math.hypot(to.x - death.x, to.z - death.z))));
-        if (camera == null || camera.level() != minecraft.level)
-        {
-            camera = new Marker(EntityType.MARKER, minecraft.level);
-        }
-        startPitch = minecraft.player.getXRot();
-        camera.moveTo(from.x, from.y, from.z, yaw, startPitch);
-        camera.setOldPosAndRot();
-        startedAt = Util.getMillis();
-        minecraft.setCameraEntity(camera);
+        film = new FilmReapparition(mort);
+        image = Util.getMillis();
+        dernierBip = 4;
+        retour = -1;
+        // The screen first: the one it closes (the welcome film) lets go of the camera as it leaves
+        Minecraft.getInstance().setScreen(new ArenaRespawnScreen(film));
+        tourner();
+        return film;
     }
 
     public static void stop()
     {
-        final Minecraft minecraft = Minecraft.getInstance();
-        if (camera != null && minecraft.getCameraEntity() == camera && minecraft.player != null)
+        final FilmReapparition fini = film;
+        film = null;
+        if (fini == null)
         {
-            minecraft.setCameraEntity(minecraft.player);
+            return;
         }
-        camera = null;
+        CameraArene.couper();
+        // Not for a player taken out of the arena in the middle of the countdown
+        if (fini.tournable() && !fini.fige() && fini.reste() < 1)
+        {
+            montrerRetour(fini.plan().salles().get(fini.choisie()).couleur().rgb(), 0, false);
+            note(392, 0.35F, 0);
+            note(523, 0.35F, 1);
+            note(784, 0.35F, 3);
+            souffle();
+        }
     }
 
+    /** Dead, whatever the camera is doing. */
     public static boolean active()
     {
-        return camera != null;
+        return film != null;
     }
 
+    @Nullable
+    static FilmReapparition film()
+    {
+        return film;
+    }
+
+    /** The flash of the respawn; held at this moment for UiShot. */
+    static void montrerRetour(final int rgb, final double secondes, final boolean fige)
+    {
+        eclatRgb = rgb;
+        retour = secondes;
+        retourFige = fige;
+        image = Util.getMillis();
+    }
+
+    static void oublierRetour()
+    {
+        retour = -1;
+        retourFige = false;
+    }
+
+    private static void tourner()
+    {
+        if (film != null && film.tournable() && !CameraArene.active())
+        {
+            CameraArene.tourner(film);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onFrame(final RenderFrameEvent.Pre event)
+    {
+        if (film == null && retour < 0)
+        {
+            return;
+        }
+        final Minecraft minecraft = Minecraft.getInstance();
+        final long maintenant = Util.getMillis();
+        final double secondes = minecraft.isPaused() ? 0 : (maintenant - image) / 1000.0;
+        image = maintenant;
+        if (film != null)
+        {
+            film.avancer(secondes);
+            biper();
+        }
+        else if (!retourFige)
+        {
+            retour += secondes;
+            if (retour > RECADRAGE)
+            {
+                retour = -1;
+            }
+        }
+    }
+
+    private static void biper()
+    {
+        final int reste = (int) Math.ceil(film.reste());
+        if (film.fige() || reste < 1 || reste >= dernierBip || film.temps() < Trajet.MORTE + Trajet.VOL)
+        {
+            return;
+        }
+        dernierBip = reste;
+        note(reste == 1 ? 880 : 660, 0.4F, 0);
+    }
+
+    /** Something else took the camera while the player is still dead (spectating, another film): it comes back. */
     @SubscribeEvent
     public static void onClientTick(final ClientTickEvent.Post event)
     {
-        if (camera == null)
-        {
-            return;
-        }
-        final Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null || camera.level() != minecraft.level || minecraft.getCameraEntity() != camera)
-        {
-            // A new world or dimension, or something else took the camera
-            camera = null;
-            return;
-        }
-        final float t = Mth.clamp((Util.getMillis() - startedAt) / (float) RISE_MS, 0f, 1f);
-        final float eased = 1f - (1f - t) * (1f - t) * (1f - t);
-        camera.setOldPosAndRot();
-        final Vec3 at = from.lerp(to, eased);
-        camera.setPos(at.x, at.y, at.z);
-        camera.setXRot(Mth.lerp(eased, startPitch, pitch));
+        tourner();
     }
 
-    /** No first-person hand floating in front of the view from above. */
     @SubscribeEvent
-    public static void onRenderHand(final RenderHandEvent event)
+    public static void onFov(final ViewportEvent.ComputeFov event)
     {
-        if (camera != null)
+        if (film == null && retour >= 0 && event.usedConfiguredFov())
         {
-            event.setCanceled(true);
+            event.setFOV(event.getFOV() * (1 + OUVERTURE * (1 - Trajet.lisse(0, RECADRAGE, retour))));
+        }
+    }
+
+    @SubscribeEvent
+    public static void onGui(final RenderGuiEvent.Post event)
+    {
+        if (film != null || retour < 0)
+        {
+            return;
+        }
+        final double alpha = 0.7 * (1 - Trajet.lisse(0, ECLAT, retour));
+        if (alpha > 0.01)
+        {
+            event.getGuiGraphics().fill(0, 0, event.getGuiGraphics().guiWidth(), event.getGuiGraphics().guiHeight(), (int) (alpha * 255) << 24 | eclatRgb);
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Sounds
+
+    static void sonDeChoix()
+    {
+        souffle();
+        note(520, 0.3F, 0);
+        note(780, 0.3F, 1);
+    }
+
+    private static void souffle()
+    {
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PHANTOM_FLAP, 0.8F, 0.35F));
+    }
+
+    /** The mockup's notes, a third lower: the game's note block stops at 740 Hz and the last beep is the highest. */
+    private static void note(final double hertz, final float volume, final int apresTicks)
+    {
+        final SimpleSoundInstance son = SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING.value(), (float) Math.min(2, hertz / 440), volume);
+        if (apresTicks == 0)
+        {
+            Minecraft.getInstance().getSoundManager().play(son);
+        }
+        else
+        {
+            Minecraft.getInstance().getSoundManager().playDelayed(son, apresTicks);
         }
     }
 }
