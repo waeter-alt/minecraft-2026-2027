@@ -374,6 +374,8 @@ Fichiers d'échange (`run/joueur/pilote/`) : `partie.txt` (écrit par l'arbitre)
 
 **Rejouer un geste de joueur** : `bash ~/.claude/skills/oneshot/heavy.sh <étiquette> -- bash tools/pilote_essai.sh <monde> <ordres|main> <dossier d'images> [copie]` joue des ordres PlayDriver sur une copie d'un monde de `run/client/saves` (client `pilote1` caché) et garde la copie. Ordres utiles : `survol X Y` (souris sans clic, à faire avant un geste), `maintenir X Y ticks [droit] [nom]`, `glisser X1 Y1 X2 Y2 ticks [droit] [nom]`, `fps N` (moyenne, 1 % bas et pire image sur N ticks, plafond d'images levé), `say /fonder_ici` (commande d'op : fonde une ville là où l'on se tient, avec la vraie chaîne de fondation, même si le joueur en a déjà une).
 
+**Essais du lot playtest multi** : `tools/essais_multi/` (vue aérienne, casernes, mine et réparations, cité, éclair de la jungle ; la commande est en tête de chaque fichier) et, à deux joueurs, `MONDE=run/client/saves/SandboxV2 … tools/partie_finale.sh fichier tools/partie_finale/coups_assaut.txt` (coups en assaut entre deux villes). Une troupe d'assaut est invulnérable les 2 premières secondes où un joueur est près d'elle (MineColonies) : attendre avant de la frapper.
+
 **Jouer le passage au niveau 2 du tuto** : dans une ville (`/fonder_ici` par exemple), `/interregne dev tuto niveau2` coche tout ce qui vient avant, sans récompense ; reste l'hôtel de ville à monter, puis « Ouvre la carte ». `/interregne dev tuto guerre` va jusqu'à la guerre.
 
 **Carte du royaume** : `docs/carte-relief.md` (fond Diorama, ce qui est fermé, mesure).

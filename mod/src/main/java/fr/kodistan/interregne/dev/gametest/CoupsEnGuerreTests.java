@@ -149,7 +149,7 @@ public final class CoupsEnGuerreTests
         helper.runAfterDelay(200, () -> etape(ranger, () -> {
             helper.assertTrue(!WarAssaults.troopsOf(d).isEmpty(), "plus de troupe sur le terrain");
             final AssaultTroop troupe = WarAssaults.troopsOf(d).get(0);
-            helper.assertTrue(blesse(troupe, defenseur) || troupe.isInvulnerable(), "le défenseur ne blesse pas une troupe");
+            helper.assertTrue(blesse(troupe, defenseur), "le défenseur ne blesse pas une troupe (invulnérable : " + troupe.isInvulnerable() + ", ticks " + troupe.tickCount + ")");
             WarAssaults.recall(a, d.getID());
             helper.assertTrue(refuse(attaquant, gens[0]) && !blesse(gens[0], attaquant), "le garde se laisse frapper après l'assaut");
             helper.assertTrue(refuse(attaquant, defenseur), "le coup entre joueurs passe après l'assaut");
