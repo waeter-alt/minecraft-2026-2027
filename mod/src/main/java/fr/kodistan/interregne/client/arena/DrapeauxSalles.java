@@ -4,6 +4,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.arena.gimmick.AbyssesGimmick;
 import fr.kodistan.interregne.arena.gimmick.CroissantGimmick;
 import fr.kodistan.interregne.client.arena.reapparition.FilmReapparition;
 import fr.kodistan.interregne.client.arena.reapparition.Icone;
@@ -46,6 +47,12 @@ public final class DrapeauxSalles
     private static final int CREME = 0xFFF2BF;
 
     private static final float SANS_BROUILLARD = 10_000;
+    /** Through the water of the Abysses: tinted by it, not drowned in it. */
+    private static final float EAU_DEBUT = 45;
+    private static final float EAU_FIN = 260;
+    private static final float MAT = 11;
+    /** Higher in play, to clear the towers seen from the ground; the respawn screen looks from above and keeps its framing. */
+    private static final float MAT_EN_JEU = 14;
     private static final int PLIS = 14;
     private static final int LES = 12;
     private static final int COTES = 48;
@@ -87,14 +94,15 @@ public final class DrapeauxSalles
         {
             final PlanArene.Salle salle = plan.salles().get(i);
             final Vec3 pied = new Vec3(salle.mat().x, Toits.mat(level, plan, i), salle.mat().z);
-            if (salle.drapeau() && event.getFrustum().isVisible(AABB.ofSize(pied.add(0, 6.5, 0), 20, 13, 20)))
+            if (salle.drapeau() && event.getFrustum().isVisible(AABB.ofSize(pied.add(0, 8, 0), 20, 16, 20)))
             {
                 pose.pushPose();
                 pose.translate(pied.x - camera.x, pied.y - camera.y, pied.z - camera.z);
                 trait.pose = pose.last();
                 if (opaque)
                 {
-                    drapeau(trait, salle.couleur().rgb(), (float) Math.atan2(camera.x - pied.x, camera.z - pied.z), i == choisie ? 0.72F : 1, temps);
+                    drapeau(trait, salle.couleur().rgb(), (float) Math.atan2(camera.x - pied.x, camera.z - pied.z), film == null ? MAT_EN_JEU : MAT,
+                      i == choisie ? 0.72F : 1, temps);
                 }
                 if (i == choisie)
                 {
@@ -113,13 +121,22 @@ public final class DrapeauxSalles
             }
         }
         // Fog hides what is far, which is all these are for: a mod's haze or a short render distance made them vanish while the
-        // rooms still showed. The fogs that are part of the game stay: water, blindness, the Blizzard.
+        // rooms still showed. The fogs that are part of the game stay: blindness, the Blizzard, the Maelstrom.
         final float debut = RenderSystem.getShaderFogStart();
         final float fin = RenderSystem.getShaderFogEnd();
-        if (event.getCamera().getFluidInCamera() == FogType.NONE && !aveugle(minecraft.player) && (film != null || !blizzard()))
+        final FogType fluide = event.getCamera().getFluidInCamera();
+        if (!aveugle(minecraft.player) && (film != null || !tempete()))
         {
-            RenderSystem.setShaderFogStart(SANS_BROUILLARD);
-            RenderSystem.setShaderFogEnd(SANS_BROUILLARD * 2);
+            if (fluide == FogType.NONE)
+            {
+                RenderSystem.setShaderFogStart(SANS_BROUILLARD);
+                RenderSystem.setShaderFogEnd(SANS_BROUILLARD * 2);
+            }
+            else if (fluide == FogType.WATER)
+            {
+                RenderSystem.setShaderFogStart(Math.max(debut, EAU_DEBUT));
+                RenderSystem.setShaderFogEnd(Math.max(fin, EAU_FIN));
+            }
         }
         tampons.endBatch(type);
         RenderSystem.setShaderFogStart(debut);
@@ -131,16 +148,17 @@ public final class DrapeauxSalles
         return joueur != null && (joueur.hasEffect(MobEffects.BLINDNESS) || joueur.hasEffect(MobEffects.DARKNESS));
     }
 
-    private static boolean blizzard()
+    private static boolean tempete()
     {
         final ArenaGimmickPayload etat = GimmickHudLayer.state();
-        return etat != null && CroissantGimmick.BLIZZARD.equals(etat.event()) && etat.phase() != ArenaGimmickPayload.REST;
+        return etat != null && (CroissantGimmick.BLIZZARD.equals(etat.event()) || AbyssesGimmick.MAELSTROM.equals(etat.event())) && etat.phase() != ArenaGimmickPayload.REST;
     }
 
     /** Turned to the camera, so that its colour shows from everywhere. */
-    private static void drapeau(final Trait trait, final int rgb, final float lacet, final float z, final float temps)
+    private static void drapeau(final Trait trait, final int rgb, final float lacet, final float hautMat, final float z,
+      final float temps)
     {
-        final float mat = 11 * z;
+        final float mat = hautMat * z;
         final float longueur = 9 * z;
         final float hauteur = 5.6F * z;
         trait.tourner(1, 0);
