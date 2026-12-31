@@ -285,7 +285,7 @@ Les jars restent sur son PC. Ils n'entrent dans le pack qu'avec l'accord de Dunc
   - une copie du monde ;
   - la capture des retouches ;
   - la pose à froid sur une copie, avec 0 écart.
-- `souffles_retouches.json` ne se commite jamais. Aucun chemin absolu dans un fichier versionné.
+- `souffles_retouches.json` se commite après chaque capture (corrigé le 30/12). Aucun chemin absolu dans un fichier versionné.
 - La pose vide l'emprise par tranches : revérifier l'eau du bassin et des courants à la pose si l'emprise (`BORNES`) change.
 
 ## Comment on le vérifie
