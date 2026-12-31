@@ -44,13 +44,38 @@ public record Cadrages(Survol survol, Duel duel, Objectif objectif, Socle socle)
     }
 
     /**
+     * The character ends beside the middle, never in its beam, and walks towards the camera on a slant: seen from three
+     * quarters. The camera slowly turns towards the side they stand on, so they only move further from the beam.
+     *
      * @param place    which of the objective's places
-     * @param angle    where the camera stands from it, {@code distance} blocks away
+     * @param rayon    the circle the film draws, 0 for an objective without one; smaller than in play where walls are near
+     * @param angle    where the camera stands from the place, {@code distance} blocks away and {@code haut} above it
+     * @param vise     how far above the place it looks
+     * @param fov      vertical, in degrees
+     * @param avance   where the character stops: this much from the middle towards the camera…
+     * @param cote     …and this much to the right of the picture
      * @param marche   where the character comes from
-     * @param arret    how far from the middle they stop (a brazier in the way)
+     * @param pas      how many blocks they walk
      */
-    public record Objectif(int place, double angle, double distance, double marche, double arret)
+    public record Objectif(int place, double rayon, double angle, double distance, double haut, double vise, double fov, double avance, double cote,
+      double marche, double pas)
     {
+        public Vec3 oeil(final Vec3 milieu, final double t)
+        {
+            final double o = angle + (cote < 0 ? -1 : 1) * 0.1 * (1 - Math.cos(t * 0.2));
+            return milieu.add(Math.cos(o) * distance, haut, Math.sin(o) * distance);
+        }
+
+        public Vec3 cible(final Vec3 milieu)
+        {
+            return milieu.add(0, vise, 0);
+        }
+
+        /** Where the character stops, at the height of the place. */
+        public Vec3 arrivee(final Vec3 milieu)
+        {
+            return milieu.add(Math.cos(angle) * avance + Math.sin(angle) * cote, 0, Math.sin(angle) * avance - Math.cos(angle) * cote);
+        }
     }
 
     /** A pedestal of the arena file, filmed from {@code angle}; the character comes from {@code marche}. */
@@ -61,25 +86,25 @@ public record Cadrages(Survol survol, Duel duel, Objectif objectif, Socle socle)
     private static final Map<String, Cadrages> TABLE = Map.of(
       "abysses", new Cadrages(
         new Survol(27, 24, 111, 107, 88, new Depart(-0.45, -1), new Depart(-0.15, -1), new Depart(0.3, 1), new Depart(0.3, 1)),
-        new Duel(new Vec3(26.5, 92, -9.5), 4.712), new Objectif(1, 2.356, 6.5, 0.982, 0), new Socle(12, 92, 26, 5.76, 4.189)),
+        new Duel(new Vec3(26.5, 92, -9.5), 4.712), new Objectif(1, 3.5, 3.927, 7, 3.4, 0.4, 62, 1.7, -1.2, 0.185, 2.5), new Socle(12, 92, 26, 5.76, 4.189)),
       "croissant", new Cadrages(
         new Survol(44, 36, 125, 118, 90, new Depart(0.9, 1), new Depart(0, 1), new Depart(0, -1), new Depart(0, -1)),
-        new Duel(new Vec3(-1.5, 87, 6.5), 1.571), new Objectif(0, 4.189, 8.8, 5.89, 1.5), new Socle(-23, 91, -3, 1.309, 5.236)),
+        new Duel(new Vec3(-1.5, 87, 6.5), 1.571), new Objectif(0, 4, 4.276, 8.5, 3.4, 0.25, 57, 1.7, -1.25, 0.534, 5.25), new Socle(-23, 91, -3, 1.309, 5.236)),
       "feu", new Cadrages(
         new Survol(44, 36, 132, 125, 90, new Depart(0.75, 1), new Depart(0, -1), new Depart(0.9, 1), new Depart(0.3, -1)),
-        new Duel(new Vec3(6.5, 92, 6.5), 0.785), new Objectif(0, 0, 8.8, 1.374, 0), new Socle(15, 87, 19, 4.974, 3.142)),
+        new Duel(new Vec3(-0.5, 93, -0.5), 0), new Objectif(0, 4, 6.196, 8.5, 3.4, 0.25, 57, 1.7, 1.25, 3.504, 5.25), new Socle(15, 87, 19, 4.974, 3.142)),
       "jungle", new Cadrages(
         new Survol(50, 44, 325, 318, 285, new Depart(-0.3, 1), new Depart(0.9, 1), new Depart(-0.3, 1), new Depart(-0.9, -1)),
-        new Duel(new Vec3(10.5, 258, 2.5), 5.498), new Objectif(0, 4.712, 7, 3.142, 0), new Socle(-41, 257, 10, 2.356, 0.785)),
+        new Duel(new Vec3(8.6, 252, -27.5), 1.571), new Objectif(0, 0, 4.538, 5.5, 1.8, 1.25, 57, 0, 0, 1.846, 4.5), new Socle(-41, 257, 10, 2.356, 0.785)),
       "piege", new Cadrages(
         new Survol(44, 36, 122, 114, 88, new Depart(0.15, -1), new Depart(-0.45, -1), new Depart(0, 1), new Depart(0.45, 1)),
-        new Duel(new Vec3(20.5, 94, -9.5), 0), new Objectif(0, 4.189, 8.8, 5.89, 0), new Socle(-12, 94, -20, 4.712, 3.142)),
+        new Duel(new Vec3(20.5, 94, -9.5), 0), new Objectif(0, 4, 5.411, 8.5, 3.4, 0.25, 57, 1.7, -1.25, 1.669, 5.25), new Socle(-12, 94, -20, 4.712, 3.142)),
       "portes", new Cadrages(
         new Survol(44, 36, 120, 112, 87, new Depart(0, 1), new Depart(-0.15, 1), new Depart(-0.15, 1), new Depart(0.15, -1)),
-        new Duel(new Vec3(2.5, 87, 8.5), 1.571), new Objectif(1, 5.236, 7.5, 4.712, 0), new Socle(-16, 87, 41, 0.524, 2.618)),
+        new Duel(new Vec3(2.5, 87, 8.5), 1.571), new Objectif(1, 0, 4.462, 7.5, 1.6, 2.2, 66, 2.13, -0.544, 1.571, 4.5), new Socle(-16, 87, 41, 0.524, 2.618)),
       "tenebres", new Cadrages(
         new Survol(28, 25, 103, 100, 89, new Depart(-0.75, -1), new Depart(-0.15, 1), new Depart(-0.15, 1), new Depart(-0.75, -1)),
-        new Duel(new Vec3(4.5, 89, 6.5), 0.785), new Objectif(0, 0.524, 7, 5.301, 0), new Socle(-10, 87, 22, 0, 4.712)));
+        new Duel(new Vec3(0.5, 89, 5.5), 0.785), new Objectif(0, 0, 0.436, 5.5, 1.8, 1.25, 57, 0, 0, 2.978, 4.5), new Socle(-10, 87, 22, 0, 4.712)));
 
     /** Null for an arena without framings: it has no welcome. */
     @org.jetbrains.annotations.Nullable

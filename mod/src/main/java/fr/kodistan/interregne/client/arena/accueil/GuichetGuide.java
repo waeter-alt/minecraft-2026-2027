@@ -13,6 +13,7 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.arena.ArenaKitScreen;
 import fr.kodistan.interregne.client.arena.ClientArena;
 import fr.kodistan.interregne.client.arena.cine.CameraArene;
+import fr.kodistan.interregne.client.rpg.barre.BarreSorts;
 import fr.kodistan.interregne.client.tutorial.Dessin;
 import fr.kodistan.interregne.client.tutorial.WorldArrows;
 import fr.kodistan.interregne.client.ui.Palette;
@@ -47,11 +48,17 @@ import java.util.List;
 final class GuichetGuide
 {
     static final String GESTE = " sur le guichetier pour changer de kit.";
-    static final String PRIX = "Celui de base est gratuit, les autres coûtent de l'Influence à ta ville et durent jusqu'à ta sortie.";
+    static final String PRIX = "Celui de base est gratuit, les autres coûtent de l'Influence à ta ville.";
 
     private static final float TAILLE = 0.3F;
     private static final double AU_DESSUS = 2.65;
     private static final int LARGEUR = 158;
+    /** The bubble keeps to this much of the screen's side: the middle is for the way out, the crosshair and the bars. */
+    private static final double COLONNE = 0.33;
+    /** Under the wallet's line at the top left, over the hearts. */
+    private static final int HAUT = 40;
+    private static final int BAS = 56;
+    private static final int BORD = 12;
     private static final int MARGE = 7;
     private static final int LIGNE = 10;
 
@@ -163,14 +170,14 @@ final class GuichetGuide
         final Font font = minecraft.font;
         final boolean souris = minecraft.options.keyUse.getKey().equals(InputConstants.Type.MOUSE.getOrCreate(InputConstants.MOUSE_BUTTON_RIGHT));
         final String geste = (souris ? "Clic droit" : minecraft.options.keyUse.getTranslatedKeyMessage().getString()) + GESTE;
-        final int largeur = Math.min(LARGEUR, w / 2 - 24);
+        final int largeur = Math.min(LARGEUR, (int) (w * COLONNE) - BORD);
         final int retrait = Dessin.SOURIS_W + 5;
         final List<FormattedCharSequence> haut = font.split(Component.literal(Dessin.insecables(geste)), largeur - 2 * MARGE - (souris ? retrait : 0));
         final List<FormattedCharSequence> bas = font.split(Component.literal(Dessin.insecables(PRIX)), largeur - 2 * MARGE);
         final int hautH = Math.max(haut.size() * LIGNE, souris ? Dessin.SOURIS_H : 0);
         final int hauteur = MARGE + hautH + 4 + bas.size() * LIGNE + MARGE - 2;
-        final int x = aDroite ? w - largeur - 12 - w / 40 : 12 + w / 40;
-        final int y = Mth.clamp((h - hauteur) / 2, 4, Math.max(4, h - hauteur - 70));
+        final int x = aDroite ? w - largeur - BORD : BORD;
+        final int y = hauteur(x, largeur, hauteur, h);
         final float entree = Dessin.doux(Math.min(1, (Util.getMillis() - depuis) / 180F));
 
         g.pose().pushPose();
@@ -199,6 +206,15 @@ final class GuichetGuide
             final float rebond = 3 * (float) Math.sin(now / 160.0);
             Dessin.fleche(g, ou > 0.5 ? w - 18 + rebond : 18 - rebond, h / 2F, 16, ou > 0.5 ? 0 : (float) Math.PI, Dessin.GOLD, Dessin.GOLD_EDGE);
         }
+    }
+
+    /** Half way up, or over the spell bar when the player has moved it to that side. */
+    private static int hauteur(final int x, final int largeur, final int hauteur, final int h)
+    {
+        final int y = Mth.clamp((h - hauteur) / 2, HAUT, Math.max(HAUT, h - hauteur - BAS));
+        final int[] barre = BarreSorts.boite();
+        final boolean dessus = barre != null && barre[0] < x + largeur + 4 && barre[2] > x - 4 && barre[1] < y + hauteur + 4 && barre[3] > y - 4;
+        return dessus ? Math.max(4, barre[1] - hauteur - 4) : y;
     }
 
     /** Which way to turn to find the clerk. */

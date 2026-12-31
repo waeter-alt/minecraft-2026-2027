@@ -18,7 +18,7 @@ final class Textes
             case Plans.OBJECTIF -> "Il change à chaque arène. " + switch (type)
             {
                 case ArenaObjectives.CARRIER -> id.equals("flamme") ? "Garde la Flamme !" : "Garde la Relique !";
-                case ArenaObjectives.DOOR -> "Passe la porte en premier !";
+                case ArenaObjectives.DOOR -> "Passe la porte !";
                 default -> "Reste dans son cercle !";
             };
             case Plans.SOCLE -> "Marche sur un socle : il te soigne ou te renforce.";

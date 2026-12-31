@@ -3,11 +3,11 @@ package fr.kodistan.interregne.client.arena.accueil;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaDefinition;
 import fr.kodistan.interregne.arena.ArenaLayout;
-import fr.kodistan.interregne.arena.ArenaPedestalDraw;
 import fr.kodistan.interregne.arena.block.ArenaPedestalBlockEntity;
 import fr.kodistan.interregne.arena.objective.ArenaObjectives;
 import fr.kodistan.interregne.client.arena.GimmickHudLayer;
@@ -25,8 +25,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -46,7 +46,7 @@ import java.util.List;
 
 /**
  * The five shots, each a function of its own time: where the camera is, how the characters stand, what the arena shows.
- * Nothing here is known by the server. What the film changes on this client (the objective shown, a pedestal, night
+ * Nothing here is known by the server. What the film changes on this client (the objectives put out, a pedestal, night
  * vision) is given back by {@link #rendre}.
  */
 final class Plans
@@ -77,6 +77,9 @@ final class Plans
     private static final double PAS = 0.25;
     private static final double MARCHE = 5.25;
     private static final double YEUX = 1.62;
+    /** How far off the middle of the picture the clerk may stay when the player gets their eyes back, in degrees. */
+    private static final float GUICHET_ECART = 36;
+    private static final float DETOUR_MAX = 26;
 
     final String arene;
     final String cote;
@@ -94,6 +97,13 @@ final class Plans
     Vec3 etoiles;
     @Nullable
     private Vec3 objet;
+    /** The ground under the circle, by {@link Decor#cercle}'s bands and sectors, while its shot runs. */
+    @Nullable
+    private float[] solsCercle;
+    /** 0 to 1: the circle being taken; below 0, no circle in this shot. */
+    private double prise = -1;
+    /** 1 the pedestal's heart is there, 0 picked up; below 0, no pedestal in this shot. */
+    private double coeur = -1;
     @Nullable
     private ArenaGimmickPayload vrai;
     @Nullable
@@ -269,8 +279,10 @@ final class Plans
         rival.visible = false;
         etoiles = null;
         objet = null;
+        prise = -1;
+        coeur = -1;
         final boolean ici = plan == DEPART || charge(plan);
-        montrer(ici && plan == OBJECTIF ? objectif(t % OBJECTIF_BOUCLE) : null);
+        montrer();
         if (plan != SOCLE)
         {
             rendreSocle();
@@ -334,30 +346,37 @@ final class Plans
         final Cadrages.Objectif cadre = cadrages.objectif();
         final Vec3 milieu = sujet(OBJECTIF);
         final double k = Cadrages.doux(0, 1.5, u);
-        final double reste = MARCHE + (cadre.arret() - MARCHE) * k;
-        final Vec3 pos = marche(OBJECTIF, milieu, cadre.marche(), reste);
+        final double reste = cadre.pas() * (1 - k);
+        final Vec3 pos = marche(OBJECTIF, cadre.arrivee(milieu), cadre.marche(), reste);
         final Vec3 devant = pos.subtract(Math.cos(cadre.marche()), 0, Math.sin(cadre.marche()));
-        heros.poser(t, pos, devant, MARCHE - reste, k < 1 ? 1 : 0, 0, false, -1);
+        heros.poser(t, pos, devant, cadre.pas() - reste, k < 1 ? 1 : 0, 0, false, -1);
         if (objectif.type().equals(ArenaObjectives.CARRIER))
         {
             objet = u < CAPTURE_DEBUT ? milieu.add(0, 0.5, 0) : pos.add(0, 2.15, 0);
         }
         etoiles = milieu.add(0, 2, 0);
-        final double o = cadre.angle() + 0.15 - 0.15 * Math.cos(t * 0.2);
-        return new CameraArene.Vue(milieu.add(Math.cos(o) * cadre.distance(), cadre.distance() * 0.42, Math.sin(o) * cadre.distance()),
-          milieu.add(0, 0.7, 0), cadre.distance() < 7 ? 66 : 57.3);
+        if (cadre.rayon() > 0)
+        {
+            prise = Cadrages.doux(0.6, 0.9, u);
+            if (solsCercle == null)
+            {
+                solsCercle = solsCercle(milieu, cadre.rayon());
+            }
+        }
+        return new CameraArene.Vue(cadre.oeil(milieu, t), cadre.cible(milieu), cadre.fov());
     }
 
-    /** The objective of this arena, as the game shows it, being taken by the player. Null: nothing drawn on the ground. */
-    @Nullable
-    private ArenaGimmickPayload.Objective objectif(final double u)
+    private static float[] solsCercle(final Vec3 milieu, final double rayon)
     {
-        if (!objectif.type().equals(ArenaObjectives.ZONE))
+        final ClientLevel level = Minecraft.getInstance().level;
+        final float[] sols = new float[Decor.BANDES * Decor.SECTEURS];
+        for (int i = 0; i < sols.length; i++)
         {
-            return null;
+            final double r = Decor.rayon(i / Decor.SECTEURS, rayon);
+            final double a = Math.PI * 2 * (i % Decor.SECTEURS + 0.5) / Decor.SECTEURS;
+            sols[i] = (float) (sol(level, milieu.x + Math.cos(a) * r, milieu.z + Math.sin(a) * r, milieu.y) - milieu.y);
         }
-        final String qui = u > 0.75 ? Minecraft.getInstance().player.getGameProfile().getName() : "";
-        return new ArenaGimmickPayload.Objective(objectif.id(), objectif.type(), sujet(OBJECTIF), avancee(u), -1, qui, false, false);
+        return sols;
     }
 
     /** The capture's progress in the third shot, 0 to 1. */
@@ -375,7 +394,8 @@ final class Plans
         final double reste = 4 * (1 - k);
         final Vec3 pos = marche(SOCLE, milieu, cadre.marche(), reste);
         heros.poser(t, pos, pos.subtract(Math.cos(cadre.marche()), 0, Math.sin(cadre.marche())), 4 - reste, k < 1 ? 1 : 0, 0, false, -1);
-        montrerSocle(u < RAMASSAGE);
+        montrerSocle();
+        coeur = 1 - Cadrages.doux(RAMASSAGE, RAMASSAGE + 0.2, u);
         final double o = cadre.angle() + 0.05 * Math.sin(t * 0.3);
         return new CameraArene.Vue(milieu.add(Math.cos(o) * 5.8, 2.6, Math.sin(o) * 5.8), milieu.add(0, 0.9, 0), 57.3);
     }
@@ -406,7 +426,8 @@ final class Plans
         if (k >= BASCULE)
         {
             final double fov = minecraft.options.fov().get();
-            return new CameraArene.Vue(yeux, yeux.add(sortie), fov + 12 * (1 - Cadrages.doux(BASCULE, 1, k)));
+            final Vec3 regard = Vec3.directionFromRotation(0, apparition.angle() + detour() * (float) Cadrages.doux(BASCULE, 1, k));
+            return new CameraArene.Vue(yeux, yeux.add(regard), fov + 12 * (1 - Cadrages.doux(BASCULE, 1, k)));
         }
         heros.poser(t, pieds, pieds.add(sortie), 0, 0, 0, false, -1);
         final double q = k / BASCULE;
@@ -423,51 +444,49 @@ final class Plans
     /** The way the player faces when they are given their eyes back. */
     float sortie()
     {
-        return apparition.angle();
+        return apparition.angle() + detour();
+    }
+
+    /** From the way out, a little towards the clerk: both whole in the picture. */
+    private float detour()
+    {
+        final Vec3 de = pieds != null ? pieds : Vec3.atBottomCenterOf(apparition.pos());
+        final Vec3 vers = Vec3.atBottomCenterOf(guichet.pos()).subtract(de);
+        final float ecart = Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(vers.z, vers.x)) - 90 - apparition.angle());
+        return Math.signum(ecart) * Mth.clamp(Math.abs(ecart) - GUICHET_ECART, 0, DETOUR_MAX);
     }
 
     // ---------------------------------------------------------------------------------------------------------------
     // What the client shows meanwhile
 
-    /** The arena's own state kept aside: during the film only its objective, and no event's darkness or storm. */
-    private void montrer(@Nullable final ArenaGimmickPayload.Objective montre)
+    /** The arena's own state kept aside: during the film no circle but {@link Decor}'s, no event's darkness or storm. */
+    private void montrer()
     {
         final ArenaGimmickPayload actuel = GimmickHudLayer.state();
         if (actuel != null && actuel != faux)
         {
             vrai = actuel;
         }
-        final ArenaGimmickPayload.Builder etat = new ArenaGimmickPayload.Builder(arene);
-        if (montre != null)
-        {
-            etat.objectives.add(montre);
-            final CompoundTag detail = new CompoundTag();
-            detail.putInt("i", 0);
-            detail.putFloat("rayon", (float) objectif.radius());
-            detail.putFloat("hauteur", (float) objectif.height());
-            final ListTag details = new ListTag();
-            details.add(detail);
-            etat.extra.put(ArenaObjectives.EXTRA_LIST, details);
-        }
-        faux = etat.build();
+        faux = new ArenaGimmickPayload.Builder(arene).build();
         GimmickHudLayer.onState(faux);
     }
 
-    private void montrerSocle(final boolean plein)
+    /** The pedestal without its own small heart nor its thin beam: {@link Decor} draws big ones. */
+    private void montrerSocle()
     {
         final ClientLevel level = Minecraft.getInstance().level;
         if (!(level.getBlockEntity(socle()) instanceof ArenaPedestalBlockEntity borne))
         {
             return;
         }
-        final boolean amoi = socleVrai != null && borne.display().equals(ArenaPedestalDraw.HEART) && borne.total() == MARQUE;
+        final boolean amoi = socleVrai != null && borne.display().isEmpty() && borne.total() == MARQUE;
         if (!amoi)
         {
             // First time, or the server has just said something new about it
             socleVrai = borne.getUpdateTag(level.registryAccess());
             socleLu = level.getGameTime();
         }
-        borne.show(ArenaPedestalDraw.HEART, ROUGE, plein ? 0 : MARQUE - 1, MARQUE);
+        borne.show("", ROUGE, MARQUE - 1, MARQUE);
     }
 
     /** A length no real pedestal has: it tells the film's display from the server's. */
@@ -510,6 +529,8 @@ final class Plans
         heros.visible = false;
         rival.visible = false;
         objet = null;
+        prise = -1;
+        coeur = -1;
         rendreSocle();
         if (faux != null && GimmickHudLayer.state() == faux)
         {
@@ -544,6 +565,28 @@ final class Plans
             minecraft.getItemRenderer().renderStatic(porte, ItemDisplayContext.GROUND, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, pose, buffers,
               minecraft.level, 0);
             pose.popPose();
+        }
+        if (coeur > 0)
+        {
+            Decor.coeur(pose, buffers, sujet(SOCLE), camera, t, coeur);
+        }
+    }
+
+    /** What is seen through, over everything else. */
+    void eclairs(final PoseStack pose, final MultiBufferSource buffers, final Vec3 camera)
+    {
+        if (prise < 0 && coeur <= 0)
+        {
+            return;
+        }
+        final VertexConsumer out = buffers.getBuffer(Decor.type());
+        if (prise >= 0 && solsCercle != null)
+        {
+            Decor.cercle(pose.last(), out, sujet(OBJECTIF).subtract(camera), cadrages.objectif().rayon(), solsCercle, prise);
+        }
+        if (coeur > 0)
+        {
+            Decor.colonneRouge(pose.last(), out, sujet(SOCLE).subtract(camera), coeur);
         }
     }
 }

@@ -266,14 +266,22 @@ public final class Accueil
     @SubscribeEvent
     public static void onRenderLevel(final RenderLevelStageEvent event)
     {
-        if (film == null || event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES)
+        if (film == null || event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES
+              && event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES)
         {
             return;
         }
         try
         {
             final MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
-            film.plans().dessiner(event.getPoseStack(), buffers, event.getCamera().getPosition(), film.temps());
+            if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES)
+            {
+                film.plans().dessiner(event.getPoseStack(), buffers, event.getCamera().getPosition(), film.temps());
+            }
+            else
+            {
+                film.plans().eclairs(event.getPoseStack(), buffers, event.getCamera().getPosition());
+            }
             buffers.endBatch();
         }
         catch (final RuntimeException e)
