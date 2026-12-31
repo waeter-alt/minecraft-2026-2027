@@ -251,7 +251,9 @@ abstract class EcranEcurie extends Screen
     @Override
     public boolean keyPressed(final int key, final int scan, final int modifiers)
     {
-        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE)
+        // The inventory key goes back too, except where a name is typed (FermerParInventaire)
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE
+              || saisie() == null && net.minecraft.client.Minecraft.getInstance().options.keyInventory.matches(key, scan))
         {
             if (!retour())
             {

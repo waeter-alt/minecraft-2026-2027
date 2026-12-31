@@ -255,7 +255,14 @@ public final class LiaisonMeleeTests
     {
         if (pret(helper))
         {
-            classe(helper, "minecraft:iron_sword", "paladins:spell_book/paladin");
+            for (final String epee : List.of("minecraft:iron_sword", "minecolonies:iron_scimitar", "minecolonies:chiefsword", "create:cardboard_sword"))
+            {
+                classe(helper, epee, "paladins:spell_book/paladin");
+                // Every cast wears the weapon by one
+                final ItemStack usee = objet(epee);
+                usee.hurtAndBreak(1, helper.getLevel(), null, item -> { });
+                vrai(!usee.isEmpty(), epee + " casse au premier sort");
+            }
             // The unique one has its own spell chosen first, as every unique weapon of its kind
             final ItemStack longue = objet("arsenal:unique_longsword_sw");
             final TagKey<Spell> choix = TagKey.create(SpellRegistry.KEY, ResourceLocation.parse(longue.get(SpellDataComponents.SPELL_CHOICE).pool().replace("#", "")));
@@ -277,9 +284,9 @@ public final class LiaisonMeleeTests
         }
         final TagKey<Item> lances = TagKey.create(net.minecraft.core.registries.Registries.ITEM, ResourceLocation.parse("rpg_series:weapon_type/spear"));
         final List<String> oubliees = BuiltInRegistries.ITEM.stream().map(ItemStack::new)
-          .filter(s -> s.is(net.minecraft.tags.ItemTags.SWORDS) && !s.is(lances) && PlacesArme.de(s).places() == 0).map(ItemStack::toString).toList();
+          .filter(s -> (s.is(net.minecraft.tags.ItemTags.SWORDS) || s.getItem() instanceof net.minecraft.world.item.SwordItem) && !s.is(lances) && PlacesArme.de(s).places() == 0).map(ItemStack::toString).toList();
         vrai(oubliees.isEmpty(), "épées sans classe : " + oubliees);
-        final Map<String, Integer> places = Map.of("minecraft:iron_sword", 2, "minecraft:netherite_sword", 4, "rogues:flint_dagger", 1, "wizards:wand_novice", 1,
+        final Map<String, Integer> places = Map.of("minecraft:iron_sword", 2, "minecraft:netherite_sword", 4, "minecolonies:chiefsword", 3, "rogues:flint_dagger", 1, "wizards:wand_novice", 1,
           "wizards:staff_wizard", 3, "arsenal:unique_spear_1", 0, "minecraft:bow", 0);
         for (final Map.Entry<String, Integer> e : places.entrySet())
         {

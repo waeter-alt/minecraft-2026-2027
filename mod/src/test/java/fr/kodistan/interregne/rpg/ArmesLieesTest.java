@@ -110,11 +110,12 @@ class ArmesLieesTest
         assertFalse(ArmesLiees.armes().get("rogues:iron_dagger").choix());
         // Every sword goes to the paladin, on the same ladder; its fixed skill comes back if the item has no container
         for (final Map.Entry<String, Integer> epee : Map.of("minecraft:wooden_sword", 1, "minecraft:stone_sword", 1, "minecraft:iron_sword", 2, "minecraft:golden_sword", 2,
-          "minecraft:diamond_sword", 3, "minecraft:netherite_sword", 4, "arsenal:unique_longsword_sw", 4).entrySet())
+          "minecraft:diamond_sword", 3, "minecraft:netherite_sword", 4, "arsenal:unique_longsword_sw", 4,
+          "minecolonies:iron_scimitar", 2, "minecolonies:chiefsword", 3, "create:cardboard_sword", 1).entrySet())
         {
             assertEquals(epee.getValue(), slots(epee.getKey()), epee.getKey());
             assertEquals(ArmesLiees.PALADIN, ArmesLiees.armes().get(epee.getKey()).vivier(), epee.getKey());
-            assertEquals(epee.getKey().startsWith("minecraft:") ? "rpg_series:swift_strikes" : null, ArmesLiees.armes().get(epee.getKey()).natif(), epee.getKey());
+            assertEquals(epee.getKey().startsWith("arsenal:") ? null : "rpg_series:swift_strikes", ArmesLiees.armes().get(epee.getKey()).natif(), epee.getKey());
             assertFalse(ArmesLiees.armes().get(epee.getKey()).choix(), epee.getKey());
         }
         // No class pool for spears, axes, bows or shields

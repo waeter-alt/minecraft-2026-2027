@@ -66,9 +66,8 @@ class ArenaKitTest
 
     /**
      * Each RPG kit carries the six spells of its class book: without them the staff only casts its weapon spell and the
-     * melee kits have no skill at all. No Curios in the pack, so no spell_book slot: a book in the off hand, marked
-     * {@code offhand} for Spell Engine, or the chestplate when the off hand holds a shield or a dagger
-     * (ArenaKitTests.theKitsCarryTheirClassSpells checks both in the game).
+     * melee kits have no skill at all. Always on the chestplate, never in the off hand: Better Combat reads the off hand
+     * as empty while a two-handed weapon is held, and the spells went with it (staves, double axe, longbow, 2026-12-31).
      */
     @Test
     void theRpgKitsCarryTheirClassSpells() throws IOException
@@ -83,17 +82,8 @@ class ArenaKitTest
             final JsonObject container = carrier.pile().getAsJsonObject("components").getAsJsonObject("spell_engine:spell_container");
             assertEquals(6, container.getAsJsonArray("spell_ids").size(), id);
             assertTrue(container.get("pool").getAsString().contains(":spell_book/"), id);
-            if (carrier.slot().where() == ArenaKit.Where.OFFHAND)
-            {
-                assertEquals("spell_engine:spell_book", carrier.item(), id);
-                assertEquals("offhand", container.get("slot").getAsString(), id + " : ignored in the off hand without it");
-            }
-            else
-            {
-                assertEquals(ArenaKit.Where.CHEST, carrier.slot().where(), id);
-                assertTrue(file(id).getAsJsonArray("objets").asList().stream()
-                  .anyMatch(entry -> entry.getAsJsonObject().get("case").getAsString().equals("main_gauche")), id + " : off hand free, the book goes there");
-            }
+            assertEquals(ArenaKit.Where.CHEST, carrier.slot().where(), id + " : a two-handed weapon hides the off hand and its spells");
+            assertFalse(container.has("slot"), id + " : a slot would leave the chestplate out");
         }
     }
 

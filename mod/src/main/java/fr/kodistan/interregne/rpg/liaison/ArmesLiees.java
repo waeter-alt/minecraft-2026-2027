@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.rpg.liaison;
 
 import fr.kodistan.interregne.InterregneMod;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
@@ -172,6 +173,10 @@ public final class ArmesLiees
         {
             epee("minecraft:" + materiau + "_sword", rangMateriau(materiau));
         }
+        // Swords by their class, not by the tag: the raiders' two by their material, the cardboard one with the wooden ones
+        epee("minecolonies:iron_scimitar", rangMateriau("iron"));
+        epee("minecolonies:chiefsword", rangMateriau("diamond"));
+        epee("create:cardboard_sword", rangMateriau("wooden"));
         melee("arsenal:unique_longsword_sw", PALADIN, 5);
     }
 
@@ -355,7 +360,15 @@ public final class ArmesLiees
                     InterregneMod.LOGGER.warn("L'Interregne RPG: {} {} de choix de sort, la table dit l'inverse", arme.id(), aChoix ? "porte" : "n'a pas");
                 }
                 final SpellContainer lie = lier(actuel, arme, aChoix);
-                event.modify(item, builder -> builder.set(SpellDataComponents.SPELL_CONTAINER, lie));
+                // A durability of 0 (the cardboard sword) means it never wears out in its mod, but the first spell cast broke it
+                final boolean sansUsure = item.components().getOrDefault(DataComponents.MAX_DAMAGE, 1) <= 0;
+                event.modify(item, builder -> {
+                    builder.set(SpellDataComponents.SPELL_CONTAINER, lie);
+                    if (sansUsure)
+                    {
+                        builder.remove(DataComponents.MAX_DAMAGE);
+                    }
+                });
                 liees++;
             }
             InterregneMod.LOGGER.info("L'Interregne RPG: {} armes liables ({} absentes du jeu, {} conteneurs reconstruits)", liees, absentes, reconstruites);

@@ -315,7 +315,8 @@ public final class EcranClasses extends Screen
     @Override
     public boolean keyPressed(final int key, final int scanCode, final int modifiers)
     {
-        if (key == GLFW.GLFW_KEY_ESCAPE)
+        // The inventory key goes back too, as on our other screens (FermerParInventaire)
+        if (key == GLFW.GLFW_KEY_ESCAPE || Minecraft.getInstance().options.keyInventory.matches(key, scanCode))
         {
             switch (etat)
             {
