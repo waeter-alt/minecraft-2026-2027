@@ -92,6 +92,8 @@ final class GuichetGuide
         if (minecraft.player == null || minecraft.level != monde || !ClientArena.inArena() || ClientArena.isDead()
               || minecraft.screen instanceof ArenaKitScreen || !salle.salle.contains(minecraft.player.position()))
         {
+            InterregneMod.LOGGER.info("Accueil : flèche du guichetier retirée (arène {}, mort {}, écran {}, position {}, salle {})", ClientArena.inArena(),
+              ClientArena.isDead(), minecraft.screen, minecraft.player == null ? null : minecraft.player.position(), salle.salle.box());
             salle = null;
             monde = null;
         }

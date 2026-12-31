@@ -125,7 +125,7 @@ public final class DrapeauxSalles
         final float debut = RenderSystem.getShaderFogStart();
         final float fin = RenderSystem.getShaderFogEnd();
         final FogType fluide = event.getCamera().getFluidInCamera();
-        if (!aveugle(minecraft.player) && (film != null || !tempete()))
+        if (film != null || !aveugle(minecraft.player) && !tempete())
         {
             if (fluide == FogType.NONE)
             {

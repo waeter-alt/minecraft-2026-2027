@@ -577,7 +577,10 @@ public final class PlayDriver
                 // key <code> [modifiers] : 2 is Ctrl, 1 is Shift, as GLFW hands them to the screen
                 final int mods = a.length > 1 ? Integer.parseInt(a[1]) : 0;
                 mc.screen.keyPressed(Integer.parseInt(a[0]), 0, mods);
-                mc.screen.keyReleased(Integer.parseInt(a[0]), 0, mods);
+                if (mc.screen != null)
+                {
+                    mc.screen.keyReleased(Integer.parseInt(a[0]), 0, mods);
+                }
                 return "ok";
             case "escrevive":
                 escapeOnRevive = true;
