@@ -55,9 +55,9 @@ PALETTE = palette_balcon(sol="minecraft:dark_prismarine", mur="minecraft:prismar
 
 # Habillage (arene_pvp_commun.habiller_zone) : cloche de plongee, montants et plafond de lanternes aquatiques (la cloche
 # se voit de loin sur le dome), comptoir de prismarine, conduit (pas de cornichon de mer : la verification des fuites
-# le compte comme de l'eau), balise sur socle de diamant
+# le compte comme de l'eau)
 THEME = theme_zone(lumiere="minecraft:sea_lantern", montant="minecraft:sea_lantern", comptoir="minecraft:prismarine",
-                   comptoir_dalle="minecraft:prismarine_slab", bois="mangrove", socle_balise="minecraft:diamond_block",
+                   comptoir_dalle="minecraft:prismarine_slab", bois="mangrove",
                    deco=("minecraft:conduit", {"waterlogged": "false"}))
 
 # Courants (monde) : de, a (axe du tube), vitesse visee en blocs par tick, rayon de capture (couvre l'interieur des

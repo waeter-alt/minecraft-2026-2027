@@ -33,7 +33,7 @@ from collections import deque
 from pathlib import Path
 
 from arene_pvp_commun import (ANCRAGE, BLOCS_COMMANDE, CAPTURES, DEHORS, EXPORTS, GRIMPABLES, TREMPLIN, Origine, Structure, balcon,
-                              court, dans_boite, ecrire_json, ecrire_positions, est_support, habiller_zone, palette_balcon, parcours,
+                              court, dans_boite, ecrire_json, ecrire_positions, est_support, facing_vers, habiller_zone, palette_balcon, parcours,
                               pose_dedans, theme_zone, zone_json)
 
 ARENE = "tenebres"
@@ -59,7 +59,7 @@ TOURS_TREMPLIN = (60, 120, 240, 300)
 PALETTE = palette_balcon(sol="polished_deepslate", mur="deepslate_bricks", toit="deepslate_tiles", vitre="orange_stained_glass",
                          comptoir="stripped_dark_oak_wood", lumiere="minecraft:lantern")
 # Habillage (arene_pvp_commun.habiller_zone) : tribunes eclairees, repere des 4 coins dans le noir. Le dome cache le ciel
-# (pas de faisceau de balise) : vitres de la couleur du cote, montants de champilumiere qui brillent de loin
+# : vitres de la couleur du cote, montants de champilumiere qui brillent de loin
 THEME = theme_zone(lumiere="minecraft:shroomlight", montant="minecraft:shroomlight", comptoir="minecraft:stripped_dark_oak_wood",
                    comptoir_dalle="minecraft:dark_oak_slab", bois="dark_oak", vitre_cote=True,
                    deco=("minecraft:lantern", {"hanging": "false", "waterlogged": "false"}))
@@ -565,7 +565,7 @@ def tremplins_tours(s, tours):
                     for q in trou:
                         s.blocs.pop(q, None)
                     s.blocs.pop(land, None)
-                    s.poser(pad, TREMPLIN)
+                    s.poser(pad, TREMPLIN, {"facing": facing_vers(pad, land)})
                     if heurte(s, pts) is None:
                         trouve = (pad, land, apex, len(pts), len({(x, z) for x, _, z in trou}))
                         break
