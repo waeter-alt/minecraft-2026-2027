@@ -1,0 +1,564 @@
+# S16 : arc et sort entre deux joueurs de deux villes. Écrit par gen_arc_sort.py, ne pas retoucher à la main. Depuis mod/ :
+#   ONESHOT_TIMEOUT=5400 XMX_SERVEUR=3G XMX_CLIENT=2560M MONDE=run/client/saves/SandboxV2 bash ~/.claude/skills/oneshot/heavy.sh "arc et sort" -- bash tools/partie_finale.sh fichier tools/contrevisite/arc_sort.txt
+== Deux villes
+depart monde
+serveur-start
+rcon setworldspawn 700 40 30
+rcon playtest fonder Valombre
+client-start 1
+client-start 2
+1: connect localhost:$PORT
+ok connecté :: Duncan rejoint le serveur
+2: connect localhost:$PORT
+ok connecté :: Luca rejoint le serveur
+1: wait 60
+1: tuto off
+2: tuto off
+rcon minecolonies colony list
+ok-rcon Valombre :: la seconde ville existe
+rcon minecolonies colony setowner 1 Duncan
+rcon minecolonies colony setowner 2 Luca
+rcon gamemode survival @a
+rcon gamerule naturalRegeneration false
+rcon gamerule doMobSpawning false
+rcon time set noon
+rcon gamerule doDaylightCycle false
+rcon effect clear @a
+rcon clear @a
+rcon difficulty normal
+rcon item replace entity Duncan hotbar.0 with minecraft:bow
+rcon item replace entity Duncan hotbar.1 with wizards:wand_fire
+rcon item replace entity Duncan hotbar.7 with minecraft:stone_sword
+rcon item replace entity Duncan hotbar.2 with minecraft:arrow 64
+rcon item replace entity Duncan hotbar.3 with runes:fire_stone 64
+rcon attribute Duncan ranged_weapon:haste base set 1000
+rcon attribute Duncan spell_power:haste base set 1000
+rcon item replace entity Luca hotbar.0 with minecraft:bow
+rcon item replace entity Luca hotbar.1 with wizards:wand_fire
+rcon item replace entity Luca hotbar.7 with minecraft:stone_sword
+rcon item replace entity Luca hotbar.2 with minecraft:arrow 64
+rcon item replace entity Luca hotbar.3 with runes:fire_stone 64
+rcon attribute Luca ranged_weapon:haste base set 1000
+rcon attribute Luca spell_power:haste base set 1000
+== en paix, chez Luca
+rcon effect give @a minecraft:instant_health 1 5
+rcon execute as @a run data merge entity @s {Fire:0s}
+rcon tp Luca 712.5 38 26.5 0 0
+rcon tp Duncan 712.5 38 30.5 180 4
+1: slot 0
+1: look 180 4
+1: wait 40
+2: state
+ok vie 20.0 :: (départ à 20 PV) en paix, chez Luca : arc de Duncan
+rcon item replace entity Duncan hotbar.2 with minecraft:arrow 64
+rcon item replace entity Duncan hotbar.3 with runes:fire_stone 64
+1: wait 5
+1: press key.use
+1: wait 6
+1: inv
+ok 2=64 minecraft:arrow :: l'arc refuse de se tendre dans la ville d'un autre
+capture 1 v2-arc-1
+1: wait 6
+2: state
+ok vie 20.0 :: en paix, chez Luca : arc de Duncan : aucun dégât
+1: wait 100
+2: state
+ok vie 20.0 :: en paix, chez Luca : arc de Duncan, 5 s plus tard (feu) : aucun dégât
+rcon data get entity Luca Fire
+rcon effect give @a minecraft:instant_health 1 5
+rcon execute as @a run data merge entity @s {Fire:0s}
+rcon tp Luca 712.5 38 26.5 0 0
+rcon tp Duncan 712.5 38 30.5 180 4
+1: slot 1
+1: look 180 4
+1: wait 40
+2: state
+ok vie 20.0 :: (départ à 20 PV) en paix, chez Luca : sort de Duncan
+rcon item replace entity Duncan hotbar.2 with minecraft:arrow 64
+rcon item replace entity Duncan hotbar.3 with runes:fire_stone 64
+1: wait 5
+1: press key.use
+1: wait 8
+1: press key.use
+1: wait 6
+1: inv
+ko 3=64 runes:fire_stone :: le coup est parti (munition dépensée)
+capture 1 v2-sort-1
+1: wait 6
+2: state
+ok vie 20.0 :: en paix, chez Luca : sort de Duncan : aucun dégât
+1: wait 100
+2: state
+ok vie 20.0 :: en paix, chez Luca : sort de Duncan, 5 s plus tard (feu) : aucun dégât
+rcon data get entity Luca Fire
+rcon effect give @a minecraft:instant_health 1 5
+rcon execute as @a run data merge entity @s {Fire:0s}
+rcon tp Duncan 712.5 38 26.5 0 0
+rcon tp Luca 712.5 38 30.5 180 4
+2: slot 0
+2: look 180 4
+2: wait 40
+1: state
+ok vie 20.0 :: (départ à 20 PV) en paix, chez Luca : arc de Luca
+rcon item replace entity Luca hotbar.2 with minecraft:arrow 64
+rcon item replace entity Luca hotbar.3 with runes:fire_stone 64
+2: wait 5
+2: press key.use
+2: wait 6
+2: inv
+ko 2=64 minecraft:arrow :: le coup est parti (munition dépensée)
+capture 2 v2-arc-2
+2: wait 6
+1: state
+ko vie 20.0 :: en paix, chez Luca : arc de Luca : blesse
+2: wait 100
+1: state
+note en paix, chez Luca : arc de Luca, 5 s plus tard (feu)
+rcon data get entity Duncan Fire
+rcon effect give @a minecraft:instant_health 1 5
+rcon execute as @a run data merge entity @s {Fire:0s}
+rcon tp Duncan 712.5 38 26.5 0 0
+rcon tp Luca 712.5 38 30.5 180 4
+2: slot 1
+2: look 180 4
+2: wait 40
+1: state
+ok vie 20.0 :: (départ à 20 PV) en paix, chez Luca : sort de Luca
+rcon item replace entity Luca hotbar.2 with minecraft:arrow 64
+rcon item replace entity Luca hotbar.3 with runes:fire_stone 64
+2: wait 5
+2: press key.use
+2: wait 8
+2: press key.use
+2: wait 6
+2: inv
+ko 3=64 runes:fire_stone :: le coup est parti (munition dépensée)
+capture 2 v2-sort-2
+2: wait 6
+1: state
+ko vie 20.0 :: en paix, chez Luca : sort de Luca : blesse
+2: wait 100
+1: state
+note en paix, chez Luca : sort de Luca, 5 s plus tard (feu)
+rcon data get entity Duncan Fire
+== en paix, chez Duncan
+rcon effect give @a minecraft:instant_health 1 5
+rcon execute as @a run data merge entity @s {Fire:0s}
+rcon tp Luca 60.5 38 20.5 0 0
+rcon tp Duncan 60.5 38 24.5 180 4
+1: slot 0
+1: look 180 4
+1: wait 40
+2: state
+ok vie 20.0 :: (départ à 20 PV) en paix, chez Duncan : arc de Duncan
+rcon item replace entity Duncan hotbar.2 with minecraft:arrow 64
+rcon item replace entity Duncan hotbar.3 with runes:fire_stone 64
+1: wait 5
+1: press key.use
+1: wait 6
+1: inv
+ko 2=64 minecraft:arrow :: le coup est parti (munition dépensée)
+capture 1 v1-arc-1
+1: wait 6
+2: state
+ko vie 20.0 :: en paix, chez Duncan : arc de Duncan : blesse
+1: wait 100
+2: state
+note en paix, chez Duncan : arc de Duncan, 5 s plus tard (feu)
+rcon data get entity Luca Fire
+rcon effect give @a minecraft:instant_health 1 5
+rcon execute as @a run data merge entity @s {Fire:0s}
+rcon tp Luca 60.5 38 20.5 0 0
+rcon tp Duncan 60.5 38 24.5 180 4
+1: slot 1
+1: look 180 4
+1: wait 40
+2: state
+ok vie 20.0 :: (départ à 20 PV) en paix, chez Duncan : sort de Duncan
+rcon item replace entity Duncan hotbar.2 with minecraft:arrow 64
+rcon item replace entity Duncan hotbar.3 with runes:fire_stone 64
+1: wait 5
+1: press key.use
+1: wait 8
+1: press key.use
+1: wait 6
+1: inv
+ko 3=64 runes:fire_stone :: le coup est parti (munition dépensée)
+capture 1 v1-sort-1
+1: wait 6
+2: state
+ko vie 20.0 :: en paix, chez Duncan : sort de Duncan : blesse
+1: wait 100
+2: state
+note en paix, chez Duncan : sort de Duncan, 5 s plus tard (feu)
+rcon data get entity Luca Fire
+rcon effect give @a minecraft:instant_health 1 5
+rcon execute as @a run data merge entity @s {Fire:0s}
+rcon tp Duncan 60.5 38 20.5 0 0
+rcon tp Luca 60.5 38 24.5 180 4
+2: slot 0
+2: look 180 4
+2: wait 40
+1: state
+ok vie 20.0 :: (départ à 20 PV) en paix, chez Duncan : arc de Luca
+rcon item replace entity Luca hotbar.2 with minecraft:arrow 64
+rcon item replace entity Luca hotbar.3 with runes:fire_stone 64
+2: wait 5
+2: press key.use
+2: wait 6
+2: inv
+ok 2=64 minecraft:arrow :: l'arc refuse de se tendre dans la ville d'un autre
+capture 2 v1-arc-2
+2: wait 6
+1: state
+ok vie 20.0 :: en paix, chez Duncan : arc de Luca : aucun dégât
+2: wait 100
+1: state
+ok vie 20.0 :: en paix, chez Duncan : arc de Luca, 5 s plus tard (feu) : aucun dégât
+rcon data get entity Duncan Fire
+rcon effect give @a minecraft:instant_health 1 5
+rcon execute as @a run data merge entity @s {Fire:0s}
+rcon tp Duncan 60.5 38 20.5 0 0
+rcon tp Luca 60.5 38 24.5 180 4
+2: slot 1
+2: look 180 4
+2: wait 40
+1: state
+ok vie 20.0 :: (départ à 20 PV) en paix, chez Duncan : sort de Luca
+rcon item replace entity Luca hotbar.2 with minecraft:arrow 64
+rcon item replace entity Luca hotbar.3 with runes:fire_stone 64
+2: wait 5
+2: press key.use
+2: wait 8
+2: press key.use
+2: wait 6
+2: inv
+ko 3=64 runes:fire_stone :: le coup est parti (munition dépensée)
+capture 2 v1-sort-2
+2: wait 6
+1: state
+ok vie 20.0 :: en paix, chez Duncan : sort de Luca : aucun dégât
+2: wait 100
+1: state
+ok vie 20.0 :: en paix, chez Duncan : sort de Luca, 5 s plus tard (feu) : aucun dégât
+rcon data get entity Duncan Fire
+== en paix, hors des villes
+rcon effect give @a minecraft:instant_health 1 5
+rcon execute as @a run data merge entity @s {Fire:0s}
+rcon tp Luca 400.5 38 26.5 0 0
+rcon tp Duncan 400.5 38 30.5 180 4
+1: slot 0
+1: look 180 4
+1: wait 40
+2: state
+ok vie 20.0 :: (départ à 20 PV) en paix, hors des villes : arc de Duncan
+rcon item replace entity Duncan hotbar.2 with minecraft:arrow 64
+rcon item replace entity Duncan hotbar.3 with runes:fire_stone 64
+1: wait 5
+1: press key.use
+1: wait 6
+1: inv
+ko 2=64 minecraft:arrow :: le coup est parti (munition dépensée)
+capture 1 hors-arc-1
+1: wait 6
+2: state
+ko vie 20.0 :: en paix, hors des villes : arc de Duncan : blesse
+1: wait 100
+2: state
+note en paix, hors des villes : arc de Duncan, 5 s plus tard (feu)
+rcon data get entity Luca Fire
+rcon effect give @a minecraft:instant_health 1 5
+rcon execute as @a run data merge entity @s {Fire:0s}
+rcon tp Luca 400.5 38 26.5 0 0
+rcon tp Duncan 400.5 38 30.5 180 4
+1: slot 1
+1: look 180 4
+1: wait 40
+2: state
+ok vie 20.0 :: (départ à 20 PV) en paix, hors des villes : sort de Duncan
+rcon item replace entity Duncan hotbar.2 with minecraft:arrow 64
+rcon item replace entity Duncan hotbar.3 with runes:fire_stone 64
+1: wait 5
+1: press key.use
+1: wait 8
+1: press key.use
+1: wait 6
+1: inv
+ko 3=64 runes:fire_stone :: le coup est parti (munition dépensée)
+capture 1 hors-sort-1
+1: wait 6
+2: state
+ko vie 20.0 :: en paix, hors des villes : sort de Duncan : blesse
+1: wait 100
+2: state
+note en paix, hors des villes : sort de Duncan, 5 s plus tard (feu)
+rcon data get entity Luca Fire
+rcon effect give @a minecraft:instant_health 1 5
+rcon execute as @a run data merge entity @s {Fire:0s}
+rcon tp Duncan 400.5 38 26.5 0 0
+rcon tp Luca 400.5 38 30.5 180 4
+2: slot 0
+2: look 180 4
+2: wait 40
+1: state
+ok vie 20.0 :: (départ à 20 PV) en paix, hors des villes : arc de Luca
+rcon item replace entity Luca hotbar.2 with minecraft:arrow 64
+rcon item replace entity Luca hotbar.3 with runes:fire_stone 64
+2: wait 5
+2: press key.use
+2: wait 6
+2: inv
+ko 2=64 minecraft:arrow :: le coup est parti (munition dépensée)
+capture 2 hors-arc-2
+2: wait 6
+1: state
+ko vie 20.0 :: en paix, hors des villes : arc de Luca : blesse
+2: wait 100
+1: state
+note en paix, hors des villes : arc de Luca, 5 s plus tard (feu)
+rcon data get entity Duncan Fire
+rcon effect give @a minecraft:instant_health 1 5
+rcon execute as @a run data merge entity @s {Fire:0s}
+rcon tp Duncan 400.5 38 26.5 0 0
+rcon tp Luca 400.5 38 30.5 180 4
+2: slot 1
+2: look 180 4
+2: wait 40
+1: state
+ok vie 20.0 :: (départ à 20 PV) en paix, hors des villes : sort de Luca
+rcon item replace entity Luca hotbar.2 with minecraft:arrow 64
+rcon item replace entity Luca hotbar.3 with runes:fire_stone 64
+2: wait 5
+2: press key.use
+2: wait 8
+2: press key.use
+2: wait 6
+2: inv
+ko 3=64 runes:fire_stone :: le coup est parti (munition dépensée)
+capture 2 hors-sort-2
+2: wait 6
+1: state
+ko vie 20.0 :: en paix, hors des villes : sort de Luca : blesse
+2: wait 100
+1: state
+note en paix, hors des villes : sort de Luca, 5 s plus tard (feu)
+rcon data get entity Duncan Fire
+rcon effect give @a minecraft:instant_health 1 5
+rcon execute as @a run data merge entity @s {Fire:0s}
+rcon tp Luca 400.5 38 26.5 0 0
+rcon tp Duncan 400.5 38 28.5 180 4
+1: slot 7
+1: look 180 4
+1: wait 40
+2: state
+ok vie 20.0 :: (départ à 20 PV) en paix, hors des villes : épée de Duncan
+rcon item replace entity Duncan hotbar.2 with minecraft:arrow 64
+rcon item replace entity Duncan hotbar.3 with runes:fire_stone 64
+1: wait 5
+1: hit minecraft:player
+1: wait 2
+1: inv
+note épée
+capture 1 hors-epee-1
+1: wait 6
+2: state
+ko vie 20.0 :: en paix, hors des villes : épée de Duncan : blesse
+1: wait 100
+2: state
+note en paix, hors des villes : épée de Duncan, 5 s plus tard (feu)
+rcon data get entity Luca Fire
+== en paix, Duncan tire du dehors sur Luca, dans sa ville (frontière en x 608)
+rcon tp Duncan 605.5 38 90.5
+1: wait 40
+1: say /minecolonies whereami
+rcon effect give @a minecraft:instant_health 1 5
+rcon execute as @a run data merge entity @s {Fire:0s}
+rcon tp Luca 610.5 38 90.5 0 0
+rcon tp Duncan 605.5 38 90.5 -90 4
+1: slot 0
+1: look -90 4
+1: wait 40
+2: state
+ok vie 20.0 :: (départ à 20 PV) en paix, par-dessus la frontière : arc de Duncan
+rcon item replace entity Duncan hotbar.2 with minecraft:arrow 64
+rcon item replace entity Duncan hotbar.3 with runes:fire_stone 64
+1: wait 5
+1: press key.use
+1: wait 6
+1: inv
+ko 2=64 minecraft:arrow :: le coup est parti (munition dépensée)
+capture 1 front-arc-1
+1: wait 6
+2: state
+ok vie 20.0 :: en paix, par-dessus la frontière : arc de Duncan : aucun dégât
+1: wait 100
+2: state
+ok vie 20.0 :: en paix, par-dessus la frontière : arc de Duncan, 5 s plus tard (feu) : aucun dégât
+rcon data get entity Luca Fire
+rcon effect give @a minecraft:instant_health 1 5
+rcon execute as @a run data merge entity @s {Fire:0s}
+rcon tp Luca 610.5 38 90.5 0 0
+rcon tp Duncan 605.5 38 90.5 -90 4
+1: slot 1
+1: look -90 4
+1: wait 40
+2: state
+ok vie 20.0 :: (départ à 20 PV) en paix, par-dessus la frontière : sort de Duncan
+rcon item replace entity Duncan hotbar.2 with minecraft:arrow 64
+rcon item replace entity Duncan hotbar.3 with runes:fire_stone 64
+1: wait 5
+1: press key.use
+1: wait 8
+1: press key.use
+1: wait 6
+1: inv
+ko 3=64 runes:fire_stone :: le coup est parti (munition dépensée)
+capture 1 front-sort-1
+1: wait 6
+2: state
+ok vie 20.0 :: en paix, par-dessus la frontière : sort de Duncan : aucun dégât
+1: wait 100
+2: state
+ok vie 20.0 :: en paix, par-dessus la frontière : sort de Duncan, 5 s plus tard (feu) : aucun dégât
+rcon data get entity Luca Fire
+== Assaut de Sandbox (Duncan) sur Valombre (Luca)
+rcon diplomatie guerre 1 2 true
+rcon war assaut-de 1 2 2 0
+ok-rcon Assaut lancé :: assaut engagé
+1: wait 20
+# Sans défenseur, deux soldats prennent l'hôtel de ville en une demi-minute et la guerre finit avant les tirs : ils attendent
+rcon execute as @e[type=interregne:legionnaire] run data merge entity @s {NoAI:1b}
+1: wait 40
+rcon execute as @e[type=interregne:legionnaire] run data merge entity @s {NoAI:1b}
+rcon execute as @e[type=interregne:legionnaire] run data get entity @s Pos
+rcon effect give @a minecraft:instant_health 1 5
+rcon execute as @a run data merge entity @s {Fire:0s}
+rcon tp Luca 712.5 38 26.5 0 0
+rcon tp Duncan 712.5 38 30.5 180 4
+1: slot 0
+1: look 180 4
+1: wait 40
+2: state
+ok vie 20.0 :: (départ à 20 PV) assaut : arc de Duncan
+rcon item replace entity Duncan hotbar.2 with minecraft:arrow 64
+rcon item replace entity Duncan hotbar.3 with runes:fire_stone 64
+1: wait 5
+1: press key.use
+1: wait 6
+1: inv
+ko 2=64 minecraft:arrow :: le coup est parti (munition dépensée)
+capture 1 assaut-arc-1
+1: wait 6
+2: state
+ko vie 20.0 :: assaut : arc de Duncan : blesse
+1: wait 100
+2: state
+note assaut : arc de Duncan, 5 s plus tard (feu)
+rcon data get entity Luca Fire
+rcon effect give @a minecraft:instant_health 1 5
+rcon execute as @a run data merge entity @s {Fire:0s}
+rcon tp Luca 712.5 38 26.5 0 0
+rcon tp Duncan 712.5 38 30.5 180 4
+1: slot 1
+1: look 180 4
+1: wait 40
+2: state
+ok vie 20.0 :: (départ à 20 PV) assaut : sort de Duncan
+rcon item replace entity Duncan hotbar.2 with minecraft:arrow 64
+rcon item replace entity Duncan hotbar.3 with runes:fire_stone 64
+1: wait 5
+1: press key.use
+1: wait 8
+1: press key.use
+1: wait 6
+1: inv
+ko 3=64 runes:fire_stone :: le coup est parti (munition dépensée)
+capture 1 assaut-sort-1
+1: wait 6
+2: state
+ko vie 20.0 :: assaut : sort de Duncan : blesse
+1: wait 100
+2: state
+note assaut : sort de Duncan, 5 s plus tard (feu)
+rcon data get entity Luca Fire
+rcon effect give @a minecraft:instant_health 1 5
+rcon execute as @a run data merge entity @s {Fire:0s}
+rcon tp Duncan 712.5 38 26.5 0 0
+rcon tp Luca 712.5 38 30.5 180 4
+2: slot 0
+2: look 180 4
+2: wait 40
+1: state
+ok vie 20.0 :: (départ à 20 PV) assaut : arc de Luca
+rcon item replace entity Luca hotbar.2 with minecraft:arrow 64
+rcon item replace entity Luca hotbar.3 with runes:fire_stone 64
+2: wait 5
+2: press key.use
+2: wait 6
+2: inv
+ko 2=64 minecraft:arrow :: le coup est parti (munition dépensée)
+capture 2 assaut-arc-2
+2: wait 6
+1: state
+ko vie 20.0 :: assaut : arc de Luca : blesse
+2: wait 100
+1: state
+note assaut : arc de Luca, 5 s plus tard (feu)
+rcon data get entity Duncan Fire
+rcon effect give @a minecraft:instant_health 1 5
+rcon execute as @a run data merge entity @s {Fire:0s}
+rcon tp Duncan 712.5 38 26.5 0 0
+rcon tp Luca 712.5 38 30.5 180 4
+2: slot 1
+2: look 180 4
+2: wait 40
+1: state
+ok vie 20.0 :: (départ à 20 PV) assaut : sort de Luca
+rcon item replace entity Luca hotbar.2 with minecraft:arrow 64
+rcon item replace entity Luca hotbar.3 with runes:fire_stone 64
+2: wait 5
+2: press key.use
+2: wait 8
+2: press key.use
+2: wait 6
+2: inv
+ko 3=64 runes:fire_stone :: le coup est parti (munition dépensée)
+capture 2 assaut-sort-2
+2: wait 6
+1: state
+ko vie 20.0 :: assaut : sort de Luca : blesse
+2: wait 100
+1: state
+note assaut : sort de Luca, 5 s plus tard (feu)
+rcon data get entity Duncan Fire
+== Luca contre une troupe d'assaut (les deux premières secondes près d'un joueur, elle est intouchable)
+rcon effect give @a minecraft:instant_health 1 5
+rcon execute as @e[type=interregne:legionnaire] run data merge entity @s {NoAI:1b}
+rcon execute at @e[type=interregne:legionnaire,limit=1] run tp Luca ~ ~ ~4 180 4
+2: slot 0
+2: look 180 4
+2: wait 70
+rcon execute as @e[type=interregne:legionnaire] run data get entity @s Health
+2: press key.use
+2: wait 6
+capture 2 troupe-arc
+2: wait 10
+rcon execute as @e[type=interregne:legionnaire] run data get entity @s Health
+2: wait 30
+rcon effect give @a minecraft:instant_health 1 5
+rcon execute as @e[type=interregne:legionnaire] run data merge entity @s {NoAI:1b}
+rcon execute at @e[type=interregne:legionnaire,limit=1] run tp Luca ~ ~ ~4 180 4
+2: slot 1
+2: look 180 4
+2: wait 70
+rcon execute as @e[type=interregne:legionnaire] run data get entity @s Health
+2: press key.use
+2: wait 6
+capture 2 troupe-sort
+2: wait 10
+rcon execute as @e[type=interregne:legionnaire] run data get entity @s Health
+2: wait 30
+== Fin
+client-quit 1
+client-quit 2
+serveur-stop
