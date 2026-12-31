@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.arena;
 
 import fr.kodistan.interregne.Config;
+import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.gimmick.ArenaEvents;
 import fr.kodistan.interregne.cite.eglise.EgliseBlocks;
 import fr.kodistan.interregne.network.ArenaGimmickPayload;
@@ -214,6 +215,7 @@ public final class ArenaSafeZones
     {
         final int now = player.server.getTickCount();
         ALLOWED.put(player.getUUID(), new Stay(zone.side(), now, now + Config.ARENA_SAFE_ZONE_SECONDS.get() * 20));
+        journal("allow", player, zone);
         ArenaEvents.push(player);
     }
 
@@ -232,6 +234,13 @@ public final class ArenaSafeZones
         {
             allow(player, zone);
         }
+    }
+
+    /** One line per event of a room (a few per life): without it, a player thrown out of their room left no trace (A1). */
+    private static void journal(final String what, final ServerPlayer player, @Nullable final ArenaLayout.SafeZone zone)
+    {
+        InterregneMod.LOGGER.info("Arène, salle de départ : {} {} salle={} position={} changeDeDimension={} tick={}", what, player.getGameProfile().getName(),
+          zone == null ? "aucune" : zone.side(), player.position(), player.isChangingDimension(), player.server.getTickCount());
     }
 
     private static void forget(final ServerPlayer player)
@@ -591,6 +600,7 @@ public final class ArenaSafeZones
     /** Thrown out by the zone's pad, as if they had stepped on it. */
     private static void eject(final ServerPlayer player, final ArenaLayout.SafeZone zone, final Stay stay, final int now)
     {
+        journal("eject", player, zone);
         stay.ejectedAt = now;
         player.closeContainer();
         player.playNotifySound(EJECT_SOUND, SoundSource.MASTER, 1, 1);
@@ -600,6 +610,7 @@ public final class ArenaSafeZones
     /** Out of their zone: no longer allowed, protected from now, and no fall damage down to the arena. */
     private static void left(final ServerPlayer player)
     {
+        journal("left", player, zoneOf(player));
         ALLOWED.remove(player.getUUID());
         ArenaDeath.startProtection(player);
         ArenaLaunch.cushion(player);
@@ -610,6 +621,7 @@ public final class ArenaSafeZones
     private static void repel(final ServerLevel level, final ArenaDefinition arena, final ServerPlayer player, final ArenaLayout.SafeZone zone,
       final int now)
     {
+        journal("repel", player, zone);
         final Vec3 from = player.position();
         final Vec3 out = Vec3.atBottomCenterOf(zone.exit());
         final Vec3 centre = arena.box().getCenter().getCenter();

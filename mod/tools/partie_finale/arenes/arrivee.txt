@@ -1,0 +1,181 @@
+# Entrée par un vrai portail et réapparition dans la salle de départ : un vrai client sur un serveur dédié. Depuis mod/ :
+#   CLIENTS=1 MONDE="run/client/saves/Arene Hub" bash ~/.claude/skills/oneshot/heavy.sh "arenes arrivee runPilote1" -- bash tools/partie_finale.sh fichier tools/partie_finale/arenes/arrivee.txt
+# Le journal du serveur dit « salle de départ : allow | left | repel » : left ou repel juste après une arrivée = joueur jeté dehors.
+== Départ
+depart monde
+serveur-start
+client-start 1
+1: connect localhost:$PORT
+ok connecté :: Duncan rejoint le serveur
+rcon op Duncan
+rcon gamerule doMobSpawning false
+rcon execute in minecraft:overworld run forceload add -16 -16 16 16
+dors 5
+rcon execute in minecraft:overworld run fill -6 199 -8 6 199 8 minecraft:smooth_stone
+rcon execute in minecraft:overworld run fill -2 200 0 2 204 0 minecraft:stone_bricks
+rcon execute in minecraft:overworld run fill -1 200 0 1 203 0 interregne:portail_surface[portail=0,axis=x]
+1: tuto off
+== feu : par le portail
+rcon arene ouvrir feu
+dors 40
+rcon gamemode survival Duncan
+rcon execute in minecraft:overworld run tp Duncan 0.5 200 5.5 180 0
+1: wait 60
+marque
+1: walk 30
+1: wait 80
+1: state
+ok-log allow Duncan :: feu : admis dans la salle à l'entrée
+ko-log (left|repel|eject) Duncan :: feu : pas jeté dehors à l'entrée
+capture 1 feu-entree
+== feu : réapparition
+marque
+rcon kill Duncan
+1: wait 160
+1: state
+ok-log allow Duncan :: feu : admis dans la salle à la réapparition
+ko-log (left|repel|eject) Duncan :: feu : pas jeté dehors à la réapparition
+capture 1 feu-reapparition
+1: say /arene quitter
+1: wait 80
+== jungle : par le portail
+rcon arene ouvrir jungle
+dors 40
+rcon gamemode survival Duncan
+rcon execute in minecraft:overworld run tp Duncan 0.5 200 5.5 180 0
+1: wait 60
+marque
+1: walk 30
+1: wait 80
+1: state
+ok-log allow Duncan :: jungle : admis dans la salle à l'entrée
+ko-log (left|repel|eject) Duncan :: jungle : pas jeté dehors à l'entrée
+capture 1 jungle-entree
+== jungle : réapparition
+marque
+rcon kill Duncan
+1: wait 160
+1: state
+ok-log allow Duncan :: jungle : admis dans la salle à la réapparition
+ko-log (left|repel|eject) Duncan :: jungle : pas jeté dehors à la réapparition
+capture 1 jungle-reapparition
+1: say /arene quitter
+1: wait 80
+== portes : par le portail
+rcon arene ouvrir portes
+dors 40
+rcon gamemode survival Duncan
+rcon execute in minecraft:overworld run tp Duncan 0.5 200 5.5 180 0
+1: wait 60
+marque
+1: walk 30
+1: wait 80
+1: state
+ok-log allow Duncan :: portes : admis dans la salle à l'entrée
+ko-log (left|repel|eject) Duncan :: portes : pas jeté dehors à l'entrée
+capture 1 portes-entree
+== portes : réapparition
+marque
+rcon kill Duncan
+1: wait 160
+1: state
+ok-log allow Duncan :: portes : admis dans la salle à la réapparition
+ko-log (left|repel|eject) Duncan :: portes : pas jeté dehors à la réapparition
+capture 1 portes-reapparition
+1: say /arene quitter
+1: wait 80
+== tenebres : par le portail
+rcon arene ouvrir tenebres
+dors 40
+rcon gamemode survival Duncan
+rcon execute in minecraft:overworld run tp Duncan 0.5 200 5.5 180 0
+1: wait 60
+marque
+1: walk 30
+1: wait 80
+1: state
+ok-log allow Duncan :: tenebres : admis dans la salle à l'entrée
+ko-log (left|repel|eject) Duncan :: tenebres : pas jeté dehors à l'entrée
+capture 1 tenebres-entree
+== tenebres : réapparition
+marque
+rcon kill Duncan
+1: wait 160
+1: state
+ok-log allow Duncan :: tenebres : admis dans la salle à la réapparition
+ko-log (left|repel|eject) Duncan :: tenebres : pas jeté dehors à la réapparition
+capture 1 tenebres-reapparition
+1: say /arene quitter
+1: wait 80
+== piege : par le portail
+rcon arene ouvrir piege
+dors 40
+rcon gamemode survival Duncan
+rcon execute in minecraft:overworld run tp Duncan 0.5 200 5.5 180 0
+1: wait 60
+marque
+1: walk 30
+1: wait 80
+1: state
+ok-log allow Duncan :: piege : admis dans la salle à l'entrée
+ko-log (left|repel|eject) Duncan :: piege : pas jeté dehors à l'entrée
+capture 1 piege-entree
+== piege : réapparition
+marque
+rcon kill Duncan
+1: wait 160
+1: state
+ok-log allow Duncan :: piege : admis dans la salle à la réapparition
+ko-log (left|repel|eject) Duncan :: piege : pas jeté dehors à la réapparition
+capture 1 piege-reapparition
+1: say /arene quitter
+1: wait 80
+== abysses : par le portail
+rcon arene ouvrir abysses
+dors 40
+rcon gamemode survival Duncan
+rcon execute in minecraft:overworld run tp Duncan 0.5 200 5.5 180 0
+1: wait 60
+marque
+1: walk 30
+1: wait 80
+1: state
+ok-log allow Duncan :: abysses : admis dans la salle à l'entrée
+ko-log (left|repel|eject) Duncan :: abysses : pas jeté dehors à l'entrée
+capture 1 abysses-entree
+== abysses : réapparition
+marque
+rcon kill Duncan
+1: wait 160
+1: state
+ok-log allow Duncan :: abysses : admis dans la salle à la réapparition
+ko-log (left|repel|eject) Duncan :: abysses : pas jeté dehors à la réapparition
+capture 1 abysses-reapparition
+1: say /arene quitter
+1: wait 80
+== croissant : par le portail
+rcon arene ouvrir croissant
+dors 40
+rcon gamemode survival Duncan
+rcon execute in minecraft:overworld run tp Duncan 0.5 200 5.5 180 0
+1: wait 60
+marque
+1: walk 30
+1: wait 80
+1: state
+ok-log allow Duncan :: croissant : admis dans la salle à l'entrée
+ko-log (left|repel|eject) Duncan :: croissant : pas jeté dehors à l'entrée
+capture 1 croissant-entree
+== croissant : réapparition
+marque
+rcon kill Duncan
+1: wait 160
+1: state
+ok-log allow Duncan :: croissant : admis dans la salle à la réapparition
+ko-log (left|repel|eject) Duncan :: croissant : pas jeté dehors à la réapparition
+capture 1 croissant-reapparition
+1: say /arene quitter
+1: wait 80
+== Fin
+client-quit 1
+serveur-stop
