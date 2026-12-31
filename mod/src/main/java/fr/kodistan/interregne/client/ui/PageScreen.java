@@ -35,6 +35,7 @@ public abstract class PageScreen extends ParchmentScreen
      * How tall the window may be; a short form asks for less than the parchment's full height.
      */
     protected int preferredHeight = MAX_H;
+    private int corpsTop;
     /**
      * The visible part of the body this frame: hits outside it are dropped.
      */
@@ -58,6 +59,24 @@ public abstract class PageScreen extends ParchmentScreen
     protected boolean compact()
     {
         return true;
+    }
+
+    /** The window grows or shrinks to what its page shows: for a short page whose content varies. */
+    protected boolean ajustee()
+    {
+        return false;
+    }
+
+    @Override
+    public void tick()
+    {
+        super.tick();
+        final int voulue = corpsTop - y0 + contentHeight + 5;
+        if (ajustee() && contentHeight > 0 && voulue != preferredHeight)
+        {
+            preferredHeight = voulue;
+            rebuildWidgets();
+        }
     }
 
     @Override
@@ -162,6 +181,7 @@ public abstract class PageScreen extends ParchmentScreen
         final int end = renderBody(graphics, mouseX, my, x, top - scroll, width);
         graphics.disableScissor();
         contentHeight = end + scroll - top;
+        corpsTop = top;
         if (contentHeight > bottom - top)
         {
             final int track = bottom - top;

@@ -55,6 +55,12 @@ public final class TravauxScreen extends ModuleScreen
     }
 
     @Override
+    protected boolean ajustee()
+    {
+        return true;
+    }
+
+    @Override
     protected int renderTop(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width)
     {
         return y;

@@ -18,7 +18,7 @@ reste aucun bloc de hutte de tour.
   plein ou non : dans colonial et ancientathens, « plein » veut dire « le mur de la caserne passe ici », et le coller
   effacait ce mur.
 - Une tour posee plus tot que dans MineColonies ne trouve pas toujours dessous ce qui la porte : RAISED (tours a l'etage)
-  et DRAWN_TOWERS (tours dessinees dans la caserne) le lui donnent. Controle : check_flottants.py.
+  et DRAWN_TOWERS (tours dessinees dans la caserne) le lui donnent. Controles : check_flottants.py, check_acces_casernes.py.
   Ni l'air d'une tour ni sa hutte ne creusent un bloc qui tient une tuile deja posee (dessous, ou derriere cote faite).
 - Les cinq niveaux partagent une seule boite, calee sur la hutte. Quand une tour sort de la boite du plan MineColonies, la
   boite grandit (comme pad_blueprints.py) : ce qui est ajoute est de la substitution sous le niveau du sol (le terrain
@@ -260,6 +260,9 @@ def build(z, folder, prefix, level, spots5):
             for (x, y, z_), entry in cells.items():
                 if (x, z_) in under and y >= hy and full_or_slope(entry):
                     roof[(x, z_)] = max(roof.get((x, z_), y), y)
+            if max(roof.values()) - hy < 3:
+                # Nobody stands under so low a roof: no room there yet, nor its ladder
+                continue
             roof = {c: roof.get(c, max(roof.values())) for c in under}
         rotated = {}
         for i, p in enumerate(tflat):
@@ -326,6 +329,8 @@ def carry(z, folder, prefix, level, spot, columns, cells, tiles):
     x0, x1 = min(c[0] for c in columns), max(c[0] for c in columns)
     z0, z1 = min(c[1] for c in columns), max(c[1] for c in columns)
     planks = Compound({'Name': String('minecraft:oak_planks')})
+    ladders = [c for c, e in cells.items() if str(e['Name']) == 'minecraft:ladder' and x0 < c[0] < x1 and z0 < c[2] < z1 and c[1] < spot[1] - 1]
+    entrances = doorways(cells, x0, x1, z0, z1, range(-oy, spot[1] - 3)) if ladders else []
     for x in range(x0, x1 + 1):
         for z_ in range(z0, z1 + 1):
             edge = x in (x0, x1) or z_ in (z0, z1)
@@ -338,6 +343,36 @@ def carry(z, folder, prefix, level, spot, columns, cells, tiles):
                 if full(root['palette'][flat[((y + oy) * sz + z_ + oz) * sx + x + ox]]):
                     cells[(x, y, z_)] = columns.get((x, z_), planks) if edge else planks
                     tiles.pop((x, y, z_), None)
+    # A ladder the lower level left under this floor climbs through it, with the post it leans on: the room above has no other way in
+    for x, y, z_ in ladders:
+        entry = cells[(x, y, z_)]
+        if y < spot[1] - 4 or str(cells[(x, y + 1, z_)]['Name']) == 'minecraft:ladder':
+            continue
+        dx, dz = {'north': (0, 1), 'south': (0, -1), 'east': (-1, 0), 'west': (1, 0)}[str(entry['Properties']['facing'])]
+        for up in range(y + 1, spot[1]):
+            cells[(x, up, z_)] = entry
+            if not full(cells[(x + dx, up, z_ + dz)]):
+                cells[(x + dx, up, z_ + dz)] = cells[(x + dx, y, z_ + dz)]
+    # The yard round that ladder was open: the new walls keep one doorway where one walked in, the nearest to the ladder
+    if entrances:
+        x, y, z_ = min(entrances, key=lambda c: (min(abs(c[0] - l[0]) + abs(c[2] - l[2]) for l in ladders), c))
+        for up in (y, y + 1):
+            cells[(x, up, z_)] = Compound({'Name': String('minecraft:air')})
+            tiles.pop((x, up, z_), None)
+
+
+def doorways(cells, x0, x1, z0, z1, floors):
+    """The cells of the rectangle's sides (corners left out) where one walks in on the level, before walls close them."""
+    def name(x, y, z_):
+        return str(cells.get((x, y, z_), {'Name': SUBSTITUTION})['Name'])
+
+    def walk(x, y, z_):
+        under = name(x, y - 1, z_)
+        return name(x, y, z_) in AIRS and name(x, y + 1, z_) in AIRS and (
+            under == SOLID_SUBSTITUTION or full_or_slope(cells[(x, y - 1, z_)]) or under.endswith(('dirt', 'dirt_path', 'grass_block')))
+
+    sides = [(x, z_, 0, d) for z_, d in ((z0, -1), (z1, 1)) for x in range(x0 + 1, x1)] + [(x, z_, d, 0) for x, d in ((x0, -1), (x1, 1)) for z_ in range(z0 + 1, z1)]
+    return [(x, y, z_) for x, z_, dx, dz in sides for y in floors if walk(x, y, z_) and walk(x + dx, y, z_ + dz) and walk(x - dx, y, z_ - dz)]
 
 
 def supports(cells):
@@ -467,6 +502,18 @@ def graft_drawn_towers(z, folder, prefix, levels, spots5, style):
                 if (x, z_) in moved and (x, y, z_) != (0, 0, 0) and not cut <= y < resume:
                     tx, tz = moved[(x, z_)]
                     tiles[(tx, hy + y - ref[1] - (resume - cut if y >= resume else 0), tz)] = Compound(t)
+            # A door of the copied tower may meet a wall of this level that its own level does not have: the wall opens there
+            for (x, y, z_), entry in src_cells.items():
+                if (x, z_) not in moved or not str(entry['Name']).endswith('_door'):
+                    continue
+                for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    if (x + dx, z_ + dz) in moved or str(src_cells.get((x + dx, y, z_ + dz), entry)['Name']) not in AIRS:
+                        continue
+                    ax, az = rotate_xz(x + dx - ref[0], z_ + dz - ref[2], k)
+                    pos = (hx + ax, hy + y - ref[1], hz + az)
+                    if pos in cells and str(cells[pos]['Name']) not in AIRS:
+                        cells[pos] = src_cells[(x + dx, y, z_ + dz)]
+                        tiles.pop(pos, None)
             for m, e in enumerate(src_entities):
                 if (int(float(e['Pos'][0]) // 1), int(float(e['Pos'][2]) // 1)) in moved:
                     e = shifted(turned(e, ref[0], ref[1], ref[2], k), hx, hy, hz)

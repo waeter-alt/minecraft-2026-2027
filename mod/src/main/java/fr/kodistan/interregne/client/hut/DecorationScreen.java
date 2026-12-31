@@ -171,6 +171,12 @@ public final class DecorationScreen extends PageScreen
     }
 
     @Override
+    protected boolean ajustee()
+    {
+        return true;
+    }
+
+    @Override
     protected int renderTop(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width)
     {
         return y;
@@ -184,6 +190,10 @@ public final class DecorationScreen extends PageScreen
         if (refus != null)
         {
             return y + Ui.notice(graphics, font, x, y, width, refus, Ui.State.WAIT) + 4;
+        }
+        if (!actuel.lu() || suivant != null && !suivant.lu())
+        {
+            return y + Ui.notice(graphics, font, x, y, width, "Lecture du plan…", Ui.State.WAIT) + 4;
         }
         if (actuel.existe())
         {

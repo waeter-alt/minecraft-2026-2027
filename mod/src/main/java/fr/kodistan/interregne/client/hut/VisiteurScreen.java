@@ -1,8 +1,11 @@
 package fr.kodistan.interregne.client.hut;
 
+import com.minecolonies.api.colony.ICitizenDataView;
 import com.minecolonies.api.colony.IColonyView;
 import com.minecolonies.api.colony.IVisitorViewData;
 import com.minecolonies.api.colony.interactionhandling.IInteractionResponseHandler;
+import com.minecolonies.api.colony.jobs.IJobView;
+import com.minecolonies.api.colony.jobs.ModJobs;
 import com.minecolonies.core.colony.interactionhandling.RecruitmentInteraction;
 import com.minecolonies.core.network.messages.server.colony.InteractionClose;
 import fr.kodistan.interregne.client.ui.Icon;
@@ -36,6 +39,13 @@ public final class VisiteurScreen extends PageScreen
         echange.onOpened(Minecraft.getInstance().player);
     }
 
+    /** Bought guards live in the towers: they take no bed from a visitor, as the server counts (RecruitmentInteractionMixin). */
+    private static boolean loge(final ICitizenDataView citizen)
+    {
+        final IJobView job = citizen.getJobView();
+        return job == null || job.getEntry() != ModJobs.knight.get() && job.getEntry() != ModJobs.archer.get();
+    }
+
     /**
      * @return false when this visitor cannot be recruited (nothing asked for yet).
      */
@@ -54,6 +64,12 @@ public final class VisiteurScreen extends PageScreen
     }
 
     @Override
+    protected boolean ajustee()
+    {
+        return true;
+    }
+
+    @Override
     protected int renderTop(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width)
     {
         return y;
@@ -69,7 +85,7 @@ public final class VisiteurScreen extends PageScreen
         final int possede = minecraft.player.getInventory().countItem(prix.getItem());
         final boolean assez = creatif || possede >= prix.getCount();
         final IColonyView colony = (IColonyView) visiteur.getColony();
-        final boolean place = colony.getCitizens().size() < colony.getCitizenCountLimit();
+        final boolean place = colony.getCitizens().values().stream().filter(VisiteurScreen::loge).count() < colony.getCitizenCountLimit();
         final String verbe = "Recruter";
         final int bw = buttonWidth(verbe) + 12;
         Ui.card(graphics, x, y, width, 34, false, false, false);
