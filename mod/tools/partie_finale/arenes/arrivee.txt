@@ -27,10 +27,22 @@ marque
 1: state
 ok-log allow Duncan :: feu : admis dans la salle à l'entrée
 ko-log (left|repel|eject) Duncan :: feu : pas jeté dehors à l'entrée
+1: wait 160
+1: screen
+ok AccueilScreen :: l'accueil s'ouvre à la première entrée
+capture 1 feu-accueil
+1: key 256
+1: wait 50
 capture 1 feu-entree
 == feu : réapparition
 marque
 rcon kill Duncan
+1: wait 8
+capture 1 feu-mort-1
+1: wait 30
+capture 1 feu-mort-2
+1: wait 20
+capture 1 feu-mort-3
 1: wait 160
 1: state
 ok-log allow Duncan :: feu : admis dans la salle à la réapparition
@@ -50,10 +62,19 @@ marque
 1: state
 ok-log allow Duncan :: jungle : admis dans la salle à l'entrée
 ko-log (left|repel|eject) Duncan :: jungle : pas jeté dehors à l'entrée
+1: wait 160
+1: screen
+ko AccueilScreen :: l'accueil ne revient pas à la deuxième entrée
 capture 1 jungle-entree
 == jungle : réapparition
 marque
 rcon kill Duncan
+1: wait 8
+capture 1 jungle-mort-1
+1: wait 30
+capture 1 jungle-mort-2
+1: wait 20
+capture 1 jungle-mort-3
 1: wait 160
 1: state
 ok-log allow Duncan :: jungle : admis dans la salle à la réapparition
@@ -77,6 +98,12 @@ capture 1 portes-entree
 == portes : réapparition
 marque
 rcon kill Duncan
+1: wait 8
+capture 1 portes-mort-1
+1: wait 30
+capture 1 portes-mort-2
+1: wait 20
+capture 1 portes-mort-3
 1: wait 160
 1: state
 ok-log allow Duncan :: portes : admis dans la salle à la réapparition
@@ -100,6 +127,12 @@ capture 1 tenebres-entree
 == tenebres : réapparition
 marque
 rcon kill Duncan
+1: wait 8
+capture 1 tenebres-mort-1
+1: wait 30
+capture 1 tenebres-mort-2
+1: wait 20
+capture 1 tenebres-mort-3
 1: wait 160
 1: state
 ok-log allow Duncan :: tenebres : admis dans la salle à la réapparition
@@ -123,6 +156,12 @@ capture 1 piege-entree
 == piege : réapparition
 marque
 rcon kill Duncan
+1: wait 8
+capture 1 piege-mort-1
+1: wait 30
+capture 1 piege-mort-2
+1: wait 20
+capture 1 piege-mort-3
 1: wait 160
 1: state
 ok-log allow Duncan :: piege : admis dans la salle à la réapparition
@@ -146,6 +185,12 @@ capture 1 abysses-entree
 == abysses : réapparition
 marque
 rcon kill Duncan
+1: wait 8
+capture 1 abysses-mort-1
+1: wait 30
+capture 1 abysses-mort-2
+1: wait 20
+capture 1 abysses-mort-3
 1: wait 160
 1: state
 ok-log allow Duncan :: abysses : admis dans la salle à la réapparition
@@ -169,6 +214,12 @@ capture 1 croissant-entree
 == croissant : réapparition
 marque
 rcon kill Duncan
+1: wait 8
+capture 1 croissant-mort-1
+1: wait 30
+capture 1 croissant-mort-2
+1: wait 20
+capture 1 croissant-mort-3
 1: wait 160
 1: state
 ok-log allow Duncan :: croissant : admis dans la salle à la réapparition
