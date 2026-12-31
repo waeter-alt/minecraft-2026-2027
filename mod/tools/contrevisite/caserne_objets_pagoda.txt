@@ -66,4 +66,32 @@ shot vue-3
 say /tp @s 75 46 -30 facing 75 41 -50
 wait 30
 shot vue-4
+log == Démolition
+say /kill @e[type=item]
+say /gamemode survival
+say /tp @s 75 41 -48
+wait 40
+use 75 41 -50 south
+wait 20
+click démolir
+wait 30
+click Démolir
+wait 20
+click Confirmer
+wait 20
+close
+close
+wait 520
+log == Démolie, objets tombés
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Item.id
+wait 10
+say /save-all flush
+wait 60
+say /gamemode spectator
+say /tp @s 58 50 -23 facing 77 39 -41
+wait 40
+shot demolie-1
+say /tp @s 97 48 -65 facing 77 39 -44
+wait 30
+shot demolie-2
 quit

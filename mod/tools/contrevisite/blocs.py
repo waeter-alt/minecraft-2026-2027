@@ -3,6 +3,7 @@
   python -I -X utf8 tools/contrevisite/blocs.py compte <monde> <x1> <z1> <x2> <z2> [regex]    nombre par bloc (surface demandée, toute hauteur)
   python -I -X utf8 tools/contrevisite/blocs.py boite  <monde> <x1> <y1> <z1> <x2> <y2> <z2> <sortie.json>   tous les blocs non vides
   python -I -X utf8 tools/contrevisite/blocs.py ecart  <a.json> <b.json> [dx dy dz]             b décalé de d comparé à a
+  python -I -X utf8 tools/contrevisite/blocs.py objets <monde> <x1> <z1> <x2> <z2>             objets tombés au sol
 Le monde doit être fermé, ou sauvé par « save-all flush ».
 """
 import collections, gzip, io, json, os, re, struct, sys, zlib
@@ -51,8 +52,8 @@ def nbt(b):
     return val(t)
 
 
-def chunks(monde, x1, z1, x2, z2):
-    reg = os.path.join(monde, 'region')
+def chunks(monde, x1, z1, x2, z2, dossier='region'):
+    reg = os.path.join(monde, dossier)
     for rx in range(x1 >> 9, (x2 >> 9) + 1):
         for rz in range(z1 >> 9, (z2 >> 9) + 1):
             f = os.path.join(reg, 'r.%d.%d.mca' % (rx, rz))
@@ -105,6 +106,17 @@ def main():
             if rx is None or rx.search(n):
                 t[n] += 1
                 ex.setdefault(n, (x, y, z))
+        for n, k in t.most_common():
+            print(k, n, 'ex.', ex[n])
+        print('total', sum(t.values()))
+    elif a[0] == 'objets':
+        t = collections.Counter()
+        ex = {}
+        for _, _, c in chunks(a[1], *map(int, a[2:6]), 'entities'):
+            for e in c.get('Entities', []):
+                if e['id'] == 'minecraft:item':
+                    t[e['Item']['id']] += e['Item'].get('count', 1)
+                    ex.setdefault(e['Item']['id'], [round(v) for v in e['Pos']])
         for n, k in t.most_common():
             print(k, n, 'ex.', ex[n])
         print('total', sum(t.values()))

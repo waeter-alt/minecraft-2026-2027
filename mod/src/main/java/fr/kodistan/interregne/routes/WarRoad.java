@@ -122,9 +122,11 @@ public final class WarRoad
                     tell(level, a, "⚔ La route de guerre est achevée : les troupes peuvent marcher.");
                 }
                 tell(level, b, "⚔ La route de guerre de l'ennemi atteint tes terres.");
+                AllianceRoad.sync(level.getServer(), a, b);
             });
             tell(level, a, "⚒ Chantier de la route de guerre : " + seconds + " s.");
             tell(level, b, "⚒ L'ennemi trace une route de guerre jusqu'à toi.");
+            AllianceRoad.sync(level.getServer(), a, b);
         });
         if (!started)
         {
@@ -146,6 +148,7 @@ public final class WarRoad
         BUILDING.remove(pair);
         IMPOSSIBLE.add(pair);
         final String rendu = refund(level.getServer(), pair);
+        AllianceRoad.sync(level.getServer(), a, b);
         if (fr.kodistan.interregne.tutorial.Rivale.estRivale(level.getServer(), b) || fr.kodistan.interregne.tutorial.Rivale.estRivale(level.getServer(), a))
         {
             // The tutorial's troops take no road

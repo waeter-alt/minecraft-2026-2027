@@ -1,0 +1,184 @@
+# S23 : gels du serveur à l'ouverture de la vue aérienne. La vue est ouverte et promenée dix fois, chaque fois au-dessus d'un
+# terrain où personne n'est passé depuis le démarrage. Le serveur note ce qu'il fait dès qu'un tick dépasse 400 ms. Depuis mod/ :
+#   CLIENTS=1 VUE=10 XMX_SERVEUR="3G -Dinterregne.gels=400" XMX_CLIENT=2560M MONDE=run/client/saves/Essai_creatif bash ~/.claude/skills/oneshot/heavy.sh "vue gels" -- bash tools/partie_finale.sh fichier tools/partie_finale/vue_gels.txt
+#   puis : grep -A70 "interregne/gels" run/server/logs/latest.log
+== Départ
+depart monde
+serveur-start
+client-start 1
+1: connect localhost:$PORT
+ok connecté :: Duncan rejoint le serveur
+rcon minecolonies colony setowner 1 Duncan
+rcon time set noon
+rcon gamerule doDaylightCycle false
+rcon gamerule doWeatherCycle false
+rcon weather clear
+rcon gamemode survival Duncan
+rcon effect give @a minecraft:resistance infinite 4 true
+rcon effect give @a minecraft:water_breathing infinite 0 true
+rcon commerce tresor 1 50000
+rcon clear Duncan
+rcon item replace entity Duncan hotbar.0 with structurize:sceptergold
+rcon tp Duncan -290 63 262 0 -70
+1: tuto off
+1: wait 100
+== Sa ville
+1: slot 0
+1: useitem
+1: wait 40
+1: clickat 260 125
+1: wait 10
+1: click Placer
+1: wait 60
+1: survoler 0 -1 100
+rcon tick query
+1: survoler 1 -1 100
+rcon tick query
+1: close
+1: close
+1: wait 20
+1: useitem
+1: wait 40
+1: clickat 260 125
+1: wait 10
+1: click Placer
+1: wait 60
+1: survoler -1 0 100
+rcon tick query
+1: survoler 0 1 100
+rcon tick query
+1: close
+1: close
+1: wait 20
+rcon gamemode creative Duncan
+== Ailleurs (1) : terrain déjà exploré ou proche
+rcon execute positioned -1700 0 900 run spreadplayers -1700 900 0 1 false Duncan
+1: wait 200
+1: look 0 -70
+1: useitem
+1: wait 40
+1: clickat 260 125
+1: wait 10
+1: click Placer
+1: wait 60
+1: survoler 0 -1 100
+rcon tick query
+1: survoler 1 0 100
+rcon tick query
+1: close
+1: close
+== Ailleurs (2) : terrain déjà exploré ou proche
+rcon execute positioned 1500 0 -1400 run spreadplayers 1500 -1400 0 1 false Duncan
+1: wait 200
+1: look 0 -70
+1: useitem
+1: wait 40
+1: clickat 260 125
+1: wait 10
+1: click Placer
+1: wait 60
+1: survoler 0 -1 100
+rcon tick query
+1: survoler 1 0 100
+rcon tick query
+1: close
+1: close
+== Ailleurs (3) : terrain déjà exploré ou proche
+rcon execute positioned -1300 0 -1700 run spreadplayers -1300 -1700 0 1 false Duncan
+1: wait 200
+1: look 0 -70
+1: useitem
+1: wait 40
+1: clickat 260 125
+1: wait 10
+1: click Placer
+1: wait 60
+1: survoler 0 -1 100
+rcon tick query
+1: survoler 1 0 100
+rcon tick query
+1: close
+1: close
+== Ailleurs (4) : terrain déjà exploré ou proche
+rcon execute positioned 1900 0 1600 run spreadplayers 1900 1600 0 1 false Duncan
+1: wait 200
+1: look 0 -70
+1: useitem
+1: wait 40
+1: clickat 260 125
+1: wait 10
+1: click Placer
+1: wait 60
+1: survoler 0 -1 100
+rcon tick query
+1: survoler 1 0 100
+rcon tick query
+1: close
+1: close
+== Ailleurs (5) : terrain neuf
+rcon execute positioned 6000 0 6000 run spreadplayers 6000 6000 0 1 false Duncan
+1: wait 200
+1: look 0 -70
+1: useitem
+1: wait 40
+1: clickat 260 125
+1: wait 10
+1: click Placer
+1: wait 60
+1: survoler 0 -1 100
+rcon tick query
+1: survoler 1 0 100
+rcon tick query
+1: close
+1: close
+== Ailleurs (6) : terrain neuf
+rcon execute positioned -6000 0 5200 run spreadplayers -6000 5200 0 1 false Duncan
+1: wait 200
+1: look 0 -70
+1: useitem
+1: wait 40
+1: clickat 260 125
+1: wait 10
+1: click Placer
+1: wait 60
+1: survoler 0 -1 100
+rcon tick query
+1: survoler 1 0 100
+rcon tick query
+1: close
+1: close
+== Ailleurs (7) : terrain neuf
+rcon execute positioned 5200 0 -6100 run spreadplayers 5200 -6100 0 1 false Duncan
+1: wait 200
+1: look 0 -70
+1: useitem
+1: wait 40
+1: clickat 260 125
+1: wait 10
+1: click Placer
+1: wait 60
+1: survoler 0 -1 100
+rcon tick query
+1: survoler 1 0 100
+rcon tick query
+1: close
+1: close
+== Ailleurs (8) : terrain neuf
+rcon execute positioned -5400 0 -5900 run spreadplayers -5400 -5900 0 1 false Duncan
+1: wait 200
+1: look 0 -70
+1: useitem
+1: wait 40
+1: clickat 260 125
+1: wait 10
+1: click Placer
+1: wait 60
+1: survoler 0 -1 100
+rcon tick query
+1: survoler 1 0 100
+rcon tick query
+1: close
+1: close
+== Fin
+client-quit 1
+serveur-stop

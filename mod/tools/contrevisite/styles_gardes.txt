@@ -1,0 +1,192 @@
+# S2, S4 : autres styles de caserne vus en jeu, gardes recrutés suivis de jour puis de nuit, drapeau dessiné et enregistré. Depuis mod/ :
+#   ONESHOT_TIMEOUT=2400 bash ~/.claude/skills/oneshot/heavy.sh "styles et gardes" -- bash tools/pilote_essai.sh SandboxV2 tools/contrevisite/styles_gardes.txt run/images-styles Styles_gardes
+wait 40
+tuto off
+taille 960 600 2
+say /time set noon
+say /gamerule doDaylightCycle false
+say /difficulty peaceful
+say /gamemode creative
+say /minecolonies colony setowner 1 Duncan
+say /commerce tresor 1 50000
+log == Drapeau
+say /tp @s 70 43 33
+wait 60
+use 70 42 30 south
+wait 20
+clickat 31 250
+wait 20
+screen
+click Dessiner
+wait 20
+screen
+clickat 100 220
+wait 10
+shot drapeau-dessine
+clickat 285 270
+wait 40
+screen
+shot drapeau-apres
+close
+close
+wait 10
+say /minecolonies colony info 1
+use 70 42 30 south
+wait 20
+clickat 31 250
+wait 20
+click Dessiner
+wait 20
+shot drapeau-relu
+clickat 195 270
+wait 20
+screen
+close
+close
+log == Styles
+say /tp @s 30 62 -12
+wait 60
+say /structurize paste 30 38 -14 "Incan" "military.barracks1"
+wait 90
+say /tp @s 72 62 -12
+wait 60
+say /structurize paste 72 38 -14 "Medieval Oak" "military.barracks2"
+wait 90
+say /tp @s 114 62 -12
+wait 60
+say /structurize paste 114 38 -14 "Lost Mesa City" "military.barracks1"
+wait 90
+say /tp @s 8 62 30
+wait 60
+say /structurize paste 8 38 28 "Nordic Spruce" "military.barracks2"
+wait 90
+say /tp @s 30 62 -58
+wait 60
+say /structurize paste 30 38 -60 "Minecolonies Original" "military.barracks1"
+wait 90
+say /tp @s 72 62 -58
+wait 60
+say /structurize paste 72 38 -60 "Fortress" "military.altbarracks1"
+wait 90
+wait 60
+tape 290
+say /tp @s 10 56 12
+look -141 30
+wait 50
+shot inca1-a
+say /tp @s 52 56 -38
+look 39 30
+wait 40
+shot inca1-b
+say /tp @s 52 56 12
+look -141 30
+wait 50
+shot chene2-a
+say /tp @s 94 56 -38
+look 39 30
+wait 40
+shot chene2-b
+say /tp @s 94 56 12
+look -141 30
+wait 50
+shot cite-perdue1-a
+say /tp @s 136 56 -38
+look 39 30
+wait 40
+shot cite-perdue1-b
+say /tp @s -12 56 54
+look -141 30
+wait 50
+shot nordique2-a
+say /tp @s 30 56 4
+look 39 30
+wait 40
+shot nordique2-b
+say /tp @s 10 56 -34
+look -141 30
+wait 50
+shot original1-a
+say /tp @s 52 56 -84
+look 39 30
+wait 40
+shot original1-b
+say /tp @s 52 56 -34
+look -141 30
+wait 50
+shot forteresse1-a
+say /tp @s 94 56 -84
+look 39 30
+wait 40
+shot forteresse1-b
+tape 290
+log == Gardes
+say /tp @s 8 40 30
+wait 60
+use 8 38 28 south
+wait 30
+screen
+shot fiche-caserne
+click Recruter
+wait 30
+click Recruter
+wait 30
+click Recruter
+wait 30
+shot recrues
+close
+wait 200
+log -- jour 0
+say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
+wait 150
+log -- jour 1
+say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
+wait 150
+log -- jour 2
+say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
+wait 150
+log -- jour 3
+say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
+wait 150
+log -- jour 4
+say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
+wait 150
+log -- jour 5
+say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
+wait 150
+log -- jour 6
+say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
+wait 150
+log -- jour 7
+say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
+wait 150
+shot gardes-jour
+say /time set 18000
+log -- nuit 0
+say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
+wait 200
+log -- nuit 1
+say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
+wait 200
+log -- nuit 2
+say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
+wait 200
+log -- nuit 3
+say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
+wait 200
+log -- nuit 4
+say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
+wait 200
+log -- nuit 5
+say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
+wait 200
+log -- nuit 6
+say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
+wait 200
+log -- nuit 7
+say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
+wait 200
+say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s SleepingX
+wait 10
+say /save-all flush
+wait 60
+quit

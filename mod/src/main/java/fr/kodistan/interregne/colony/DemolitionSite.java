@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.colony;
 
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
+import com.ldtteam.structurize.storage.StructurePacks;
 import com.minecolonies.api.colony.ICitizenData;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.buildings.IBuilding;
@@ -13,6 +14,7 @@ import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.terrain.AncreSol;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -31,7 +33,10 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.SignBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -39,12 +44,19 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 /**
  * One demolition in progress: takes the building apart from the roof down over a set duration, the reverse show
@@ -55,6 +67,8 @@ public final class DemolitionSite implements Site
 {
     private static final int   FLIGHT_TICKS          = 12;
     private static final int   MAX_BREAK_FX_PER_TICK = 4;
+    /** A former plan slower to read than this (ticks) is done without. */
+    private static final int   ATTENTE_PLANS         = 200;
 
     /**
      * A block thrown off the building, shown flying away until it fades.
@@ -77,6 +91,9 @@ public final class DemolitionSite implements Site
     private final List<Flight>     flights = new ArrayList<>();
     private final int              durationTicks;
 
+    /** The plans of the levels before this one, read off the server's thread: an upgrade keeps what its plan says nothing of. */
+    private final List<CompletableFuture<Blueprint>> anciens = new ArrayList<>();
+
     private int age;
     private int removed;
 
@@ -90,6 +107,15 @@ public final class DemolitionSite implements Site
         this.random = level.getRandom();
         this.toRemove = blocksToRemove(level, order.getLocation(), blueprint, random);
         this.durationTicks = Config.DEMOLITION_SECONDS.get() * 20;
+        final int niveau = building == null ? 0 : building.getBuildingLevel();
+        for (int n = 1; n < niveau; n++)
+        {
+            final String chemin = PlacementOverlap.cheminNiveau(order.getStructurePath(), n);
+            if (chemin != null && !chemin.equals(order.getStructurePath()))
+            {
+                anciens.add(StructurePacks.getBlueprintFuture(order.getStructurePack(), chemin, true, level.registryAccess()));
+            }
+        }
         this.area = order instanceof AbstractWorkOrder abstractOrder && abstractOrder.getBoundingBox() != null
                       ? abstractOrder.getBoundingBox()
                       : new AABB(order.getLocation()).inflate(Math.max(blueprint.getSizeX(), blueprint.getSizeZ()) / 2.0);
@@ -137,12 +163,22 @@ public final class DemolitionSite implements Site
         level.playSound(null, center, SoundEvents.RAVAGER_ROAR, SoundSource.BLOCKS, 0.6F, 0.7F);
         level.playSound(null, center, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.7F, 0.5F);
         updateBossBar(true);
+        viderBassins(level, order.getLocation(), blueprint);
     }
 
     @Override
     public boolean tick()
     {
         age++;
+        for (final CompletableFuture<Blueprint> ancien : anciens)
+        {
+            if (ancien.isDone())
+            {
+                anciens.remove(ancien);
+                ajouterRestes(ancien);
+                break;
+            }
+        }
         final int target = Math.min(toRemove.size(), (int) Math.ceil((double) toRemove.size() * age / durationTicks));
         int effects = 0;
         while (removed < target)
@@ -167,7 +203,7 @@ public final class DemolitionSite implements Site
 
         tickFlights(false);
 
-        if (removed >= toRemove.size() && flights.isEmpty())
+        if (removed >= toRemove.size() && flights.isEmpty() && (anciens.isEmpty() || age > durationTicks + ATTENTE_PLANS))
         {
             finish();
             return true;
@@ -178,12 +214,89 @@ public final class DemolitionSite implements Site
     @Override
     public void finishNow()
     {
+        anciens.forEach(this::ajouterRestes);
+        anciens.clear();
         while (removed < toRemove.size())
         {
             removeNext(false);
         }
         tickFlights(true);
         finish();
+    }
+
+    /** What a former level built and this one's plan leaves alone, still standing over the ground: a fence was left hanging. */
+    private void ajouterRestes(final CompletableFuture<Blueprint> lecture)
+    {
+        final Blueprint ancien;
+        try
+        {
+            ancien = lecture.join();
+        }
+        catch (final CompletionException | CancellationException e)
+        {
+            return;
+        }
+        if (ancien == null)
+        {
+            return;
+        }
+        ancien.setRotationMirror(order.getRotationMirror(), level);
+        final BlockState[] palette = ancien.getPalette();
+        final short[][][] structure = ancien.getStructure();
+        final BlockPos origin = order.getLocation().subtract(ancien.getPrimaryBlockOffset());
+        viderBassins(level, order.getLocation(), ancien);
+        final int sol = order.getLocation().getY() - AncreSol.decalage(ancien);
+        final Set<BlockPos> vus = new HashSet<>(toRemove);
+        final List<BlockPos> restes = new ArrayList<>();
+        for (int y = Math.max(0, sol + 1 - origin.getY()); y < structure.length; y++)
+        {
+            for (int z = 0; z < structure[y].length; z++)
+            {
+                for (int x = 0; x < structure[y][z].length; x++)
+                {
+                    final BlockState planned = palette[structure[y][z][x]];
+                    final BlockPos pos = origin.offset(x, y, z);
+                    final boolean remblai = remblai(level, planned, pos, emprise(), sol);
+                    if (planned.isAir() || !remblai && BuiltInRegistries.BLOCK.getKey(planned.getBlock()).getNamespace().equals("structurize"))
+                    {
+                        continue;
+                    }
+                    final BlockState state = level.getBlockState(pos);
+                    if ((remblai ? !state.isAir() : state.is(planned.getBlock())) && !(state.getBlock() instanceof IBuilderUndestroyable) && state.getBlock() != Blocks.WATER && !vus.contains(pos))
+                    {
+                        restes.add(pos);
+                    }
+                }
+            }
+        }
+        restes.sort(Comparator.comparing((BlockPos pos) -> !accroche(level.getBlockState(pos)))
+          .thenComparing(Comparator.comparingInt((BlockPos pos) -> pos.getY()).reversed()));
+        toRemove.addAll(restes);
+    }
+
+    /** The plan's water over the ground, all its springs at once: one at a time they fill each other again, and spread once the walls are gone. */
+    private static void viderBassins(final ServerLevel level, final BlockPos anchor, final Blueprint plan)
+    {
+        final BlockState[] palette = plan.getPalette();
+        final short[][][] structure = plan.getStructure();
+        final BlockPos origin = anchor.subtract(plan.getPrimaryBlockOffset());
+        final List<BlockPos> videes = new ArrayList<>();
+        for (int y = Math.max(0, anchor.getY() - AncreSol.decalage(plan) + 1 - origin.getY()); y < structure.length; y++)
+        {
+            for (int z = 0; z < structure[y].length; z++)
+            {
+                for (int x = 0; x < structure[y][z].length; x++)
+                {
+                    final BlockPos pos = origin.offset(x, y, z);
+                    if (palette[structure[y][z][x]].is(Blocks.WATER) && level.getBlockState(pos).is(Blocks.WATER))
+                    {
+                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                        videes.add(pos);
+                    }
+                }
+            }
+        }
+        videes.forEach(pos -> level.updateNeighborsAt(pos, Blocks.WATER));
     }
 
     private void removeNext(final boolean withEffects)
@@ -320,6 +433,7 @@ public final class DemolitionSite implements Site
      */
     public static void reboucher(final ServerLevel level, final BlockPos anchor, final Blueprint blueprint)
     {
+        viderBassins(level, anchor, blueprint);
         final BlockState[] palette = blueprint.getPalette();
         final short[][][] structure = blueprint.getStructure();
         final BlockPos origin = anchor.subtract(blueprint.getPrimaryBlockOffset());
@@ -327,33 +441,72 @@ public final class DemolitionSite implements Site
         final Map<Long, BlockState> peaux = new HashMap<>();
         for (int y = 0; y < structure.length && origin.getY() + y <= sol; y++)
         {
+            // The plan's own basin goes with it; only a lake beside the plan gives its water back
+            final Map<BlockPos, Boolean> fosse = new LinkedHashMap<>();
             for (int z = 0; z < structure[y].length; z++)
             {
                 for (int x = 0; x < structure[y][z].length; x++)
                 {
                     final BlockPos pos = origin.offset(x, y, z);
+                    final BlockState planned = palette[structure[y][z][x]];
+                    final BlockState state = level.getBlockState(pos);
                     // A cell the plan left as it found it was never the building's
-                    if (palette[structure[y][z][x]].is(com.ldtteam.structurize.blocks.ModBlocks.blockSubstitution.get()) || !level.getBlockState(pos).isAir())
+                    final boolean laisse = planned.is(com.ldtteam.structurize.blocks.ModBlocks.blockSubstitution.get());
+                    if (laisse || planned.is(com.ldtteam.structurize.blocks.ModBlocks.blockSolidSubstitution.get()) && !state.isAir())
                     {
+                        if (pos.getY() == sol && state.is(Blocks.DIRT) && level.getBlockState(pos.above()).isAir())
+                        {
+                            // Grass the building had smothered
+                            level.setBlock(pos, InstantBuildHandler.peau(level, pos, peaux), Block.UPDATE_ALL);
+                        }
                         continue;
                     }
-                    level.setBlock(pos, auBordDeLEau(level, pos) ? Blocks.WATER.defaultBlockState()
-                      : pos.getY() == sol ? InstantBuildHandler.peau(level, pos, peaux) : Blocks.DIRT.defaultBlockState(), Block.UPDATE_ALL);
+                    if (state.isAir() || state.is(Blocks.WATER))
+                    {
+                        fosse.put(pos, planned.getFluidState().is(FluidTags.WATER));
+                    }
                 }
+            }
+            final Set<BlockPos> eau = eauDuDehors(level, fosse);
+            for (final BlockPos pos : fosse.keySet())
+            {
+                level.setBlock(pos, eau.contains(pos) ? Blocks.WATER.defaultBlockState()
+                  : pos.getY() == sol ? InstantBuildHandler.peau(level, pos, peaux) : Blocks.DIRT.defaultBlockState(), Block.UPDATE_ALL);
             }
         }
     }
 
-    private static boolean auBordDeLEau(final ServerLevel level, final BlockPos pos)
+    /** The cells of a pit's layer that are the lake's: those its water touches, and the plan's own water open on them. */
+    private static Set<BlockPos> eauDuDehors(final ServerLevel level, final Map<BlockPos, Boolean> fosse)
     {
-        for (final net.minecraft.core.Direction cote : net.minecraft.core.Direction.Plane.HORIZONTAL)
+        final Set<BlockPos> eau = new HashSet<>();
+        final ArrayDeque<BlockPos> suite = new ArrayDeque<>();
+        for (final BlockPos pos : fosse.keySet())
         {
-            if (level.getFluidState(pos.relative(cote)).is(Fluids.WATER))
+            for (final Direction cote : Direction.Plane.HORIZONTAL)
             {
-                return true;
+                final BlockPos voisin = pos.relative(cote);
+                if (!fosse.containsKey(voisin) && level.getFluidState(voisin).is(Fluids.WATER))
+                {
+                    eau.add(pos);
+                    suite.add(pos);
+                    break;
+                }
             }
         }
-        return false;
+        while (!suite.isEmpty())
+        {
+            final BlockPos pos = suite.poll();
+            for (final Direction cote : Direction.Plane.HORIZONTAL)
+            {
+                final BlockPos voisin = pos.relative(cote);
+                if (fosse.getOrDefault(voisin, false) && eau.add(voisin))
+                {
+                    suite.add(voisin);
+                }
+            }
+        }
+        return eau;
     }
 
     /** What only holds on another block, or in two halves: torches, doors, lanterns, carpets, beds, signs. */
@@ -377,6 +530,27 @@ public final class DemolitionSite implements Site
     }
 
     /**
+     * The earth and stone heaped under the walls where the plan asks for « any solid block »: over the ground around, it is the
+     * building's too, and stayed as a bank one block high.
+     */
+    private static boolean remblai(final ServerLevel level, final BlockState planned, final BlockPos pos, final BoundingBox emprise, final int sol)
+    {
+        if (pos.getY() <= sol || !planned.is(com.ldtteam.structurize.blocks.ModBlocks.blockSolidSubstitution.get()))
+        {
+            return false;
+        }
+        // The nearest column outside the plan: a hill as high as this is no bank of ours
+        final int ouest = pos.getX() - emprise.minX();
+        final int est = emprise.maxX() - pos.getX();
+        final int nord = pos.getZ() - emprise.minZ();
+        final int sud = emprise.maxZ() - pos.getZ();
+        final int pres = Math.min(Math.min(ouest, est), Math.min(nord, sud));
+        final int x = pres == ouest ? emprise.minX() - 2 : pres == est ? emprise.maxX() + 2 : pos.getX();
+        final int z = pres == ouest || pres == est ? pos.getZ() : pres == nord ? emprise.minZ() - 2 : emprise.maxZ() + 2;
+        return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) <= pos.getY();
+    }
+
+    /**
      * The building's own blocks still standing, roof first, shuffled within each layer so it crumbles unevenly. What hangs on
      * them goes before them all: left for its layer, it fell as an item once its wall was gone.
      * Same rules as MineColonies' builders: skip placeholders, huts and other undestroyable blocks, and water.
@@ -386,6 +560,8 @@ public final class DemolitionSite implements Site
         final BlockState[] palette = blueprint.getPalette();
         final short[][][] structure = blueprint.getStructure();
         final BlockPos origin = anchor.subtract(blueprint.getPrimaryBlockOffset());
+        final int sol = anchor.getY() - AncreSol.decalage(blueprint);
+        final BoundingBox emprise = BoundingBox.fromCorners(origin, origin.offset(blueprint.getSizeX() - 1, blueprint.getSizeY() - 1, blueprint.getSizeZ() - 1));
         final List<BlockPos> positions = new ArrayList<>();
         for (int y = 0; y < structure.length; y++)
         {
@@ -394,11 +570,11 @@ public final class DemolitionSite implements Site
                 for (int x = 0; x < structure[y][z].length; x++)
                 {
                     final BlockState planned = palette[structure[y][z][x]];
-                    if (planned.isAir() || BuiltInRegistries.BLOCK.getKey(planned.getBlock()).getNamespace().equals("structurize"))
+                    final BlockPos pos = origin.offset(x, y, z);
+                    if (planned.isAir() || !remblai(level, planned, pos, emprise, sol) && BuiltInRegistries.BLOCK.getKey(planned.getBlock()).getNamespace().equals("structurize"))
                     {
                         continue;
                     }
-                    final BlockPos pos = origin.offset(x, y, z);
                     final BlockState state = level.getBlockState(pos);
                     if (!state.isAir() && !(state.getBlock() instanceof IBuilderUndestroyable) && state.getBlock() != Blocks.WATER)
                     {
