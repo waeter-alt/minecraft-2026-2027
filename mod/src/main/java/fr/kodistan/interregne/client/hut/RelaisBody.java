@@ -950,7 +950,7 @@ public final class RelaisBody implements HutBody
             return y + 8;
         }
         // Labels take the room they need, the controls start after the longest one
-        final int labelW = Math.max(font.width("Quantité"), Math.max(font.width("Prix unitaire"), font.width("Escorte"))) + 8;
+        final int labelW = Math.max(font.width("Quantité"), Math.max(font.width("L'unité"), Math.max(font.width("Escorte"), font.width("Acheteur")))) + 6;
         final int cx = x + labelW;
         partner = Math.clamp(partner, 0, partners.size() - 1);
         graphics.drawString(font, "Acheteur", x + 2, y + 3, Palette.INK, false);
@@ -973,7 +973,7 @@ public final class RelaisBody implements HutBody
         y += 14;
         y = kit.note(graphics, x + 2, y + 1, width - 4, "à l'entrepôt : " + stock, stock >= quantity ? Palette.MUTED : Palette.RED) + 5;
 
-        graphics.drawString(font, "Prix unitaire", x + 2, y + 3, Palette.INK, false);
+        graphics.drawString(font, "L'unité", x + 2, y + 3, Palette.INK, false);
         stepper(kit, graphics, mouseX, mouseY, cx, y, String.valueOf(price), price > 1, true, d -> price = Math.max(1, price + d));
         y += 14;
         y = kit.note(graphics, x + 2, y + 1, width - 4, "total " + price * quantity, Palette.MUTED) + 6;

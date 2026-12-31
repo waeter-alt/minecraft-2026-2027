@@ -241,6 +241,12 @@ public final class RouteSite implements Site
         return Math.min(1F, (float) age / durationTicks);
     }
 
+    @Override
+    public boolean sien(final BlockPos pos)
+    {
+        return memoire.connait(pos);
+    }
+
     @Nullable
     @Override
     public IBuilding building()

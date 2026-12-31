@@ -10,6 +10,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.level.BlockDropsEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
@@ -26,8 +27,26 @@ public final class ConstructionManager
 {
     private static final List<Site> SITES = new ArrayList<>();
 
+    /** The site laying or taking blocks right now, on the server's thread; null between two. */
+    @Nullable
+    private static Site enCours;
+
     private ConstructionManager()
     {
+    }
+
+    /** Finishes a site at once, its loose blocks kept from falling as items ({@link #onDrops}). */
+    private static void finir(final Site site)
+    {
+        enCours = site;
+        try
+        {
+            site.finishNow();
+        }
+        finally
+        {
+            enCours = null;
+        }
     }
 
     static void start(final Site site)
@@ -156,7 +175,7 @@ public final class ConstructionManager
             SITES.remove(site);
             try
             {
-                site.finishNow();
+                finir(site);
             }
             catch (final RuntimeException e)
             {
@@ -251,6 +270,7 @@ public final class ConstructionManager
     {
         try
         {
+            enCours = site;
             return site.tick();
         }
         catch (final RuntimeException e)
@@ -258,13 +278,30 @@ public final class ConstructionManager
             InterregneMod.LOGGER.error("Construction site failed, finishing it at once", e);
             try
             {
-                site.finishNow();
+                finir(site);
             }
             catch (final RuntimeException again)
             {
                 InterregneMod.LOGGER.error("Construction site failed again while finished at once, dropped", again);
             }
             return true;
+        }
+        finally
+        {
+            enCours = null;
+        }
+    }
+
+    /**
+     * Torches, doors and ladders of the former level came loose as their wall was replaced, and fell as items: some forty for
+     * one barracks, free for all. A block with an inventory keeps its own rules.
+     */
+    @SubscribeEvent
+    public static void onDrops(final BlockDropsEvent event)
+    {
+        if (enCours != null && event.getBreaker() == null && enCours.sien(event.getPos()) && !(event.getBlockEntity() instanceof net.minecraft.world.Container))
+        {
+            event.setCanceled(true);
         }
     }
 
@@ -275,7 +312,7 @@ public final class ConstructionManager
         {
             try
             {
-                site.finishNow();
+                finir(site);
             }
             catch (final RuntimeException e)
             {

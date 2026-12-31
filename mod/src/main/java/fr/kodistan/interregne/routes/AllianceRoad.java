@@ -306,7 +306,7 @@ public final class AllianceRoad
     }
 
     /** Both Diplomatie tabs follow the road's state (study, site, done, impossible) without being reopened. */
-    private static void sync(final MinecraftServer server, final int a, final int b)
+    static void sync(final MinecraftServer server, final int a, final int b)
     {
         final IColony first = colony(server, a);
         final IColony second = colony(server, b);

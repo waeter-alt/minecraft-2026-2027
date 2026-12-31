@@ -93,6 +93,45 @@ public final class RevueVilleTests
         helper.succeed();
     }
 
+    /** A plan with its own water (the barracks of Athens) left a pond where it stood: its basin is earth again too. */
+    @GameTest(template = "empty", batch = "revue_ville_plans")
+    public static void aDemolishedBuildingLeavesNoPond(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        final Blueprint plan = StructurePacks.getBlueprint("Ancient Athens", "military/barracks2.blueprint", level.registryAccess());
+        helper.assertTrue(plan != null, "plan de la caserne introuvable");
+        final BlockPos ancre = helper.absolutePos(new BlockPos(20, 90, 20));
+        final BlockPos origine = ancre.subtract(plan.getPrimaryBlockOffset());
+        final BlockPos fin = origine.offset(plan.getSizeX() - 1, plan.getSizeY() - 1, plan.getSizeZ() - 1);
+        int bassin = 0;
+        int reste = 0;
+        try
+        {
+            // What a demolition leaves: everything gone but the water
+            for (final BlockPos pos : BlockPos.betweenClosed(origine, fin))
+            {
+                final BlockPos la = pos.subtract(origine);
+                if (plan.getPalette()[plan.getStructure()[la.getY()][la.getZ()][la.getX()]].getFluidState().isSource())
+                {
+                    level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                    bassin++;
+                }
+            }
+            DemolitionSite.reboucher(level, ancre, plan);
+        }
+        finally
+        {
+            for (final BlockPos pos : BlockPos.betweenClosed(origine, fin))
+            {
+                reste += level.getFluidState(pos).isEmpty() ? 0 : 1;
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            }
+        }
+        helper.assertTrue(bassin > 0, "ce plan n'a plus d'eau : le test ne vérifie rien");
+        helper.assertTrue(reste == 0, reste + " blocs d'eau restent sur " + bassin);
+        helper.succeed();
+    }
+
     private static ServerPlayer player(final GameTestHelper helper, final String name)
     {
         final ServerPlayer player = ArenaSessionTests.join(helper, new GameProfile(UUID.randomUUID(), name));

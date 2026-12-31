@@ -116,6 +116,8 @@ public final class CoupsEnGuerreTests
             helper.assertTrue(!blesse(garde, attaquant), "le garde est blessé avant l'assaut, rang " + d.getPermissions().getRank(attaquant).getName());
             helper.assertTrue(refuse(attaquant, defenseur), "le coup entre joueurs passe avant l'assaut");
             helper.assertTrue(tirRefuse(attaquant), "l'arc de l'attaquant tire dans la ville avant l'assaut");
+            helper.assertTrue(!sort(defenseur, attaquant) && !fleche(defenseur, attaquant), "un sort ou une flèche blesse un joueur dans sa ville avant l'assaut");
+            helper.assertTrue(sort(attaquant, defenseur), "le défenseur ne blesse plus un visiteur chez lui");
             helper.assertTrue(!AbstractEntityAIGuard.isAttackableTarget(garde, attaquant), "le garde attaque avant l'assaut");
 
             final String refus = WarAssaults.launch(level, a, d, null, 1);
@@ -133,6 +135,7 @@ public final class CoupsEnGuerreTests
             helper.assertTrue(!refuse(attaquant, defenseur) && blesse(defenseur, attaquant), "l'attaquant ne frappe pas le défenseur");
             helper.assertTrue(!refuse(defenseur, attaquant) && blesse(attaquant, defenseur), "le défenseur ne frappe pas l'attaquant");
             helper.assertTrue(fleche(attaquant, defenseur) && fleche(defenseur, attaquant), "une flèche entre joueurs ne blesse pas");
+            helper.assertTrue(sort(defenseur, attaquant), "le sort de l'attaquant ne blesse pas le défenseur pendant l'assaut");
 
             // The defender against the assault's troops
             final AssaultTroop troupe = WarAssaults.troopsOf(d).get(0);

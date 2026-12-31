@@ -1,0 +1,79 @@
+# S18, contre-visite : guerre puis alliance par les écrans, route comptée dans le monde. Depuis mod/ :
+#   XMX_SERVEUR=3G XMX_CLIENT=2560M MONDE=run/client/saves/SandboxV2 bash ~/.claude/skills/oneshot/heavy.sh "contre-visite alliance" -- bash tools/partie_finale.sh fichier tools/contrevisite/alliance.txt
+== Deux villes
+depart monde
+serveur-start
+rcon setworldspawn 700 40 30
+rcon playtest fonder Valombre
+client-start 1
+client-start 2
+1: connect localhost:$PORT
+ok connecté :: Duncan rejoint le serveur
+2: connect localhost:$PORT
+ok connecté :: Luca rejoint le serveur
+1: wait 60
+1: tuto off
+2: tuto off
+rcon minecolonies colony list
+rcon minecolonies colony setowner 1 Duncan
+rcon minecolonies colony setowner 2 Luca
+rcon gamemode survival @a
+rcon effect give @a minecraft:resistance infinite 4 true
+rcon time set noon
+rcon commerce tresor 1 50000
+rcon commerce tresor 2 50000
+rcon gamerule doMobSpawning false
+rcon difficulty peaceful
+rcon influence donner 1 100
+rcon minecolonies colony info 1
+rcon minecolonies colony info 2
+rcon tick query
+== Guerre déclarée par l'écran
+rcon tp Duncan 70.5 43 33.5 180 20
+rcon tp Luca 700.5 39 33.5 180 20
+1: taille 1280 800 2
+2: taille 1280 800 2
+1: wait 100
+1: use 70 42 30 south
+2: use 700 38 30 south
+1: wait 30
+1: clickat 88 194
+2: clickat 88 194
+1: wait 30
+1: clickat 523 141
+1: wait 25
+1: clickat 523 141
+1: wait 1300
+capture 1 al-guerre
+rcon save-all flush
+== Abandon, puis alliance par deux vrais clics
+1: clickat 549 139
+1: wait 25
+1: clickat 549 139
+1: wait 60
+1: click Fermer
+2: close
+1: wait 20
+1: use 70 42 30 south
+2: use 700 38 30 south
+1: wait 25
+1: clickat 88 194
+2: clickat 88 194
+1: wait 25
+1: click Proposer
+2: wait 30
+2: click Accepter
+2: wait 20
+rcon tick query
+1: wait 1400
+rcon tick query
+1: screen
+capture 1 al-allies
+rcon save-all flush
+1: close
+2: close
+== Fin
+client-quit 1
+client-quit 2
+serveur-stop
+# puis, le serveur arrêté : python -I -X utf8 tools/contrevisite/blocs.py compte run/server/world 60 -60 710 120 'deepslate|soul_|blackstone|red_wall_banner|dark_oak'

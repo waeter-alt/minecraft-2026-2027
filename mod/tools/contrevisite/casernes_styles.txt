@@ -1,0 +1,748 @@
+# S4 : sept casernes de styles différents, chacune posée au niveau 1, améliorée au 2 puis démolie comme un joueur, au même endroit. Depuis mod/ :
+#   ONESHOT_TIMEOUT=3600 bash ~/.claude/skills/oneshot/heavy.sh "casernes styles" -- bash tools/pilote_essai.sh SandboxV2 tools/contrevisite/casernes_styles.txt run/Casernes_styles Casernes_styles
+# Aucune ligne « data get » hors œufs, et le terrain final égal à celui du départ :
+#   python -I -X utf8 tools/contrevisite/blocs.py compte run/client1/saves/Casernes_styles 45 -85 110 -15
+tuto off
+taille 1280 800 2
+say /minecolonies colony setowner 1 Duncan
+say /commerce tresor 1 50000
+say /commerce caisses 1 bois 500
+say /commerce caisses 1 brique 500
+say /commerce caisses 1 pierre 500
+say /commerce caisses 1 minerai 500
+say /time set noon
+say /gamerule doDaylightCycle false
+say /difficulty peaceful
+say /gamemode survival
+say /clear @s
+say /give @s minecolonies:blockhutbarracks
+say /tp @s 70 43 33
+wait 80
+slot 5
+use 70 42 30 south
+wait 20
+click Améliorer
+wait 500
+close
+log ==== colonial
+say /gamemode survival
+say /clear @s
+say /give @s minecolonies:blockhutbarracks
+say /commerce tresor 1 50000
+say /commerce caisses 1 bois 500
+say /commerce caisses 1 brique 500
+say /commerce caisses 1 pierre 500
+say /commerce caisses 1 minerai 500
+say /tp @s 70 43 33
+wait 60
+slot 5
+use 70 42 30 south
+wait 20
+clickat 90 316
+wait 20
+click Changer
+wait 20
+scroll -1
+scroll -1
+scroll -1
+scroll -1
+scroll -1
+scroll -1
+wait 10
+clickat 234 197
+wait 10
+shot colonial-choix
+click Choisir ce style
+wait 30
+shot colonial-style
+close
+close
+log == Caserne niveau 1
+say /tp @s 75 38 -42
+wait 60
+slot 0
+use 75 37 -42 up
+wait 80
+click onstruire
+wait 400
+click Quitter
+wait 20
+slot 5
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Item.id
+wait 10
+say /kill @e[type=item]
+say /tp @s 75 38 -40
+wait 40
+use 75 38 -42 south
+wait 20
+click Améliorer
+wait 1150
+log == Caserne niveau 2, objets tombés
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Item.id
+wait 10
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Pos
+wait 10
+say /save-all flush
+wait 60
+log == Caserne sauvée
+tape 290
+say /gamemode spectator
+say /tp @s 58 50 -23 facing 77 41 -41
+wait 40
+shot colonial-vue-1
+say /tp @s 60 50 -70 facing 78 41 -46
+wait 30
+shot colonial-vue-2
+say /tp @s 97 50 -23 facing 77 41 -41
+wait 30
+shot colonial-vue-3
+say /tp @s 75 46 -30 facing 75 41 -50
+wait 30
+shot colonial-vue-4
+log == Démolition
+say /kill @e[type=item]
+say /gamemode survival
+say /tp @s 75 38 -40
+wait 40
+use 75 38 -42 south
+wait 20
+click démolir
+wait 30
+click Démolir
+wait 20
+click Confirmer
+wait 20
+close
+close
+wait 520
+log == Démolie, objets tombés
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Item.id
+wait 10
+say /save-all flush
+wait 60
+say /gamemode spectator
+say /tp @s 58 50 -23 facing 77 39 -41
+wait 40
+shot colonial-demolie-1
+say /tp @s 97 48 -65 facing 77 39 -44
+wait 30
+shot colonial-demolie-2
+log ==== cite-perdue
+say /gamemode survival
+say /clear @s
+say /give @s minecolonies:blockhutbarracks
+say /commerce tresor 1 50000
+say /commerce caisses 1 bois 500
+say /commerce caisses 1 brique 500
+say /commerce caisses 1 pierre 500
+say /commerce caisses 1 minerai 500
+say /tp @s 70 43 33
+wait 60
+slot 5
+use 70 42 30 south
+wait 20
+clickat 90 316
+wait 20
+click Changer
+wait 20
+scroll -1
+scroll -1
+scroll -1
+scroll -1
+scroll -1
+scroll -1
+wait 10
+clickat 106 197
+wait 10
+shot cite-perdue-choix
+click Choisir ce style
+wait 30
+shot cite-perdue-style
+close
+close
+log == Caserne niveau 1
+say /tp @s 75 38 -42
+wait 60
+slot 0
+use 75 37 -42 up
+wait 80
+click onstruire
+wait 400
+click Quitter
+wait 20
+slot 5
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Item.id
+wait 10
+say /kill @e[type=item]
+say /tp @s 75 38 -40
+wait 40
+use 75 38 -42 south
+wait 20
+click Améliorer
+wait 1150
+log == Caserne niveau 2, objets tombés
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Item.id
+wait 10
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Pos
+wait 10
+say /save-all flush
+wait 60
+log == Caserne sauvée
+tape 290
+say /gamemode spectator
+say /tp @s 58 50 -23 facing 77 41 -41
+wait 40
+shot cite-perdue-vue-1
+say /tp @s 60 50 -70 facing 78 41 -46
+wait 30
+shot cite-perdue-vue-2
+say /tp @s 97 50 -23 facing 77 41 -41
+wait 30
+shot cite-perdue-vue-3
+say /tp @s 75 46 -30 facing 75 41 -50
+wait 30
+shot cite-perdue-vue-4
+log == Démolition
+say /kill @e[type=item]
+say /gamemode survival
+say /tp @s 75 38 -40
+wait 40
+use 75 38 -42 south
+wait 20
+click démolir
+wait 30
+click Démolir
+wait 20
+click Confirmer
+wait 20
+close
+close
+wait 520
+log == Démolie, objets tombés
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Item.id
+wait 10
+say /save-all flush
+wait 60
+say /gamemode spectator
+say /tp @s 58 50 -23 facing 77 39 -41
+wait 40
+shot cite-perdue-demolie-1
+say /tp @s 97 48 -65 facing 77 39 -44
+wait 30
+shot cite-perdue-demolie-2
+log ==== forteresse
+say /gamemode survival
+say /clear @s
+say /give @s minecolonies:blockhutbarracks
+say /commerce tresor 1 50000
+say /commerce caisses 1 bois 500
+say /commerce caisses 1 brique 500
+say /commerce caisses 1 pierre 500
+say /commerce caisses 1 minerai 500
+say /tp @s 70 43 33
+wait 60
+slot 5
+use 70 42 30 south
+wait 20
+clickat 90 316
+wait 20
+click Changer
+wait 20
+scroll -1
+scroll -1
+scroll -1
+scroll -1
+scroll -1
+scroll -1
+wait 10
+clickat 361 197
+wait 10
+shot forteresse-choix
+click Choisir ce style
+wait 30
+shot forteresse-style
+close
+close
+log == Caserne niveau 1
+say /tp @s 75 38 -42
+wait 60
+slot 0
+use 75 37 -42 up
+wait 80
+click onstruire
+wait 400
+click Quitter
+wait 20
+slot 5
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Item.id
+wait 10
+say /kill @e[type=item]
+say /tp @s 75 38 -40
+wait 40
+use 75 38 -42 south
+wait 20
+click Améliorer
+wait 1150
+log == Caserne niveau 2, objets tombés
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Item.id
+wait 10
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Pos
+wait 10
+say /save-all flush
+wait 60
+log == Caserne sauvée
+tape 290
+say /gamemode spectator
+say /tp @s 58 50 -23 facing 77 41 -41
+wait 40
+shot forteresse-vue-1
+say /tp @s 60 50 -70 facing 78 41 -46
+wait 30
+shot forteresse-vue-2
+say /tp @s 97 50 -23 facing 77 41 -41
+wait 30
+shot forteresse-vue-3
+say /tp @s 75 46 -30 facing 75 41 -50
+wait 30
+shot forteresse-vue-4
+log == Démolition
+say /kill @e[type=item]
+say /gamemode survival
+say /tp @s 75 38 -40
+wait 40
+use 75 38 -42 south
+wait 20
+click démolir
+wait 30
+click Démolir
+wait 20
+click Confirmer
+wait 20
+close
+close
+wait 520
+log == Démolie, objets tombés
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Item.id
+wait 10
+say /save-all flush
+wait 60
+say /gamemode spectator
+say /tp @s 58 50 -23 facing 77 39 -41
+wait 40
+shot forteresse-demolie-1
+say /tp @s 97 48 -65 facing 77 39 -44
+wait 30
+shot forteresse-demolie-2
+log ==== comte
+say /gamemode survival
+say /clear @s
+say /give @s minecolonies:blockhutbarracks
+say /commerce tresor 1 50000
+say /commerce caisses 1 bois 500
+say /commerce caisses 1 brique 500
+say /commerce caisses 1 pierre 500
+say /commerce caisses 1 minerai 500
+say /tp @s 70 43 33
+wait 60
+slot 5
+use 70 42 30 south
+wait 20
+clickat 90 316
+wait 20
+click Changer
+wait 20
+scroll -1
+scroll -1
+scroll -1
+scroll -1
+scroll -1
+scroll -1
+wait 10
+clickat 361 284
+wait 10
+shot comte-choix
+click Choisir ce style
+wait 30
+shot comte-style
+close
+close
+log == Caserne niveau 1
+say /tp @s 75 38 -42
+wait 60
+slot 0
+use 75 37 -42 up
+wait 80
+click onstruire
+wait 400
+click Quitter
+wait 20
+slot 5
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Item.id
+wait 10
+say /kill @e[type=item]
+say /tp @s 75 38 -40
+wait 40
+use 75 38 -42 south
+wait 20
+click Améliorer
+wait 1150
+log == Caserne niveau 2, objets tombés
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Item.id
+wait 10
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Pos
+wait 10
+say /save-all flush
+wait 60
+log == Caserne sauvée
+tape 290
+say /gamemode spectator
+say /tp @s 58 50 -23 facing 77 41 -41
+wait 40
+shot comte-vue-1
+say /tp @s 60 50 -70 facing 78 41 -46
+wait 30
+shot comte-vue-2
+say /tp @s 97 50 -23 facing 77 41 -41
+wait 30
+shot comte-vue-3
+say /tp @s 75 46 -30 facing 75 41 -50
+wait 30
+shot comte-vue-4
+log == Démolition
+say /kill @e[type=item]
+say /gamemode survival
+say /tp @s 75 38 -40
+wait 40
+use 75 38 -42 south
+wait 20
+click démolir
+wait 30
+click Démolir
+wait 20
+click Confirmer
+wait 20
+close
+close
+wait 520
+log == Démolie, objets tombés
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Item.id
+wait 10
+say /save-all flush
+wait 60
+say /gamemode spectator
+say /tp @s 58 50 -23 facing 77 39 -41
+wait 40
+shot comte-demolie-1
+say /tp @s 97 48 -65 facing 77 39 -44
+wait 30
+shot comte-demolie-2
+log ==== medieval-chene
+say /gamemode survival
+say /clear @s
+say /give @s minecolonies:blockhutbarracks
+say /commerce tresor 1 50000
+say /commerce caisses 1 bois 500
+say /commerce caisses 1 brique 500
+say /commerce caisses 1 pierre 500
+say /commerce caisses 1 minerai 500
+say /tp @s 70 43 33
+wait 60
+slot 5
+use 70 42 30 south
+wait 20
+clickat 90 316
+wait 20
+click Changer
+wait 20
+scroll 1
+scroll 1
+scroll 1
+scroll 1
+scroll 1
+scroll 1
+wait 10
+clickat 234 110
+wait 10
+shot medieval-chene-choix
+click Choisir ce style
+wait 30
+shot medieval-chene-style
+close
+close
+log == Caserne niveau 1
+say /tp @s 75 38 -42
+wait 60
+slot 0
+use 75 37 -42 up
+wait 80
+click onstruire
+wait 400
+click Quitter
+wait 20
+slot 5
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Item.id
+wait 10
+say /kill @e[type=item]
+say /tp @s 75 38 -40
+wait 40
+use 75 38 -42 south
+wait 20
+click Améliorer
+wait 1150
+log == Caserne niveau 2, objets tombés
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Item.id
+wait 10
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Pos
+wait 10
+say /save-all flush
+wait 60
+log == Caserne sauvée
+tape 290
+say /gamemode spectator
+say /tp @s 58 50 -23 facing 77 41 -41
+wait 40
+shot medieval-chene-vue-1
+say /tp @s 60 50 -70 facing 78 41 -46
+wait 30
+shot medieval-chene-vue-2
+say /tp @s 97 50 -23 facing 77 41 -41
+wait 30
+shot medieval-chene-vue-3
+say /tp @s 75 46 -30 facing 75 41 -50
+wait 30
+shot medieval-chene-vue-4
+log == Démolition
+say /kill @e[type=item]
+say /gamemode survival
+say /tp @s 75 38 -40
+wait 40
+use 75 38 -42 south
+wait 20
+click démolir
+wait 30
+click Démolir
+wait 20
+click Confirmer
+wait 20
+close
+close
+wait 520
+log == Démolie, objets tombés
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Item.id
+wait 10
+say /save-all flush
+wait 60
+say /gamemode spectator
+say /tp @s 58 50 -23 facing 77 39 -41
+wait 40
+shot medieval-chene-demolie-1
+say /tp @s 97 48 -65 facing 77 39 -44
+wait 30
+shot medieval-chene-demolie-2
+log ==== nordique
+say /gamemode survival
+say /clear @s
+say /give @s minecolonies:blockhutbarracks
+say /commerce tresor 1 50000
+say /commerce caisses 1 bois 500
+say /commerce caisses 1 brique 500
+say /commerce caisses 1 pierre 500
+say /commerce caisses 1 minerai 500
+say /tp @s 70 43 33
+wait 60
+slot 5
+use 70 42 30 south
+wait 20
+clickat 90 316
+wait 20
+click Changer
+wait 20
+scroll 1
+scroll 1
+scroll 1
+scroll 1
+scroll 1
+scroll 1
+wait 10
+clickat 234 197
+wait 10
+shot nordique-choix
+click Choisir ce style
+wait 30
+shot nordique-style
+close
+close
+log == Caserne niveau 1
+say /tp @s 75 38 -42
+wait 60
+slot 0
+use 75 37 -42 up
+wait 80
+click onstruire
+wait 400
+click Quitter
+wait 20
+slot 5
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Item.id
+wait 10
+say /kill @e[type=item]
+say /tp @s 75 38 -40
+wait 40
+use 75 38 -42 south
+wait 20
+click Améliorer
+wait 1150
+log == Caserne niveau 2, objets tombés
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Item.id
+wait 10
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Pos
+wait 10
+say /save-all flush
+wait 60
+log == Caserne sauvée
+tape 290
+say /gamemode spectator
+say /tp @s 58 50 -23 facing 77 41 -41
+wait 40
+shot nordique-vue-1
+say /tp @s 60 50 -70 facing 78 41 -46
+wait 30
+shot nordique-vue-2
+say /tp @s 97 50 -23 facing 77 41 -41
+wait 30
+shot nordique-vue-3
+say /tp @s 75 46 -30 facing 75 41 -50
+wait 30
+shot nordique-vue-4
+log == Démolition
+say /kill @e[type=item]
+say /gamemode survival
+say /tp @s 75 38 -40
+wait 40
+use 75 38 -42 south
+wait 20
+click démolir
+wait 30
+click Démolir
+wait 20
+click Confirmer
+wait 20
+close
+close
+wait 520
+log == Démolie, objets tombés
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Item.id
+wait 10
+say /save-all flush
+wait 60
+say /gamemode spectator
+say /tp @s 58 50 -23 facing 77 39 -41
+wait 40
+shot nordique-demolie-1
+say /tp @s 97 48 -65 facing 77 39 -44
+wait 30
+shot nordique-demolie-2
+log ==== original
+say /gamemode survival
+say /clear @s
+say /give @s minecolonies:blockhutbarracks
+say /commerce tresor 1 50000
+say /commerce caisses 1 bois 500
+say /commerce caisses 1 brique 500
+say /commerce caisses 1 pierre 500
+say /commerce caisses 1 minerai 500
+say /tp @s 70 43 33
+wait 60
+slot 5
+use 70 42 30 south
+wait 20
+clickat 90 316
+wait 20
+click Changer
+wait 20
+scroll 1
+scroll 1
+scroll 1
+scroll 1
+scroll 1
+scroll 1
+wait 10
+clickat 106 284
+wait 10
+shot original-choix
+click Choisir ce style
+wait 30
+shot original-style
+close
+close
+log == Caserne niveau 1
+say /tp @s 75 38 -42
+wait 60
+slot 0
+use 75 37 -42 up
+wait 80
+click onstruire
+wait 400
+click Quitter
+wait 20
+slot 5
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Item.id
+wait 10
+say /kill @e[type=item]
+say /tp @s 75 38 -40
+wait 40
+use 75 38 -42 south
+wait 20
+click Améliorer
+wait 1150
+log == Caserne niveau 2, objets tombés
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Item.id
+wait 10
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Pos
+wait 10
+say /save-all flush
+wait 60
+log == Caserne sauvée
+tape 290
+say /gamemode spectator
+say /tp @s 58 50 -23 facing 77 41 -41
+wait 40
+shot original-vue-1
+say /tp @s 60 50 -70 facing 78 41 -46
+wait 30
+shot original-vue-2
+say /tp @s 97 50 -23 facing 77 41 -41
+wait 30
+shot original-vue-3
+say /tp @s 75 46 -30 facing 75 41 -50
+wait 30
+shot original-vue-4
+log == Démolition
+say /kill @e[type=item]
+say /gamemode survival
+say /tp @s 75 38 -40
+wait 40
+use 75 38 -42 south
+wait 20
+click démolir
+wait 30
+click Démolir
+wait 20
+click Confirmer
+wait 20
+close
+close
+wait 520
+log == Démolie, objets tombés
+say /execute as @e[type=item,x=50,y=30,z=-80,dx=60,dy=40,dz=60] run data get entity @s Item.id
+wait 10
+say /save-all flush
+wait 60
+say /gamemode spectator
+say /tp @s 58 50 -23 facing 77 39 -41
+wait 40
+shot original-demolie-1
+say /tp @s 97 48 -65 facing 77 39 -44
+wait 30
+shot original-demolie-2
+quit
