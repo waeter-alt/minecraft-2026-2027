@@ -261,11 +261,20 @@ public final class DemolitionSite implements Site
                     final BlockState planned = palette[structure[y][z][x]];
                     final BlockPos pos = origin.offset(x, y, z);
                     final boolean remblai = remblai(level, planned, pos, emprise(), sol);
+                    final BlockState state = level.getBlockState(pos);
+                    if (planned.isAir() && pos.getY() <= sol)
+                    {
+                        // A cellar this level dug and a later one filled up, with stone: earth again
+                        if (!state.isAir() && !state.is(Blocks.WATER) && !state.is(Blocks.DIRT) && !state.is(Blocks.GRASS_BLOCK) && !(state.getBlock() instanceof IBuilderUndestroyable) && !vus.contains(pos))
+                        {
+                            restes.add(pos);
+                        }
+                        continue;
+                    }
                     if (planned.isAir() || pos.getY() <= sol && (planned.is(Blocks.DIRT) || planned.is(Blocks.GRASS_BLOCK)) || !remblai && BuiltInRegistries.BLOCK.getKey(planned.getBlock()).getNamespace().equals("structurize"))
                     {
                         continue;
                     }
-                    final BlockState state = level.getBlockState(pos);
                     if ((remblai ? !state.isAir() : state.is(planned.getBlock())) && !(state.getBlock() instanceof IBuilderUndestroyable) && state.getBlock() != Blocks.WATER && !vus.contains(pos))
                     {
                         restes.add(pos);
