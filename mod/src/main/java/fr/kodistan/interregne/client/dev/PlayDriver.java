@@ -8,6 +8,7 @@ import com.ldtteam.blockui.controls.TextField;
 import com.ldtteam.blockui.views.View;
 import com.mojang.blaze3d.platform.NativeImage;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.mixin.client.MouseHandlerJoueurAccess;
 import fr.kodistan.interregne.client.camera.AerialCamera;
 import fr.kodistan.interregne.client.arena.ArenaDeathCamera;
 import fr.kodistan.interregne.client.tutorial.ClientTutorial;
@@ -74,7 +75,10 @@ import java.util.Locale;
  * waitnote 200 text            (like waitchat, from the start of the order before: a screen's answer to the click just made)
  * clickat x y                  (GUI coordinates)     type text     key 256 [2] (GLFW key on the open screen, 2 = with Ctrl)
  * press key.map                (a key binding whose name contains the text, as if tapped)
- * tape 66                      (that GLFW key pressed for real, whatever is bound to it)
+ * tape 66 [30]                 (that GLFW key pressed for real, whatever is bound to it, held 3 ticks or that many)
+ * enfonce 66 | relache 66      (the same key pressed and left down, until released: what it does while held is read in between)
+ * clicdroit on|off             (the right mouse button pressed and left down on the world, then released)
+ * sorts                        (hotbar slot, spell bar with its keys and cooldowns, roll, food and position)
  * use x y z [face]             (right-click that block's face, default up: opens huts, places the held block)
  * useitem      hit [type]      (attack the nearest entity in reach, optionally whose type id contains [type])
  * slot 0-8     look yaw pitch     walk ticks     sneak on|off
@@ -576,13 +580,25 @@ public final class PlayDriver
                 escapeOnRevive = true;
                 return "ok";
             case "tape":
-                // A real key press, as GLFW hands it to the game (GLFW code), held three ticks
-                if (waited == 0 || waited == 3)
+                // A real key press, as GLFW hands it to the game (GLFW code), held three ticks unless told otherwise
+                final int tenue = a.length > 1 ? Integer.parseInt(a[1]) : 3;
+                if (waited == 0 || waited == tenue)
                 {
                     final int code = Integer.parseInt(a[0]);
                     mc.keyboardHandler.keyPress(mc.getWindow().getWindow(), code, org.lwjgl.glfw.GLFW.glfwGetKeyScancode(code), waited == 0 ? 1 : 0, 0);
                 }
-                return waited < 3 ? null : "ok";
+                return waited < tenue ? null : "ok";
+            case "enfonce", "relache":
+            {
+                final int code = Integer.parseInt(a[0]);
+                mc.keyboardHandler.keyPress(mc.getWindow().getWindow(), code, org.lwjgl.glfw.GLFW.glfwGetKeyScancode(code), verb.equals("enfonce") ? 1 : 0, 0);
+                return "ok";
+            }
+            case "clicdroit":
+                ((MouseHandlerJoueurAccess) mc.mouseHandler).interregne$onPress(mc.getWindow().getWindow(), 1, arg.equals("on") ? 1 : 0, 0);
+                return "ok";
+            case "sorts":
+                return player == null ? "ERREUR pas en jeu" : SortsEtat.lire(player);
             case "press":
                 for (final KeyMapping mapping : mc.options.keyMappings)
                 {

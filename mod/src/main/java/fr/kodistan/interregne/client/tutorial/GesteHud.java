@@ -3,6 +3,7 @@ package fr.kodistan.interregne.client.tutorial;
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import fr.kodistan.interregne.client.ClientCrateStock;
 import fr.kodistan.interregne.client.build.BaguettePortee;
+import fr.kodistan.interregne.client.touches.Touches;
 import fr.kodistan.interregne.client.tutorial.conseils.Cartes;
 import fr.kodistan.interregne.client.tutorial.conseils.ManqueCaisses;
 import fr.kodistan.interregne.client.tutorial.conseils.Monde;
@@ -196,19 +197,16 @@ public final class GesteHud
         final int place = caseDuSceptre(minecraft);
         if (place >= 0)
         {
-            // The digit row by its digit: on an AZERTY keyboard the 7 is « È », read as the inventory's E on a key cap
-            final com.mojang.blaze3d.platform.InputConstants.Key touche = minecraft.options.keyHotbarSlots[place].getKey();
-            return touche.getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM && touche.getValue() == org.lwjgl.glfw.GLFW.GLFW_KEY_1 + place
-                     ? Integer.toString(place + 1) : touche.getDisplayName().getString();
+            return Touches.nom(minecraft.options.keyHotbarSlots[place]);
         }
         for (int i = Inventory.getSelectionSize(); i < inv.items.size(); i++)
         {
             if (wand(inv.getItem(i)))
             {
-                return minecraft.options.keyInventory.getTranslatedKeyMessage().getString();
+                return Touches.nom(minecraft.options.keyInventory);
             }
         }
-        return wand(minecraft.player.getOffhandItem()) ? minecraft.options.keySwapOffhand.getTranslatedKeyMessage().getString() : null;
+        return wand(minecraft.player.getOffhandItem()) ? Touches.nom(minecraft.options.keySwapOffhand) : null;
     }
 
     /** The slot of the hotbar that holds the wand, the one in hand first, or -1. */

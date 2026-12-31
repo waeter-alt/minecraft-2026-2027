@@ -919,8 +919,8 @@ public final class RelaisBody implements HutBody
         Ui.label(graphics, kit.font(), "CONTRATS", x, y);
         final String map = "Carte du royaume";
         kit.anchor(Anchors.RELAIS_CARTE, x + width - kit.buttonWidth(map), y - 3, kit.buttonWidth(map), 14);
-        kit.button(graphics, mouseX, mouseY, x + width - kit.buttonWidth(map), y - 3, map, Ui.ButtonStyle.SECONDARY, true, "Touche "
-          + fr.kodistan.interregne.client.commerce.MapKey.MAPPING.getTranslatedKeyMessage().getString(),
+        kit.button(graphics, mouseX, mouseY, x + width - kit.buttonWidth(map), y - 3, map, Ui.ButtonStyle.SECONDARY, true,
+          fr.kodistan.interregne.client.commerce.MapKey.touche() == null ? null : "Touche " + fr.kodistan.interregne.client.commerce.MapKey.touche(),
           () -> Minecraft.getInstance().setScreen(new KingdomMapScreen(Minecraft.getInstance().screen)));
         y += 12;
         if (relais.affichees().isEmpty())

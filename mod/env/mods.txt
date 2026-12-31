@@ -13,6 +13,7 @@ both arsenal-rpg-series
 both better-combat
 both bundle-api
 both cloth-config
+both combat-roll
 both critical-strike
 both curios
 both forgified-fabric-api

@@ -1,0 +1,205 @@
+# Touches d'action et roulade : bash tools/pilote_essai.sh SandboxV2 tools/essais_touches/touches.txt <images>
+# (codes GLFW : Q=81 E=69 R=82 F=70 Tab=258 Z=90 C=67 ²=96 Alt=342 <=162 Échap=256, places QWERTY)
+wait 40
+tuto off
+say /time set noon
+say /gamerule doMobSpawning false
+say /gamerule doDaylightCycle false
+say /gamemode creative
+say /tp @s 3000 201 3000
+wait 40
+say /fill 2975 199 2975 3025 199 3025 minecraft:smooth_stone
+wait 20
+say /tp @s 3000 200 3000 180 0
+say /clear @s
+say /item replace entity @s hotbar.0 with wizards:wand_netherite_arcane[spell_engine:spell_container={access:"MAGIC",pool:"wizards:arcane",max_spell_count:5,spell_ids:["wizards:arcane_bolt","wizards:arcane_blast","wizards:arcane_missile","wizards:arcane_beam","wizards:arcane_blink"]}]
+say /item replace entity @s hotbar.1 with minecraft:stone_sword
+say /item replace entity @s hotbar.2 with minecraft:bread 16
+say /gamemode survival
+say /summon minecraft:zombie 3000 200 2990 {NoAI:1b,PersistenceRequired:1b,Health:2000f,attributes:[{id:"minecraft:generic.max_health",base:2000}]}
+wait 40
+wait 20
+slot 0
+wait 10
+sorts
+shot t1-barre-de-sorts
+log === quatre sorts, chacun lu pendant qu'on tient sa touche
+enfonce 81
+wait 12
+sorts
+shot t1a-sort-a
+wait 25
+relache 81
+wait 30
+enfonce 69
+wait 25
+sorts
+relache 69
+wait 60
+enfonce 82
+wait 25
+sorts
+relache 82
+wait 60
+tape 70 10
+sorts
+say /tp @s 3000 200 3000 180 0
+wait 40
+log === 1 a 9 choisissent l'objet, arme en main
+tape 50
+sorts
+tape 51
+sorts
+tape 57
+sorts
+tape 49
+sorts
+log === clic droit
+clicdroit on
+wait 12
+sorts
+wait 15
+clicdroit off
+wait 10
+log === inventaire : Tab ouvre et ferme
+tape 258
+wait 5
+screen
+shot t2-inventaire
+tape 258
+wait 5
+state
+log === E n'ouvre plus l'inventaire
+tape 69 2
+wait 5
+state
+log === coffre
+say /setblock 3001 200 2998 minecraft:chest
+wait 10
+use 3001 200 2998 up
+wait 10
+state
+tape 258
+wait 5
+state
+log === sac a dos
+say /setblock 3002 200 2998 minecraft:air
+say /give @s sophisticatedbackpacks:backpack
+wait 5
+tape 66
+wait 10
+state
+tape 258
+wait 5
+state
+log === le chat n'est pas une touche
+tape 84
+wait 5
+state
+tape 81
+tape 69
+tape 82
+tape 70
+tape 258
+tape 90
+tape 342
+wait 5
+sorts
+state
+shot t2b-chat
+close
+wait 5
+state
+log === jeter, changer de main, liste
+slot 1
+tape 90
+wait 5
+sorts
+inv
+slot 2
+tape 67
+wait 5
+inv
+tape 67
+wait 5
+inv
+tape 96 20
+log === roulade
+slot 0
+wait 100
+sorts
+tape 342
+sorts
+shot t3-roulade
+wait 6
+sorts
+shot t4-roulade-recharge
+wait 40
+sorts
+wait 60
+sorts
+log === roulade refusee pendant la recharge
+tape 342
+wait 10
+tape 342
+sorts
+wait 100
+log === accroupi, bouclier : le sort de l'arme passe sur <
+say /item replace entity @s weapon.offhand with minecraft:shield
+wait 10
+sorts
+shot t5-bouclier
+enfonce 162
+wait 12
+sorts
+wait 20
+relache 162
+say /item replace entity @s weapon.offhand with minecraft:air
+log === a cheval : R ouvre le menu du cheval
+say /summon minecraft:horse 3003 200 3000 {Tame:1b,SaddleItem:{id:"minecraft:saddle",count:1},Tags:["m"]}
+wait 20
+tape 82 5
+wait 5
+state
+sorts
+wait 60
+say /ride @s mount @e[tag=m,limit=1]
+wait 20
+sorts
+enfonce 82
+wait 10
+sorts
+state
+shot t6-cheval-r
+relache 82
+wait 10
+tape 342
+sorts
+tape 90
+wait 5
+state
+inv
+say /ride @s dismount
+wait 20
+tape 82 30
+sorts
+say /kill @e[tag=m]
+log === navire : R les voiles, pas le sort
+say /fill 3010 199 2990 3024 199 3010 minecraft:water
+say /fill 3010 198 2990 3024 198 3010 minecraft:smooth_stone
+wait 10
+say /summon smallships:cog 3017 200 3000 {Tags:["n"]}
+wait 40
+say /ride @s mount @e[tag=n,limit=1]
+wait 40
+sorts
+shot t7-navire-avant
+tape 82 5
+wait 30
+sorts
+shot t8-navire-voiles
+tape 342
+sorts
+say /ride @s dismount
+wait 10
+quit

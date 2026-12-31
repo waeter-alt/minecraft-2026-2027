@@ -12,6 +12,7 @@ import icy.betterhorses.net.entity.HorseCartEntity;
 import icy.betterhorses.net.item.HorseCartItem;
 import icy.betterhorses.net.inventory.GearSlot;
 import icy.betterhorses.net.registry.BhContent;
+import icy.betterhorses.net.registry.BhRegistries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
@@ -20,6 +21,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -34,6 +36,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.WoolCarpetBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.entity.BannerPatternLayers;
 import net.minecraft.world.phys.Vec3;
@@ -56,8 +59,34 @@ public final class MontureEntites
     private static final Map<String, Item> ARMURES = Map.of("leather", Items.LEATHER_HORSE_ARMOR, "iron", Items.IRON_HORSE_ARMOR, "gold", Items.GOLDEN_HORSE_ARMOR,
       "diamond", Items.DIAMOND_HORSE_ARMOR);
 
+    /** On the horse's body: the order its rider chose in the saddle, until they dismount. */
+    private static final String ORDRE_EN_SELLE = "interregne_ordre_en_selle";
+
     private MontureEntites()
     {
+    }
+
+    /**
+     * The horse mod gives its wheel to a player on foot and sets an order of its own (wander) at every dismount: chosen in the
+     * saddle, where our key opens the wheel, « Rester ici » would never have been obeyed. The order is kept until then.
+     */
+    public static void retenirOrdre(final ServerPlayer player, final int cheval)
+    {
+        if (player.getVehicle() instanceof AbstractHorse horse && horse.getId() == cheval)
+        {
+            horse.getPersistentData().putString(ORDRE_EN_SELLE, IHorseData.of(horse).bh_getCommand().location().toString());
+        }
+    }
+
+    /** The rider leaves the saddle; the horse mod has just set its own order. */
+    static void rendreOrdre(final AbstractHorse horse)
+    {
+        final ResourceLocation ordre = ResourceLocation.tryParse(horse.getPersistentData().getString(ORDRE_EN_SELLE));
+        horse.getPersistentData().remove(ORDRE_EN_SELLE);
+        if (ordre != null && !ordre.getPath().isEmpty())
+        {
+            IHorseData.of(horse).bh_setCommand(ResourceKey.create(BhRegistries.COMMAND_TYPES, ordre));
+        }
     }
 
     /** A bare horse of this breed, with its numbers but nothing on its back; works on both sides (the screens' previews). */

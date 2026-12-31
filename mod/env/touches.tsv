@@ -17,6 +17,7 @@
 # mod bundle-api-neoforge-1.1.0.jar
 # mod cloth-config-15.0.140-neoforge.jar
 # mod collective-1.21.1-8.13.jar
+# mod combat_roll-neoforge-2.0.6+1.21.1.jar
 # mod coroutil-neoforge-1.21.0-1.3.8.jar
 # mod create-1.21.1-6.0.10.jar
 # mod critical_strike-neoforge-1.0.4+1.21.1.jar
@@ -323,3 +324,4 @@ keybindings.spell_engine.spell_hotbar_9	key.keyboard.unknown	NONE
 keybindings.spell_engine.tooltip_details	key.keyboard.unknown	NONE
 keybinds.bettercombat.feint	key.keyboard.unknown	NONE
 keybinds.bettercombat.toggle_mine_with_weapons	key.keyboard.unknown	NONE
+keybinds.combat_roll.roll	key.keyboard.r	NONE

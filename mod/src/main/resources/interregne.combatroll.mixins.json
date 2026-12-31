@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "fr.kodistan.interregne.mixin.combatroll",
+  "plugin": "fr.kodistan.interregne.mixin.combatroll.CombatRollMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "RouladeToucheMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

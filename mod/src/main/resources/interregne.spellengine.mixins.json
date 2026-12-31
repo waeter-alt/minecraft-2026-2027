@@ -12,7 +12,7 @@
   ],
   "client": [
     "BarreSortsTouchesMixin",
-    "BarreSortsChiffresMixin"
+    "BarreSortsNomsMixin"
   ],
   "injectors": {
     "defaultRequire": 1

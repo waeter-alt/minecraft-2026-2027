@@ -5,6 +5,10 @@ file = "config/DistantHorizons.toml"
 hash = "a22950b7608c913cdc4a75d1eec772b8b62cb613335946d7cca3550f8423a36c"
 
 [[files]]
+file = "config/combat_roll/hud_config.json"
+hash = "ebe439d12d49ef91675ce636b891fe453bbb370bf1ae86fef4451aa676b9906b"
+
+[[files]]
 file = "config/fancymenu/assets/kodistan/titre_avant.afma"
 hash = "1cea8e66fde5858145c3c68b15eb83b6fc854c9661a3eb8df5a9b37c5fa17fe1"
 
@@ -245,6 +249,11 @@ metafile = true
 [[files]]
 file = "mods/collective.pw.toml"
 hash = "91b02e9cec31a059412c6eaf8cbcc81d50864853f92520fe6435c95a3a3a1a36"
+metafile = true
+
+[[files]]
+file = "mods/combat-roll.pw.toml"
+hash = "8baa61755be2c2da3726bb99f26ae4fdb7e1799aa494e38031dd096ec11e30b6"
 metafile = true
 
 [[files]]

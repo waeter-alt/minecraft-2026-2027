@@ -601,6 +601,12 @@ public final class MembresScreen extends ModuleScreen
     }
 
     @Override
+    public boolean saisit()
+    {
+        return modale == null && vue == Vue.LISTE;
+    }
+
+    @Override
     public boolean charTyped(final char c, final int modifiers)
     {
         if (modale == null && vue == Vue.LISTE && (Character.isLetterOrDigit(c) || c == '_') && cherche.length() < 16)

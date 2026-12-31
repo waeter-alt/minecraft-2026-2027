@@ -4,6 +4,10 @@ import com.mojang.blaze3d.platform.InputConstants;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.mixin.client.KeyMappingAccessor;
 import net.minecraft.client.KeyMapping;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.Entity;
@@ -11,6 +15,7 @@ import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.settings.IKeyConflictContext;
 import net.neoforged.neoforge.client.settings.KeyModifier;
+import org.lwjgl.glfw.GLFW;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -19,6 +24,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -53,8 +60,7 @@ public final class Touches
           .filter(m -> !m.getName().startsWith(ReglesTouches.RETIREES)).toArray(KeyMapping[]::new);
         final Path fichier = minecraft.gameDirectory.toPath().resolve(FAITES);
         final Set<String> faites = lire(fichier);
-        boolean changees = false;
-        boolean nouvelles = false;
+        final List<ReglesTouches.Etat> etats = new ArrayList<>();
         for (final KeyMapping mapping : minecraft.options.keyMappings)
         {
             final ReglesTouches.Situation situation = ReglesTouches.SITUATIONS.get(mapping.getName());
@@ -62,24 +68,41 @@ public final class Touches
             {
                 mapping.setKeyConflictContext(new Contexte(mapping.getKeyConflictContext(), situation));
             }
-            final boolean sans = ReglesTouches.SANS_TOUCHE.contains(mapping.getName());
-            final String deplacee = ReglesTouches.DEPLACEES.get(mapping.getName());
-            if (!sans && deplacee == null)
+            etats.add(new ReglesTouches.Etat(
+              new ReglesTouches.Touche(mapping.getName(), mapping.getDefaultKey().getName(), mapping.getDefaultKeyModifier().name()),
+              touche(mapping), faites.contains(mapping.getName())));
+        }
+        final Map<String, ReglesTouches.Touche> changements = ReglesTouches.migrer(etats);
+        boolean changees = false;
+        boolean nouvelles = false;
+        for (final KeyMapping mapping : minecraft.options.keyMappings)
+        {
+            final ReglesTouches.Touche regle = ReglesTouches.regle(mapping.getName());
+            if (regle == null)
             {
                 continue;
             }
-            final InputConstants.Key voulue = sans ? InputConstants.UNKNOWN : InputConstants.getKey(deplacee);
             final boolean intacte = mapping.getKey().equals(mapping.getDefaultKey()) && mapping.getKeyModifier() == mapping.getDefaultKeyModifier();
+            final InputConstants.Key voulue = InputConstants.getKey(regle.touche());
             ((KeyMappingAccessor) mapping).interregne$setDefaultKey(voulue);
-            if (faites.add(mapping.getName()))
+            if (!faites.add(mapping.getName()))
             {
-                nouvelles = true;
+                continue;
+            }
+            nouvelles = true;
+            if (!changements.containsKey(mapping.getName()))
+            {
                 if (intacte && !mapping.getKey().equals(voulue))
                 {
-                    mapping.setKeyModifierAndCode(KeyModifier.NONE, voulue);
-                    changees = true;
-                    InterregneMod.LOGGER.info("[Touches] {} → {}", mapping.getName(), voulue.getName());
+                    InterregneMod.LOGGER.info("[Touches] {} reste sur {} : le joueur a déjà donné {} à autre chose", mapping.getName(),
+                      mapping.getKey().getName(), voulue.getName());
                 }
+            }
+            else if (!mapping.getKey().equals(voulue))
+            {
+                mapping.setKeyModifierAndCode(KeyModifier.NONE, voulue);
+                changees = true;
+                InterregneMod.LOGGER.info("[Touches] {} → {}", mapping.getName(), voulue.getName());
             }
         }
         changees |= parLettre(minecraft, faites);
@@ -152,7 +175,7 @@ public final class Touches
     private static String imprime(final String nom)
     {
         final InputConstants.Key key = InputConstants.getKey(nom);
-        return org.lwjgl.glfw.GLFW.glfwGetKeyName(key.getValue(), 0);
+        return GLFW.glfwGetKeyName(key.getValue(), 0);
     }
 
     private static ReglesTouches.Touche touche(final KeyMapping mapping)
@@ -206,6 +229,64 @@ public final class Touches
         }
     }
 
+    /**
+     * The key as it is written on the player's keyboard, short enough for a key cap: his letter (« A » on an AZERTY keyboard
+     * where the game says the place Q), the digit of the top row rather than the « & » or « É » printed there, « Alt », « Maj ».
+     * Empty when the action has no key.
+     */
+    public static String nom(final KeyMapping mapping)
+    {
+        final InputConstants.Key key = mapping.getKey();
+        if (key.equals(InputConstants.UNKNOWN))
+        {
+            return "";
+        }
+        if (key.getType() == InputConstants.Type.KEYSYM)
+        {
+            final int code = key.getValue();
+            if (code >= GLFW.GLFW_KEY_1 && code <= GLFW.GLFW_KEY_9 && mapping.getKeyModifier() == KeyModifier.NONE)
+            {
+                return Integer.toString(code - GLFW.GLFW_KEY_0);
+            }
+            if (mapping.getKeyModifier() == KeyModifier.NONE)
+            {
+                switch (code)
+                {
+                    case GLFW.GLFW_KEY_LEFT_SHIFT, GLFW.GLFW_KEY_RIGHT_SHIFT:
+                        return "Maj";
+                    case GLFW.GLFW_KEY_LEFT_CONTROL, GLFW.GLFW_KEY_RIGHT_CONTROL:
+                        return "Ctrl";
+                    case GLFW.GLFW_KEY_LEFT_ALT:
+                        return "Alt";
+                    default:
+                        break;
+                }
+            }
+        }
+        final String nom = mapping.getTranslatedKeyMessage().getString();
+        return nom.length() == 1 ? nom.toUpperCase(Locale.ROOT) : nom;
+    }
+
+    /** The same cut to {@code max} letters (« Espace » → « Esp »), for a cap that has neighbours. */
+    public static String court(final KeyMapping mapping, final int max)
+    {
+        final String nom = nom(mapping);
+        return nom.length() <= max ? nom : nom.substring(0, Math.min(3, max)).strip();
+    }
+
+    /** The same for an action by its name; empty when no mod declares it. */
+    public static String nom(final String action)
+    {
+        for (final KeyMapping mapping : Minecraft.getInstance().options.keyMappings)
+        {
+            if (mapping.getName().equals(action))
+            {
+                return nom(mapping);
+            }
+        }
+        return "";
+    }
+
     static boolean dans(final ReglesTouches.Situation situation)
     {
         final Minecraft minecraft = Minecraft.getInstance();
@@ -218,8 +299,33 @@ public final class Touches
             case A_PIED -> !selle || minecraft.screen != null;
             case EN_SELLE -> selle && minecraft.screen == null;
             case EN_NAVIRE -> navire;
-            case HORS_NAVIRE -> !navire;
+            case SANS_MONTURE -> !selle && !navire;
+            case ECRAN -> minecraft.screen != null;
         };
+    }
+
+    /**
+     * A key released while its situation is over (R let go in the saddle) never reaches its action, which would start again
+     * by itself back on foot: it is let go here.
+     */
+    @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
+    public static final class Relacher
+    {
+        private Relacher()
+        {
+        }
+
+        @SubscribeEvent
+        public static void onTick(final ClientTickEvent.Post event)
+        {
+            for (final KeyMapping mapping : Minecraft.getInstance().options.keyMappings)
+            {
+                if (mapping.getKeyConflictContext() instanceof Contexte contexte && !contexte.isActive())
+                {
+                    mapping.setDown(false);
+                }
+            }
+        }
     }
 
     record Contexte(IKeyConflictContext base, ReglesTouches.Situation situation) implements IKeyConflictContext
@@ -233,19 +339,11 @@ public final class Touches
         @Override
         public boolean conflicts(final IKeyConflictContext autre)
         {
-            if (autre instanceof Contexte contexte && exclusives(situation, contexte.situation))
+            if (autre instanceof Contexte contexte && ReglesTouches.exclusives(situation, contexte.situation))
             {
                 return false;
             }
             return autre == this || base.conflicts(autre instanceof Contexte contexte ? contexte.base : autre);
-        }
-
-        private static boolean exclusives(final ReglesTouches.Situation a, final ReglesTouches.Situation b)
-        {
-            return a == ReglesTouches.Situation.A_PIED && b == ReglesTouches.Situation.EN_SELLE
-              || a == ReglesTouches.Situation.EN_SELLE && b == ReglesTouches.Situation.A_PIED
-              || a == ReglesTouches.Situation.EN_NAVIRE && b == ReglesTouches.Situation.HORS_NAVIRE
-              || a == ReglesTouches.Situation.HORS_NAVIRE && b == ReglesTouches.Situation.EN_NAVIRE;
         }
     }
 }

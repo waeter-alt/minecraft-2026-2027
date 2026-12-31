@@ -1,0 +1,71 @@
+# Roulade et sorts muets là où on écrit et en mode construction : bash tools/pilote_essai.sh SandboxV2 tools/essais_touches/champs.txt <images>
+wait 40
+tuto off
+say /time set noon
+say /gamemode creative
+say /tp @s 200 101 200
+wait 60
+say /fill 194 100 194 206 100 206 minecraft:stone
+say /setblock 202 101 200 minecraft:anvil
+wait 10
+say /tp @s 200 101 200 180 0
+wait 5
+say /gamemode survival
+wait 5
+say /clear @s
+say /item replace entity @s hotbar.0 with minecraft:stone_sword
+wait 5
+log === enclume : on ecrit dans le champ (epee posee : le champ est actif)
+use 202 101 200 up
+wait 10
+state
+clickat 168 217
+wait 3
+clickat 187 122
+wait 5
+tape 81
+tape 69
+tape 342
+wait 5
+state
+sorts
+shot e4-enclume
+tape 258
+wait 5
+state
+tape 256
+wait 5
+state
+log === recherche du mode creatif
+say /gamemode creative
+wait 10
+tape 258
+wait 10
+screen
+shot e2-creatif
+tape 258
+wait 5
+state
+close
+log === mode construction : aucune roulade
+say /gamemode survival
+say /item replace entity @s hotbar.0 with structurize:sceptergold
+wait 5
+slot 0
+useitem
+wait 40
+clickat 248 200
+wait 10
+click Choisir ce style
+wait 60
+state
+sorts
+tape 342
+wait 3
+sorts
+shot e3-construction
+tape 82
+wait 20
+state
+sorts
+quit
