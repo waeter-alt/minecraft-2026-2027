@@ -5,7 +5,7 @@ dire arene ouvrir feu
 attendre 900
 dire arene rejoindre
 attendre 300
-fermer
+touche 256
 attendre 60
 etat
 dire gamemode spectator
