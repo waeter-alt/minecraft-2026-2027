@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.client.arena;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.kodistan.interregne.InterregneMod;
@@ -50,6 +51,11 @@ public final class DrapeauxSalles
     /** Through the water of the Abysses: tinted by it, not drowned in it. */
     private static final float EAU_DEBUT = 45;
     private static final float EAU_FIN = 260;
+    /**
+     * Ours, to be drawn at once: Iris, even without a shader, replaces the game's buffers during the level by its own, whose
+     * {@code endBatch(type)} does nothing. They are drawn later, under the water's fog again.
+     */
+    private static final MultiBufferSource.BufferSource SOUS_L_EAU = MultiBufferSource.immediate(new ByteBufferBuilder(1 << 16));
     private static final float MAT = 11;
     /** Higher in play, to clear the towers seen from the ground; the respawn screen looks from above and keeps its framing. */
     private static final float MAT_EN_JEU = 14;
@@ -86,7 +92,8 @@ public final class DrapeauxSalles
         // Kept short: the waves are sines of it, and a float loses its decimals as it grows
         final float temps = Util.getMillis() % 628_318L / 1000F;
         final PoseStack pose = event.getPoseStack();
-        final MultiBufferSource.BufferSource tampons = minecraft.renderBuffers().bufferSource();
+        final FogType fluide = event.getCamera().getFluidInCamera();
+        final MultiBufferSource.BufferSource tampons = fluide == FogType.WATER ? SOUS_L_EAU : minecraft.renderBuffers().bufferSource();
         final RenderType type = RenderType.beaconBeam(BLANC, !opaque);
         final Trait trait = new Trait(tampons.getBuffer(type));
 
@@ -124,7 +131,6 @@ public final class DrapeauxSalles
         // rooms still showed. The fogs that are part of the game stay: blindness, the Blizzard, the Maelstrom.
         final float debut = RenderSystem.getShaderFogStart();
         final float fin = RenderSystem.getShaderFogEnd();
-        final FogType fluide = event.getCamera().getFluidInCamera();
         if (film != null || !aveugle(minecraft.player) && !tempete())
         {
             if (fluide == FogType.NONE)
