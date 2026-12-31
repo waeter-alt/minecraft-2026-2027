@@ -34,7 +34,7 @@ Le PvP est un **mode de jeu à part**. On y entre, on y perd son inventaire de s
 
 - Une seule arène ouverte par jour, à tour de rôle sur les 7.
 - Mêlée générale : chacun pour soi, sauf les joueurs d'une **même colonie**, qui ne peuvent pas se blesser.
-- Rythme nerveux : réapparition en 4 s, bonus sur socles, munitions à ramasser, annonces façon League of Legends.
+- Rythme nerveux : réapparition en 5 s, bonus sur socles, munitions à ramasser, annonces façon League of Legends.
 
 Tout le code vit dans un nouveau paquet `fr.kodistan.interregne.arena` (serveur et logique) et `fr.kodistan.interregne.client.arena` (HUD, écrans, rendus). Le paquet `pvp/` actuel (zones sûres, règle de mort en survie) ne change pas, sauf des gardes « pas dans une arène » (voir 3.5).
 
@@ -244,9 +244,9 @@ C'est la partie la plus sensible du mode. La règle d'or : **le fichier du joueu
 
 ### 3.6 Mort et réapparition
 
-**En jeu** : à la mort, l'écran ne devient pas rouge ; la caméra s'élève au-dessus du lieu de la mort, un écran de réapparition montre un compte à rebours de 4 s, les **4 points d'apparition** (boutons sur une mini-carte, le plus éloigné des ennemis présélectionné) et le bouton « Changer de kit ». À la fin du compte à rebours, le joueur réapparaît au point choisi avec son kit, **invulnérable 3 s** (halo visible) ; l'invulnérabilité saute dès qu'il frappe.
+**En jeu** : à la mort, l'écran ne devient pas rouge ; la caméra s'élève au-dessus du lieu de la mort, un écran de réapparition montre un compte à rebours de 5 s et les **4 salles de départ** (la plus éloignée des ennemis présélectionnée). Le kit n'y change plus : il se change au guichet de la salle. À la fin du compte à rebours, le joueur réapparaît au point choisi avec son kit, **invulnérable 3 s** (halo visible) ; l'invulnérabilité saute dès qu'il frappe.
 
-**Comment** : dans une dimension d'arène, la mort vanilla **n'a jamais lieu**. Un écouteur `LivingDeathEvent` en priorité **la plus haute** l'annule, remet la vie au maximum, et fait passer le joueur en état **« mort d'arène »** pour la durée du compte à rebours, puis le fait réapparaître. Cet écouteur arrive **dans la même tâche que la sauvegarde d'inventaire** (T2) : sans lui, une mort dans l'arène serait une vraie mort vanilla. Il ne vise que les joueurs en partie (un joueur sans partie est renvoyé hors de l'arène dès qu'il y arrive, 3.5). Depuis T3 : état « mort d'arène » et point choisi, ci-dessous (`arena/ArenaDeath`, côté client `client/arena/ArenaDeathCamera` et `ArenaRespawnScreen`, paquets `ArenaDeathPayload` / `ArenaSpawnChoicePayload`). Le kit rendu à la réapparition reste le kit de base tant que les kits ne sont pas des données (T7) ; le bouton « Changer de kit » est grisé jusque-là.
+**Comment** : dans une dimension d'arène, la mort vanilla **n'a jamais lieu**. Un écouteur `LivingDeathEvent` en priorité **la plus haute** l'annule, remet la vie au maximum, et fait passer le joueur en état **« mort d'arène »** pour la durée du compte à rebours, puis le fait réapparaître. Cet écouteur arrive **dans la même tâche que la sauvegarde d'inventaire** (T2) : sans lui, une mort dans l'arène serait une vraie mort vanilla. Il ne vise que les joueurs en partie (un joueur sans partie est renvoyé hors de l'arène dès qu'il y arrive, 3.5). Depuis T3 : état « mort d'arène » et point choisi, ci-dessous (`arena/ArenaDeath`, côté client `client/arena/ArenaDeathCamera` et `ArenaRespawnScreen`, paquets `ArenaDeathPayload` / `ArenaSpawnChoicePayload`). Le kit rendu à la réapparition reste le kit de base tant que les kits ne sont pas des données (T7).
 
 **État « mort d'arène » (pas le mode Spectateur).** Le mode Spectateur est exclu : son menu (touches 1-9, molette) permet de se téléporter vers **n'importe quel joueur en ligne, dans n'importe quelle dimension** ; un mort d'arène pourrait se rendre chez un joueur de l'Overworld (base ennemie comprise), voler à travers les murs pour repérer l'arène, et la touche « contours » ferait briller tout le monde. À la place :
 - le joueur reste en **Aventure**, rendu **invisible** (et ses objets en main masqués), **invulnérable** (nos gardes annulent tout dégât reçu), immobile (modificateurs d'attributs à identifiant fixe : vitesse 0, saut 0, gravité 0), sans collision (équipe temporaire `arene_morts`, règle de collision « jamais ») ;
@@ -263,7 +263,7 @@ La chute dans le vide passe bien par la mort : les dégâts du vide déclenchent
 
 Ce que lâche un joueur tué : une partie de ses munitions (lot 3), rien d'autre.
 
-Réglages : `arena.respawnSeconds` (4, entre 3 et 5), `arena.spawnProtectionTicks` (60), `arena.killCreditSeconds` (10).
+Réglages : `arena.reapparitionSeconds` (5, entre 4 et 10), `arena.spawnProtectionTicks` (60), `arena.killCreditSeconds` (10).
 
 ### 3.7 Camps : les colonies
 
@@ -308,7 +308,7 @@ La déconnexion d'une victime frappée depuis moins de 10 s compte comme une mor
 | Objectif | point d'entrée `ArenaScore.objective(joueur, idObjectif, points)` : les gimmicks d'arène (lots 5-8) l'appelleront ; aucun objectif n'existe encore |
 | Kill par un soldat de renfort | compte pour son propriétaire, mais au tarif « kill par renfort » (réduit), sans multi-kill |
 
-**Contre le farm** (sans plafond de gains : décision de Duncan). Sans garde, tuer la même victime toutes les ~7 s (réapparition 4 s + protection 3 s, plus court que la fenêtre de multi-kill) enchaîne double, triple, quadra, penta, puis penta à chaque kill, plus la série : un second compte laissé immobile dans l'arène serait une source d'Influence illimitée. Règles proposées (à valider, question 14) :
+**Contre le farm** (sans plafond de gains : décision de Duncan). Sans garde, tuer la même victime toutes les ~8 s (réapparition 5 s + protection 3 s, plus court que la fenêtre de multi-kill) enchaîne double, triple, quadra, penta, puis penta à chaque kill, plus la série : un second compte laissé immobile dans l'arène serait une source d'Influence illimitée. Règles proposées (à valider, question 14) :
 - **même victime** retuée moins de `sameVictimSeconds` (120 s) après son dernier kill par le même tueur : le kill s'affiche dans le fil, mais **ne rapporte aucune Influence** et ne fait monter ni le multi-kill ni la série ;
 - **victime inactive** (aucun déplacement ni action depuis `afkSeconds`, 30 s) : même traitement ;
 - deux comptes connectés **depuis la même adresse IP** : leurs kills l'un sur l'autre ne rapportent rien (on ne refuse pas l'entrée : deux joueurs d'une même maison sont un cas réel).
@@ -356,7 +356,7 @@ Les fichiers sont lus au chargement des données (`AddReloadListenerEvent`) : un
 
 **Règles** :
 - Le kit est donné à la réapparition (et à l'entrée).
-- **Changer de kit** : depuis l'écran de réapparition (pendant le compte à rebours ; appliqué à la réapparition), ou au guichet **seulement pendant la protection d'apparition** (3 s après la réapparition, le guichet étant au point d'apparition), avec un délai minimum de `kitSwapCooldownSeconds` (30 s) entre deux changements au guichet. Le changement **garde le nombre de munitions** (converti dans la munition du nouveau kit, plafonné à son plafond) et ne redonne pas d'armes neuves en pleine vie : sans ça, changer de kit au guichet serait un plein gratuit qui contourne les cristaux et le plafond.
+- **Changer de kit** : au guichet de sa salle de départ, tant qu'on n'en est pas sorti (plus depuis l'écran de réapparition, 2026-12-31), avec un délai minimum de `kitSwapCooldownSeconds` (30 s) entre deux changements au guichet. Le changement **garde le nombre de munitions** (converti dans la munition du nouveau kit, plafonné à son plafond) et ne redonne pas d'armes neuves en pleine vie : sans ça, changer de kit au guichet serait un plein gratuit qui contourne les cristaux et le plafond.
 - **Modèle de paiement** : par défaut, un kit payant est **acheté pour la session** (jusqu'à la sortie de l'arène), puis redonné gratuitement à chaque réapparition. Voir question ouverte 3.
 - Payer = `Influence.tryRemove` (2.), dans le même tick que la vérification, refusé côté serveur si le solde ne suffit pas (le client n'est jamais cru).
 
@@ -388,8 +388,7 @@ Les identifiants Wizards ci-dessus sont relevés dans le jar (`mod/run/.env-cach
 - **Guichetier** : `ArenaVendor extends PathfinderMob`, aucune classe MineColonies, invulnérable, immobile, regarde le joueur proche, non persistant. Posé à l'ouverture (`ArenaRuntime.onOpened`, par les trois chemins d'ouverture), **reposé sans doublon** par `ensureFixtures` à l'entrée d'un joueur puis toutes les 100 ticks tant que quelqu'un joue (il disparaîtrait sinon au déchargement des chunks), retiré à la fermeture. Rendu provisoire : modèle humanoïde vanilla, texture à nous `textures/entity/guichetier.png`.
 - **Sept kits** dans `data/interregne/arene_kit/` : base (gratuit, flèches 16/32), mage de feu, mage de givre, paladin (runes 20/60), archère (flèches 32/64), voleur et guerrier (mode « recharge », sans munition). **Prix posés : 30 pour les kits « moyens »** : de la donnée, à valider par Duncan. Les kits RPG portent leur grimoire de classe et ses sorts (`ArenaAccessories`). Identifiants relevés dans les jars ; un objet inconnu désactive le kit au chargement.
 - **Acheté pour la session** (décision de Duncan) : redonné gratuitement à chaque réapparition, oublié à la sortie. Paiement par `Influence.tryRemove` côté serveur.
-- **Changement de kit** : depuis l'écran de réapparition (appliqué à la réapparition ; un choix reçu alors que le joueur est déjà vivant est refusé, rien n'est débité), ou au guichet : le clic sur le guichetier **pendant la protection d'apparition** et à moins de 4 blocs ouvre une **fenêtre de 15 s** (la protection ne dure que 3 s, trop peu pour lire un menu) ; le joueur n'est pas protégé plus longtemps pour autant. Délai de 30 s entre deux changements au guichet. Les munitions sont converties et plafonnées, jamais un plein gratuit.
-- **Écart** : le compte à rebours de réapparition (4 s) continue pendant le menu des kits ; geler le compte tant que le menu est ouvert est une question pour Duncan (passation, section 7).
+- **Changement de kit** (tel que livré en T7 ; depuis, seulement au guichet, tant qu'on est dans sa salle) : le clic sur le guichetier **pendant la protection d'apparition** et à moins de 4 blocs ouvre une **fenêtre de 15 s** (la protection ne dure que 3 s, trop peu pour lire un menu) ; le joueur n'est pas protégé plus longtemps pour autant. Délai de 30 s entre deux changements au guichet. Les munitions sont converties et plafonnées, jamais un plein gratuit.
 - GameTests `ArenaKitTests` (avec des kits de test en objets vanilla : le serveur de GameTests ne charge pas les mods RPG) ; JUnit `ArenaKitTest`, `InfluenceTryRemoveTest`. UiShot `arene-guichet`, `arene-guichet-pauvre`, `arene-guichet-reapparition`.
 - **Menu des kits** : le nom d'un kit passe sur autant de lignes qu'il faut, jamais coupé ; toutes les cartes prennent la hauteur de la plus haute. Quand la grille complète cacherait une rangée, les cartes passent en **compact** (sans l’icône de classe, déjà en tête des objets, marges serrées, bouton plus bas) : à `854x480@2`, les trois rangées tiennent sans défilement.
 
@@ -526,7 +525,7 @@ Dans une dimension d'arène, le HUD du mod (Influence, Couronnes, onglets de tou
 | Bonus actifs | haut gauche | icône + compte à rebours de chaque bonus |
 | Influence de la session | haut gauche, sous les bonus | étoile violette + total gagné depuis l'entrée |
 | Cercle de la batte | autour du **viseur** | se vide en 30 s, orange puis rouge les 5 dernières. En vue épaule (Shoulder Surfing, installé côté client), le viseur n'est plus au centre : le cercle est dessiné à la position du viseur fournie par l'API de Shoulder Surfing (déjà branchée, `CombatCameraPlugin`) ; sans ce mod, au centre de l'écran |
-| Réapparition | écran plein | compte à rebours, 4 points sur une mini-carte, « Changer de kit » |
+| Réapparition | écran plein | compte à rebours, choix de la salle parmi les 4 |
 
 Tout suit l'échelle d'interface, sans troncature ni chevauchement à aucune échelle (vérifié par UiShot à `1553x1011@4`, `1553x1011@2`, `854x480@2`). Icônes plutôt que texte.
 
@@ -675,7 +674,7 @@ Nouvelle section `arena` dans `Config.java` (valeurs par défaut proposées, tou
 |---|---|---|
 | `rotation` | croissant, feu, jungle, piege, abysses, tenebres, portes | ordre des jours, lundi d'abord |
 | `autoImport` | vrai | pose automatique au démarrage et à l'ouverture ; coupé en GameTest |
-| `respawnSeconds` | 4 | compte à rebours de réapparition (3 à 5) |
+| `reapparitionSeconds` | 5 | compte à rebours de réapparition (4 à 10) |
 | `spawnProtectionTicks` | 60 | invulnérabilité après réapparition |
 | `killCreditSeconds` | 10 | fenêtre du dernier frappeur (et de la déconnexion créditée) |
 | `multiKillSeconds` | 10 | écart max entre deux kills d'un multi-kill |

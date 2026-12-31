@@ -39,7 +39,7 @@ class ArenaSoundsReplacedTest
 
     /** He keeps the sound heard before. */
     private static final Set<String> KEPT = keys("""
-      tremplin zone.ejection zone.tictac objectif.capture eclat cristal touche kill
+      tremplin objectif.capture eclat cristal touche kill
       socle.courant socle.rare socle.epique rage.debut rage.pop batte.tictac
       ramassage.bonus ramassage.grand_bonus ramassage.objet ramassage.relique
       largage.descente largage.ouvre roue.tic

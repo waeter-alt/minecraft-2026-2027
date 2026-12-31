@@ -11,7 +11,7 @@ Conception et tableau « Livré » : [`arenes-gameplay.md`](arenes-gameplay.md).
 ### 0.1 Ce qui est fait
 
 - **Les 7 arènes sont actives** et reconstruites autour de leur gimmick par des générateurs Python versionnés (`atelier/scripts/arene_pvp_<id>.py`, bibliothèque `arene_pvp_commun.py`) ; `.nbt` dans `structure/arene/`, aucun bloc de commande dedans : pièges, portails, capteurs et Cœur sont en Java.
-- **4 zones sûres en hauteur par arène**, chacune avec son guichet et son guichetier : aucun dégât reçu ni infligé, aucun tir, éjection au bout de 20 s, intrus renvoyés dehors ; sortie par tremplin, ou par une chute amortie (Piège, Abysses).
+- **4 zones sûres en hauteur par arène**, chacune avec son guichet et son guichetier : aucun dégât reçu ni infligé, aucun tir, on y reste le temps qu'on veut, intrus renvoyés dehors ; sortie par tremplin, ou par une chute amortie (Piège, Abysses).
 - **Un gimmick par arène** (règle permanente, événement annoncé, objectif) :
 
 | Arène | Règle | Événement | Objectif |
@@ -33,7 +33,7 @@ Commits, du plus ancien au plus récent : `8beef944`, `fdf29427` (conception, pu
 
 ### 0.2 Décisions prises pendant le chantier (à valider par Duncan)
 
-- **Zones sûres** : on n'y entre qu'en y apparaissant, même un allié ; éjection au bout de 20 s (`safeZoneSeconds`), 10 s de plus une fois si le menu des kits est ouvert. Le guichet s'ouvre tant qu'on est dans sa zone (la fenêtre de 15 s des lots 1 à 4 n'existe plus). La protection d'apparition de 3 s part à la sortie de la zone.
+- **Zones sûres** : on n'y entre qu'en y apparaissant, même un allié ; on y reste le temps qu'on veut. Le guichet s'ouvre tant qu'on est dans sa zone (la fenêtre de 15 s des lots 1 à 4 n'existe plus). La protection d'apparition de 3 s part à la sortie de la zone.
 - **Objectifs** : payés au montant existant `influenceObjectiveDefault` (5), seulement s'il y a un adversaire actif dans l'arène ; la prime et les récompenses de série ne paient aucune Influence en plus (le « shutdown » existant suffit).
 - **Rareté** : batte et renforts restent rares (socle doré, largages) ; les récompenses de série ne donnent jamais un gros bonus.
 - **Pièges hors du Piège** : seules les Portes en ont (2 consoles par piège) ; ni le Croissant ni le Feu.
@@ -99,7 +99,7 @@ En plus de la section 9 (permission 2, chaque usage journalisé) : `/arene dev e
 ### 0.7 Ce qui se teste en jeu (en plus de la section 11)
 
 Dans chaque arène (`/arene ouvrir <id>`, `/arene rejoindre`) :
-1. **Zone sûre** : on apparaît au balcon, le guichet s'ouvre, on ne peut ni frapper ni tirer ; au bout de 20 s, éjection ; la sortie (tremplin ou chute) est grisante et sans dégât de chute ; impossible d'y remonter au grappin.
+1. **Zone sûre** : on apparaît au balcon, le guichet s'ouvre, on ne peut ni frapper ni tirer ; y rester 3 min : rien ne se passe ; la sortie (tremplin ou chute) est grisante et sans dégât de chute ; impossible d'y remonter au grappin.
 2. **Gimmick** : `/arene dev evenement <id> actif` pour voir l'événement (Blizzard, Éruption, Orage, Surtension, Brouillage, Panne, Maelström) ; prendre l'objectif à deux comptes.
 3. **Ressenti** : boucle de 30 s décrite pour chaque arène dans `arenes-gameplay.md` §4, rythme à 3 joueurs et à 10.
 4. **Modèles** : chaque objet en main, au sol, dans l'inventaire.
@@ -213,7 +213,7 @@ Le code est dans `mod/src/main/java/fr/kodistan/interregne/arena/` (serveur, log
 - **Gardes par dimension** plutôt que des gamerules globales : pas de monstres, pas de propagation du feu, pas de pluie. Les blocs de commande sont filtrés à la pose (liste blanche : pièges, portails ; choix technique laissé à l'agent) et n'écrivent plus aux ops.
 - **Seules les Portes sont actives** (positions provisoires). Les 6 autres arènes ont `active:false` jusqu'à la refonte des builds. *(Dépassé le 2026-12-10 : les 7 arènes sont actives, section 0.)*
 - **Sauvegarde de l'inventaire à états** (`en_attente` → `validee` → `rendue`), écrite de façon atomique, réconciliée à la connexion et au démarrage ; une sauvegarde illisible n'est jamais traitée comme absente.
-- **Mort d'arène sans mode Spectateur** (Aventure, invisible, immobile, au point de vue des morts) ; réapparition automatique à 4 s au point choisi, protection 3 s.
+- **Mort d'arène sans mode Spectateur** (Aventure, invisible, immobile, au point de vue des morts) ; réapparition automatique à 5 s au point choisi, protection 3 s.
 - **Camps** : une équipe vanilla par colonie, contour à la couleur de sa colonie à travers les murs.
 - **Kill crédité au dernier frappeur** pendant 10 s.
 - **Anti-farm sans plafond** : rien pour une même victime retuée avant 2 min, pour une victime inactive depuis 30 s (seules ses **vraies entrées** comptent : paquet client, saut, changement d'emplacement, objet utilisé, coup donné ; ni la rotation vue par le serveur, ni une poussée, ni le recul), ni entre deux comptes de même IP publique.
@@ -286,7 +286,7 @@ Cibles UiShot : `arene-respawn`, `arene-respawn-chute`, `arene-respawn-nom-long`
 2. **Modèles provisoires** de la batte (objet plat 16×16, ajouté après la vérification), du socle, du cristal, du coffre, de la bannière, du guichetier : les garder jusqu'au lot 7, ou relancer Blockbench pour des provisoires ?
 3. **Prix des kits** : 30 (moyen) et 60 (élémentaliste) Influence, base gratuite. À valider.
 4. **Proportion du cristal des kits de mêlée** : petit = 25 % de la recharge restante, gros = 100 %. À valider en jeu.
-5. **Menu des kits pendant le compte à rebours de réapparition** (4 s, automatique) : aujourd'hui le compte continue. Faut-il le geler tant que le menu est ouvert (avec un plafond) ?
+5. ~~Menu des kits pendant le compte à rebours de réapparition~~ : réglé le 2026-12-31, le kit ne se change plus qu'au guichet.
 6. **Fenêtre du guichet** : 15 s après le clic, protection non prolongée. Ressenti à valider en jeu.
 7. Le champ `bienvenue` des fichiers d'arène pointait vers un clip LoL ; il n'est plus utilisé. Le retirer, ou le garder pour plus tard ?
 8. Rythme des journées et sort des joueurs dans l'arène au changement de jour (réservé).
@@ -330,7 +330,7 @@ En jeu (opérateur, ou monde solo avec les commandes autorisées) :
 | `/arene dev bonus hate\|bond\|rage\|bouclier` | applique un bonus |
 | `/arene dev guichet` | ouvre la fenêtre du guichet sans la condition de protection |
 
-Réglages utiles pour le test (section `arena` de la config serveur : `mod/run/client/config/interregne-server.toml` pour le client de test en solo, `mod/run/server/config/interregne-server.toml` pour le serveur à deux comptes ; jeu fermé ; rien à changer pour la section 11) : `sameVictimSeconds` (mis à 0 par `serveurArene` sur le serveur à deux comptes), `afkSeconds`, `respawnSeconds`, `airdropMinutes`, `goldPedestalMinutes`, et les montants d'Influence.
+Réglages utiles pour le test (section `arena` de la config serveur : `mod/run/client/config/interregne-server.toml` pour le client de test en solo, `mod/run/server/config/interregne-server.toml` pour le serveur à deux comptes ; jeu fermé ; rien à changer pour la section 11) : `sameVictimSeconds` (mis à 0 par `serveurArene` sur le serveur à deux comptes), `afkSeconds`, `reapparitionSeconds`, `airdropMinutes`, `goldPedestalMinutes`, et les montants d'Influence.
 
 ## 10. Monde de test
 
@@ -353,9 +353,9 @@ Préparation : serveur et clients lancés comme en section 10 (`sameVictimSecond
 4. **Réapparition d'une victime inactive** : Luca reste inactif 30 s, Duncan le tue ; Luca réapparaît **sans toucher à rien** ; Duncan le retue dans les 30 s : « sans gain (IDLE_VICTIM) » (le virage de caméra imposé par la réapparition ne doit pas compter comme une activité).
 5. **Poussée** : Luca inactif ; Duncan le pousse en marchant contre lui, puis le tue : « sans gain (IDLE_VICTIM) ».
 6. **Multi-kill et série** : enchaîner des kills (avec un troisième compte si possible, le multi-kill ne compte que des victimes distinctes) ; annonces DOUBLÉ… et SÉRIE MEURTRIÈRE…, PENTAKILL en texte seul ; une série de 3 interrompue donne INTERRUPTION.
-7. **Mort et réapparition** : écran « Éliminé », mini-carte des 4 points, choix d'un point, réapparition à 4 s, protection 3 s qui saute au premier coup donné ; caméra de mort au-dessus de l'arène, et sur le dernier sol après une chute.
+7. **Mort et réapparition** : écran « Éliminé », mini-carte des 4 points, choix d'un point, réapparition à 5 s, protection 3 s qui saute au premier coup donné ; caméra de mort au-dessus de l'arène, et sur le dernier sol après une chute.
 8. **Contour des alliés** (le seul test qui demande une colonie commune : Duncan fonde une colonie en jeu et ajoute Luca comme membre depuis l'hôtel de ville, comme le ferait un joueur ; les deux quittent puis rejoignent l'arène) : même colonie → contour à sa couleur à travers les murs ; autre colonie → aucun ; allié mort → contour coupé ; après la sortie → plus rien. Même colonie → aucun dégât entre eux.
-9. **Guichet et kits** : clic droit sur le guichetier juste après la réapparition → menu des kits, prix dans le bouton ; achat avec assez d'Influence, refus sans assez ; le kit acheté revient gratuitement à chaque réapparition, et disparaît à la sortie ; changement depuis l'écran de réapparition (« Changer de kit ») ; vérifier que les vrais kits RPG (sorts, grimoire, runes) marchent, ce que les GameTests ne peuvent pas faire.
+9. **Guichet et kits** : clic droit sur le guichetier juste après la réapparition → menu des kits, prix dans le bouton ; achat avec assez d'Influence, refus sans assez ; le kit acheté revient gratuitement à chaque réapparition, et disparaît à la sortie ; vérifier que les vrais kits RPG (sorts, grimoire, runes) marchent, ce que les GameTests ne peuvent pas faire.
 10. **Socles et munitions** : ramasser en passant, rayon de couleur, anneau de retour ; munitions en bas à droite, rouges sous 20 % ; cristaux lâchés à la mort de l'autre ; cristal sur voleur ou guerrier : recharges raccourcies.
 11. **Bonus** : `/arene dev bonus rage` dans un couloir bas des Portes (taille plafonnée, pas d'étouffement, tremblement chez l'autre joueur), `bouclier` (absorbe puis se brise), `hate`, `bond`.
 12. **Batte** : `/arene dev donner batte` ; charge (vibre, brille), coup sur l'autre : arrêt sur image puis éjection ; cercle orange puis rouge autour du viseur, aussi en vue épaule ; « HOME RUN » en grand au-dessus du viseur, sur les deux écrans, au moment du coup ; batte cassée après un coup ou 30 s, l'objet d'avant revient. Rendu provisoire : batte plate à notre texture.
@@ -395,7 +395,7 @@ Légende : **fait** (codé et prouvé par test ou capture) ; **écart** (fait au
 | 4.1 Modèle provisoire, rendu séparé | fait | `VendorRenderer`, texture à nous ; modèle Blockbench au lot 7 |
 | 4.2 Grille de cartes, prix dans le bouton, vert/gris, « avoir/coût » en rouge | fait | UiShot `arene-guichet*`, zéro `!` ; cartes compactes à `854x480@2` |
 | 4.2 Kit donné à l'entrée et à la réapparition | fait | `aBoughtKitComesBackAfterADeathWithoutPayingAgain` |
-| 4.2 Changement depuis l'écran de réapparition | fait | `aRespawnChoiceWhileAliveIsRefused`, UiShot `arene-guichet-reapparition` |
+| 4.2 Changement depuis l'écran de réapparition | retiré le 2026-12-31 (décision de Duncan) | |
 | 4.2 Changement au guichet seulement pendant la protection, délai 30 s | fait, écart voulu | fenêtre de 15 s ouverte par le clic pendant la protection (`theCounterWindowOutlivesTheProtectionAndTheCooldownHolds`) ; question 7.6 |
 | 4.2 Munitions conservées et plafonnées au changement | fait | `theCounterSwapsTheKitAndKeepsTheAmmunition` |
 | 4.2 Acheté pour la session, `Influence.tryRemove` | fait | `notEnoughInfluenceIsRefused`, `theExitForgetsTheKitsAndLosesNothing`, JUnit `InfluenceTryRemoveTest` |

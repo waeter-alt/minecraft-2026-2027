@@ -109,7 +109,7 @@ public final class CommonShots
     private static void state(final String event, final int phase, final int ticks, final int total, final ArenaGimmickPayload.Bounty bounty)
     {
         fr.kodistan.interregne.client.arena.EventBannerHud.freeze(true);
-        GimmickHudLayer.demo(new ArenaGimmickPayload(ARENA, event, phase, ticks, total, List.of(), bounty, -1, 0, new CompoundTag()));
+        GimmickHudLayer.demo(new ArenaGimmickPayload(ARENA, event, phase, ticks, total, List.of(), bounty, false, new CompoundTag()));
     }
 
     /** A leader 40 blocks behind and to the right of the player, or the player themself. */

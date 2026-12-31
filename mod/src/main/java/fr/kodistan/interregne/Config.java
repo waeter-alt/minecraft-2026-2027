@@ -893,14 +893,6 @@ public final class Config
 
     // Lots 5 to 8: safe zones, launchpads, objectives, common items, events, gimmicks (mod/docs/arenes-gameplay.md, 10)
 
-    public static final ModConfigSpec.IntValue ARENA_SAFE_ZONE_SECONDS = BUILDER
-      .comment("A player is thrown out of their safe zone (spawn balcony) this long after appearing there")
-      .defineInRange("safeZoneSeconds", 60, 3, 600);
-
-    public static final ModConfigSpec.IntValue ARENA_SAFE_ZONE_MENU_EXTRA_SECONDS = BUILDER
-      .comment("The kit menu open in a safe zone delays the throw-out by this much at most, once")
-      .defineInRange("safeZoneMenuExtraSeconds", 10, 0, 600);
-
     public static final ModConfigSpec.IntValue ARENA_LAUNCH_FALL_IMMUNITY_SECONDS = BUILDER
       .comment("After a launchpad or a drop out of a safe zone, no fall damage until the first landing or this long")
       .defineInRange("launchFallImmunitySeconds", 6, 1, 60);

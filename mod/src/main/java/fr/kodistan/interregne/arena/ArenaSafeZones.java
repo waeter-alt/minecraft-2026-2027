@@ -229,11 +229,7 @@ public final class ArenaSafeZones
 
     private static void fillState(final ServerPlayer player, final ArenaGimmickPayload.Builder builder)
     {
-        if (sheltered(player))
-        {
-            builder.safeZoneTicks = 0;
-            builder.safeZoneTotal = 1;
-        }
+        builder.inSafeZone = sheltered(player);
     }
 
     // ---------------------------------------------------------------------------------------------------------------

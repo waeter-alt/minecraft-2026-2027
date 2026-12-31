@@ -59,6 +59,6 @@ public final class ZoneShots
         final String name = holder.equals("moi") ? mc.player.getGameProfile().getName() : holder;
         GimmickHudLayer.demo(new ArenaGimmickPayload("portes", "", ArenaGimmickPayload.REST, 0, 0,
           List.of(new ArenaGimmickPayload.Objective("forge", ArenaObjectives.ZONE, Vec3.atBottomCenterOf(at), progress, -1, name, contested,
-            false)), ArenaGimmickPayload.Bounty.NONE, -1, 0, extra));
+            false)), ArenaGimmickPayload.Bounty.NONE, false, extra));
     }
 }

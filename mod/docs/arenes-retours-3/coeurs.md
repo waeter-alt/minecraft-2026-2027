@@ -6,10 +6,10 @@
 
 | Cœur | Effet |
 |---|---|
-| Rouge | 6 points de vie (3 cœurs), faim à 20, saturation +8 (plafond 20), Vitesse I 4 s, recharges en cours réduites de moitié |
-| Doré | 12 points de vie (6 cœurs), absorption 2 cœurs 10 s, Vitesse II 4 s, recharges remises à zéro ; faim à 20, saturation +8 comme le rouge |
+| Rouge | 6 points de vie (3 cœurs), Vitesse I 4 s, recharges en cours réduites de moitié |
+| Doré | 12 points de vie (6 cœurs), absorption 2 cœurs 10 s, Vitesse II 4 s, recharges remises à zéro |
 
-Aucun cœur ne donne d'objet. Les deux sont **toujours ramassés**, même vie et faim pleines. Faisceau rouge pour l'un, jaune (`#FFE650`) pour l'autre.
+Aucun cœur ne donne d'objet, ni faim ni saturation (il n'y a plus de faim en arène depuis le 2026-12-31). Les deux sont **toujours ramassés**, même à pleine vie. Faisceau rouge pour l'un, jaune (`#FFE650`) pour l'autre.
 
 | Où | Contenu |
 |---|---|
@@ -25,7 +25,7 @@ Les types de socle des fichiers d'arène (`cristal_petit`, `cristal_gros`) garde
 
 Le pain (8 kits, kit de secours, démo du guichet), la ration, les deux cristaux de recharge (objets, ramassage au sol, `/arene dev donner cristal_*`), l'éclat de vie (modèle et objet), les réglages `boostCooldownSmall`, `boostCooldownLarge` et `lifeShardHealth` (l'effet Boost est revenu sur les cœurs le 2026-12-15, en constantes), les restes vides de munitions.
 
-Restent sans emploi, dans des fichiers qui ne sont pas à cette tâche : les clés de langue `pedestal.vie_*`, `ration`, `boost_*`, `family.vie` / `faim` / `boost`, `item.interregne.arena_crystal_*`, `item.interregne.arena_life_shard` ; les sons `arene.cristal` et `arene.eclat` ; les sources `art/arene/{cristal_petit,cristal_gros,eclat_vie,ration}.bbmodel`.
+Restent sans emploi, dans des fichiers qui ne sont pas à cette tâche : les clés de langue `item.interregne.arena_crystal_*`, `item.interregne.arena_life_shard` ; les sons `arene.cristal` et `arene.eclat` ; les sources `art/arene/{cristal_petit,cristal_gros,eclat_vie,ration}.bbmodel`.
 
 ## Modèles
 
@@ -40,7 +40,7 @@ Le cœur d'un mort reste tourné vers le joueur et se balance seulement (±30°)
 ## Preuves
 
 - JUnit `ArenaPedestalDrawTest` (tirages, part du doré, couleurs) et `ArenaKitTest` (aucun pain).
-- GameTests `ArenaPickupTests` (PV 4 à 10 et faim 20 ; doré PV 4 à 16 et absorption ; vitesse et recharges ; socle pris à plein) et `ArenaCommonTests` (cœur d'un mort).
+- GameTests `ArenaPickupTests` (PV 4 à 10, faim inchangée ; doré PV 4 à 16 et absorption ; vitesse et recharges ; socle pris à plein) et `ArenaCommonTests` (cœur d'un mort).
 - Captures : `tools/captures-arenes/retours3-coeurs-portes.txt` (RouteShot) et UiShot `arene-coeur`.
 
 L'animation des orbes et le flash de ramassage sont à `ramassage.md` (critère 10).

@@ -74,7 +74,7 @@ public final class ArenaShots
         BatClientParts.demoHomeRun(false);
         BatClientParts.demoCharge(Double.NaN);
         GiantShots.reset();
-        GimmickHudLayer.demo(new ArenaGimmickPayload("", "", ArenaGimmickPayload.REST, 0, 0, List.of(), ArenaGimmickPayload.Bounty.NONE, -1, 0,
+        GimmickHudLayer.demo(new ArenaGimmickPayload("", "", ArenaGimmickPayload.REST, 0, 0, List.of(), ArenaGimmickPayload.Bounty.NONE, false,
           new CompoundTag()));
     }
 
