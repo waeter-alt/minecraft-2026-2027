@@ -169,7 +169,13 @@ public final class GimmickHudLayer
         LAST_TOP_LIMIT = topLimit;
         final List<HudPart> waiting = new ArrayList<>();
         int top = TOP;
-        int bottom = height - ABOVE_HOTBAR;
+        final int[] sorts = fr.kodistan.interregne.client.rpg.barre.BoiteSorts.lire();
+        final int socle = sorts == null ? height - ABOVE_HOTBAR : sorts[1] - GAP;
+        if (sorts != null)
+        {
+            cover(sorts[0], sorts[1], sorts[2], sorts[3]);
+        }
+        int bottom = socle;
         for (final HudPart part : parts)
         {
             if (part.anchor() == HudPart.Anchor.TOP_CENTER)
@@ -193,7 +199,7 @@ public final class GimmickHudLayer
             }
         }
         // Under the announcement: what comes with it, then what the top had no room for, down to the bars
-        final int floor = bottom < height - ABOVE_HOTBAR ? bottom : barsTop(mc, height) - 2;
+        final int floor = sorts != null || bottom < socle ? bottom : barsTop(mc, height) - 2;
         int under = Math.max(height / 2 + CROSSHAIR_CLEAR, centreBottom + 2);
         for (final HudPart part : parts)
         {

@@ -64,6 +64,11 @@ class ReglesTouchesTest
         assertEquals("key.keyboard.e", de(touches, "keybindings.spell_engine.spell_hotbar_2"));
         assertEquals("key.keyboard.r", de(touches, "keybindings.spell_engine.spell_hotbar_3"));
         assertEquals("key.keyboard.f", de(touches, "keybindings.spell_engine.spell_hotbar_4"));
+        // The weapon's own spell when a shield takes the right click: the thumb and the fingers on the movement keys stay there
+        assertEquals("key.mouse.middle", de(touches, "keybindings.spell_engine.spell_hotbar_6"));
+        // The arena kits carry six class spells
+        assertEquals("key.keyboard.world.2", de(touches, "keybindings.spell_engine.spell_hotbar_5"));
+        assertEquals("key.keyboard.n", de(touches, "keybindings.spell_engine.spell_hotbar_7"));
         assertEquals("key.keyboard.tab", de(touches, "key.inventory"));
         assertEquals("key.keyboard.z", de(touches, "key.drop"));
         assertEquals("key.keyboard.c", de(touches, "key.swapOffhand"));

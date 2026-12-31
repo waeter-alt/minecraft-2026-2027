@@ -36,6 +36,10 @@ final class SortsEtat
                 sb.append("(recharge ").append(Math.round(100 * lanceur.getCooldownManager().getCooldownProgress(slot.spell(), 0))).append(" %)");
             }
         }
+        if (player.isUsingItem())
+        {
+            sb.append(" | utilise ").append(player.getUseItem()).append(player.isBlocking() ? " (bloque)" : "");
+        }
         if (lanceur.getCastedSpell() != null)
         {
             sb.append(" | incante ").append(lanceur.getSpellCastProcess().spell().unwrapKey().map(k -> k.location().toString()).orElse("?"));

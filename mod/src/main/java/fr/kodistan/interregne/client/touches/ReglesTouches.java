@@ -65,12 +65,16 @@ public final class ReglesTouches
      * choose the held item.
      */
     public static final Map<String, String> DEPLACEES = Map.ofEntries(
-      // The bound spells, in the bar's order; the fifth is the weapon's own when a shield takes the right click
+      // The bound spells, in the bar's order; the fifth and the seventh are for what else is worn (an arena
+      // kit has six), the sixth is the weapon's own when a shield, food or a
+      // bow takes the right click
       Map.entry("keybindings.spell_engine.spell_hotbar_1", "key.keyboard.q"),
       Map.entry("keybindings.spell_engine.spell_hotbar_2", "key.keyboard.e"),
       Map.entry("keybindings.spell_engine.spell_hotbar_3", "key.keyboard.r"),
       Map.entry("keybindings.spell_engine.spell_hotbar_4", "key.keyboard.f"),
       Map.entry("keybindings.spell_engine.spell_hotbar_5", "key.keyboard.world.2"),
+      Map.entry("keybindings.spell_engine.spell_hotbar_6", "key.mouse.middle"),
+      Map.entry("keybindings.spell_engine.spell_hotbar_7", "key.keyboard.n"),
       Map.entry("keybinds.combat_roll.roll", "key.keyboard.left.alt"),
       Map.entry("key.inventory", "key.keyboard.tab"),
       Map.entry("key.drop", "key.keyboard.z"),
@@ -89,7 +93,7 @@ public final class ReglesTouches
       Map.entry("key.icys-better-horses.gear", "key.keyboard.x"),
       Map.entry("key.mute_microphone", "key.keyboard.comma"),
       Map.entry("key.curios.open.desc", "key.keyboard.j"),
-      Map.entry("key.icys-better-horses.cart_menu", "key.keyboard.n"));
+      Map.entry("key.icys-better-horses.cart_menu", "key.keyboard.i"));
 
     /**
      * Actions whose key is the letter printed on the player's keyboard, not the place it has on a QWERTY one: the
@@ -174,7 +178,8 @@ public final class ReglesTouches
       Set.of("key.sprint", "create.keyinfo.ctrl_modifier", "key.icys-better-horses.free_look"),
       Set.of("create.keyinfo.toolmenu", "create.keyinfo.toolbelt", "create.keyinfo.alt_modifier"),
       Set.of("key.attack", "key.donjon.dash"),
-      Set.of("key.pickItem", "keybind.sophisticatedcore.sort"),
+      // The backpack sorts inside a screen only; choosing a block gives way to the spell (BarreSorts.ClicMolette)
+      Set.of("key.pickItem", "keybind.sophisticatedcore.sort", "keybindings.spell_engine.spell_hotbar_6"),
       Set.of("keybind.sophisticatedbackpacks.inventory_interaction", "key.plane_drop_payload.desc"),
       Set.of("key.loadToolbarActivator", "key.plane_inventory_open.desc", "key.donjon.lest", "key.icys-better-horses.gear"),
       Set.of("keybind.sophisticatedbackpacks.open_backpack", "key.interregne.coffre_cheval"),

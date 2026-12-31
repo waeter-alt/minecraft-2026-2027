@@ -12,6 +12,8 @@
   ],
   "client": [
     "BarreSortsTouchesMixin",
+    "BarreSortsRenduMixin",
+    "BarreSortsDessin",
     "BarreSortsNomsMixin"
   ],
   "injectors": {

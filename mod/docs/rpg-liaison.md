@@ -23,7 +23,7 @@ Les armes de voleur, de guerrier et de paladin se lient aussi, aux mêmes règle
 |---|---|
 | dagues, faucilles (Rogues & Warriors, uniques d'Arsenal) | voleur (`rogue`) |
 | doubles haches, glaives (Rogues & Warriors, uniques d'Arsenal) | guerrier (`warrior`) |
-| claymores, grands marteaux, masses (Paladins, uniques d'Arsenal) | paladin (`paladin`) |
+| épées de Minecraft et épée longue, claymores, grands marteaux, masses (Paladins, uniques d'Arsenal) | paladin (`paladin`) |
 
 Même échelle 1/2/3/4 que les baguettes et bâtons, par matériau :
 
@@ -34,7 +34,9 @@ Même échelle 1/2/3/4 que les baguettes et bâtons, par matériau :
 | diamant | 2 | 3 |
 | netherite, rubis, aeternium, aether, uniques d'Arsenal | 3 et plus | 4 |
 
-Les lances, l'épée longue d'Arsenal, les arcs, arbalètes et boucliers ne prennent aucun sort de classe.
+Les **épées** (six de Minecraft, épée longue d'Arsenal) prennent les sorts du **paladin** (Duncan, 2026-12-31) ; leur compétence reste au clic droit, hors des places. L'épée longue, comme les autres armes uniques « sw », fait d'abord choisir son sort propre en main.
+
+Les lances, haches ordinaires, arcs, arbalètes et boucliers ne prennent aucun sort de classe.
 
 **Code : `rpg/liaison/ArmesLiees`.**
 
@@ -125,16 +127,30 @@ Adaptation fidèle de l'écran d'origine de Spell Engine (retours de visite de D
 - **Responsive** : le cadre fait 176 × 184 unités GUI, il tient tel quel dans la plus petite fenêtre que donne l'échelle automatique (320 × 240).
 - **Prix affichés** : `CoutLiaison.prix(rang)`, lu dans la config serveur synchronisée : le serveur et l'écran ont le même chiffre.
 
-**Barre de sorts en jeu.** Une baguette peut porter jusqu'à 5 sorts (1 natif + 4 liés). La barre de sorts de Spell Engine grandit de 20 px par sort, centrée sur son décalage : à sa place d'origine (`x -170, y -11`, à gauche de la barre d'action), 5 sorts sortaient de l'écran à l'échelle 4 (bord gauche à x −221 pour une demi-largeur GUI de 194). Elle est donc **centrée au-dessus des cœurs** : `hotbar` à `x 0, y -84` dans `config/spell_engine/hud_config.json` (copie dans `mod/env/config/` et `launcher/pack/config/`), et le message d'erreur de Spell Engine remonte à `y -114` pour ne pas la couvrir.
+**Barre de sorts en jeu** (Duncan, 2026-12-31 : toujours visible arme en main, même vide, pour donner envie de la remplir). C'est la nôtre, `client/rpg/barre/BarreSorts` : celle de Spell Engine ne montrait que les sorts déjà là. Toute arme en main affiche ses quatre places **A E R F**, avec la vraie touche du joueur, plus la case du sort propre à gauche si l'arme en a un. Trois états : le sort lié ; un cadre doré vide (place libre) ; un cadenas dans une case sombre (l'arme n'a pas la place). Aucun texte.
 
-**Touches de la barre de sorts** (Duncan, 2026-12-31 ; avant : 1 à 4) : le sort propre à l'arme reste au clic droit, les sorts liés vont aux touches **A, E, R et F** d'un clavier AZERTY (les places Q, E, R, F d'un QWERTY), dans l'ordre de la barre, le plus puissant en dernier. **1 à 9 choisissent toujours l'objet**, même arme en main. Les touches sont celles des options (`spell_hotbar_1` à `_4`), posées par `client/touches/ReglesTouches` ; la barre écrit la vraie touche du joueur (`BarreSortsNomsMixin` → `Touches.nom`). `mixin/spellengine/BarreSortsTouchesMixin` (client, `SpellHotbar.update`) corrige deux choses : Spell Engine donnait au clic droit la première touche de sa liste au lieu de l'ajouter ; et un sort sans touche se rabattait sur un chiffre de la barre d'action (`spell_hotbar_N_defer`, désormais ignoré quoi qu'en dise la config du joueur). Bouclier dans l'autre main : le clic droit lève le bouclier, le sort de l'arme passe sur la 5e touche (`spell_hotbar_5`, « < » à gauche du W), et les sorts liés ne bougent pas. À cheval ou en navire, R ouvre le menu du cheval ou les voiles : le 3e sort attend qu'on descende. Centrée, la barre tient à toutes les échelles, au-dessus des cœurs, de l'armure, du nom de l'objet tenu et de la barre d'action, et hors de la colonne du chat (posée à gauche, en `x -143, y -34`, la première ligne du chat la recouvrait).
+- **Ce qui compte comme arme** (`rpg/liaison/PlacesArme`) : baguettes, bâtons, mêlée de classe, épées, lances, masse, trident, arcs et arbalètes. Pas les outils ni les blocs ; une hache ordinaire reste un outil et ne montre que sa compétence, au clic droit.
+- **Le nombre de places est lu sur l'arme** (`max_spell_count` moins ses sorts propres), jamais recopié. Un sort choisi en main (bâton de sorcier, armes uniques « sw ») est un sort propre.
+- **Place fixe** : les quatre cases ne bougent pas quand on lie un sort ou change d'arme. Les sorts venus d'ailleurs (grimoire ou plastron des kits d'arène, relique) prennent les places que l'arme laisse libres, puis s'ajoutent à droite.
+- Réglage de place : `hotbar` à `x 0, y -84` dans `config/spell_engine/hud_config.json` (copie dans `mod/env/config/` et `launcher/pack/config/`), au-dessus des cœurs, de l'armure, du nom de l'objet et hors de la colonne du chat ; le message d'erreur de Spell Engine est à `y -114`. `BoiteSorts.lire()` donne le rectangle occupé à `ZonesReservees`, `GesteHud`, au HUD d'arène et au rappel de l'arbre. Quand les rangées de cœurs font monter la barre d'action ou le nom de l'objet jusqu'à elle, ils passent au-dessus (`BarreSorts.LignesDuJeu`).
+- Pas de barre au stand de tir de la cité : l'arc y est prêté, et le score s'écrit à cet endroit.
+
+**Touches de la barre de sorts** (Duncan, 2026-12-31 ; avant : 1 à 4). Une touche suit le **rôle** du sort, jamais son rang dans la liste (`BarreSorts.ranger`, à la place de `SpellHotbar.update` par `BarreSortsTouchesMixin`) :
+
+| Sort | Touche |
+|---|---|
+| les quatre sorts liés | **A, E, R, F** en AZERTY (`spell_hotbar_1` à `_4`), quoi qu'on tienne dans l'autre main |
+| le sort propre de l'arme | **clic droit** ; **clic molette** (`spell_hotbar_6`) quand un objet en main se sert du clic droit : bouclier, nourriture, arc |
+| les sorts d'objets portés ou d'un grimoire en main gauche | les touches A E R F restées libres, puis « < » (`spell_hotbar_5`) et N (`_7`) : les six sorts d'un kit d'arène ont chacun la leur ; `_8` et `_9` sans touche par défaut |
+
+**1 à 9 choisissent toujours l'objet**, même arme en main (`spell_hotbar_N_defer` est ignoré). Appuyer sur une case vide ou verrouillée ne fait rien. Le clic droit appartient toujours au bouclier : l'icône du sort propre reste à sa place, seule sa touche change, et le bouclier se voit dans sa case habituelle à côté de la barre d'action. Clic molette et choix de bloc : en survie, le sort passe et l'épée reste en main ; en créatif, viser un bloc le choisit toujours. À cheval ou en navire, R ouvre le menu du cheval ou les voiles : le 3e sort attend qu'on descende. Touches posées par `client/touches/ReglesTouches`, étiquettes par `BarreSortsNomsMixin`.
 
 **Roulade** (Combat Roll, 2026-12-31) : **Alt gauche**, réglages d'origine du mod (recharge 4 s, 3 blocs environ, 0,1 de faim, refusée à 3 cuisses ou moins, en l'air, en selle, en navire, écran ouvert, et donc en mode construction). Les bonus de roulade de l'arbre l'écoutent. Son icône est à droite, au-dessus de la barre d'action et du badge de niveau (`config/combat_roll/hud_config.json`, dans `mod/env/config/` et `launcher/pack/config/`) ; `mixin/combatroll/RouladeToucheMixin` y écrit la vraie touche.
 
 **UiShot** (`client/rpg/liaison/LiaisonUiShots`, menu construit côté client avec des offres factices, rien n'est envoyé au serveur) :
 
 ```properties
-screen=liaison,liaison-riche,liaison-pleine,liaison-conflit,liaison-choix,liaison-melee,liaison-vide,liaison-livre,liaison-hotbar,liaison-origine,liaison-origine-vide
+screen=liaison,liaison-riche,liaison-pleine,liaison-conflit,liaison-choix,liaison-melee,liaison-vide,liaison-livre,liaison-hotbar,liaison-hotbar-lance,liaison-hotbar-moitie,liaison-hotbar-epee,liaison-hotbar-bouclier,liaison-hotbar-arc,liaison-hotbar-hache,liaison-origine,liaison-origine-vide
 sizes=1553x1011@4,1553x1011@3,1553x1011@2,854x480@1,1280x960@4
 ```
 
@@ -151,16 +167,18 @@ sizes=1553x1011@4,1553x1011@3,1553x1011@2,854x480@1,1280x960@4
 | `liaison-melee` | `rogues:iron_dagger` (vivier voleur), un sort de rang 2 déjà lié, 500 couronnes : rang 3 payable, rang 4 gris |
 | `liaison-vide`, `liaison-livre` | sans arme ; livre vanilla |
 | `liaison-hotbar` | pas d'écran : le HUD avec une baguette arcanique en netherite à 5 sorts en main (clic droit, A, E, R, F) |
+| `liaison-hotbar-lance`, `-moitie`, `-epee` | aucune place ; bâton à 2 sorts sur 3 ; épée de fer sans sort |
+| `liaison-hotbar-bouclier`, `-arc`, `-hache` | épée en netherite pleine et bouclier ; arc ; hache ordinaire (sa seule compétence) |
 | `liaison-origine`, `liaison-origine-vide` | l'écran d'origine de Spell Engine, avec et sans arme : le modèle à suivre |
 
 `liaison:all` les prend toutes. Le survol, les clics, la pagination et la confirmation de « Délier » se testent à la main.
 
 ## Tests
 
-- JUnit `ArmesLieesTest` : règle par qualité, `natifs(0, true) = 1`, `extra_tier_binding`, chaque ligne de la table conforme à sa qualité, armes de mêlée rangées dans leur classe avec 1/2/3/4 emplacements par matériau (lances, épée longue, arcs et boucliers absents), chaque vivier présent en JSON avec ses écoles et sans `required: true`.
+- JUnit `ArmesLieesTest` : règle par qualité, `natifs(0, true) = 1`, `extra_tier_binding`, chaque ligne de la table conforme à sa qualité, armes de mêlée rangées dans leur classe avec 1/2/3/4 emplacements par matériau (épées comprises, au paladin ; lances, haches, arcs et boucliers absents), chaque vivier présent en JSON avec ses écoles et sans `required: true`.
 - JUnit `CoutLiaisonTest` : prix des rangs 0 à 5 (et rang négatif), liste courte ou avec espaces, config illisible → valeurs par défaut.
 - GameTests `LiaisonTests` (`./gradlew runGameTestServer`, avec Spell Engine et Wizards dans `run/gametest/mods`) :
-  - `offres_baguette` : `wizards:wand_arcane` reçoit des offres du vivier arcane, toutes sans niveau, lapis ni bibliothèque ; une épée n'en reçoit aucune ; un livre vanilla non plus ;
+  - `offres_baguette` : `wizards:wand_arcane` reçoit des offres du vivier arcane, toutes sans niveau, lapis ni bibliothèque ; une hache n'en reçoit aucune ; un livre vanilla non plus ;
   - `emplacements` : baguette novice 1, baguette d'école 2, bâton 3, netherite et cristal 4 ; `staff_wizard` a `max_spell_count` 4, aucune offre avant le choix, puis encore 3 places après le choix simulé ;
   - `paiement_survie` : joueur en **survie** (les joueurs fictifs de GameTest sont en créatif, on ne retire jamais l'exemption créative) avec 1 000 couronnes → sort lié, prix exact débité, niveaux d'XP intacts ;
   - `refus_dix_couronnes` : rien de lié, rien de pris ;
@@ -170,6 +188,9 @@ sizes=1553x1011@4,1553x1011@3,1553x1011@2,854x480@1,1280x960@4
   - `livres` : le modificateur global retire le livre, 200 tirages de `wizards:chests/village_wizard` et de deux coffres vanilla sans livre, aucune recette n'en produit, un onglet créatif en propose.
 - GameTests `LiaisonMeleeTests` (avec Rogues & Warriors, Paladins et Curios dans `run/gametest/mods`) :
   - `melee_voleur`, `melee_guerrier`, `melee_paladin` : dague de fer, double hache de fer, claymore de fer → offres du seul vivier de la classe ; l'emplacement parchemin refuse un parchemin ; un sort du vivier se lie sans parchemin, le prix est débité, la compétence fixe reste, et le sort figure parmi les sorts lançables de Spell Engine avec l'arme en main ;
+  - `melee_epee` : épée de fer et épée longue (son sort propre choisi avant), comme les trois précédents ;
+  - `places_de_la_barre` : aucune épée du pack sans classe (lances exceptées), places lues par la barre, outils et blocs exclus, tout sort de vivier lançable ;
+  - `places_sort_choisi` : quel que soit le sort choisi en main et le sort lié ensuite, la barre ne les confond pas ;
   - `melee_emplacements` : silex 1, fer 2, diamant 3, netherite 4, compétence fixe en plus ;
   - `melee_limite` : dague de silex pleine → seconde liaison refusée, seule la première est payée ;
   - `curios_sans_sort_gratuit` : un parchemin de voleur puis un parchemin de mage posés pour de vrai dans l'emplacement Curios « livre de sorts » ne donnent aucun sort lançable, dague ou baguette en main.

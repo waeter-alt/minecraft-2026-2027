@@ -77,6 +77,7 @@ import java.util.Locale;
  * press key.map                (a key binding whose name contains the text, as if tapped)
  * tape 66 [30]                 (that GLFW key pressed for real, whatever is bound to it, held 3 ticks or that many)
  * enfonce 66 | relache 66      (the same key pressed and left down, until released: what it does while held is read in between)
+ * molette on|off               (the same with the middle button)
  * clicdroit on|off             (the right mouse button pressed and left down on the world, then released)
  * sorts                        (hotbar slot, spell bar with its keys and cooldowns, roll, food and position)
  * use x y z [face]             (right-click that block's face, default up: opens huts, places the held block)
@@ -594,8 +595,8 @@ public final class PlayDriver
                 mc.keyboardHandler.keyPress(mc.getWindow().getWindow(), code, org.lwjgl.glfw.GLFW.glfwGetKeyScancode(code), verb.equals("enfonce") ? 1 : 0, 0);
                 return "ok";
             }
-            case "clicdroit":
-                ((MouseHandlerJoueurAccess) mc.mouseHandler).interregne$onPress(mc.getWindow().getWindow(), 1, arg.equals("on") ? 1 : 0, 0);
+            case "clicdroit", "molette":
+                ((MouseHandlerJoueurAccess) mc.mouseHandler).interregne$onPress(mc.getWindow().getWindow(), verb.equals("molette") ? 2 : 1, arg.equals("on") ? 1 : 0, 0);
                 return "ok";
             case "sorts":
                 return player == null ? "ERREUR pas en jeu" : SortsEtat.lire(player);

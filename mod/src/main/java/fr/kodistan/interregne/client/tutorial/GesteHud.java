@@ -38,7 +38,7 @@ public final class GesteHud
     private static final ResourceLocation WAND = ResourceLocation.fromNamespaceAndPath("structurize", "sceptergold");
     private static final ResourceLocation TOWN_HALL_BLOCK = ResourceLocation.fromNamespaceAndPath("minecolonies", "blockhuttownhall");
     private static final long ENTREE_MS = 220;
-    /** Under this height, the icon of the weapon's spell (spell_engine/hud_config.json) comes up to where the gesture is. */
+    /** Under this height, the spell bar (spell_engine/hud_config.json) comes up to where the gesture is. */
     private static final int PLACE_SOUS_LE_VISEUR = 290;
 
     @Nullable
@@ -123,7 +123,7 @@ public final class GesteHud
             dernier = null;
             return;
         }
-        final boolean dessus = g.guiHeight() < PLACE_SOUS_LE_VISEUR && !net.spell_engine.client.input.SpellHotbar.INSTANCE.slots.isEmpty();
+        final boolean dessus = g.guiHeight() < PLACE_SOUS_LE_VISEUR && fr.kodistan.interregne.client.rpg.barre.BoiteSorts.lire() != null;
         // Over the crosshair is the gate's hint: with no room left for both, the one for what he aims at stays
         final Geste geste = dessus && fr.kodistan.interregne.client.walls.HerseHint.visible() ? null
           : fr.kodistan.interregne.client.walls.HerseHint.sansConflit(Monde.geste(contexte(minecraft)));

@@ -108,8 +108,17 @@ class ArmesLieesTest
         assertEquals(4, slots("arsenal:unique_dagger_1"));
         // The fixed weapon skill is not a spell to choose
         assertFalse(ArmesLiees.armes().get("rogues:iron_dagger").choix());
-        // No class pool for spears, the longsword, bows or shields
-        for (final String id : Set.of("arsenal:unique_spear_sw", "arsenal:unique_longsword_sw", "paladins:iron_kite_shield", "arsenal:unique_longbow_1"))
+        // Every sword goes to the paladin, on the same ladder; its fixed skill comes back if the item has no container
+        for (final Map.Entry<String, Integer> epee : Map.of("minecraft:wooden_sword", 1, "minecraft:stone_sword", 1, "minecraft:iron_sword", 2, "minecraft:golden_sword", 2,
+          "minecraft:diamond_sword", 3, "minecraft:netherite_sword", 4, "arsenal:unique_longsword_sw", 4).entrySet())
+        {
+            assertEquals(epee.getValue(), slots(epee.getKey()), epee.getKey());
+            assertEquals(ArmesLiees.PALADIN, ArmesLiees.armes().get(epee.getKey()).vivier(), epee.getKey());
+            assertEquals(epee.getKey().startsWith("minecraft:") ? "rpg_series:swift_strikes" : null, ArmesLiees.armes().get(epee.getKey()).natif(), epee.getKey());
+            assertFalse(ArmesLiees.armes().get(epee.getKey()).choix(), epee.getKey());
+        }
+        // No class pool for spears, axes, bows or shields
+        for (final String id : Set.of("arsenal:unique_spear_sw", "minecraft:iron_axe", "minecraft:bow", "paladins:iron_kite_shield", "arsenal:unique_longbow_1"))
         {
             assertFalse(ArmesLiees.armes().containsKey(id), id);
         }
