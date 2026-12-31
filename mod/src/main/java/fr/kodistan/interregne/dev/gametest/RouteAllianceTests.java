@@ -73,6 +73,9 @@ public final class RouteAllianceTests
                     helper.assertTrue(!routes.war(route) && routes.level(route) == 1, "la route n'est pas devenue commerciale");
                     helper.assertTrue(routes.roadBetween(villes[0].getID(), villes[1].getID()) == route, "une seconde route est née");
                     helper.assertTrue(reste == 0, reste + " blocs de la route de guerre restent sur " + etat[1]);
+                    final var tombes = banc.level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, helper.getBounds().inflate(400, 60, 400),
+                      item -> item.getItem().getItem() instanceof net.minecraft.world.item.BlockItem bloc && GUERRE.contains(bloc.getBlock()));
+                    helper.assertTrue(tombes.isEmpty(), tombes.size() + " objets de la route de guerre sont tombés au sol");
                     fini[0] = true;
                     banc.fermer();
                     helper.succeed();
