@@ -880,6 +880,14 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             y = renderTourelle(graphics, mouseX, mouseY, x, y, width, building.getBuildingLevel());
         }
 
+        // Where the places come from: players took the academy or the archery for it
+        if (tower)
+        {
+            final boolean barracks = fr.kodistan.interregne.garrison.Caserne.is(building);
+            y = Ui.wrapped(graphics, font, Component.literal((barracks ? fr.kodistan.interregne.garrison.Caserne.PLACES_PAR_NIVEAU + " places" : "1 place")
+              + " par niveau de " + (barracks ? "la caserne" : "la tour")), x + 2, y, width - 4, Palette.MUTED, 10) + 2;
+        }
+
         // The barracks houses both kinds in one pool of places: say how it is shared
         if (fr.kodistan.interregne.garrison.Caserne.is(building))
         {

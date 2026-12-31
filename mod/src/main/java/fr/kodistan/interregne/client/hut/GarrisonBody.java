@@ -97,12 +97,12 @@ final class GarrisonBody implements HutBody
         final ItemStack icon = new ItemStack(archers ? Items.BOW : Items.IRON_SWORD);
         final int heroTop = y;
         y = kit.hero(graphics, x, y, width, icon, archers ? "ARCHÈRES" : "LÉGIONNAIRES", String.valueOf(garrison.count()),
-          "Places dans la garnison : " + garrison.total() + " / " + garrison.cap());
+          "Places (tours et caserne) : " + garrison.total() + " / " + garrison.cap());
         kit.anchor(Anchors.GARRISON_PLACES, x, heroTop, width, y - 6 - heroTop);
         y = kit.note(graphics, x, y, width, "Recrues de niveau " + garrison.level(), Palette.MUTED);
         y += 4;
         final String why = garrison.total() >= garrison.cap()
-          ? "Plus de place : construis une tour de garde ou agrandis la caserne."
+          ? "Plus de place : construis ou améliore une Tour de garde ou la Caserne."
           : null;
         kit.anchor(Anchors.GARRISON_RECRUIT, x, y, width, 20);
         return kit.priceButton(graphics, mouseX, mouseY, x, y, width, archers ? "Recruter une archère" : "Recruter un légionnaire", garrison.price(),
