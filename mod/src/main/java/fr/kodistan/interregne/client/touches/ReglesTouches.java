@@ -24,6 +24,8 @@ public final class ReglesTouches
         A_PIED, EN_SELLE, EN_NAVIRE,
         /** Neither on a horse nor aboard a ship. */
         SANS_MONTURE,
+        /** Not seated at a cannon set on the ground: F, which its mod never lists nor lets change, loads the player into the barrel. */
+        SANS_CANON,
         /** A screen is open. */
         ECRAN
     }
@@ -154,6 +156,7 @@ public final class ReglesTouches
       Map.entry("key.icys-better-horses.radial", Situation.EN_SELLE),
       Map.entry("key.smallships.ship_sail", Situation.EN_NAVIRE),
       Map.entry("keybindings.spell_engine.spell_hotbar_3", Situation.SANS_MONTURE),
+      Map.entry("keybindings.spell_engine.spell_hotbar_4", Situation.SANS_CANON),
       // Ctrl + E, read by the inventory only: in the world it would take the second spell from a sprinting player
       Map.entry("key.icys-better-horses.rider_panel", Situation.ECRAN));
 

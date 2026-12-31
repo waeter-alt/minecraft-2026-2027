@@ -34,7 +34,7 @@ Même échelle 1/2/3/4 que les baguettes et bâtons, par matériau :
 | diamant | 2 | 3 |
 | netherite, rubis, aeternium, aether, uniques d'Arsenal | 3 et plus | 4 |
 
-Les **épées** (six de Minecraft, épée longue d'Arsenal) prennent les sorts du **paladin** (Duncan, 2026-12-31) ; leur compétence reste au clic droit, hors des places. L'épée longue, comme les autres armes uniques « sw », fait d'abord choisir son sort propre en main.
+Les **épées** (six de Minecraft, épée longue d'Arsenal, cimeterre et épée de chef de MineColonies, épée en carton de Create) prennent les sorts du **paladin** (Duncan, 2026-12-31) ; leur compétence reste au clic droit, hors des places. L'épée longue, comme les autres armes uniques « sw », fait d'abord choisir son sort propre en main.
 
 Les lances, haches ordinaires, arcs, arbalètes et boucliers ne prennent aucun sort de classe.
 
@@ -131,7 +131,7 @@ Adaptation fidèle de l'écran d'origine de Spell Engine (retours de visite de D
 
 - **Ce qui compte comme arme** (`rpg/liaison/PlacesArme`) : baguettes, bâtons, mêlée de classe, épées, lances, masse, trident, arcs et arbalètes. Pas les outils ni les blocs ; une hache ordinaire reste un outil et ne montre que sa compétence, au clic droit.
 - **Le nombre de places est lu sur l'arme** (`max_spell_count` moins ses sorts propres), jamais recopié. Un sort choisi en main (bâton de sorcier, armes uniques « sw ») est un sort propre.
-- **Place fixe** : les quatre cases ne bougent pas quand on lie un sort ou change d'arme. Les sorts venus d'ailleurs (grimoire ou plastron des kits d'arène, relique) prennent les places que l'arme laisse libres, puis s'ajoutent à droite.
+- **Place fixe** : les quatre cases ne bougent pas quand on lie un sort ou change d'arme. Les sorts venus d'ailleurs (plastron des kits d'arène, relique) prennent les places que l'arme laisse libres, puis s'ajoutent à droite.
 - Réglage de place : `hotbar` à `x 0, y -84` dans `config/spell_engine/hud_config.json` (copie dans `mod/env/config/` et `launcher/pack/config/`), au-dessus des cœurs, de l'armure, du nom de l'objet et hors de la colonne du chat ; le message d'erreur de Spell Engine est à `y -114`. `BoiteSorts.lire()` donne le rectangle occupé à `ZonesReservees`, `GesteHud`, au HUD d'arène et au rappel de l'arbre. Quand les rangées de cœurs font monter la barre d'action ou le nom de l'objet jusqu'à elle, ils passent au-dessus (`BarreSorts.LignesDuJeu`).
 - Pas de barre au stand de tir de la cité : l'arc y est prêté, et le score s'écrit à cet endroit.
 
@@ -145,7 +145,7 @@ Adaptation fidèle de l'écran d'origine de Spell Engine (retours de visite de D
 
 **1 à 9 choisissent toujours l'objet**, même arme en main (`spell_hotbar_N_defer` est ignoré). Appuyer sur une case vide ou verrouillée ne fait rien. Le clic droit appartient toujours au bouclier : l'icône du sort propre reste à sa place, seule sa touche change, et le bouclier se voit dans sa case habituelle à côté de la barre d'action. Clic molette et choix de bloc : en survie, le sort passe et l'épée reste en main ; en créatif, viser un bloc le choisit toujours. À cheval ou en navire, R ouvre le menu du cheval ou les voiles : le 3e sort attend qu'on descende. Touches posées par `client/touches/ReglesTouches`, étiquettes par `BarreSortsNomsMixin`.
 
-**Roulade** (Combat Roll, 2026-12-31) : **Alt gauche**, réglages d'origine du mod (recharge 4 s, 3 blocs environ, 0,1 de faim, refusée à 3 cuisses ou moins, en l'air, en selle, en navire, écran ouvert, et donc en mode construction). Les bonus de roulade de l'arbre l'écoutent. Son icône est à droite, au-dessus de la barre d'action et du badge de niveau (`config/combat_roll/hud_config.json`, dans `mod/env/config/` et `launcher/pack/config/`) ; `mixin/combatroll/RouladeToucheMixin` y écrit la vraie touche.
+**Roulade** (Combat Roll, 2026-12-31) : **Alt gauche**, **au relâchement** de la touche (`client/touches/RouladeAuRelacher` : Alt+Tab commence par Alt, et faisait rouler avant de quitter le jeu ; toute autre touche que l'Alt roule dès l'appui), réglages d'origine du mod (recharge 4 s, 3 blocs environ, 0,1 de faim, refusée à 3 cuisses ou moins, en l'air, en selle, en navire, écran ouvert, et donc en mode construction). Les bonus de roulade de l'arbre l'écoutent. Son icône est à droite, au-dessus de la barre d'action et du badge de niveau (`config/combat_roll/hud_config.json`, dans `mod/env/config/` et `launcher/pack/config/`) ; `mixin/combatroll/RouladeToucheMixin` y écrit la vraie touche, `RouladeIconeMixin` la cache en selle, en navire ou assis. **F au canon posé au sol** : assis dessus, F charge le joueur dans le canon, et le 4e sort attend qu'il en descende.
 
 **UiShot** (`client/rpg/liaison/LiaisonUiShots`, menu construit côté client avec des offres factices, rien n'est envoyé au serveur) :
 

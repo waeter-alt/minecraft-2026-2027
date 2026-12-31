@@ -300,6 +300,7 @@ public final class Touches
             case EN_SELLE -> selle && minecraft.screen == null;
             case EN_NAVIRE -> navire;
             case SANS_MONTURE -> !selle && !navire;
+            case SANS_CANON -> !navire || !"ground_cannon".equals(BuiltInRegistries.ENTITY_TYPE.getKey(monture.getType()).getPath());
             case ECRAN -> minecraft.screen != null;
         };
     }

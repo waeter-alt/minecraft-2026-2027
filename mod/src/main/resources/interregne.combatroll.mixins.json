@@ -5,6 +5,8 @@
   "plugin": "fr.kodistan.interregne.mixin.combatroll.CombatRollMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "RouladeIconeMixin",
+    "RouladeRelacherMixin",
     "RouladeToucheMixin"
   ],
   "injectors": {
