@@ -257,10 +257,13 @@ public final class AdminScreen extends ParchmentScreen
     private void renderCite(final GuiGraphics graphics, final int mouseX, final int mouseY)
     {
         final String label = citeLabel();
-        button(graphics, mouseX, mouseY, x0 + w - 21 - buttonW(label), y0 + 3, label, Ui.ButtonStyle.PRIMARY, true,
+        final int x = x0 + w - 21 - buttonW(label);
+        final Runnable go = () -> ClientAdmin.act(AdminAction.TP_CITE);
+        final int width = button(graphics, mouseX, mouseY, x, y0 + 3, label, Ui.ButtonStyle.PRIMARY, true,
           ClientAdmin.header != null && ClientAdmin.header.arriveeCite() ? "T'emmène à l'arrivée réglée dans l'onglet Serveur."
-            : "T'emmène au point d'apparition du monde : aucune arrivée n'est réglée dans l'onglet Serveur.",
-          () -> ClientAdmin.act(AdminAction.TP_CITE));
+            : "T'emmène au point d'apparition du monde : aucune arrivée n'est réglée dans l'onglet Serveur.", go);
+        // addHit keeps only what shows in the body: up here the button would draw and never answer
+        hits.add(new Hit(x, y0 + 3, width, BH, go));
     }
 
     int navW()

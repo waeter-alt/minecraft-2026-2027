@@ -1,0 +1,35 @@
+# S4 : bash tools/pilote_essai.sh SandboxV2 tools/essais_multi/casernes.txt <images>
+wait 40
+tuto off
+say /time set noon
+say /gamemode creative
+say /minecolonies colony setowner 1 Duncan
+say /tp @s 72 62 -12
+wait 60
+say /structurize paste 30 38 -14 "Pagoda" "military.barracks1"
+wait 90
+say /structurize paste 72 38 -14 "Pagoda" "military.barracks2"
+wait 90
+say /structurize paste 114 38 -14 "Pagoda" "military.barracks3"
+wait 90
+say /structurize paste 8 38 28 "Colonial" "military.barracks2"
+wait 90
+wait 60
+tape 290
+say /tp @s 6 62 16
+look -141 30
+wait 50
+shot s4-pagoda1
+say /tp @s 48 62 16
+look -141 30
+wait 50
+shot s4-pagoda2
+say /tp @s 90 62 16
+look -141 30
+wait 50
+shot s4-pagoda3
+say /tp @s -16 62 58
+look -141 30
+wait 50
+shot s4-colonial2
+quit

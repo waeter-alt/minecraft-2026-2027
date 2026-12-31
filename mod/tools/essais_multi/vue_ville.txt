@@ -1,0 +1,49 @@
+# S23, distance d'affichage 10 : bash tools/pilote_essai.sh Essai_creatif tools/essais_multi/vue_ville.txt <images>
+# Le joueur au bord est de sa ville, la vue va au bord ouest, reste, puis revient : le terrain doit être là partout
+wait 40
+tuto off
+say /time set noon
+say /minecolonies colony setowner 1 Duncan
+say /commerce tresor 1 50000
+say /gamemode survival
+say /effect give @s minecraft:resistance infinite 4 true
+say /clear @s
+say /give @s structurize:sceptergold
+say /tp @s -290 80 262
+wait 60
+look 0 -70
+slot 0
+state
+useitem
+wait 40
+clickat 260 125
+wait 10
+click Placer
+wait 80
+survoler 0 0 5
+shot s23-1-depart
+fps 100
+survoler 0 -1 150
+survoler 0 -1 150
+shot s23-2-milieu
+fps 100
+survoler 0 -1 300
+wait 100
+survoler 0 0 5
+shot s23-3-bord-ouest
+fps 100
+survoler 1 0 200
+survoler 0 0 5
+shot s23-4-nord-ouest
+wait 200
+survoler 0 0 5
+survoler 0 1 500
+wait 40
+survoler 0 0 5
+shot s23-5-retour
+wait 20
+close
+wait 60
+state
+shot s23-6-au-sol
+quit

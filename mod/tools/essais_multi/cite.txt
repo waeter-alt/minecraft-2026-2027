@@ -1,0 +1,18 @@
+# S28 : bash tools/pilote_essai.sh Cite_test_80 tools/essais_multi/cite.txt <images>
+wait 40
+tuto off
+say /time set noon
+say /tp @s ~600 120 ~600
+wait 60
+state
+say /admin
+wait 20
+shot s28-1-tablette
+click Cité impériale
+wait 100
+screen
+state
+close
+wait 60
+shot s28-3-arrivee
+quit
