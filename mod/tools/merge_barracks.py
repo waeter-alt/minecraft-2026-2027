@@ -353,12 +353,26 @@ def carry(z, folder, prefix, level, spot, columns, cells, tiles):
             cells[(x, up, z_)] = entry
             if not full(cells[(x + dx, up, z_ + dz)]):
                 cells[(x + dx, up, z_ + dz)] = cells[(x + dx, y, z_ + dz)]
-    # The yard round that ladder was open: the new walls keep one doorway where one walked in, the nearest to the ladder
+    # A path is lower than a block: standing on it, one's feet are not in the ladder and walking into it does not climb
+    for x, y, z_ in ladders:
+        if str(cells.get((x, y - 1, z_), planks)['Name']) == 'minecraft:dirt_path':
+            cells[(x, y - 1, z_)] = Compound({'Name': String('minecraft:dirt')})
+    # The yard round that ladder was open: the new walls keep a door where one walked in, the nearest to the ladder, framed in
+    # the wall's own block (the drawn wall is full of gaps and posts there)
     if entrances:
         x, y, z_ = min(entrances, key=lambda c: (min(abs(c[0] - l[0]) + abs(c[2] - l[2]) for l in ladders), c))
-        for up in (y, y + 1):
-            cells[(x, up, z_)] = Compound({'Name': String('minecraft:air')})
-            tiles.pop((x, up, z_), None)
+        side = z_ in (z0, z1)
+        out = ('south' if z_ == z1 else 'north') if side else ('east' if x == x1 else 'west')
+        for along in (-1, 0, 1):
+            for up in (0, 1, 2):
+                pos = (x + along, y + up, z_) if side else (x, y + up, z_ + along)
+                tiles.pop(pos, None)
+                if along == 0 and up < 2:
+                    cells[pos] = Compound({'Name': String('minecraft:oak_door'), 'Properties': Compound({
+                        'facing': String(FACINGS[(FACINGS.index(out) + 2) % 4]), 'half': String('upper' if up else 'lower'),
+                        'hinge': String('left'), 'open': String('false'), 'powered': String('false')})})
+                elif (pos[0], pos[2]) not in ((x0, z0), (x0, z1), (x1, z0), (x1, z1)):
+                    cells[pos] = columns.get((pos[0], pos[2]), planks)
 
 
 def doorways(cells, x0, x1, z0, z1, floors):
