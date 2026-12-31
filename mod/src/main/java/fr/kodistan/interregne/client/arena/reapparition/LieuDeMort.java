@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.client.arena.reapparition;
 
+import fr.kodistan.interregne.InterregneMod;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -54,7 +55,11 @@ final class LieuDeMort
      */
     static Vec3 oeil(final ClientLevel monde, final Entity joueur, final Vec3 mort, @Nullable final Vec3 tueur, final double lacet, final double fov)
     {
-        return new LieuDeMort(monde, joueur, mort, tueur, fov).chercher(lacet);
+        final long debut = System.nanoTime();
+        final Vec3 oeil = new LieuDeMort(monde, joueur, mort, tueur, fov).chercher(lacet);
+        // All in the frame of the death: the time it takes is a hitch the player would feel
+        InterregneMod.LOGGER.info("Réapparition : lieu de mort cadré en {} ms", (System.nanoTime() - debut) / 1_000_000.0);
+        return oeil;
     }
 
     private Vec3 chercher(final double lacet)
