@@ -1,0 +1,17 @@
+# Un combattant en marche, bâton en main, barre de sorts et icône de roulade à l'écran : cité, puis ville de Duncan
+mode survival
+dire effect give @s minecraft:resistance infinite 4 true
+dire gamerule doMobSpawning false
+dire give @s wizards:wand_netherite_arcane
+tp 56 82 2030 180 5
+attendre 240
+image cite
+mesure cite_marche_chauffe 10 aller 56 82 1975
+tp 56 82 2030 180 5
+attendre 60
+mesure cite_marche 12 aller 56 82 1975
+tp 262 74 2835 180 5
+attendre 200
+image ville
+mesure ville_marche 12 aller 262 74 2790
+mesure ville_tourne 10 tourner 700

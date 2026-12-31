@@ -1,0 +1,113 @@
+# Lier un sort à la souris à la Table de Liaison, sur les trois épées hors du tag vanilla : clic sur l'épée, sur la case, sur le sort.
+# bash tools/pilote_essai.sh SandboxV2 tools/essais_touches/epees_table.txt <images>
+# Écran 320 x 240 : cadre en 72 46, case de l'arme 95 101, barre de l'inventaire 88 196 (+18 par case).
+wait 40
+tuto off
+taille 1280 960 4
+say /gamerule doMobSpawning false
+say /gamemode survival
+say /effect give @s minecraft:resistance infinite 4 true
+say /tp @s 200 101 200 180 0
+wait 60
+say /fill 180 100 140 220 100 210 minecraft:stone
+say /fill 180 101 140 220 108 210 minecraft:air
+say /tp @s 200 101 200 180 0
+sol
+say /fill 197 101 195 203 102 199 minecraft:bookshelf hollow
+say /setblock 200 101 198 spell_engine:spell_binding
+say /clear @s
+say /item replace entity @s hotbar.0 with minecolonies:iron_scimitar
+say /item replace entity @s hotbar.1 with minecolonies:chiefsword
+say /item replace entity @s hotbar.2 with create:cardboard_sword
+say /couronnes frapper @s 6000
+wait 160
+use 200 101 198 south
+wait 30
+log === cimeterre : épée posée, sorts cliqués, épée reprise
+clickat 96 197
+wait 3
+clickat 95 101
+wait 12
+clickat 153 57
+wait 12
+clickat 153 81
+wait 12
+survol 153 81
+wait 3
+shot t1-cimeterre
+survol
+clickat 95 101
+wait 3
+clickat 96 197
+wait 5
+log === chef : épée posée, sorts cliqués, épée reprise
+clickat 114 197
+wait 3
+clickat 95 101
+wait 12
+clickat 153 57
+wait 12
+clickat 153 81
+wait 12
+clickat 153 105
+wait 12
+survol 153 105
+wait 3
+shot t2-chef
+survol
+clickat 95 101
+wait 3
+clickat 114 197
+wait 5
+log === carton : épée posée, sorts cliqués, épée reprise
+clickat 132 197
+wait 3
+clickat 95 101
+wait 12
+clickat 153 57
+wait 12
+survol 153 57
+wait 3
+shot t3-carton
+survol
+clickat 95 101
+wait 3
+clickat 132 197
+wait 5
+close
+wait 10
+inv
+slot 0
+wait 15
+sorts
+shot t4-barre-cimeterre
+enfonce 81
+wait 4
+sorts
+wait 30
+relache 81
+wait 5
+sorts
+slot 1
+wait 15
+sorts
+shot t5-barre-chef
+enfonce 81
+wait 4
+sorts
+wait 30
+relache 81
+wait 5
+sorts
+slot 2
+wait 15
+sorts
+shot t6-barre-carton
+enfonce 81
+wait 4
+sorts
+wait 30
+relache 81
+wait 5
+sorts
+quit

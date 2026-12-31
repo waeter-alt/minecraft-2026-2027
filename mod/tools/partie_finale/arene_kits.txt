@@ -1,0 +1,37 @@
+# Vraie partie d'arène à deux avec des kits à deux mains : portillon, guichet, kit, tremplin, sorts, mort, réapparition avec le kit,
+# changement de kit, sortie, sac rendu. Chacun voit sa barre. Depuis mod/ :
+#   MONDE="run/client/saves/Arene Hub" bash ~/.claude/skills/oneshot/heavy.sh "arene runPilote1+2" -- bash tools/partie_finale.sh fichier tools/partie_finale/arene_kits.txt
+== Départ
+depart monde
+serveur-start
+client-start 1
+client-start 2
+1: connect localhost:$PORT
+ok connecté :: Duncan rejoint le serveur
+2: connect localhost:$PORT
+ok connecté :: Luca rejoint le serveur
+1: wait 60
+rcon gamerule doMobSpawning false
+rcon execute in minecraft:overworld run tp Duncan 0 200 0
+rcon execute in minecraft:overworld run tp Luca 3 200 0
+rcon gamemode survival @a
+1: tuto off
+2: tuto off
+1: taille 1553 1011 3
+2: taille 1553 1011 3
+rcon clear @a
+rcon give Duncan minecraft:bread 7
+rcon give Luca minecraft:cookie 9
+rcon arene ouvrir feu
+dors 20
+rcon arene freekit
+== Entrée
+1: say /arene rejoindre
+1: waitchat 2400 à l'abri
+2: say /arene rejoindre
+2: waitchat 2400 à l'abri
+1: wait 60
+1: state
+ok arene_feu :: Duncan est dans l'arène du Feu
+2: state
+ok arene_feu :: Luca est dans l'arène du Feu

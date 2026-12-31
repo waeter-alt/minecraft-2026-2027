@@ -5,6 +5,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.component.Unbreakable;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.ModifyDefaultComponentsEvent;
@@ -366,7 +367,7 @@ public final class ArmesLiees
                     builder.set(SpellDataComponents.SPELL_CONTAINER, lie);
                     if (sansUsure)
                     {
-                        builder.remove(DataComponents.MAX_DAMAGE);
+                        builder.set(DataComponents.UNBREAKABLE, new Unbreakable(false));
                     }
                 });
                 liees++;
