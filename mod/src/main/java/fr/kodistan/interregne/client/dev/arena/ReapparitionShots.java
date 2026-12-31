@@ -16,6 +16,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
@@ -150,13 +151,15 @@ public final class ReapparitionShots
         Vec3 choix = null;
         double mieux = -1;
         int voient = 0;
-        final List<Vec3> lieux = lieux(plan.id());
+        // The flag on the roof is over the dome: from the lake, the banner is what tells the room
+        final boolean lac = salle.drapeau() && salle.banniere() != null;
+        final List<Vec3> lieux = lac ? fondDuLac(plan, salle) : lieux(plan.id());
         for (final Vec3 oeil : lieux)
         {
             final double vu = vu(salle, oeil);
             voient += vu >= 0.4 ? 1 : 0;
             // Between two that see it as well, the one the most across the arena
-            final double note = vu + Math.min(60, oeil.distanceTo(salle.mat())) / 600;
+            final double note = vu + (lac ? deFace(salle.banniere(), oeil) : Math.min(60, oeil.distanceTo(salle.mat())) / 600);
             if (note > mieux)
             {
                 mieux = note;
@@ -167,9 +170,51 @@ public final class ReapparitionShots
         final Vec3 oeil = choix == null ? plan.centre().add(0, salle.zone().minY() - 4, 0) : choix;
         final List<Vec3> points = points(salle, oeil);
         final Vec3 milieu = points.getFirst().lerp(points.getLast(), 0.5);
+        if (lac)
+        {
+            // In the upper third, clear of the crosshair and of the spell bar
+            final Vec3 vers = milieu.subtract(oeil);
+            final double pente = Math.atan2(vers.y, vers.horizontalDistance()) - Math.atan(Math.tan(Math.toRadians(35)) / 3);
+            final Vec3 plat = new Vec3(vers.x, 0, vers.z).normalize();
+            filmer(new CameraArene.Vue(oeil, oeil.add(plat.scale(20 * Math.cos(pente))).add(0, 20 * Math.sin(pente), 0), 70));
+            return;
+        }
         // The spell bar takes the middle of the screen: the flag above it
         final double sous = salle.drapeau() ? oeil.distanceTo(milieu) * 0.15 : -oeil.distanceTo(milieu) * 0.12;
         filmer(new CameraArene.Vue(oeil, milieu.subtract(0, sous, 0), 70));
+    }
+
+    /** Standing on the bed of the lake or on what is built there, well under the banner. */
+    private static List<Vec3> fondDuLac(final PlanArene plan, final PlanArene.Salle salle)
+    {
+        final ClientLevel level = Minecraft.getInstance().level;
+        final List<Vec3> lieux = new ArrayList<>();
+        final int haut = (int) (salle.banniere().haut().y - salle.banniere().hauteur() - 6);
+        for (int x = -28; x <= 28; x += 4)
+        {
+            for (int z = -28; z <= 28; z += 4)
+            {
+                final BlockPos.MutableBlockPos pos = BlockPos.containing(plan.centre().x + x, haut, plan.centre().z + z).mutable();
+                while (pos.getY() > haut - 24 && level.getBlockState(pos).getCollisionShape(level, pos).isEmpty())
+                {
+                    pos.move(Direction.DOWN);
+                }
+                final Vec3 oeil = Vec3.atBottomCenterOf(pos.above()).add(0, 1.62, 0);
+                if (x * x + z * z <= 28 * 28 && pos.getY() < haut - 1 && level.getFluidState(BlockPos.containing(oeil)).is(FluidTags.WATER))
+                {
+                    lieux.add(oeil);
+                }
+            }
+        }
+        return lieux;
+    }
+
+    /** Facing the banner, from about the middle of the lake. */
+    private static double deFace(final PlanArene.Banniere banniere, final Vec3 oeil)
+    {
+        final Vec3 vers = oeil.subtract(banniere.haut());
+        final double face = (vers.x * banniere.versX() + vers.z * banniere.versZ()) / Math.max(1, vers.horizontalDistance());
+        return 0.1 * face - Math.abs(vers.length() - 40) / 600;
     }
 
     /** Around the pads and the pedestals of the arena, its objectives and the ways out of its rooms, where a player fits. */
@@ -202,10 +247,12 @@ public final class ReapparitionShots
     {
         final Minecraft minecraft = Minecraft.getInstance();
         final List<Vec3> points = points(salle, oeil);
+        // From the lake, a view through the glass of a tunnel would not tell how the banner looks in the water
+        final ClipContext.Block verre = salle.drapeau() && salle.banniere() != null ? ClipContext.Block.COLLIDER : ClipContext.Block.VISUAL;
         int vus = 0;
         for (final Vec3 point : points)
         {
-            vus += minecraft.level.clip(new ClipContext(oeil, point, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, minecraft.player)).getType()
+            vus += minecraft.level.clip(new ClipContext(oeil, point, verre, ClipContext.Fluid.NONE, minecraft.player)).getType()
                      == HitResult.Type.MISS ? 1 : 0;
         }
         return vus / (double) points.size();
@@ -216,7 +263,7 @@ public final class ReapparitionShots
     {
         final List<Vec3> points = new ArrayList<>();
         final PlanArene.Banniere banniere = salle.banniere();
-        if (!salle.drapeau() && banniere != null)
+        if (banniere != null)
         {
             for (final double k : new double[] {0.1, 0.5, 0.9})
             {
