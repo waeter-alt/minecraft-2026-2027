@@ -326,7 +326,7 @@ def balcon(s, cote, seuil, palette, largeur=7, profondeur=6, hauteur=4, sortie="
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# Habillage des zones sures : chaque zone se reconnait (couleur de son cote), dit ce qu'elle est (zone neutre, sortie,
+# Habillage des zones sures : chaque zone se reconnait (couleur de son cote), dit ce qu'elle est (zone sure, sortie,
 # guichet) et garde la couleur de son arene (theme). Rien ne change de place : apparition, guichet, boite et tremplin
 # restent ceux de balcon(), donc le JSON d'arene ne bouge pas. Tout ce qui est pose dehors est sans collision
 # (banniere). Le toit reste plat et nu : le jeu dessine le drapeau de la salle en son centre.
@@ -384,7 +384,7 @@ def habiller_zone(s, z, theme):
     - plafond : blocs lumineux du theme encastres ;
     - guichet : comptoir de 3 devant le guichetier (dalle au milieu, cloche et deco sur les cotes), auvent et banniere
       dans son dos (aucun panneau : son nom affiché dit déjà « Changer de kit ») ;
-    - panneaux lumineux au seuil : « ZONE NEUTRE » et la sortie ;
+    - panneaux lumineux au seuil : « ZONE SÛRE » et la sortie ;
     - fond : deux bannieres du cote derriere l'apparition ;
     - toit : rien n'y est pose, la case du mat est degagee, la structure garde seulement la hauteur qu'il faut au-dessus.
     Renvoie un petit compte rendu (dict) ; « mat » : la case d'air au centre du toit, pied du drapeau dessine en jeu."""
@@ -433,7 +433,7 @@ def habiller_zone(s, z, theme):
             s.poser(p, f"minecraft:{couleur}_wall_banner", {"facing": vers_dehors}, nbt_banniere())
     # Panneaux lumineux au seuil, sur la face interieure des montants
     sortie = "Tremplin" if z["type"] != "chute" else "Trappe"
-    panneaux = ((gauche, ["ZONE NEUTRE", NOM_COTE[z["cote"]], "aucun dégât", "ni reçu ni donné"]),
+    panneaux = ((gauche, ["ZONE SÛRE", NOM_COTE[z["cote"]], "aucun dégât", "ni reçu ni donné"]),
                 (droite, ["SORTIE", sortie, "vers l'arène", ""]))
     for lat, lignes in panneaux:
         if abs(lat) > demi:
