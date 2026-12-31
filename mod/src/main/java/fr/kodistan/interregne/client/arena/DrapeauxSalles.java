@@ -33,6 +33,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.jetbrains.annotations.Nullable;
 
+import java.lang.reflect.Method;
+
 /**
  * What tells the four starting rooms apart from anywhere in the arena: a big flag on their roof, or a banner of light
  * under them where the roof cannot be seen (Ténèbres, Abysses). Only drawn, never in the world. On the respawn screen the
@@ -69,6 +71,25 @@ public final class DrapeauxSalles
     private static final int PLIS = 14;
     private static final int LES = 12;
     private static final int COTES = 48;
+    /**
+     * A shader pack overexposes our glowing cloth, then its haze whitens it: by day red turned pink. A darker, denser color
+     * comes out of it with the right hue.
+     */
+    private static final int[] DENSE = new int[256];
+    private static boolean irisCherche;
+    @Nullable
+    private static Object iris;
+    @Nullable
+    private static Method shaderActif;
+    private static boolean dense;
+
+    static
+    {
+        for (int i = 0; i < DENSE.length; i++)
+        {
+            DENSE[i] = Math.round((float) Math.pow(i / 255F, 2.2) * 185);
+        }
+    }
 
     private DrapeauxSalles()
     {
@@ -89,6 +110,7 @@ public final class DrapeauxSalles
         {
             return;
         }
+        dense = shader();
         final FilmReapparition film = ArenaDeathCamera.film();
         final int choisie = film != null && film.montreChoix() ? film.choisie() : -1;
         // Kept short: the waves are sines of it, and a float loses its decimals as it grows
@@ -175,6 +197,26 @@ public final class DrapeauxSalles
     }
 
     /** The colour inside the circle of the chosen room. */
+    /** By reflection: Iris is not a dependency of the mod. */
+    private static boolean shader()
+    {
+        try
+        {
+            if (!irisCherche)
+            {
+                irisCherche = true;
+                final Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+                iris = api.getMethod("getInstance").invoke(null);
+                shaderActif = api.getMethod("isShaderPackInUse");
+            }
+            return shaderActif != null && (boolean) shaderActif.invoke(iris);
+        }
+        catch (final ReflectiveOperationException e)
+        {
+            return false;
+        }
+    }
+
     private static void disque(final RenderLevelStageEvent event, final PlanArene plan, final int choisie, final float temps)
     {
         final PlanArene.Salle salle = plan.salles().get(choisie);
@@ -424,8 +466,11 @@ public final class DrapeauxSalles
             point(ax, ay, az, argb);
         }
 
-        private void point(final float x, final float y, final float z, final int argb)
+        private void point(final float x, final float y, final float z, final int couleur)
         {
+            // See-through (the disc on the roof) is left alone
+            final int argb = !dense || couleur >>> 24 != 0xFF ? couleur
+              : 0xFF000000 | DENSE[couleur >> 16 & 255] << 16 | DENSE[couleur >> 8 & 255] << 8 | DENSE[couleur & 255];
             out.addVertex(pose, x * cos + z * sin, y, z * cos - x * sin).setColor(argb).setUv(0.5F, 0.5F)
               .setLight(LightTexture.FULL_BRIGHT).setNormal(pose, 0, 1, 0);
         }
