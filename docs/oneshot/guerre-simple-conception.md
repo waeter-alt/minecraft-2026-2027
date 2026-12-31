@@ -205,7 +205,7 @@ Dix tâches. Fusion d'`origin/main`, tests complets, FPS, contre-visite et rappo
 | T1 Outils de preuve | bataille à deux clients sur serveur dédié, mesure des coups, relevé des positions et des ticks | — | normal |
 | T2 Départ et zone | §A, et `Force.equiper` à comportement égal | — | fort |
 | T3 Une guerre = une bataille | §B, serveur, synchro, bilan, Intendance, commandes, scripts, tests | T1, T2 | fort |
-| T4 Force et bonus | §D | T2 | fort |
+| T4 Force et bonus | §D | T1 (outil de mesure), T2 | fort |
 | T5 Défense | §C | T3, T4 | fort |
 | T6 Caravanes | §E | T3 | normal |
 | T7 Écrans | §G, repères du tuto | T3 | normal |
