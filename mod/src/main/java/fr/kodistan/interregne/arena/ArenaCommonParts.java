@@ -74,6 +74,7 @@ public final class ArenaCommonParts
         ArenaStreakRewards.register();
         ArenaLifeShards.register();
         ArenaFrenzy.register();
+        ArenaFaim.register();
 
         // The hit marker: a blow that really landed (one the arena cancels never gets here), then the « ding » of a kill
         NeoForge.EVENT_BUS.addListener(CriticalHitEvent.class, event -> {
