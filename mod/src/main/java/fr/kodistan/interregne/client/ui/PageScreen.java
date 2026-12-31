@@ -313,6 +313,14 @@ public abstract class PageScreen extends ParchmentScreen
       final String title, final Component text, final List<fr.kodistan.interregne.client.CrateRows.Row> crates, final String verb, final int cost,
       final long have, final Runnable action)
     {
+        return priceCard(graphics, mouseX, mouseY, x, y, width, icon, title, text, crates, verb, cost, have, false, action);
+    }
+
+    /** @param danger what the button does destroys: it is red */
+    protected int priceCard(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width, final Icon icon,
+      final String title, final Component text, final List<fr.kodistan.interregne.client.CrateRows.Row> crates, final String verb, final int cost,
+      final long have, final boolean danger, final Runnable action)
+    {
         final boolean free = cost == 0;
         final int bw = Math.min(width / 2, Math.max(96, font.width(verb) + 60));
         final int textW = width - 26 - bw - 12;
@@ -337,11 +345,11 @@ public abstract class PageScreen extends ParchmentScreen
         final boolean over = Ui.inside(mouseX, mouseY, bx, by, bw, PriceButton.H);
         if (free)
         {
-            Ui.button(graphics, font, bx, by, bw, PriceButton.H, verb, Ui.ButtonStyle.PRIMARY, enabled, over);
+            Ui.button(graphics, font, bx, by, bw, PriceButton.H, verb, danger ? Ui.ButtonStyle.DANGER : Ui.ButtonStyle.PRIMARY, enabled, over);
         }
         else
         {
-            PriceButton.draw(graphics, font, bx, by, bw, PriceButton.H, verb, cost, have, enabled, false, over);
+            PriceButton.draw(graphics, font, bx, by, bw, PriceButton.H, verb, cost, have, enabled, false, over, danger);
         }
         if (enabled)
         {

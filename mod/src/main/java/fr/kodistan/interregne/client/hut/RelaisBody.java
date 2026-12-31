@@ -950,7 +950,7 @@ public final class RelaisBody implements HutBody
             return y + 8;
         }
         // Labels take the room they need, the controls start after the longest one
-        final int labelW = Math.max(font.width("Quantité"), Math.max(font.width("Prix pièce"), font.width("Escorte"))) + 8;
+        final int labelW = Math.max(font.width("Quantité"), Math.max(font.width("Prix unitaire"), font.width("Escorte"))) + 8;
         final int cx = x + labelW;
         partner = Math.clamp(partner, 0, partners.size() - 1);
         graphics.drawString(font, "Acheteur", x + 2, y + 3, Palette.INK, false);
@@ -973,7 +973,7 @@ public final class RelaisBody implements HutBody
         y += 14;
         y = kit.note(graphics, x + 2, y + 1, width - 4, "à l'entrepôt : " + stock, stock >= quantity ? Palette.MUTED : Palette.RED) + 5;
 
-        graphics.drawString(font, "Prix pièce", x + 2, y + 3, Palette.INK, false);
+        graphics.drawString(font, "Prix unitaire", x + 2, y + 3, Palette.INK, false);
         stepper(kit, graphics, mouseX, mouseY, cx, y, String.valueOf(price), price > 1, true, d -> price = Math.max(1, price + d));
         y += 14;
         y = kit.note(graphics, x + 2, y + 1, width - 4, "total " + price * quantity, Palette.MUTED) + 6;
@@ -1032,7 +1032,7 @@ public final class RelaisBody implements HutBody
         final String title = (selling ? "Vente à " + row.buyerName() : "Achat à " + row.sellerName()) + " · " + row.quantity() + " × " + what.displayName().toLowerCase();
         if (row.state() == Contract.OFFER)
         {
-            final String status = row.unitPrice() + " pièce, " + row.unitPrice() * row.quantity() + " au total" + (selling ? " · en attente de réponse" : "")
+            final String status = row.unitPrice() + " l'unité, " + row.unitPrice() * row.quantity() + " au total" + (selling ? " · en attente de réponse" : "")
                                   + (row.escort() > 0 ? " · escorte palier " + row.escort() + " (" + row.soldiers() + " soldats)" : "");
             final Runnable action = selling ? () -> send(relais.colony(), RelaisActionPayload.CANCEL, 0, row.id(), 0, 0, 0, 0)
                                             : () -> send(relais.colony(), RelaisActionPayload.ACCEPT, 0, row.id(), 0, 0, 0, 0);

@@ -84,7 +84,7 @@ public final class TravauxScreen extends ModuleScreen
         final boolean confirme = demandee != 0;
         return priceCard(graphics, mouseX, mouseY, x, y, width, Icon.of(Items.TNT), confirme ? "Démolir ce bâtiment ?" : "Démolir",
           Component.literal("Rien n'est remboursé.").withColor(confirme ? Palette.RED : Palette.MUTED),
-          List.of(), confirme ? "Confirmer" : "Démolir", free ? 0 : Config.DEMOLITION_COST.get(), have, () -> {
+          List.of(), confirme ? "Confirmer" : "Démolir", free ? 0 : Config.DEMOLITION_COST.get(), have, true, () -> {
               if (demandee == 0)
               {
                   demandee = Util.getMillis();

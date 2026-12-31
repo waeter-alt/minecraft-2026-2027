@@ -816,6 +816,16 @@ public final class PlayDriver
                 return !fr.kodistan.interregne.client.camera.AerialCamera.active() ? "pas de vue aérienne, écran " + describe(mc.screen)
                   : String.format(Locale.ROOT, "lacet %.1f inclinaison %.1f recul %.1f, écran %s", net.minecraft.util.Mth.wrapDegrees(fr.kodistan.interregne.client.camera.AerialCamera.yaw()),
                     fr.kodistan.interregne.client.camera.AerialCamera.pitch(), fr.kodistan.interregne.client.camera.AerialCamera.distance(), describe(mc.screen));
+            // Attend que les 49 chunks autour du joueur soient chez lui (400 ticks au plus) : ce que la vue lui a pris lui est rendu
+            case "sol":
+            {
+                int la = 0;
+                for (int i = 0; i < 49; i++)
+                {
+                    la += mc.level.getChunkSource().hasChunk(player.chunkPosition().x + i % 7 - 3, player.chunkPosition().z + i / 7 - 3) ? 1 : 0;
+                }
+                return la == 49 || waited >= 400 ? String.format(Locale.ROOT, "%s : %d/49 chunks autour du joueur après %d ticks", la == 49 ? "ok" : "ERREUR", la, waited) : null;
+            }
             case "survoler":
             {
                 if (!AerialCamera.active())
@@ -834,8 +844,8 @@ public final class PlayDriver
                 {
                     la += mc.level.getChunkSource().hasChunk(sous.x + i % 7 - 3, sous.z + i / 7 - 3) ? 1 : 0;
                 }
-                return String.format(Locale.ROOT, "vue sur le chunk %d %d, à %d chunks du joueur, %d/49 chunks autour", sous.x, sous.z,
-                  sous.getChessboardDistance(player.chunkPosition()), la);
+                return String.format(Locale.ROOT, "vue sur le chunk %d %d, à %d chunks du joueur, %d/49 chunks autour, sol du joueur %s", sous.x, sous.z,
+                  sous.getChessboardDistance(player.chunkPosition()), la, mc.level.getChunkSource().hasChunk(player.chunkPosition().x, player.chunkPosition().z) ? "là" : "absent");
             }
             case "state":
                 if (player == null)

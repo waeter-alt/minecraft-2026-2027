@@ -1,0 +1,117 @@
+# S23 : la vue aérienne de Duncan ralentit-elle Luca ? Ms par tick du serveur et FPS de Luca, vue fermée, ouverte et en
+# marche, fermée, deux fois. Depuis mod/ :
+#   VUE=10 XMX_SERVEUR=3G XMX_CLIENT=2560M MONDE=run/client/saves/Essai_creatif bash ~/.claude/skills/oneshot/heavy.sh "vue charge" -- bash tools/partie_finale.sh fichier tools/partie_finale/vue_charge.txt
+== Départ
+depart monde
+serveur-start
+client-start 1
+client-start 2
+1: connect localhost:$PORT
+ok connecté :: Duncan rejoint le serveur
+2: connect localhost:$PORT
+ok connecté :: Luca rejoint le serveur
+rcon minecolonies colony setowner 1 Duncan
+rcon time set noon
+rcon gamerule doDaylightCycle false
+rcon gamerule doWeatherCycle false
+rcon weather clear
+rcon gamemode survival Duncan
+rcon gamemode creative Luca
+rcon effect give @a minecraft:resistance infinite 4 true
+rcon effect give @a minecraft:water_breathing infinite 0 true
+rcon commerce tresor 1 50000
+rcon clear Duncan
+rcon item replace entity Duncan hotbar.0 with structurize:sceptergold
+rcon tp Luca -400 100 215 -30 25
+rcon tp Duncan -290 63 262 0 -70
+1: tuto off
+2: tuto off
+2: wait 400
+== Vue fermée (1)
+2: fps 100
+rcon tick query
+2: fps 100
+rcon tick query
+== Vue ouverte et en marche (1)
+1: slot 0
+1: useitem
+1: wait 40
+1: clickat 260 125
+1: wait 10
+1: click Placer
+1: wait 60
+1: survoler 0 0 5
+ensemble survoler 0 -1 100 || fps 100
+rcon tick query
+ensemble survoler 1 -1 100 || fps 100
+rcon tick query
+# un coup reçu pendant que son sol est absent : bord rouge, puis plus rien
+rcon effect clear Duncan minecraft:resistance
+1: state
+rcon damage Duncan 2 minecraft:generic
+1: wait 3
+capture 1 coup-rouge
+1: wait 60
+capture 1 coup-fini
+rcon effect give Duncan minecraft:resistance infinite 4 true
+ensemble survoler -1 0 100 || fps 100
+rcon tick query
+ensemble survoler 0 1 100 || fps 100
+rcon tick query
+capture 1 vue-loin
+1: survoler 0 -1 60
+1: survoler 0 0 5
+== Vue fermée (2)
+1: close
+1: close
+1: sol
+1: state
+1: wait 100
+2: fps 100
+rcon tick query
+2: fps 100
+rcon tick query
+== Vue ouverte et en marche (2)
+1: useitem
+1: wait 40
+1: clickat 260 125
+1: wait 10
+1: click Placer
+1: wait 60
+ensemble survoler 0 -1 100 || fps 100
+rcon tick query
+ensemble survoler 1 -1 100 || fps 100
+rcon tick query
+== Vue fermée (3)
+1: close
+1: close
+1: sol
+1: wait 100
+2: fps 100
+rcon tick query
+== Pire cas : terrain jamais généré, vue ouverte dessus (admin en créatif)
+rcon gamemode creative Duncan
+rcon execute positioned 6000 0 6000 run spreadplayers 6000 6000 0 1 false Duncan
+1: wait 600
+2: fps 100
+rcon tick query
+1: look 0 -70
+1: useitem
+1: wait 40
+1: clickat 260 125
+1: wait 10
+1: click Placer
+1: wait 60
+ensemble survoler 0 -1 100 || fps 100
+rcon tick query
+ensemble survoler 0 -1 100 || fps 100
+rcon tick query
+ensemble survoler 1 0 100 || fps 100
+rcon tick query
+1: close
+1: close
+1: sol
+== Fin
+client-quit 1
+client-quit 2
+serveur-stop

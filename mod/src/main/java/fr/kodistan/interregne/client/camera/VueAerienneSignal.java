@@ -50,6 +50,12 @@ public final class VueAerienneSignal
         if (minecraft.player.hurtTime > 0)
         {
             frappeA = Util.getMillis();
+            // Seen from far across the town, the ground under him is not on his client and his body no longer ticks
+            // (LocalPlayer.tick): the blow would never fade, nor its red edges
+            if (!minecraft.level.hasChunkAt(minecraft.player.blockPosition()))
+            {
+                minecraft.player.hurtTime--;
+            }
         }
         final boolean ouverte = AerialCamera.active();
         final ChunkPos sur = AerialCamera.foyer();

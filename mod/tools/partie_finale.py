@@ -9,6 +9,7 @@
 #   serveur-start | serveur-stop | serveur-kill (arrêt brutal, Stop-Process -Force sur la JVM du serveur)
 #   client-start N | client-quit N | client-kill N
 #   N: <ordre PlayDriver>        ordre au client N (1 = Duncan, 2 = Luca) ; sans « N: », client 1
+#   ensemble <ordre du client 1> || <ordre du client 2>   les deux en même temps ; attend les deux réponses
 #   rcon <commande>              console du serveur ; ok-rcon / ko-rcon <regex>
 #   ok / ko <regex>              réponse du dernier ordre PlayDriver ; ok-sortie / ko-sortie : tout ce que ce client a
 #                                écrit depuis l'ordre d'avant (chat, écrans) ; ok-log / ko-log : journal serveur depuis « marque »
@@ -551,6 +552,16 @@ class Partie:
             self.say("\n== " + arg)
         elif verb == "note":
             self.say("NOTE " + arg)
+        elif verb == "ensemble":
+            ordres = [o.strip() for o in arg.split("||")]
+            retours = {}
+            fils = [threading.Thread(target=lambda i=i, o=o: retours.__setitem__(i, self.pd(i, o))) for i, o in enumerate(ordres, 1)]
+            for f in fils:
+                f.start()
+            for f in fils:
+                f.join()
+            for i, o in enumerate(ordres, 1):
+                self.say("%d: %s -> %s" % (i, o, retours[i]))
         elif verb == "depart":
             self.say("depart %s -> %s" % (arg, self.depart(arg)))
         elif verb == "etat":
