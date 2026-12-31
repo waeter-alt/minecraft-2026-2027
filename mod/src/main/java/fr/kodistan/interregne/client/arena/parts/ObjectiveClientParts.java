@@ -6,8 +6,10 @@ import fr.kodistan.interregne.arena.ArenaObjectiveParts;
 import fr.kodistan.interregne.arena.objective.ArenaCarriedEntity;
 import fr.kodistan.interregne.client.arena.GimmickHudLayer;
 import fr.kodistan.interregne.client.arena.ObjectiveHud;
+import fr.kodistan.interregne.client.arena.accueil.Accueil;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.ItemRenderer;
@@ -51,6 +53,13 @@ public final class ObjectiveClientParts
             super(context);
             items = context.getItemRenderer();
             shadowRadius = 0.4F;
+        }
+
+        /** The welcome's film plays its own relic: this one would glow through the character. */
+        @Override
+        public boolean shouldRender(final ArenaCarriedEntity entity, final Frustum frustum, final double x, final double y, final double z)
+        {
+            return !Accueil.enCours() && super.shouldRender(entity, frustum, x, y, z);
         }
 
         @Override
