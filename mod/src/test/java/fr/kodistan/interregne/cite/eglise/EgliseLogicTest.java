@@ -173,6 +173,79 @@ class EgliseLogicTest
         assertEquals(1, q.expire(100 + PortalQueues.EXPIRY_TICKS).size());
     }
 
+    // --- a dungeon's loading -------------------------------------------------------------------------------------
+
+    /** The chunks of donjon_2. */
+    private static final int CHUNKS = 256;
+
+    /** A loading past its first tick. */
+    private static DonjonInstances.Loading loading()
+    {
+        final DonjonInstances.Loading loading = new DonjonInstances.Loading();
+        assertFalse(loading.over(CHUNKS, CHUNKS, 0));
+        return loading;
+    }
+
+    @Test
+    void aSlowButSteadyLoadingIsWaitedFor()
+    {
+        final DonjonInstances.Loading loading = loading();
+        for (int tick = 1; tick < CHUNKS; tick++)
+        {
+            assertFalse(loading.over(CHUNKS - tick, CHUNKS - tick, tick * 160L), "given up after " + tick * 160L + " ms, while it still loads");
+        }
+        assertTrue(loading.over(0, 0, CHUNKS * 160L), "still waiting once everything is loaded");
+    }
+
+    @Test
+    void monstersMayStandStillWhileTheBlocksComeIn()
+    {
+        final DonjonInstances.Loading loading = loading();
+        for (int tick = 1; tick < CHUNKS; tick++)
+        {
+            assertFalse(loading.over(CHUNKS - tick, 246, tick * 160L), "given up after " + tick * 160L + " ms without a monster, while the blocks come in");
+        }
+    }
+
+    @Test
+    void aChunkThatNeverLoadsDoesNotShutTheDungeonForGood()
+    {
+        final DonjonInstances.Loading loading = loading();
+        for (int tick = 0; tick < 600; tick++)
+        {
+            assertFalse(loading.over(0, 1, 10_000 + tick * 50L), "given up " + tick * 50L + " ms after the last chunk");
+        }
+        assertTrue(loading.over(0, 1, 40_000), "still waiting 30 s after the last chunk");
+    }
+
+    @Test
+    void aFrozenTickIsNotAStall()
+    {
+        final DonjonInstances.Loading loading = loading();
+        assertFalse(loading.over(100, 200, 50));
+        assertFalse(loading.over(100, 200, 40_050), "given up after a single tick, of 40 s");
+    }
+
+    @Test
+    void quickTicksAreNotAStall()
+    {
+        // The GameTests' server ticks as fast as it can
+        final DonjonInstances.Loading loading = loading();
+        for (int tick = 1; tick <= 3000; tick++)
+        {
+            assertFalse(loading.over(100, 200, tick * 5L), "given up after " + tick * 5L + " ms");
+        }
+    }
+
+    @Test
+    void theFirstTickIsNotBelieved()
+    {
+        final DonjonInstances.Loading loading = new DonjonInstances.Loading();
+        assertFalse(loading.over(0, 0, 0), "chunks on their way out passed for loaded ones");
+        assertFalse(loading.over(200, 250, 50));
+        assertTrue(loading.over(0, 0, 100));
+    }
+
     // --- the board -----------------------------------------------------------------------------------------------
 
     private static GroupPosts.Post post(final UUID who, final boolean dungeon, final int target, final long at)
