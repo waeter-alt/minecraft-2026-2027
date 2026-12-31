@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.client.arena.cine;
 
 import fr.kodistan.interregne.InterregneMod;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
@@ -8,6 +9,7 @@ import net.minecraft.world.entity.Marker;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
@@ -18,6 +20,9 @@ import org.jetbrains.annotations.Nullable;
  * The camera of the arena's staged views (first welcome, respawn screen): a local entity, never in the world, placed anew
  * at each frame by the film that holds it. Nothing is asked of the server and nobody else sees anything. It lets go by
  * itself when the world changes or when something else takes the camera.
+ * <p>
+ * The game is held in the first person view meanwhile: in the back view Minecraft pulls the camera four blocks away from
+ * where the film puts it, and Shoulder Surfing turns it its own way. The player's view comes back with the camera.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class CameraArene
@@ -40,6 +45,10 @@ public final class CameraArene
     private static Film film;
     @Nullable
     private static Vue vue;
+    /** The player's own view, to give back; null when the camera is not held. */
+    @Nullable
+    private static CameraType avant;
+    private static boolean epaule;
 
     private CameraArene()
     {
@@ -61,6 +70,7 @@ public final class CameraArene
             camera.setOldPosAndRot();
         }
         film = nouveau;
+        premierePersonne(minecraft);
         minecraft.setCameraEntity(camera);
         poser();
     }
@@ -73,9 +83,54 @@ public final class CameraArene
         {
             minecraft.setCameraEntity(minecraft.player);
         }
+        lacher(minecraft);
+    }
+
+    private static void lacher(final Minecraft minecraft)
+    {
         camera = null;
         film = null;
         vue = null;
+        if (avant != null)
+        {
+            minecraft.options.setCameraType(avant);
+            if (epaule)
+            {
+                Epaule.rendre();
+            }
+        }
+        avant = null;
+        epaule = false;
+    }
+
+    /** Another view set during a film (dismounting, the end of a Rage) is the one the player gets back. */
+    private static void premierePersonne(final Minecraft minecraft)
+    {
+        final CameraType actuelle = minecraft.options.getCameraType();
+        if (avant == null || actuelle != CameraType.FIRST_PERSON)
+        {
+            avant = actuelle;
+            epaule = ModList.get().isLoaded("shouldersurfing") && Epaule.active();
+        }
+        if (actuelle != CameraType.FIRST_PERSON)
+        {
+            minecraft.options.setCameraType(CameraType.FIRST_PERSON);
+        }
+    }
+
+    /** Apart, so that a game without Shoulder Surfing never loads its classes. */
+    private static final class Epaule
+    {
+        static boolean active()
+        {
+            return com.github.exopandora.shouldersurfing.api.client.ShoulderSurfing.getInstance().isShoulderSurfing();
+        }
+
+        static void rendre()
+        {
+            com.github.exopandora.shouldersurfing.api.client.ShoulderSurfing.getInstance()
+              .changePerspective(com.github.exopandora.shouldersurfing.api.client.Perspective.SHOULDER_SURFING);
+        }
     }
 
     public static boolean active()
@@ -116,11 +171,10 @@ public final class CameraArene
         final Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || camera.level() != minecraft.level || minecraft.getCameraEntity() != camera)
         {
-            camera = null;
-            film = null;
-            vue = null;
+            lacher(minecraft);
             return;
         }
+        premierePersonne(minecraft);
         poser();
     }
 
