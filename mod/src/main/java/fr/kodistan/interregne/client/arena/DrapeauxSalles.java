@@ -53,9 +53,9 @@ public final class DrapeauxSalles
     private static final float EAU_FIN = 260;
     /**
      * Ours, to be drawn at once: Iris, even without a shader, replaces the game's buffers during the level by its own, whose
-     * {@code endBatch(type)} does nothing. They are drawn later, under the water's fog again.
+     * {@code endBatch(type)} does nothing. They are drawn later, under the game's fog again.
      */
-    private static final MultiBufferSource.BufferSource SOUS_L_EAU = MultiBufferSource.immediate(new ByteBufferBuilder(1 << 16));
+    private static final MultiBufferSource.BufferSource TOUT_DE_SUITE = MultiBufferSource.immediate(new ByteBufferBuilder(1 << 16));
     private static final float MAT = 11;
     /** Higher in play, to clear the towers seen from the ground; the respawn screen looks from above and keeps its framing. */
     private static final float MAT_EN_JEU = 14;
@@ -93,7 +93,7 @@ public final class DrapeauxSalles
         final float temps = Util.getMillis() % 628_318L / 1000F;
         final PoseStack pose = event.getPoseStack();
         final FogType fluide = event.getCamera().getFluidInCamera();
-        final MultiBufferSource.BufferSource tampons = fluide == FogType.WATER ? SOUS_L_EAU : minecraft.renderBuffers().bufferSource();
+        final MultiBufferSource.BufferSource tampons = TOUT_DE_SUITE;
         final RenderType type = RenderType.beaconBeam(BLANC, !opaque);
         final Trait trait = new Trait(tampons.getBuffer(type));
 
