@@ -201,16 +201,25 @@ public final class GimmickHudLayer
         // Under the announcement: what comes with it, then what the top had no room for, down to the bars
         final int floor = sorts != null || bottom < socle ? bottom : barsTop(mc, height) - 2;
         int under = Math.max(height / 2 + CROSSHAIR_CLEAR, centreBottom + 2);
+        // On a low screen the spell bar is right under the crosshair: what has no room between them goes under the bar
+        int sousSorts = sorts == null ? Integer.MAX_VALUE : sorts[3] + GAP;
+        final List<HudPart> dessous = new ArrayList<>();
         for (final HudPart part : parts)
         {
             if (part.anchor() == HudPart.Anchor.UNDER_CENTRE)
             {
-                under += drawUnder(graphics, delta, part, under, floor);
+                dessous.add(part);
             }
         }
-        for (final HudPart part : waiting)
+        dessous.addAll(waiting);
+        for (final HudPart part : dessous)
         {
-            under += drawUnder(graphics, delta, part, under, floor);
+            final int used = drawUnder(graphics, delta, part, under, floor);
+            under += used;
+            if (used == 0 && sorts != null)
+            {
+                sousSorts += drawUnder(graphics, delta, part, sousSorts, barsTop(mc, height) - GAP);
+            }
         }
         // The crosshair stays clear of the markers and plates
         final float[] crosshair = ArenaHudLayer.crosshairPos(graphics);
