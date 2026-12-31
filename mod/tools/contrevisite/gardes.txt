@@ -1,0 +1,109 @@
+# S4 : quatre légionnaires recrutés à l'Académie par l'écran, suivis de jour puis de nuit autour d'une caserne japonaise de niveau 2. Depuis mod/ :
+#   ONESHOT_TIMEOUT=2400 bash ~/.claude/skills/oneshot/heavy.sh "gardes" -- bash tools/pilote_essai.sh SandboxV2 tools/contrevisite/gardes.txt run/images-gardes Gardes
+wait 40
+tuto off
+taille 1280 800 2
+say /time set noon
+say /gamerule doDaylightCycle false
+say /difficulty peaceful
+say /gamemode creative
+say /minecolonies colony setowner 1 Duncan
+say /commerce tresor 1 50000
+say /tp @s 30 62 -10
+wait 60
+say /structurize paste 30 38 -14 "Pagoda" "military.barracks2"
+wait 120
+say /garnison poser 1 academie 1
+wait 20
+say /gamemode survival
+say /tp @s 80 38 17
+wait 60
+use 80 38 20 north
+wait 40
+clickat 300 151
+wait 40
+clickat 300 151
+wait 40
+clickat 300 151
+wait 40
+clickat 300 151
+wait 40
+shot academie
+close
+wait 20
+log -- jour 0
+say /execute as @e[type=interregne:legionnaire] run data get entity @s Pos
+say /execute as @e[type=minecolonies:citizen] run data get entity @s Pos
+wait 150
+log -- jour 1
+say /execute as @e[type=interregne:legionnaire] run data get entity @s Pos
+say /execute as @e[type=minecolonies:citizen] run data get entity @s Pos
+wait 150
+log -- jour 2
+say /execute as @e[type=interregne:legionnaire] run data get entity @s Pos
+say /execute as @e[type=minecolonies:citizen] run data get entity @s Pos
+wait 150
+log -- jour 3
+say /execute as @e[type=interregne:legionnaire] run data get entity @s Pos
+say /execute as @e[type=minecolonies:citizen] run data get entity @s Pos
+wait 150
+log -- jour 4
+say /execute as @e[type=interregne:legionnaire] run data get entity @s Pos
+say /execute as @e[type=minecolonies:citizen] run data get entity @s Pos
+wait 150
+log -- jour 5
+say /execute as @e[type=interregne:legionnaire] run data get entity @s Pos
+say /execute as @e[type=minecolonies:citizen] run data get entity @s Pos
+wait 150
+log -- jour 6
+say /execute as @e[type=interregne:legionnaire] run data get entity @s Pos
+say /execute as @e[type=minecolonies:citizen] run data get entity @s Pos
+wait 150
+log -- jour 7
+say /execute as @e[type=interregne:legionnaire] run data get entity @s Pos
+say /execute as @e[type=minecolonies:citizen] run data get entity @s Pos
+wait 150
+say /gamemode spectator
+say /tp @s 10 50 12
+look -141 30
+wait 40
+shot gardes-jour
+say /time set 18000
+log -- nuit 0
+say /execute as @e[type=interregne:legionnaire] run data get entity @s Pos
+say /execute as @e[type=minecolonies:citizen] run data get entity @s Pos
+wait 200
+log -- nuit 1
+say /execute as @e[type=interregne:legionnaire] run data get entity @s Pos
+say /execute as @e[type=minecolonies:citizen] run data get entity @s Pos
+wait 200
+log -- nuit 2
+say /execute as @e[type=interregne:legionnaire] run data get entity @s Pos
+say /execute as @e[type=minecolonies:citizen] run data get entity @s Pos
+wait 200
+log -- nuit 3
+say /execute as @e[type=interregne:legionnaire] run data get entity @s Pos
+say /execute as @e[type=minecolonies:citizen] run data get entity @s Pos
+wait 200
+log -- nuit 4
+say /execute as @e[type=interregne:legionnaire] run data get entity @s Pos
+say /execute as @e[type=minecolonies:citizen] run data get entity @s Pos
+wait 200
+log -- nuit 5
+say /execute as @e[type=interregne:legionnaire] run data get entity @s Pos
+say /execute as @e[type=minecolonies:citizen] run data get entity @s Pos
+wait 200
+log -- nuit 6
+say /execute as @e[type=interregne:legionnaire] run data get entity @s Pos
+say /execute as @e[type=minecolonies:citizen] run data get entity @s Pos
+wait 200
+log -- nuit 7
+say /execute as @e[type=interregne:legionnaire] run data get entity @s Pos
+say /execute as @e[type=minecolonies:citizen] run data get entity @s Pos
+wait 200
+say /execute as @e[type=interregne:legionnaire] run data get entity @s SleepingX
+wait 10
+shot gardes-nuit
+say /save-all flush
+wait 60
+quit

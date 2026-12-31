@@ -94,6 +94,9 @@ public final class DemolitionSite implements Site
     /** The plans of the levels before this one, read off the server's thread: an upgrade keeps what its plan says nothing of. */
     private final List<CompletableFuture<Blueprint>> anciens = new ArrayList<>();
 
+    /** Those read and taken apart, their ground to be mended like this plan's. */
+    private final List<Blueprint> anciensSols = new ArrayList<>();
+
     private int age;
     private int removed;
 
@@ -224,7 +227,7 @@ public final class DemolitionSite implements Site
         finish();
     }
 
-    /** What a former level built and this one's plan leaves alone, still standing over the ground: a fence was left hanging. */
+    /** What a former level built and this one's plan leaves alone, still there: a fence was left hanging, a log set in the lawn. */
     private void ajouterRestes(final CompletableFuture<Blueprint> lecture)
     {
         final Blueprint ancien;
@@ -248,7 +251,8 @@ public final class DemolitionSite implements Site
         final int sol = order.getLocation().getY() - AncreSol.decalage(ancien);
         final Set<BlockPos> vus = new HashSet<>(toRemove);
         final List<BlockPos> restes = new ArrayList<>();
-        for (int y = Math.max(0, sol + 1 - origin.getY()); y < structure.length; y++)
+        anciensSols.add(ancien);
+        for (int y = 0; y < structure.length; y++)
         {
             for (int z = 0; z < structure[y].length; z++)
             {
@@ -257,7 +261,7 @@ public final class DemolitionSite implements Site
                     final BlockState planned = palette[structure[y][z][x]];
                     final BlockPos pos = origin.offset(x, y, z);
                     final boolean remblai = remblai(level, planned, pos, emprise(), sol);
-                    if (planned.isAir() || !remblai && BuiltInRegistries.BLOCK.getKey(planned.getBlock()).getNamespace().equals("structurize"))
+                    if (planned.isAir() || pos.getY() <= sol && (planned.is(Blocks.DIRT) || planned.is(Blocks.GRASS_BLOCK)) || !remblai && BuiltInRegistries.BLOCK.getKey(planned.getBlock()).getNamespace().equals("structurize"))
                     {
                         continue;
                     }
@@ -389,6 +393,7 @@ public final class DemolitionSite implements Site
           : colony.getCitizenManager().getCitizens().stream().filter(c -> c.getHomeBuilding() == building).toList();
         InstantBuilder.completeDemolition(colony, order, building);
         reboucher(level, order.getLocation(), blueprint);
+        anciensSols.forEach(ancien -> reboucher(level, order.getLocation(), ancien));
         colony.getMessagePlayerEntities().forEach(p -> p.sendSystemMessage(
           Component.literal("Démolition terminée : ").append(DecoNames.of(order)).withStyle(ChatFormatting.GRAY)));
         // Those the town's other houses take in move by themselves: only the others are the player's business

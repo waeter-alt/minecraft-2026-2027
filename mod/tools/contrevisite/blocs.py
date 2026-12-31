@@ -60,6 +60,8 @@ def chunks(monde, x1, z1, x2, z2, dossier='region'):
             if not os.path.exists(f):
                 continue
             data = open(f, 'rb').read()
+            if len(data) < 8192:
+                continue
             for i in range(1024):
                 cx, cz = rx * 32 + i % 32, rz * 32 + i // 32
                 if cx < x1 >> 4 or cx > x2 >> 4 or cz < z1 >> 4 or cz > z2 >> 4:

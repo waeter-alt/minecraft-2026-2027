@@ -1,5 +1,5 @@
-# S2, S4 : autres styles de caserne vus en jeu, gardes recrutés suivis de jour puis de nuit, drapeau dessiné et enregistré. Depuis mod/ :
-#   ONESHOT_TIMEOUT=2400 bash ~/.claude/skills/oneshot/heavy.sh "styles et gardes" -- bash tools/pilote_essai.sh SandboxV2 tools/contrevisite/styles_gardes.txt run/images-styles Styles_gardes
+# S2, S4 : six autres styles de caserne vus en jeu, puis un drapeau dessiné et enregistré. Depuis mod/ :
+#   ONESHOT_TIMEOUT=2400 bash ~/.claude/skills/oneshot/heavy.sh "styles" -- bash tools/pilote_essai.sh SandboxV2 tools/contrevisite/styles_gardes.txt run/images-styles Styles_gardes
 wait 40
 tuto off
 taille 960 600 2
@@ -119,74 +119,4 @@ look 39 30
 wait 40
 shot forteresse1-b
 tape 290
-log == Gardes
-say /tp @s 8 40 30
-wait 60
-use 8 38 28 south
-wait 30
-screen
-shot fiche-caserne
-click Recruter
-wait 30
-click Recruter
-wait 30
-click Recruter
-wait 30
-shot recrues
-close
-wait 200
-log -- jour 0
-say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
-wait 150
-log -- jour 1
-say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
-wait 150
-log -- jour 2
-say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
-wait 150
-log -- jour 3
-say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
-wait 150
-log -- jour 4
-say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
-wait 150
-log -- jour 5
-say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
-wait 150
-log -- jour 6
-say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
-wait 150
-log -- jour 7
-say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
-wait 150
-shot gardes-jour
-say /time set 18000
-log -- nuit 0
-say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
-wait 200
-log -- nuit 1
-say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
-wait 200
-log -- nuit 2
-say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
-wait 200
-log -- nuit 3
-say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
-wait 200
-log -- nuit 4
-say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
-wait 200
-log -- nuit 5
-say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
-wait 200
-log -- nuit 6
-say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
-wait 200
-log -- nuit 7
-say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s Pos
-wait 200
-say /execute as @e[type=minecolonies:citizen,x=-15,y=30,z=5,dx=46,dy=40,dz=46] run data get entity @s SleepingX
-wait 10
-say /save-all flush
-wait 60
 quit

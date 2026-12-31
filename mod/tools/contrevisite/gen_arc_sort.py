@@ -125,8 +125,8 @@ rcon execute at @e[type=interregne:legionnaire,limit=1] run tp Luca ~ ~ ~4 180 4
 2: look 180 4
 2: wait 70
 rcon execute as @e[type=interregne:legionnaire] run data get entity @s Health
-2: press key.use
-2: wait 6
+{GESTE[arme].replace('T:', '2:')}
+2: inv
 capture 2 troupe-{arme}
 2: wait 10
 rcon execute as @e[type=interregne:legionnaire] run data get entity @s Health
