@@ -369,10 +369,11 @@ public final class ArenaSafeZoneTests
             zone(admin);
             final ItemStack tablette = fr.kodistan.interregne.admin.tablette.Tablette.create(admin);
             helper.assertTrue(useRefused(admin, tablette), "la tablette s'ouvre pour un joueur qui n'est pas opérateur");
-            admin.server.getPlayerList().op(admin.getGameProfile());
+            // PlayerList.op gives the server's operator level, which is 0 on the GameTest server
+            admin.server.getPlayerList().getOps().add(new net.minecraft.server.players.ServerOpListEntry(admin.getGameProfile(), 4, false));
             final boolean tabletteRefusee = useRefused(admin, tablette);
             final boolean arcRefuse = useRefused(admin, new ItemStack(Items.BOW));
-            admin.server.getPlayerList().deop(admin.getGameProfile());
+            admin.server.getPlayerList().getOps().remove(admin.getGameProfile());
             done(admin);
             helper.assertTrue(!tabletteRefusee, "la tablette d'un opérateur est refusée dans la zone d'apparition");
             helper.assertTrue(arcRefuse, "une arme sert dans la zone d'apparition");

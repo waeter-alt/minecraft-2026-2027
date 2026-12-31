@@ -8,6 +8,7 @@ import com.ldtteam.blockui.controls.TextField;
 import com.ldtteam.blockui.views.View;
 import com.mojang.blaze3d.platform.NativeImage;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.camera.AerialCamera;
 import fr.kodistan.interregne.client.arena.ArenaDeathCamera;
 import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import net.minecraft.ChatFormatting;
@@ -85,6 +86,8 @@ import java.util.Locale;
  * mine x y z                   (left-click and hold on that block until it breaks or the server refuses, 10 s at most)
  * waitbar 200 text             (like waitnote, for the action bar: the city's « pas touche » and the portal's answer)
  * vue                          (the aerial view: its yaw, pitch and distance)
+ * survoler f r ticks          (the aerial view slid as with the movement keys held, f forward and r right, -1 to 1; answers where it
+ *                               is, how far from the player, and how many of the 49 chunks around it the client has)
  * glisser x1 y1 x2 y2 ticks [droit|milieu] [nom]
  *                              (button down at x1 y1 on the open screen, the mouse slid to x2 y2 over that many ticks, then up:
  *                               the terraforming brush; with a name, six images nom-1 to nom-6 taken during the gesture)
@@ -813,6 +816,27 @@ public final class PlayDriver
                 return !fr.kodistan.interregne.client.camera.AerialCamera.active() ? "pas de vue aérienne, écran " + describe(mc.screen)
                   : String.format(Locale.ROOT, "lacet %.1f inclinaison %.1f recul %.1f, écran %s", net.minecraft.util.Mth.wrapDegrees(fr.kodistan.interregne.client.camera.AerialCamera.yaw()),
                     fr.kodistan.interregne.client.camera.AerialCamera.pitch(), fr.kodistan.interregne.client.camera.AerialCamera.distance(), describe(mc.screen));
+            case "survoler":
+            {
+                if (!AerialCamera.active())
+                {
+                    return "ERREUR pas de vue aérienne";
+                }
+                final double pas = AerialCamera.distance() * 0.9 / 20;
+                AerialCamera.move(Double.parseDouble(a[0]) * pas, Double.parseDouble(a[1]) * pas, 0.05);
+                if (waited < Integer.parseInt(a[2]))
+                {
+                    return null;
+                }
+                final net.minecraft.world.level.ChunkPos sous = AerialCamera.foyer();
+                int la = 0;
+                for (int i = 0; i < 49; i++)
+                {
+                    la += mc.level.getChunkSource().hasChunk(sous.x + i % 7 - 3, sous.z + i / 7 - 3) ? 1 : 0;
+                }
+                return String.format(Locale.ROOT, "vue sur le chunk %d %d, à %d chunks du joueur, %d/49 chunks autour", sous.x, sous.z,
+                  sous.getChessboardDistance(player.chunkPosition()), la);
+            }
             case "state":
                 if (player == null)
                 {

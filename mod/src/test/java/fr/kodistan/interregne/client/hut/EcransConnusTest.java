@@ -7,13 +7,16 @@ import org.objectweb.asm.Opcodes;
 
 import java.io.IOException;
 import java.net.JarURLConnection;
+import java.net.URISyntaxException;
 import java.net.URL;
-import java.util.Enumeration;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.TreeSet;
 import java.util.jar.JarEntry;
-import java.util.jar.JarFile;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -26,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class EcransConnusTest
 {
     /** One class of each library: it tells where its jar is. */
-    private static final String[] TEMOINS = {"com/minecolonies/core/client/gui/WindowInfo", "com/ldtteam/structurize/client/gui/WindowSwitchPack",
+    private static final String[] TEMOINS = {"com/minecolonies/core/client/gui/WindowBuildBuilding", "com/ldtteam/structurize/client/gui/WindowSwitchPack",
       "com/ldtteam/blockui/views/BOWindow"};
     private static final String FENETRE = "com/ldtteam/blockui/views/BOWindow";
 
@@ -37,23 +40,38 @@ class EcransConnusTest
     private static final Map<String, Classe> CLASSES = new HashMap<>();
 
     @BeforeAll
-    static void lireLesJars() throws IOException
+    static void lireLesJars() throws IOException, URISyntaxException
     {
         for (final String temoin : TEMOINS)
         {
             final URL url = EcransConnusTest.class.getClassLoader().getResource(temoin + ".class");
-            assertTrue(url != null && url.openConnection() instanceof JarURLConnection, temoin + " introuvable dans un jar");
-            final JarFile jar = ((JarURLConnection) url.openConnection()).getJarFile();
-            for (final Enumeration<JarEntry> entries = jar.entries(); entries.hasMoreElements(); )
+            assertTrue(url != null, temoin + " introuvable");
+            if (url.openConnection() instanceof JarURLConnection jar)
             {
-                final JarEntry entry = entries.nextElement();
-                if (entry.getName().endsWith(".class") && entry.getName().startsWith("com/"))
+                for (final JarEntry entry : Collections.list(jar.getJarFile().entries()))
                 {
-                    final ClassReader lu = new ClassReader(jar.getInputStream(entry).readAllBytes());
-                    CLASSES.put(lu.getClassName(), new Classe(lu.getSuperName(), lu.getAccess()));
+                    if (entry.getName().endsWith(".class") && entry.getName().startsWith("com/"))
+                    {
+                        lire(jar.getJarFile().getInputStream(entry).readAllBytes());
+                    }
+                }
+                continue;
+            }
+            // NeoForge's test launcher opens the mods as its own file system
+            try (Stream<Path> fichiers = Files.walk(Path.of(url.toURI()).getRoot().resolve("com")))
+            {
+                for (final Path each : (Iterable<Path>) fichiers.filter(f -> f.toString().endsWith(".class"))::iterator)
+                {
+                    lire(Files.readAllBytes(each));
                 }
             }
         }
+    }
+
+    private static void lire(final byte[] classe)
+    {
+        final ClassReader lu = new ClassReader(classe);
+        CLASSES.put(lu.getClassName(), new Classe(lu.getSuperName(), lu.getAccess()));
     }
 
     private static boolean ecran(final String nom)

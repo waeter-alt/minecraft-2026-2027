@@ -33,7 +33,7 @@ public final class TravauxScreen extends ModuleScreen
     private TravauxScreen(final IBuildingView building, @Nullable final Screen parent)
     {
         super(building instanceof ITownHallView ? "Réparer" : "Réparer, démolir", building, parent, 340);
-        preferredHeight = 140;
+        preferredHeight = building instanceof ITownHallView || building.isDeconstructed() ? 84 : 124;
     }
 
     public static void open(final IBuildingView building, @Nullable final Screen parent)

@@ -3,8 +3,11 @@ package fr.kodistan.interregne.dev.gametest;
 import com.minecolonies.api.colony.ICitizenData;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
-import com.minecolonies.api.colony.jobs.ModJobs;
+import com.minecolonies.api.colony.buildings.IBuilding;
 import com.minecolonies.api.entity.citizen.AbstractEntityCitizen;
+import com.minecolonies.api.blocks.ModBlocks;
+import com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding;
+import com.minecolonies.core.colony.buildings.modules.GuardBuildingModule;
 import com.minecolonies.core.entity.ai.workers.guard.AbstractEntityAIGuard;
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
@@ -45,6 +48,8 @@ public final class CoupsEnGuerreTests
 {
     private static final AtomicInteger NEXT = new AtomicInteger();
     private static final int FORCE = 12;
+    /** The defender's town, on its own lands: closer, they would be the attacker's, founded first. */
+    private static final int LOIN = 240;
 
     private CoupsEnGuerreTests()
     {
@@ -55,15 +60,15 @@ public final class CoupsEnGuerreTests
     {
         final ServerLevel level = helper.getLevel();
         final MinecraftServer server = level.getServer();
-        for (final BlockPos pos : BlockPos.betweenClosed(helper.absolutePos(new BlockPos(-20, 1, -20)), helper.absolutePos(new BlockPos(60, 1, 60))))
+        for (final BlockPos pos : BlockPos.betweenClosed(helper.absolutePos(new BlockPos(LOIN - 60, 1, -20)), helper.absolutePos(new BlockPos(LOIN + 20, 1, 60))))
         {
             level.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
         }
         final ServerPlayer attaquant = joueur(helper, "s16_a", new BlockPos(1, 2, 1));
-        final ServerPlayer defenseur = joueur(helper, "s16_d", new BlockPos(38, 2, 39));
-        final ServerPlayer passant = joueur(helper, "s16_p", new BlockPos(39, 2, 42));
+        final ServerPlayer defenseur = joueur(helper, "s16_d", new BlockPos(LOIN - 2, 2, 39));
+        final ServerPlayer passant = joueur(helper, "s16_p", new BlockPos(LOIN - 1, 2, 42));
         final IColony a = AdminTests.town(helper, attaquant, "Coups A " + NEXT.get(), new BlockPos(2, 2, 2));
-        final IColony d = AdminTests.town(helper, defenseur, "Coups D " + NEXT.get(), new BlockPos(40, 2, 40));
+        final IColony d = AdminTests.town(helper, defenseur, "Coups D " + NEXT.get(), new BlockPos(LOIN, 2, 40));
         final int cx = d.getCenter().getX() >> 4;
         final int cz = d.getCenter().getZ() >> 4;
         forcer(level, cx, cz, true);
@@ -89,15 +94,15 @@ public final class CoupsEnGuerreTests
         final AbstractEntityCitizen[] gens = new AbstractEntityCitizen[2];
         helper.runAfterDelay(70, () -> etape(ranger, () -> {
             server.setPvpAllowed(true);
-            final BlockPos devant = helper.absolutePos(new BlockPos(38, 2, 42));
+            final BlockPos devant = helper.absolutePos(new BlockPos(LOIN - 2, 2, 42));
             attaquant.teleportTo(level, devant.getX() + 0.5, devant.getY(), devant.getZ() + 0.5, 0, 0);
             for (int i = 0; i < 2; i++)
             {
                 final ICitizenData data = d.getCitizenManager().createAndRegisterCivilianData();
-                d.getCitizenManager().spawnOrCreateCivilian(data, level, helper.absolutePos(new BlockPos(36 + i, 2, 44)), true);
+                d.getCitizenManager().spawnOrCreateCivilian(data, level, helper.absolutePos(new BlockPos(LOIN - 4 + i, 2, 44)), true);
                 if (i == 0)
                 {
-                    data.setJob(ModJobs.knight.get().produceJob(data));
+                    tour(helper, d).getModulesByType(GuardBuildingModule.class).get(0).assignCitizen(data);
                 }
                 gens[i] = data.getEntity().orElse(null);
                 helper.assertTrue(gens[i] != null, "habitant " + i + " absent du monde");
@@ -105,8 +110,10 @@ public final class CoupsEnGuerreTests
             final AbstractEntityCitizen garde = gens[0];
             wars.declare(a.getID(), d.getID(), server.overworld().getGameTime() - Diplomacy.noticeTicks() - 1);
 
+            helper.assertTrue(d.isCoordInColony(level, attaquant.blockPosition()), "l'attaquant n'est pas sur les terres du défenseur");
             // At war, no assault yet: nothing changes
-            helper.assertTrue(refuse(attaquant, garde) && !blesse(garde, attaquant), "le garde se laisse frapper avant l'assaut");
+            helper.assertTrue(refuse(attaquant, garde), "le coup sur un garde passe avant l'assaut");
+            helper.assertTrue(!blesse(garde, attaquant), "le garde est blessé avant l'assaut, rang " + d.getPermissions().getRank(attaquant).getName());
             helper.assertTrue(refuse(attaquant, defenseur), "le coup entre joueurs passe avant l'assaut");
             helper.assertTrue(tirRefuse(attaquant), "l'arc de l'attaquant tire dans la ville avant l'assaut");
             helper.assertTrue(!AbstractEntityAIGuard.isAttackableTarget(garde, attaquant), "le garde attaque avant l'assaut");
@@ -149,6 +156,20 @@ public final class CoupsEnGuerreTests
             ranger.run();
             helper.succeed();
         }));
+    }
+
+    /** A finished guard tower: a guard without one has no orders, and MineColonies' code fails on him. */
+    private static IBuilding tour(final GameTestHelper helper, final IColony ville)
+    {
+        final ServerLevel level = helper.getLevel();
+        final BlockPos pos = helper.absolutePos(new BlockPos(LOIN - 10, 2, 44));
+        level.setBlock(pos, ModBlocks.blockHutGuardTower.defaultBlockState(), Block.UPDATE_ALL);
+        final AbstractTileEntityColonyBuilding hutte = (AbstractTileEntityColonyBuilding) level.getBlockEntity(pos);
+        hutte.setStructurePack(com.ldtteam.structurize.storage.StructurePacks.getStructurePack("Minecolonies Original"));
+        hutte.setBlueprintPath("military/guardtower1.blueprint");
+        final IBuilding tour = ville.getBuildingManager().addNewBuilding(hutte, level);
+        tour.setBuildingLevel(1);
+        return tour;
     }
 
     private static boolean refuse(final ServerPlayer frappeur, final Entity cible)

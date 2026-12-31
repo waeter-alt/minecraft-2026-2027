@@ -8,6 +8,7 @@ import net.minecraft.core.RegistrationInfo;
 import net.minecraft.Util;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestServer;
+import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.server.WorldLoader;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.dimension.LevelStem;
@@ -15,10 +16,13 @@ import net.minecraft.world.level.levelgen.WorldDimensions;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.util.Collection;
 import java.util.function.BooleanSupplier;
+import java.util.regex.Pattern;
 
 /**
  * The GameTest server builds its world from the flat preset alone and ignores the dimensions of the data packs, where
@@ -56,5 +60,14 @@ public abstract class GameTestServerMixin
         {
             server.interregne$setNextTick(now);
         }
+    }
+
+    /** {@code ./gradlew runGameTestServer -Ptests=<regex>}: only the tests whose name matches, to try one again in two minutes. */
+    @ModifyVariable(method = "create", at = @At("HEAD"), argsOnly = true)
+    private static Collection<TestFunction> interregne$onlyThese(final Collection<TestFunction> tests)
+    {
+        final String voulus = System.getProperty("interregne.gametests", "");
+        final Pattern motif = Pattern.compile(voulus, Pattern.CASE_INSENSITIVE);
+        return voulus.isEmpty() ? tests : tests.stream().filter(test -> motif.matcher(test.testName()).find()).toList();
     }
 }
