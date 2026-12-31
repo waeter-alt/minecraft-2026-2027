@@ -176,6 +176,24 @@ ko-log (left|repel|eject) Duncan :: croissant : pas jeté dehors à la réappari
 capture 1 croissant-reapparition
 1: say /arene quitter
 1: wait 80
+== rester 3 minutes dans la salle (avant : éjecté au bout de 25 s)
+rcon arene ouvrir feu
+dors 40
+rcon gamemode survival Duncan
+rcon execute in minecraft:overworld run tp Duncan 0.5 200 5.5 180 0
+1: wait 60
+marque
+1: walk 30
+1: wait 80
+1: state
+capture 1 rester-debut
+dors 180
+1: state
+ok-log allow Duncan :: rester : admis dans la salle
+ko-log (left|repel|eject) Duncan :: rester : toujours dans la salle après 3 minutes
+capture 1 rester-3min
+1: say /arene quitter
+1: wait 80
 == Fin
 client-quit 1
 serveur-stop

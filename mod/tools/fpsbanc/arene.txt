@@ -1,0 +1,20 @@
+# Dans l'arène du Feu ouverte (monde « Arene Hub ») : vers le centre, vers les quatre salles, en tournant, depuis une salle
+mode creative
+dire arene ouvrir feu
+attendre 900
+dire arene rejoindre
+attendre 200
+dire effect give @s minecraft:resistance infinite 4 true
+mesure salle_fixe 6 fixe
+mesure salle_tourne 6 tourner 3000
+image salle
+dire gamemode spectator
+dire tp @s 0 112 0 0 15
+attendre 120
+image haut_sud
+mesure haut_fixe 6 fixe
+mesure haut_tourne 8 tourner 4000
+dire tp @s 60 130 60 135 25
+attendre 80
+image dehors
+mesure dehors_fixe 6 fixe
