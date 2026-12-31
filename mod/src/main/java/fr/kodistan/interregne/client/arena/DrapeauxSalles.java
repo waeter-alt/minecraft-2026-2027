@@ -21,9 +21,12 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -59,6 +62,10 @@ public final class DrapeauxSalles
     private static final float MAT = 11;
     /** Higher in play, to clear the towers seen from the ground; the respawn screen looks from above and keeps its framing. */
     private static final float MAT_EN_JEU = 14;
+    /** Share of the render distance past which a flag is a far one: a little before Distant Horizons starts to take over. */
+    private static final double PART_LOINTAINE = 0.6;
+    private static final int PARTS = 4;
+    private static final boolean[] TOUT_VU = {true, true, true, true};
     private static final int PLIS = 14;
     private static final int LES = 12;
     private static final int COTES = 48;
@@ -84,49 +91,9 @@ public final class DrapeauxSalles
         }
         final FilmReapparition film = ArenaDeathCamera.film();
         final int choisie = film != null && film.montreChoix() ? film.choisie() : -1;
-        if (!opaque && choisie < 0)
-        {
-            return;
-        }
-        final Vec3 camera = event.getCamera().getPosition();
         // Kept short: the waves are sines of it, and a float loses its decimals as it grows
         final float temps = Util.getMillis() % 628_318L / 1000F;
-        final PoseStack pose = event.getPoseStack();
         final FogType fluide = event.getCamera().getFluidInCamera();
-        final MultiBufferSource.BufferSource tampons = TOUT_DE_SUITE;
-        final RenderType type = RenderType.beaconBeam(BLANC, !opaque);
-        final Trait trait = new Trait(tampons.getBuffer(type));
-
-        for (int i = 0; i < plan.salles().size(); i++)
-        {
-            final PlanArene.Salle salle = plan.salles().get(i);
-            final Vec3 pied = new Vec3(salle.mat().x, Toits.mat(level, plan, i), salle.mat().z);
-            if (salle.drapeau() && event.getFrustum().isVisible(AABB.ofSize(pied.add(0, 8, 0), 20, 16, 20)))
-            {
-                pose.pushPose();
-                pose.translate(pied.x - camera.x, pied.y - camera.y, pied.z - camera.z);
-                trait.pose = pose.last();
-                if (opaque)
-                {
-                    drapeau(trait, salle.couleur().rgb(), (float) Math.atan2(camera.x - pied.x, camera.z - pied.z), film == null ? MAT_EN_JEU : MAT,
-                      i == choisie ? 0.72F : 1, temps);
-                }
-                if (i == choisie)
-                {
-                    cercle(trait, salle.couleur().rgb(), (float) (Toits.cercle(level, plan, i) - pied.y), opaque, temps);
-                }
-                pose.popPose();
-            }
-            final PlanArene.Banniere banniere = salle.banniere();
-            if (opaque && banniere != null && event.getFrustum().isVisible(AABB.ofSize(banniere.haut().add(0, -banniere.hauteur() / 2, 0), 8, banniere.hauteur() + 2, 8)))
-            {
-                pose.pushPose();
-                pose.translate(banniere.haut().x - camera.x, banniere.haut().y - camera.y, banniere.haut().z - camera.z);
-                trait.pose = pose.last();
-                banniere(trait, salle.couleur().rgb(), banniere, temps);
-                pose.popPose();
-            }
-        }
         // Fog hides what is far, which is all these are for: a mod's haze or a short render distance made them vanish while the
         // rooms still showed. The fogs that are part of the game stay: blindness, the Blizzard, the Maelstrom.
         final float debut = RenderSystem.getShaderFogStart();
@@ -144,9 +111,116 @@ public final class DrapeauxSalles
                 RenderSystem.setShaderFogEnd(Math.max(fin, EAU_FIN));
             }
         }
-        tampons.endBatch(type);
+        final double limite = minecraft.options.getEffectiveRenderDistance() * 16 * PART_LOINTAINE;
+        if (opaque)
+        {
+            passe(event, plan, film, choisie, temps, false, limite, RenderType.beaconBeam(BLANC, false));
+            passe(event, plan, film, choisie, temps, true, limite, RenderType.beaconBeam(BLANC, true));
+        }
+        else
+        {
+            passe(event, plan, film, choisie, temps, true, limite, RenderType.beaconBeam(BLANC, false));
+            if (choisie >= 0)
+            {
+                disque(event, plan, choisie, temps);
+            }
+        }
         RenderSystem.setShaderFogStart(debut);
         RenderSystem.setShaderFogEnd(fin);
+    }
+
+    /**
+     * The flags and banners nearer than {@code limite}, or those further. Distant Horizons, once the blocks are drawn, puts its
+     * own picture back over all that is written in the depth buffer past the render distance: the far flags went with it. They
+     * are drawn twice, first without writing their depth, for what is seen through a window, then again after its last pass.
+     */
+    private static void passe(final RenderLevelStageEvent event, final PlanArene plan, @Nullable final FilmReapparition film, final int choisie,
+      final float temps, final boolean loin, final double limite, final RenderType type)
+    {
+        final ClientLevel level = Minecraft.getInstance().level;
+        final Vec3 camera = event.getCamera().getPosition();
+        final PoseStack pose = event.getPoseStack();
+        final Trait trait = new Trait(TOUT_DE_SUITE.getBuffer(type));
+        for (int i = 0; i < plan.salles().size(); i++)
+        {
+            final PlanArene.Salle salle = plan.salles().get(i);
+            final Vec3 pied = new Vec3(salle.mat().x, Toits.mat(level, plan, i), salle.mat().z);
+            if (salle.drapeau() && pied.distanceTo(camera) > limite == loin && event.getFrustum().isVisible(AABB.ofSize(pied.add(0, 8, 0), 20, 16, 20)))
+            {
+                final float lacet = (float) Math.atan2(camera.x - pied.x, camera.z - pied.z);
+                final float mat = film == null ? MAT_EN_JEU : MAT;
+                final float taille = i == choisie ? 0.72F : 1;
+                pose.pushPose();
+                pose.translate(pied.x - camera.x, pied.y - camera.y, pied.z - camera.z);
+                trait.pose = pose.last();
+                drapeau(trait, salle.couleur().rgb(), lacet, mat, taille, temps, loin ? pansVus(level, camera, pied, lacet, mat, taille) : TOUT_VU);
+                if (i == choisie)
+                {
+                    cercle(trait, salle.couleur().rgb(), (float) (Toits.cercle(level, plan, i) - pied.y), true, temps);
+                }
+                pose.popPose();
+            }
+            final PlanArene.Banniere banniere = salle.banniere();
+            if (banniere != null && banniere.haut().distanceTo(camera) > limite == loin
+                  && event.getFrustum().isVisible(AABB.ofSize(banniere.haut().add(0, -banniere.hauteur() / 2, 0), 8, banniere.hauteur() + 2, 8)))
+            {
+                pose.pushPose();
+                pose.translate(banniere.haut().x - camera.x, banniere.haut().y - camera.y, banniere.haut().z - camera.z);
+                trait.pose = pose.last();
+                banniere(trait, salle.couleur().rgb(), banniere, temps, loin ? lesVus(level, camera, banniere) : TOUT_VU);
+                pose.popPose();
+            }
+        }
+        TOUT_DE_SUITE.endBatch(type);
+    }
+
+    /** The colour inside the circle of the chosen room. */
+    private static void disque(final RenderLevelStageEvent event, final PlanArene plan, final int choisie, final float temps)
+    {
+        final PlanArene.Salle salle = plan.salles().get(choisie);
+        if (!salle.drapeau())
+        {
+            return;
+        }
+        final ClientLevel level = Minecraft.getInstance().level;
+        final Vec3 camera = event.getCamera().getPosition();
+        final RenderType type = RenderType.beaconBeam(BLANC, true);
+        final Trait trait = new Trait(TOUT_DE_SUITE.getBuffer(type));
+        final PoseStack pose = event.getPoseStack();
+        pose.pushPose();
+        pose.translate(salle.mat().x - camera.x, -camera.y, salle.mat().z - camera.z);
+        trait.pose = pose.last();
+        cercle(trait, salle.couleur().rgb(), (float) Toits.cercle(level, plan, choisie), false, temps);
+        pose.popPose();
+        TOUT_DE_SUITE.endBatch(type);
+    }
+
+    /** Which parts of a far flag no block hides, from the pole to the free end: the game draws no blocks there to hide them. */
+    private static boolean[] pansVus(final ClientLevel level, final Vec3 camera, final Vec3 pied, final float lacet, final float mat, final float taille)
+    {
+        final boolean[] vus = new boolean[PARTS];
+        for (int k = 0; k < PARTS; k++)
+        {
+            final double x = (k + 0.5) / PARTS * 9 * taille;
+            vus[k] = vu(level, camera, pied.add(x * Math.cos(lacet), (mat - 2.8) * taille, -x * Math.sin(lacet)));
+        }
+        return vus;
+    }
+
+    /** The same for a banner, from its top to its foot. */
+    private static boolean[] lesVus(final ClientLevel level, final Vec3 camera, final PlanArene.Banniere banniere)
+    {
+        final boolean[] vus = new boolean[PARTS];
+        for (int k = 0; k < PARTS; k++)
+        {
+            vus[k] = vu(level, camera, banniere.haut().add(banniere.versX() * 0.3, -(k + 0.5) / PARTS * banniere.hauteur(), banniere.versZ() * 0.3));
+        }
+        return vus;
+    }
+
+    private static boolean vu(final ClientLevel level, final Vec3 de, final Vec3 a)
+    {
+        return level.clip(new ClipContext(de, a, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, CollisionContext.empty())).getType() == HitResult.Type.MISS;
     }
 
     private static boolean aveugle(@Nullable final LocalPlayer joueur)
@@ -162,18 +236,25 @@ public final class DrapeauxSalles
 
     /** Turned to the camera, so that its colour shows from everywhere. */
     private static void drapeau(final Trait trait, final int rgb, final float lacet, final float hautMat, final float z,
-      final float temps)
+      final float temps, final boolean[] vus)
     {
         final float mat = hautMat * z;
         final float longueur = 9 * z;
         final float hauteur = 5.6F * z;
         trait.tourner(1, 0);
-        trait.boite(-0.2F, 0, -0.2F, 0.2F, mat + 1, 0.2F, BOIS);
-        trait.boite(-0.4F, mat + 1, -0.4F, 0.4F, mat + 1.8F, 0.4F, OR);
+        if (vus[0])
+        {
+            trait.boite(-0.2F, 0, -0.2F, 0.2F, mat + 1, 0.2F, BOIS);
+            trait.boite(-0.4F, mat + 1, -0.4F, 0.4F, mat + 1.8F, 0.4F, OR);
+        }
         trait.tourner((float) Math.cos(lacet), (float) Math.sin(lacet));
         final float bas = mat - hauteur;
         for (int i = 0; i < PLIS; i++)
         {
+            if (!vus[i * PARTS / PLIS])
+            {
+                continue;
+            }
             final float x0 = i * longueur / PLIS;
             final float x1 = (i + 1) * longueur / PLIS;
             final float z0 = onde(i, temps);
@@ -221,20 +302,27 @@ public final class DrapeauxSalles
     }
 
     /** Hung from a bar, its foot cut in a V, a crown on it. */
-    private static void banniere(final Trait trait, final int rgb, final PlanArene.Banniere b, final float temps)
+    private static void banniere(final Trait trait, final int rgb, final PlanArene.Banniere b, final float temps, final boolean[] vus)
     {
         final float large = (float) b.largeur();
         final float haut = (float) b.hauteur();
         // Local z towards the centre of the arena
         trait.tourner(b.versZ(), b.versX());
-        trait.boite(-large / 2 - 0.4F, -0.15F, -0.15F, large / 2 + 0.4F, 0.15F, 0.15F, BOIS);
-        trait.boite(-large / 2 - 0.65F, -0.25F, -0.25F, -large / 2 - 0.4F, 0.25F, 0.25F, OR);
-        trait.boite(large / 2 + 0.4F, -0.25F, -0.25F, large / 2 + 0.65F, 0.25F, 0.25F, OR);
+        if (vus[0])
+        {
+            trait.boite(-large / 2 - 0.4F, -0.15F, -0.15F, large / 2 + 0.4F, 0.15F, 0.15F, BOIS);
+            trait.boite(-large / 2 - 0.65F, -0.25F, -0.25F, -large / 2 - 0.4F, 0.25F, 0.25F, OR);
+            trait.boite(large / 2 + 0.4F, -0.25F, -0.25F, large / 2 + 0.65F, 0.25F, 0.25F, OR);
+        }
         final float bord = large / 2;
         final float filet0 = bord - large * 0.055F;
         final float filet1 = bord - large * 0.12F;
         for (int i = 0; i < LES; i++)
         {
+            if (!vus[i * PARTS / LES])
+            {
+                continue;
+            }
             final float y0 = -i * haut / LES;
             final float y1 = -(i + 1) * haut / LES;
             final float z0 = pli(-y0, temps);
@@ -250,6 +338,10 @@ public final class DrapeauxSalles
                 trait.les(cote * filet0, cote * filet1, cote * filet0, cote * filet1, y0, z0, y1, z1, creme);
                 trait.les(cote * filet1, cote * v0, cote * filet1, cote * v1, y0, z0, y1, z1, tissu);
             }
+        }
+        if (!vus[1])
+        {
+            return;
         }
         final float point = large / 5.4F * 0.24F;
         final float sommet = -haut * 0.28F;
