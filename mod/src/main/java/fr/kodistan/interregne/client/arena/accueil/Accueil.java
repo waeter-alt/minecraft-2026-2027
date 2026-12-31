@@ -33,7 +33,7 @@ import org.jetbrains.annotations.Nullable;
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class Accueil
 {
-    /** Without the whole arena after this long, the film goes on with what is there. */
+    /** For the captures: without the whole arena after this long, the film goes on with what is there. */
     private static final long ATTENTE_MS = 8_000;
     /** Never in an arena after this long: the order is dropped. */
     private static final long PERIME_MS = 60_000;
@@ -123,7 +123,8 @@ public final class Accueil
             demande = null;
             return;
         }
-        if (now - pretAt < ATTENTE_MS && !toutCharge(plans))
+        // The player's own film opens at once and waits in the dark: still free, they would walk out of the room meanwhile
+        if (ordre.plan() > 0 && now - pretAt < ATTENTE_MS && !toutCharge(plans))
         {
             return;
         }

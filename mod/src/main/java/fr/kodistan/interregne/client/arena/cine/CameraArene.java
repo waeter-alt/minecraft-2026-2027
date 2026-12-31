@@ -3,6 +3,7 @@ package fr.kodistan.interregne.client.arena.cine;
 import fr.kodistan.interregne.InterregneMod;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Marker;
@@ -68,11 +69,25 @@ public final class CameraArene
             final Vec3 yeux = minecraft.player.getEyePosition();
             camera.moveTo(yeux.x, yeux.y, yeux.z, minecraft.player.getYRot(), minecraft.player.getXRot());
             camera.setOldPosAndRot();
+            arreter(minecraft.player);
         }
         film = nouveau;
         premierePersonne(minecraft);
         minecraft.setCameraEntity(camera);
         poser();
+    }
+
+    /**
+     * The game reads the keys only for the entity that holds the camera, and leaves the last ones on: a player who came in
+     * walking went on for ten blocks behind the film, out of the room, and the server was told of it only at the end.
+     */
+    private static void arreter(final LocalPlayer joueur)
+    {
+        joueur.xxa = 0;
+        joueur.zza = 0;
+        joueur.setJumping(false);
+        joueur.setSprinting(false);
+        joueur.setDeltaMovement(0, joueur.getDeltaMovement().y, 0);
     }
 
     /** Back to the player's eyes. Harmless when the camera is not held. */

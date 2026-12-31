@@ -68,12 +68,15 @@ public final class ArenaAccueil
             return vus.contains(joueur);
         }
 
-        public void noter(final UUID joueur, final boolean vu)
+        /** @return whether that changes anything */
+        public boolean noter(final UUID joueur, final boolean vu)
         {
-            if (vu ? vus.add(joueur) : vus.remove(joueur))
+            final boolean change = vu ? vus.add(joueur) : vus.remove(joueur);
+            if (change)
             {
                 setDirty();
             }
+            return change;
         }
     }
 
@@ -112,8 +115,10 @@ public final class ArenaAccueil
     {
         if (context.player() instanceof ServerPlayer player && ArenaSessions.inGame(player))
         {
-            Memoire.get(player.server).noter(player.getUUID(), true);
-            InterregneMod.LOGGER.info("Arène : {} a vu l'accueil", player.getGameProfile().getName());
+            if (Memoire.get(player.server).noter(player.getUUID(), true))
+            {
+                InterregneMod.LOGGER.info("Arène : {} a vu l'accueil", player.getGameProfile().getName());
+            }
             // The film showed an objective of its own: the real state, with its countdowns, at once
             ArenaEvents.push(player);
         }

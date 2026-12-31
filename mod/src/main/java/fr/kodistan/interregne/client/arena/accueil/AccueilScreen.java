@@ -44,8 +44,9 @@ final class AccueilScreen extends Screen
 
     /** The button of the first page comes once its words are there. */
     private static final double BOUTON_APRES = 2;
-    /** A shot waits in the dark for its blocks, no longer than this. */
+    /** A shot waits in the dark for its blocks, no longer than this; the first one, for the arena to come from the server. */
     private static final long NOIR_MAX_MS = 1500;
+    private static final long PREMIER_NOIR_MAX_MS = 5000;
 
     private final Plans plans;
     private int plan;
@@ -118,7 +119,8 @@ final class AccueilScreen extends Screen
     {
         images++;
         // The blocks of the new place are only asked for once the camera is there
-        if (debutAt == 0 && (images > 4 && minecraft.levelRenderer.hasRenderedAllSections() || Util.getMillis() - ouvertAt > NOIR_MAX_MS))
+        if (debutAt == 0 && (images > 4 && plans.charge(plan) && minecraft.levelRenderer.hasRenderedAllSections()
+              || Util.getMillis() - ouvertAt > (plan == Plans.SURVOL ? PREMIER_NOIR_MAX_MS : NOIR_MAX_MS)))
         {
             debutAt = Util.getMillis();
         }
