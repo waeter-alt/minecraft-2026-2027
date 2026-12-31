@@ -26,6 +26,8 @@ public final class EcranMort
     private static final int ENCRE = 0x1A120A;
     private static final int FOND = 0xE00C0907;
     private static final int COTE_LOSANGE = 19;
+    /** Between a mark and the edge of the window. */
+    private static final int MARGE = 22;
     private static final int RAYON_CLIC = 34;
 
     /** Under the mouse: a room of the list, or one of the two keys. */
@@ -249,12 +251,13 @@ public final class EcranMort
         }
         final double demi = (COTE_LOSANGE * 1.42 + 6) * p.f;
         final double cote = Math.max(demi, demiNom + 6 * p.f);
+        final double bord = cote + MARGE * p.f;
         final double nom = demiNom > 0 ? 24 * p.f : 0;
         double x = ecran[0] * p.largeur;
         double y = ecran[1] * p.hauteur;
         for (int essai = 0; essai < 12; essai++)
         {
-            x = Math.max(cote, Math.min(p.largeur - cote, x));
+            x = Math.max(bord, Math.min(p.largeur - bord, x));
             final boolean sousMinuteur = Math.abs(x - p.largeur / 2.0) < 44 * p.f + cote;
             y = Math.max(demi + nom + (sousMinuteur ? 92 * p.f : 0), Math.min(p.bas(585) - demi, y));
             double[] gene = null;
@@ -282,6 +285,7 @@ public final class EcranMort
                 x = gene[0] + (x < gene[0] ? -1 : 1) * (demi + Math.max(gene[2], cote) + 1);
             }
         }
+        x = Math.max(bord, Math.min(p.largeur - bord, x));
         final double[] at = {x, y, demiNom > 0 ? cote : demi, nom};
         pris.add(at);
         return at;

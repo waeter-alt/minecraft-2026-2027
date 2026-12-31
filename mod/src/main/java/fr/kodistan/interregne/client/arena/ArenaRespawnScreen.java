@@ -73,6 +73,10 @@ public final class ArenaRespawnScreen extends Screen
         final List<BlockPos> salles = plan == null ? List.of() : plan.salles().stream().map(s -> s.zone().getCenter()).toList();
         final FilmReapparition film = ArenaDeathCamera.start(new ArenaDeathPayload(true, 100, mort, salles, salle, tueur));
         film.figer(secondes, salle);
+        if (!tueur.isEmpty())
+        {
+            film.figurerTueur();
+        }
         if (plan != null && tour >= 0)
         {
             film.figerTour(plan.voisine(salle, -1), tour);

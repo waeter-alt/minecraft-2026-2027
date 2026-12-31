@@ -1,14 +1,23 @@
 package fr.kodistan.interregne.client.arena.reapparition;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import fr.kodistan.interregne.client.arena.cine.CameraArene;
 import fr.kodistan.interregne.network.ArenaDeathPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * One death in the arena, from « Éliminé » to the respawn: its clock, the room chosen, and the camera's view at this
@@ -20,7 +29,8 @@ public final class FilmReapparition implements CameraArene.Film
     private static final double NOIR = 1.2;
     private static final double RELEVE = 0.4;
     private static final double BIAIS_MAX = 1.45;
-    private static final double[] AZIMUTS = {0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6, Math.PI};
+    /** A killer further than this is out of the picture anyway. */
+    private static final double TUEUR_PROCHE = 7;
 
     private final ArenaDeathPayload mort;
     private final double duree;
@@ -30,6 +40,9 @@ public final class FilmReapparition implements CameraArene.Film
     private final ClientLevel monde;
     private final Vec3 depart;
     private final Vec3 arrivee;
+    /** Which way the head of the body lies. */
+    private final Vec3 tete;
+    private final List<Corps> corps = new ArrayList<>();
 
     private double temps;
     private boolean fige;
@@ -52,51 +65,57 @@ public final class FilmReapparition implements CameraArene.Film
         this.plan = lu != null && lu.salles().size() == mort.spawns().size() ? lu : null;
         this.choisie = Mth.clamp(mort.chosen(), 0, Math.max(0, mort.spawns().size() - 1));
 
-        final double lacet = minecraft.player == null ? 0 : Math.toRadians(minecraft.player.getYRot());
-        Vec3 pres = Vec3.ZERO;
-        Vec3 loin = Vec3.ZERO;
-        double mieux = -1;
-        // Behind the place of death along the way the player looked; turned aside where a wall or a ceiling is in the way
-        for (final double azimut : AZIMUTS)
+        final LocalPlayer joueur = minecraft.player;
+        if (monde == null || joueur == null)
         {
-            final double a = lacet + azimut;
-            final Vec3 recul = new Vec3(Math.sin(a), 0, -Math.cos(a));
-            final Vec3 cote = new Vec3(-recul.z, 0, recul.x).scale(1.6);
-            final Vec3 b = recul.scale(8.5).add(cote).add(0, 9, 0);
-            final double libre = libre(b);
-            if (libre > mieux + 0.05)
-            {
-                mieux = libre;
-                loin = b.scale(libre);
-                final Vec3 proche = recul.scale(3.4).add(cote).add(0, 2.2, 0);
-                pres = proche.scale(libre(proche));
-            }
-            if (mieux > 0.95)
-            {
-                break;
-            }
+            this.arrivee = mort.death().add(0, 9, 8.5);
+            this.depart = mort.death().add(0, 3, 3);
+            this.tete = Vec3.ZERO;
+            return;
         }
-        this.depart = mort.death().add(pres);
-        this.arrivee = mort.death().add(loin);
+        this.arrivee = LieuDeMort.oeil(monde, joueur, mort.death(), tueur(), Math.toRadians(joueur.getYRot()), plan == null ? 0.95 : plan.cadrage().fov());
+        // Along its own line of sight, which is free
+        this.depart = mort.death().add(0, 0.5, 0).lerp(arrivee, 0.42);
+        this.tete = Corps.couche(monde, mort.death(), arrivee);
+        corps.add(Corps.tombe(monde, joueur.getSkin(), mort.death(), tete));
     }
 
-    /** The share of this way from the place of death a camera can take before the blocks. */
-    private double libre(final Vec3 vers)
+    @Nullable
+    private Vec3 tueur()
     {
-        final Minecraft minecraft = Minecraft.getInstance();
-        if (monde == null || minecraft.player == null)
+        for (final Player autre : monde.players())
         {
-            return 1;
+            if (!mort.killer().isEmpty() && autre.getGameProfile().getName().equals(mort.killer()) && autre.position().closerThan(mort.death(), TUEUR_PROCHE))
+            {
+                return autre.position();
+            }
         }
-        final Vec3 de = mort.death().add(0, 0.8, 0);
-        final Vec3 a = mort.death().add(vers);
-        final HitResult touche = monde.clip(new ClipContext(de, a, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, minecraft.player));
-        if (touche.getType() == HitResult.Type.MISS)
+        return null;
+    }
+
+    /** UiShot: a stand-in for the killer, who is a real player in a match. */
+    public void figurerTueur()
+    {
+        if (monde != null)
         {
-            return 1;
+            final PlayerSkin peau = new PlayerSkin(ResourceLocation.withDefaultNamespace("textures/entity/player/wide/kai.png"), null, null, null,
+              PlayerSkin.Model.WIDE, false);
+            corps.add(Corps.debout(monde, peau, mort.death(), tete, new ItemStack(Items.DIAMOND_SWORD)));
         }
-        final double longueur = de.distanceTo(a);
-        return Mth.clamp((de.distanceTo(touche.getLocation()) - 0.6) / longueur, 0.15, 1);
+    }
+
+    public void dessiner(final PoseStack pose, final MultiBufferSource buffers, final Vec3 camera)
+    {
+        for (final Corps un : corps)
+        {
+            un.dessiner(pose, buffers, camera, temps);
+        }
+    }
+
+    /** A body that cannot be drawn is given up, not the film. */
+    public void sansCorps()
+    {
+        corps.clear();
     }
 
     /** Runs the clock; not called while the game is paused. */

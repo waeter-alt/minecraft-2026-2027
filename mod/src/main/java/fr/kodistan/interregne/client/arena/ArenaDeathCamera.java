@@ -2,12 +2,14 @@ package fr.kodistan.interregne.client.arena;
 
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.arena.cine.CameraArene;
+import fr.kodistan.interregne.client.arena.reapparition.Corps;
 import fr.kodistan.interregne.client.arena.reapparition.FilmReapparition;
 import fr.kodistan.interregne.client.arena.reapparition.Trajet;
 import fr.kodistan.interregne.network.ArenaDeathPayload;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -19,7 +21,10 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.RenderNameTagEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.neoforged.neoforge.common.util.TriState;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -186,6 +191,35 @@ public final class ArenaDeathCamera
     public static void onClientTick(final ClientTickEvent.Post event)
     {
         tourner();
+    }
+
+    @SubscribeEvent
+    public static void onRenderLevel(final RenderLevelStageEvent event)
+    {
+        if (film == null || !film.tournable() || event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES)
+        {
+            return;
+        }
+        try
+        {
+            final MultiBufferSource.BufferSource tampons = Minecraft.getInstance().renderBuffers().bufferSource();
+            film.dessiner(event.getPoseStack(), tampons, event.getCamera().getPosition());
+            tampons.endBatch();
+        }
+        catch (final RuntimeException e)
+        {
+            InterregneMod.LOGGER.error("Réapparition : le corps ne se dessine pas", e);
+            film.sansCorps();
+        }
+    }
+
+    @SubscribeEvent
+    public static void onNameTag(final RenderNameTagEvent event)
+    {
+        if (event.getEntity() instanceof Corps)
+        {
+            event.setCanRender(TriState.FALSE);
+        }
     }
 
     @SubscribeEvent
