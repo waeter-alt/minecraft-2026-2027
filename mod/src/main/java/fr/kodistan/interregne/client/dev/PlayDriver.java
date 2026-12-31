@@ -78,7 +78,6 @@ import java.util.Locale;
  * tape 66 [30]                 (that GLFW key pressed for real, whatever is bound to it, held 3 ticks or that many)
  * enfonce 66 | relache 66      (the same key pressed and left down, until released: what it does while held is read in between)
  * molette on|off               (the same with the middle button)
- * fenetre on|off               (the window gets or loses the focus, as with Alt+Tab)
  * ecurie <page>                (a stable screen with the fake data of UiShot, EcurieClient.CAPTURES)
  * clicdroit on|off             (the right mouse button pressed and left down on the world, then released)
  * sorts                        (hotbar slot, spell bar with its keys and cooldowns, roll, food and position)
@@ -602,10 +601,6 @@ public final class PlayDriver
             }
             case "clicdroit", "molette":
                 ((MouseHandlerJoueurAccess) mc.mouseHandler).interregne$onPress(mc.getWindow().getWindow(), verb.equals("molette") ? 2 : 1, arg.equals("on") ? 1 : 0, 0);
-                return "ok";
-            case "fenetre":
-                // What GLFW does when another window takes the focus: the game is told, then every key held is released (relache)
-                mc.setWindowActive(arg.equals("on"));
                 return "ok";
             case "ecurie":
                 fr.kodistan.interregne.client.ecurie.EcurieClient.openForUiShot(arg.trim());

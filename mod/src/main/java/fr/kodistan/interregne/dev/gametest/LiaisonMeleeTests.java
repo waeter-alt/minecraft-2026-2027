@@ -262,6 +262,7 @@ public final class LiaisonMeleeTests
                 final ItemStack usee = objet(epee);
                 usee.hurtAndBreak(1, helper.getLevel(), null, item -> { });
                 vrai(!usee.isEmpty(), epee + " casse au premier sort");
+                vrai(objet(epee).isEnchantable(), epee + " ne s'enchante plus à la table");
             }
             // The unique one has its own spell chosen first, as every unique weapon of its kind
             final ItemStack longue = objet("arsenal:unique_longsword_sw");

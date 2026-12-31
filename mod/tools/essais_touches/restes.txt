@@ -1,4 +1,4 @@
-# Restes des touches : roulade au relâchement d'Alt et Alt+Tab, icône en selle, F au canon posé, Tab dans les écuries et les classes, trois épées hors du tag.
+# Restes des touches : roulade dès l'appui sur Alt, icône en selle, F au canon posé, Tab dans les écuries et les classes, trois épées hors du tag.
 # bash tools/pilote_essai.sh SandboxV2 tools/essais_touches/restes.txt <images>
 wait 40
 tuto off
@@ -17,52 +17,18 @@ say /clear @s
 slot 0
 wait 60
 close
-log === Alt tapé : une roulade
-tape 342
-wait 2
+log === Alt enfoncé : la roulade part tout de suite, touche encore tenue
 sorts
-wait 100
-log === Alt tenu 2 s : rien, puis une roulade au relâchement
 enfonce 342
-wait 40
+wait 1
 sorts
-relache 342
-wait 2
+wait 9
 sorts
-wait 100
-log === Alt+Tab : la fenêtre perd le focus Alt tenu, GLFW relâche tout : aucune roulade
-enfonce 342
-wait 2
-fenetre off
 relache 342
 wait 3
-sorts
-fenetre on
-wait 10
-sorts
-log === Alt+Tab dans le même tick
-enfonce 342
-fenetre off
-relache 342
-wait 3
-sorts
-fenetre on
-wait 10
-sorts
-log === retour au jeu : Alt roule encore
-tape 342
-wait 2
+log === Alt relâché : rien de plus
 sorts
 wait 100
-log === Alt tenu, un écran s'ouvre, relâché, écran fermé : rien
-enfonce 342
-wait 3
-tape 258
-wait 5
-relache 342
-close
-wait 5
-sorts
 log === icône de roulade : à pied, en selle, de nouveau à pied
 shot r-pied
 say /summon minecraft:horse 203 101 200 {Tame:1b,SaddleItem:{id:"minecraft:saddle",count:1},Tags:["m"]}

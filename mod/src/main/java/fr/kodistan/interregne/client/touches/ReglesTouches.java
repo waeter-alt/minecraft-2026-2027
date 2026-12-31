@@ -98,6 +98,23 @@ public final class ReglesTouches
       Map.entry("key.icys-better-horses.cart_menu", "key.keyboard.i"));
 
     /**
+     * Where an earlier version of these rules put an action that has since moved again: found there, it was never the
+     * player's choice, and it would keep its key from the spell that now wants it (pack 1.0.3).
+     */
+    public static final Map<String, String> ANCIENNES = Map.of("key.icys-better-horses.cart_menu", "key.keyboard.n");
+
+    /**
+     * Whether the rules go through this action once more, because an earlier version of them left it there. Asked once per
+     * player: {@code faites} remembers it, so the same key chosen later on is his.
+     */
+    public static boolean reprendre(final Touche actuelle, final Set<String> faites)
+    {
+        final String ancienne = ANCIENNES.get(actuelle.nom());
+        return ancienne != null && faites.add("reprise " + actuelle.nom()) && faites.contains(actuelle.nom())
+          && actuelle.touche().equals(ancienne) && "NONE".equals(actuelle.modificateur()) && faites.remove(actuelle.nom());
+    }
+
+    /**
      * Actions whose key is the letter printed on the player's keyboard, not the place it has on a QWERTY one: the
      * interface names them by their letter. Minecraft binds a place: on an AZERTY keyboard « M » is the QWERTY « ; », and
      * the map key stayed on the key printed « , » (playtest 2026-12-20: « La carte (touche ;) ne fonctionne pas »).

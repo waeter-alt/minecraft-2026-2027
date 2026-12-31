@@ -60,6 +60,7 @@ public final class Touches
           .filter(m -> !m.getName().startsWith(ReglesTouches.RETIREES)).toArray(KeyMapping[]::new);
         final Path fichier = minecraft.gameDirectory.toPath().resolve(FAITES);
         final Set<String> faites = lire(fichier);
+        final int connues = faites.size();
         final List<ReglesTouches.Etat> etats = new ArrayList<>();
         for (final KeyMapping mapping : minecraft.options.keyMappings)
         {
@@ -68,9 +69,10 @@ public final class Touches
             {
                 mapping.setKeyConflictContext(new Contexte(mapping.getKeyConflictContext(), situation));
             }
-            etats.add(new ReglesTouches.Etat(
-              new ReglesTouches.Touche(mapping.getName(), mapping.getDefaultKey().getName(), mapping.getDefaultKeyModifier().name()),
-              touche(mapping), faites.contains(mapping.getName())));
+            final ReglesTouches.Touche actuelle = touche(mapping);
+            etats.add(new ReglesTouches.Etat(ReglesTouches.reprendre(actuelle, faites) ? actuelle
+              : new ReglesTouches.Touche(mapping.getName(), mapping.getDefaultKey().getName(), mapping.getDefaultKeyModifier().name()),
+              actuelle, faites.contains(mapping.getName())));
         }
         final Map<String, ReglesTouches.Touche> changements = ReglesTouches.migrer(etats);
         boolean changees = false;
@@ -106,7 +108,7 @@ public final class Touches
             }
         }
         changees |= parLettre(minecraft, faites);
-        nouvelles |= changees;
+        nouvelles |= changees || faites.size() != connues;
         KeyMapping.resetMapping();
         if (changees)
         {

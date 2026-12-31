@@ -353,6 +353,10 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         {
             return true;
         }
+        if (stockSearch != null && !stockSearch.isMouseOver(mouseX, mouseY))
+        {
+            stockSearch.setFocused(false);
+        }
         return super.mouseClicked(mouseX, mouseY, button);
     }
 

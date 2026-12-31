@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -157,6 +158,41 @@ class ReglesTouchesTest
     void theRulesGoThroughOnce() throws IOException
     {
         assertTrue(!migrer(Map.of(), Set.of("key.inventory")).containsKey("key.inventory"));
+    }
+
+    /** A player of pack 1.0.3: its rules left the cart menu on N, which the sixth spell of an arena kit now wants. */
+    @Test
+    void aPlayerOfThePreviousPackGetsEverySpellKey() throws IOException
+    {
+        final Map<String, String> avant = Map.of("key.push_to_talk", "key.keyboard.v", "key.donjon.lest", "key.keyboard.x",
+          "key.icys-better-horses.gear", "key.keyboard.x", "key.mute_microphone", "key.keyboard.comma", "key.curios.open.desc", "key.keyboard.j",
+          "key.icys-better-horses.cart_menu", "key.keyboard.n");
+        final Set<String> faites = new HashSet<>(avant.keySet());
+        final Map<String, ReglesTouches.Touche> changements = demarrer(avant, faites);
+        assertEquals("key.keyboard.i", changements.get("key.icys-better-horses.cart_menu").touche());
+        for (final Map.Entry<String, String> regle : ReglesTouches.DEPLACEES.entrySet())
+        {
+            assertTrue(avant.containsKey(regle.getKey()) || changements.containsKey(regle.getKey()), regle.getKey());
+        }
+        // Back on N by his own hand later on: it stays
+        faites.add("key.icys-better-horses.cart_menu");
+        assertTrue(!demarrer(avant, faites).containsKey("key.icys-better-horses.cart_menu"));
+    }
+
+    /** As {@code Touches} does it at a start. */
+    private static Map<String, ReglesTouches.Touche> demarrer(final Map<String, String> touches, final Set<String> faites) throws IOException
+    {
+        final List<ReglesTouches.Etat> etats = new ArrayList<>();
+        for (final ReglesTouches.Touche defaut : releve())
+        {
+            if (defaut.nom().startsWith(ReglesTouches.RETIREES))
+            {
+                continue;
+            }
+            final ReglesTouches.Touche actuelle = touches.containsKey(defaut.nom()) ? new ReglesTouches.Touche(defaut.nom(), touches.get(defaut.nom()), "NONE") : defaut;
+            etats.add(new ReglesTouches.Etat(ReglesTouches.reprendre(actuelle, faites) ? actuelle : defaut, actuelle, faites.contains(defaut.nom())));
+        }
+        return ReglesTouches.migrer(etats);
     }
 
     @Test
