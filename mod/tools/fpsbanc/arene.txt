@@ -1,4 +1,4 @@
-# Arène du Feu ouverte (monde « Arene Hub ») : mêmes points de vue avant et après, depuis une salle, au-dessus, en traversant, de dehors
+# Arène du Feu ouverte (monde « Arene Hub ») : mêmes points de vue avant et après, depuis une salle, au-dessus, en traversant, puis de nouveau dans la salle
 mode creative
 dire arene quitter
 dire arene ouvrir feu
@@ -25,8 +25,8 @@ dire tp @s 0 118 -40 0 12
 attendre 160
 image traversee
 mesure traversee 10 aller 0 118 40
-dire tp @s 60 130 60 135 25
-attendre 160
-image dehors
-mesure dehors 8 fixe
+dire tp @s 46 103 0 90 5
+attendre 200
+image salle_bis
+mesure salle_bis 10 fixe
 etat
