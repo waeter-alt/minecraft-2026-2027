@@ -443,7 +443,7 @@ Légende : **fait** (codé et prouvé par test ou capture) ; **écart** (fait au
 | 6.1 Fil des kills sous les effets vanilla, 5 lignes, 6 s, couleurs | fait | UiShot `arene-hud` (6 effets), JUnit `ArenaFeedLayoutTest` |
 | 6.1 Bonus et Influence de la session en haut à gauche | fait | UiShot `arene-hud-bonus` |
 | 6.1 Cercle de la batte au viseur Shoulder Surfing | fait | UiShot `arene-hud-batte-epaule` |
-| 6.1 Réapparition : compte à rebours, mini-carte, « Changer de kit » | fait | UiShot `arene-respawn*` |
+| 6.1 Réapparition : compte à rebours, choix de la salle (« Changer de kit » retiré le 2026-12-31) | fait | UiShot `arene-respawn*` |
 | 6.1 Aucune troncature à aucune échelle | fait | UiShot 60 captures (20 cibles × 3 tailles), `Layout problems: 0`, zéro `!` |
 | 6.2 `.gitignore`, pack privé, conversion ffmpeg, accents retirés | fait | exécution réelle de `annonceusePrivee` (5) ; aucun clip suivi |
 | 6.2 Le mod active le pack seul ; texte seul sans pack | fait | journal du client ; JUnit `AnnouncerKeysTest` |
