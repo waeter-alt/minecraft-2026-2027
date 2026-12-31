@@ -9,24 +9,24 @@ ARENES=("$@"); [ $# -gt 0 ] || ARENES=(feu croissant jungle piege portes tenebre
 IMAGES="1:500 2:180 2:330 3:120 3:400 3:610 4:120 4:240 5:200 6:40 6:130"
 echo "say /execute in minecraft:overworld run tp @s 0.5 200 0.5"
 echo "say /gamemode creative"
-echo "wait 2000"
+echo "wait 60"
 for a in "${ARENES[@]}"; do
   echo "say /essai arene $a"
   echo "waitchat 6000 à l'abri"
-  echo "wait 9000"
+  echo "wait 200"
   for t in ${TAILLES:-1280x720@3}; do
     d="${t%@*}"
     echo "taille ${d%x*} ${d#*x} ${t#*@}"
     for i in $IMAGES; do
       echo "say /arene dev accueil ${i%:*} ${i#*:}"
-      echo "wait 3000"
+      echo "wait 50"
       echo "shot $a-${i%:*}-${i#*:}-${t/@/-}"
     done
     echo "key 256"
-    echo "wait 700"
+    echo "wait 20"
     echo "shot $a-guichet-${t/@/-}"
   done
   echo "say /arene quitter"
-  echo "wait 4000"
+  echo "wait 80"
 done
 echo "quit"
