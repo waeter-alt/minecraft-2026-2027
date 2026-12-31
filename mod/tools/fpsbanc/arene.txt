@@ -1,21 +1,32 @@
-# Dans l'arène du Feu ouverte (monde « Arene Hub ») : vers le centre, vers les quatre salles, en tournant, depuis une salle
+# Arène du Feu ouverte (monde « Arene Hub ») : mêmes points de vue avant et après, depuis une salle, au-dessus, en traversant, de dehors
 mode creative
 dire arene quitter
 dire arene ouvrir feu
 attendre 900
 dire arene rejoindre
-attendre 200
-dire effect give @s minecraft:resistance infinite 4 true
-mesure salle_fixe 6 fixe
-mesure salle_tourne 6 tourner 3000
-image salle
+attendre 300
+fermer
+attendre 60
+etat
 dire gamemode spectator
-dire tp @s 0 112 0 0 15
-attendre 120
+dire tp @s 46 103 0 90 5
+attendre 200
+image salle
+mesure salle 8 fixe
+dire tp @s 0 118 0 0 12
+attendre 160
 image haut_sud
-mesure haut_fixe 6 fixe
-mesure haut_tourne 8 tourner 4000
+mesure haut_sud 8 fixe
+dire tp @s 0 118 0 90 12
+attendre 160
+image haut_ouest
+mesure haut_ouest 8 fixe
+dire tp @s 0 118 -40 0 12
+attendre 160
+image traversee
+mesure traversee 10 aller 0 118 40
 dire tp @s 60 130 60 135 25
-attendre 80
+attendre 160
 image dehors
-mesure dehors_fixe 6 fixe
+mesure dehors 8 fixe
+etat
