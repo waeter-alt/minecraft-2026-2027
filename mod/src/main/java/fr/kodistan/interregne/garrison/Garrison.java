@@ -54,15 +54,6 @@ public final class Garrison
      */
     private static final int[] SKILL = {10, 20, 30, 40, 50};
 
-    /*
-     * Troops carry no equipment: their stats are fixed by kind and troop level, the same for every colony. Placeholder
-     * values, to be tuned in playtest. The arrow damage is the base before vanilla multiplies it by the arrow's speed.
-     */
-    private static final double[] MELEE_DAMAGE = {5, 6, 7, 8, 10};
-    private static final double[] ARROW_DAMAGE = {2, 2.5, 3, 3.5, 4};
-    private static final double[][] HEALTH = {{24, 28, 32, 36, 40}, {20, 22, 26, 30, 34}};
-    private static final double[][] ARMOR = {{4, 8, 12, 16, 20}, {2, 4, 6, 8, 12}};
-
     private Garrison()
     {
     }
@@ -89,24 +80,10 @@ public final class Garrison
         return Math.max(1, troopLevel(colony, kind));
     }
 
-    public static double meleeDamage(final int level)
-    {
-        return MELEE_DAMAGE[clamp(level)];
-    }
-
-    public static double arrowDamage(final int level)
-    {
-        return ARROW_DAMAGE[clamp(level)];
-    }
-
+    /** Every figure of a soldier is in {@link fr.kodistan.interregne.war.Force}. */
     public static double health(final int kind, final int level)
     {
-        return HEALTH[kind][clamp(level)];
-    }
-
-    public static double armor(final int kind, final int level)
-    {
-        return ARMOR[kind][clamp(level)];
+        return fr.kodistan.interregne.war.Force.vie(kind, level);
     }
 
     public static int skill(final int level)

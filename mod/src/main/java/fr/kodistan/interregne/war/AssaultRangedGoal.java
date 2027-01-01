@@ -11,9 +11,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
-import net.minecraft.world.entity.projectile.Arrow;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -32,13 +30,10 @@ import static com.minecolonies.api.util.constant.Constants.TICKS_SECOND;
  */
 public class AssaultRangedGoal extends Goal
 {
-    /** An arrow looses every half second, whether at a threat or at the wall — same rhythm as the légionnaire. */
+    /** At the wall, an arrow every half second — same rhythm as the légionnaire's blows. At a foe: {@link Force#CADENCE_ARC}. */
     private static final int FIRE_EVERY = TICKS_SECOND / 2;
-    /** Bow range: past it (or out of sight) the archer walks closer to her target. */
-    private static final double THREAT_RANGE = 16.0D;
     /** A closing-in path toward a moving target is refreshed this often, not every tick. */
     private static final int REPATH_EVERY = 10;
-    private static final double THREAT_RANGE_SQ = THREAT_RANGE * THREAT_RANGE;
     /** Close enough counts as "arrived at the firing spot" — measured against {@code standAt}, never against the
       * wall itself (see {@link WarAssaults#rangedSiegeSpot}). */
     private static final double REACH_SQ = 2.5D * 2.5D;
@@ -57,6 +52,7 @@ public class AssaultRangedGoal extends Goal
     private BlockPos etape;
     private BlockPos etapeVers;
     private int fireTick;
+    private long nextShot;
     private int stalled;
     private double closest;
     private boolean struck;
@@ -244,7 +240,7 @@ public class AssaultRangedGoal extends Goal
         marching = null;
         // The siege spot is stale once she has moved to fight: picked again from wherever she ends up.
         anchor = null;
-        if (troop.distanceToSqr(threat) > THREAT_RANGE_SQ || !troop.hasLineOfSight(threat))
+        if (troop.distanceTo(threat) > Force.portee(troop.getTroopLevel(), troop, threat) || !troop.hasLineOfSight(threat))
         {
             if (troop.tickCount % REPATH_EVERY == 0 || troop.getNavigation().isDone())
             {
@@ -256,27 +252,35 @@ public class AssaultRangedGoal extends Goal
         {
             troop.getNavigation().stop();
         }
-        if (--fireTick <= 0)
+        final long now = troop.level().getGameTime();
+        if (now >= nextShot)
         {
-            fireTick = FIRE_EVERY;
-            shootAt((ServerLevel) troop.level(), threat.getX(), threat.getY(0.3333D), threat.getZ());
+            nextShot = now + Force.CADENCE_ARC;
+            troop.onShoot();
+            final Force.Fleche arrow = Force.fleche(troop, threat, troop.getTroopLevel());
+            arrow.setBaseDamage(troop.getAttributeValue(RaiderMobUtils.MOB_ATTACK_DAMAGE));
+            Force.tirer(arrow, threat);
+            playShot(troop.level());
         }
     }
 
-    /** A real flying arrow, scaled to the same raider damage the légionnaire's blow uses — physics decide a hit on
-      * a living target (dodgeable behind cover), while a wall just takes the particle/sound and the SP decrement
-      * from {@link WarAssaults#onHit} regardless, same as a melee blow. */
+    /** An arrow for show: the wall takes the particle/sound and the SP decrement from {@link WarAssaults#onHit}, same as a
+      * melee blow, and a guard standing in the breach must not take arrows at this rhythm. */
     private void shootAt(final ServerLevel level, final double x, final double y, final double z)
     {
         troop.onShoot();
-        final Arrow arrow = new Arrow(level, troop, new ItemStack(Items.ARROW), null);
-        arrow.setBaseDamage(troop.getAttributeValue(RaiderMobUtils.MOB_ATTACK_DAMAGE));
+        final Force.Fleche arrow = new Force.Fleche(level, troop, null);
         final double dx = x - troop.getX();
         final double dy = y - arrow.getY();
         final double dz = z - troop.getZ();
         final double horizontal = Math.sqrt(dx * dx + dz * dz);
         arrow.shoot(dx, dy + horizontal * 0.2D, dz, 1.6F, 2.0F);
         level.addFreshEntity(arrow);
+        playShot(level);
+    }
+
+    private void playShot(final Level level)
+    {
         level.playSound(null, troop.blockPosition(), SoundEvents.ARROW_SHOOT, SoundSource.HOSTILE,
           1.0F, 0.9F + level.random.nextFloat() * 0.2F);
     }
