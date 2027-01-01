@@ -14,9 +14,11 @@ import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import org.jetbrains.annotations.Nullable;
 
 /**
- * No fight between players in someone else's town outside an assault. MineColonies refuses the gesture (sword, bow drawn on
+ * Two members of one town never hurt each other, wherever they are, war or not; an arena has its own sides. And no fight
+ * between players in someone else's town outside an assault. MineColonies refuses the gesture (sword, bow drawn on
  * its lands) and not the harm: a spell, or an arrow shot from beyond the border, still wounded. Out of the towns PvP is open.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
@@ -26,10 +28,30 @@ public final class PaixDesVilles
     {
     }
 
-    /** Whether the town either of them stands in forbids {@code from} to harm {@code to}. */
+    /** Whether their common town, or the town either of them stands in, forbids {@code from} to harm {@code to}. */
     public static boolean protege(final ServerPlayer from, final ServerPlayer to)
     {
-        return from != to && !ArenaDimensions.isArena(to.level()) && (refuse(from, to, from) || refuse(from, to, to));
+        return refus(from, to) != null;
+    }
+
+    /** Why {@code from} may not harm {@code to}, or null when he may. */
+    @Nullable
+    private static String refus(final ServerPlayer from, final ServerPlayer to)
+    {
+        if (from == to || ArenaDimensions.isArena(to.level()))
+        {
+            return null;
+        }
+        if (memeVille(from, to))
+        {
+            return "Pas de combat entre membres d'une même ville";
+        }
+        return refuse(from, to, from) || refuse(from, to, to) ? "Pas de combat dans cette ville hors d'un assaut" : null;
+    }
+
+    private static boolean memeVille(final ServerPlayer from, final ServerPlayer to)
+    {
+        return Membership.overworldColonies(from.server).stream().anyMatch(ville -> Membership.isMember(ville, from) && Membership.isMember(ville, to));
     }
 
     private static boolean refuse(final ServerPlayer from, final ServerPlayer to, final Player la)
@@ -42,10 +64,11 @@ public final class PaixDesVilles
     @SubscribeEvent
     public static void onIncomingDamage(final LivingIncomingDamageEvent event)
     {
-        if (event.getEntity() instanceof ServerPlayer to && event.getSource().getEntity() instanceof ServerPlayer from && protege(from, to))
+        final String refus = event.getEntity() instanceof ServerPlayer to && event.getSource().getEntity() instanceof ServerPlayer from ? refus(from, to) : null;
+        if (refus != null)
         {
             event.setCanceled(true);
-            from.displayClientMessage(Component.literal("Pas de combat dans cette ville hors d'un assaut").withStyle(ChatFormatting.GRAY), true);
+            ((ServerPlayer) event.getSource().getEntity()).displayClientMessage(Component.literal(refus).withStyle(ChatFormatting.GRAY), true);
         }
     }
 }
