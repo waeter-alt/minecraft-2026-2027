@@ -16,13 +16,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** The stable ids of the actions, their bounds, and the cleaning of the announcement. */
 class AdminActionTest
 {
+    /** An id whose action is gone: never given to another one. */
+    private static final String RETIRED = "";
+
     /** Frozen: a client of another version must never trigger another action. Append, never renumber. */
     private static final List<String> FROZEN = List.of("MODE", "TP_CITE", "TP_VILLE", "TP_ARENE", "TP_DONJON", "TP_JOUEUR", "JOUR_SUIVANT", "DIME",
       "FINIR_CHANTIER", "DON_COURONNES", "DON_INFLUENCE", "DON_CAISSES", "TUTO_REJOUER", "TUTO_PASSER", "MANNEQUIN", "ARENE_OUVRIR", "ARENE_FERMER",
       "ARENE_AUTO", "ARENE_EVENEMENT", "GUERRE_FIN", "BOUCLIER_POSER", "BOUCLIER_RETIRER", "DONJON_VIDER_FILE", "DONJON_RAMENER", "ANNONCE", "PAUSE",
       "REPRISE", "JOUEUR_TEST", "REDEVENIR_INTENDANT", "ARRIVEE_CITE", "RANGER_TABLETTE", "ESTRADE_COIN", "PUBLIC_ASSIS", "PUBLIC_LIBERER", "PLACES",
       "GUERRE_DECLARER", "GUERRE_OUVRIR", "ASSAUT_LANCER", "ASSAUT_FINIR", "ALLIANCE_POSER", "ALLIANCE_ROMPRE", "RETRAIT_INFLUENCE",
-      "JOUEUR_FAIRE_VENIR", "JOUEUR_KIT", "JOUEUR_RETIRER", "JOUEUR_ATTENTE", "JOUEUR_AJOUTER", "NIVEAU_HDV", "VITESSE",
+      "JOUEUR_FAIRE_VENIR", "JOUEUR_KIT", "JOUEUR_RETIRER", RETIRED, "JOUEUR_AJOUTER", "NIVEAU_HDV", "VITESSE",
       "ARENE_SORTIR");
 
     @Test
@@ -36,9 +39,10 @@ class AdminActionTest
         }
         for (int i = 0; i < FROZEN.size(); i++)
         {
-            assertEquals(FROZEN.get(i), AdminAction.byId(i).name(), "id " + i);
+            final AdminAction action = AdminAction.byId(i);
+            assertEquals(FROZEN.get(i), action == null ? RETIRED : action.name(), "id " + i);
         }
-        assertEquals(FROZEN.size(), AdminAction.values().length);
+        assertEquals(FROZEN.size() - 1, AdminAction.values().length);
         assertNull(AdminAction.byId(-1));
         assertNull(AdminAction.byId(FROZEN.size()));
     }

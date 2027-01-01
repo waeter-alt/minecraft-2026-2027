@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The town-members rules (pure functions of {@code now}) and their bookkeeping: full at two, 24 h invitations,
- * accepting one cancels the others, waiting time, no leaving at war, a notice that waits for peace.
+ * accepting one cancels the others, no leaving at war, a notice that waits for peace.
  */
 class ReglesMembresTest
 {
@@ -26,8 +26,8 @@ class ReglesMembresTest
     {
         assertNull(Regles.refusInviter(1, 2, false, true, "Luca", false, false), "a lone member invites");
         assertEquals(Regles.COMPLETE, Regles.refusInviter(2, 2, false, true, "Luca", false, false), "two members: full");
-        assertEquals(Regles.villeComplete("Brumeval"), Regles.refusAccepter(T0 + 10, true, "Brumeval", 2, 2, false, 0, T0), "accepting into a full town is refused");
-        assertNull(Regles.refusAccepter(T0 + 10, true, "Brumeval", 1, 2, false, 0, T0));
+        assertEquals(Regles.villeComplete("Brumeval"), Regles.refusAccepter(T0 + 10, true, "Brumeval", 2, 2, false, T0), "accepting into a full town is refused");
+        assertNull(Regles.refusAccepter(T0 + 10, true, "Brumeval", 1, 2, false, T0));
     }
 
     @Test
@@ -37,7 +37,7 @@ class ReglesMembresTest
         assertEquals(2, data.places(4), "two places by default");
         assertEquals(3, data.changerPlaces(4, 1));
         assertNull(Regles.refusInviter(2, data.places(4), false, true, "Luca", false, false), "a third place lets the pair invite");
-        assertNull(Regles.refusAccepter(T0 + 10, true, "Brumeval", 2, data.places(4), false, 0, T0));
+        assertNull(Regles.refusAccepter(T0 + 10, true, "Brumeval", 2, data.places(4), false, T0));
         assertEquals(Regles.COMPLETE, Regles.refusInviter(3, data.places(4), false, true, "Luca", false, false), "three members: full");
         assertEquals(2, data.places(5), "another town keeps its two places");
 
@@ -75,7 +75,7 @@ class ReglesMembresTest
         final MembresData.Invitation i = data.inviter(4, "Brumeval", A, "Duncan", B, "Luca", T0);
         assertEquals(T0 + 24 * Regles.HEURE, i.expireA);
         assertEquals(1, data.recues(B, T0 + 24 * Regles.HEURE - 1).size(), "still there a millisecond before");
-        assertEquals(Regles.EXPIREE, Regles.refusAccepter(i.expireA, true, "Brumeval", 1, 2, false, 0, T0 + 24 * Regles.HEURE));
+        assertEquals(Regles.EXPIREE, Regles.refusAccepter(i.expireA, true, "Brumeval", 1, 2, false, T0 + 24 * Regles.HEURE));
         assertTrue(data.recues(B, T0 + 24 * Regles.HEURE).isEmpty(), "gone at 24 h");
         assertEquals(List.of(i), data.expirer(T0 + 24 * Regles.HEURE));
         assertTrue(data.expirer(T0 + 48 * Regles.HEURE).isEmpty());
@@ -111,18 +111,10 @@ class ReglesMembresTest
     }
 
     @Test
-    void waitingTimeAfterLeaving()
+    void foundingRefusedToAMemberOnly()
     {
-        final MembresData data = new MembresData();
-        data.attendre(B, T0 + Regles.ATTENTE);
-        final long fin = data.attenteFin(B);
-        assertEquals("Tu pourras fonder ou rejoindre une ville dans 23 h 59.", Regles.refusFondation(false, fin, T0 + 1));
-        assertEquals(Regles.attente(fin - T0 - Regles.HEURE), Regles.refusAccepter(T0 + 99 * Regles.HEURE, true, "Brumeval", 1, 2, false, fin, T0 + Regles.HEURE),
-          "joining waits too");
-        assertNull(Regles.refusFondation(false, fin, fin), "free at 24 h");
-        assertEquals(Regles.DEJA_MEMBRE, Regles.refusFondation(true, 0, T0), "a member founds nothing");
-        data.purgerAttentes(fin);
-        assertEquals(0, data.attenteFin(B));
+        assertNull(Regles.refusFondation(false), "whoever has no town founds at once");
+        assertEquals(Regles.DEJA_MEMBRE, Regles.refusFondation(true), "a member founds nothing");
     }
 
     @Test
@@ -154,11 +146,9 @@ class ReglesMembresTest
     {
         final MembresData data = new MembresData();
         final MembresData.Invitation i = data.inviter(4, "Brumeval", A, "Duncan", B, "Luca", T0);
-        data.attendre(C, T0 + Regles.ATTENTE);
         data.preavis(4, new MembresData.Preavis(B, "Luca", A, "Duncan", T0 + Regles.PREAVIS));
         data.glisser(Regles.HEURE);
         assertEquals(T0 + 25 * Regles.HEURE, i.expireA);
-        assertEquals(T0 + 25 * Regles.HEURE, data.attenteFin(C));
         assertEquals(T0 + 25 * Regles.HEURE, data.preavis(4).fin());
     }
 
@@ -176,13 +166,11 @@ class ReglesMembresTest
     {
         final MembresData data = new MembresData();
         data.inviter(4, "Brumeval", A, "Duncan", B, "Luca", T0);
-        data.attendre(C, T0 + 7);
         data.preavis(4, new MembresData.Preavis(B, "Luca", A, "Duncan", T0 + 9));
         data.garderAvis(B, new fr.kodistan.interregne.network.MembresAvisPayload("parti", A, "Duncan", "Duncan a quitté la ville", "x", false, "", ""));
         final net.minecraft.nbt.CompoundTag tag = data.save(new net.minecraft.nbt.CompoundTag(), null);
         final MembresData back = MembresData.loadForTest(tag);
         assertEquals(1, back.recues(B, T0).size());
-        assertEquals(T0 + 7, back.attenteFin(C));
         assertEquals(T0 + 9, back.preavis(4).fin());
         assertEquals("Duncan a quitté la ville", back.prendreAvis(B).get(0).titre());
         assertTrue(back.aInvite(4));

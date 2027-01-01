@@ -48,7 +48,7 @@ import java.util.UUID;
  * The abandoned town (lot 4 of tuto-suite): the last member leaves, the people stay, the town belongs to no one. Anyone
  * may open its huts and chests and empty its treasury; no stranger breaks or places a block in it, nor leads it. Its
  * Influence is lost, its wars, alliances and contracts end, its roads stay, its guards no longer defend anything. A
- * player without a town (and past his 24 h of waiting) claims it from its town hall and becomes its one member.
+ * player without a town claims it from its town hall and becomes its one member.
  * <p>
  * Only our data and MineColonies' public API, all of it undone by a claim: {@code setOwnerAbandoned} (its stand-in owner
  * « [abandoned] », never a member), the Neutral rank of this town given the flags of a visitor who takes, the Hostile
@@ -107,8 +107,7 @@ public final class Abandon
     // Abandon
 
     /**
-     * The last member leaves (after the three confirmations): the town is abandoned. He waits 24 h before founding or
-     * joining a town, and is told so by a notice.
+     * The last member leaves (after the three confirmations): the town is abandoned, and he is told so by a notice.
      */
     public static void abandonner(final MinecraftServer server, final IColony ville, final UUID partant)
     {
@@ -149,7 +148,6 @@ public final class Abandon
             data.retirer(i.id);
             Membres.rafraichirInvitations(server, i.cible);
         }
-        data.attendre(partant, now + Regles.ATTENTE);
         Membres.avis(server, partant, new MembresAvisPayload(MembresAvisPayload.T_QUITTE, null, "", nom + " est abandonnée",
           "", false, "", ""));
         Membres.synchroniser(server, ville, partant);
@@ -188,7 +186,7 @@ public final class Abandon
         {
             return PAS_ABANDONNEE;
         }
-        return Regles.refusFondation(Membership.colonyOf(server, joueur) != null, MembresData.get(server).attenteFin(joueur), Membres.now());
+        return Regles.refusFondation(Membership.colonyOf(server, joueur) != null);
     }
 
     /** The player claims the abandoned town: its one member, the permissions as before the abandon. */

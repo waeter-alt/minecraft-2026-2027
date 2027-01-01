@@ -51,7 +51,7 @@ public final class InvitationUiShots
         {
             targets.add(new UiScenarios.Target("invitation-accepte", 0, () -> {
                 ClientMembres.forcer(new MembresEtatPayload(1, "Bourg-Épine", List.of(new MembresEtatPayload.Membre(duncan, "Duncan", true, "", ""),
-                  new MembresEtatPayload.Membre(Minecraft.getInstance().player.getUUID(), "Luca", true, "", "")), List.of(), null, 0, false, 0, false, 2), List.of(), List.of());
+                  new MembresEtatPayload.Membre(Minecraft.getInstance().player.getUUID(), "Luca", true, "", "")), List.of(), null, 0, false, false, 2), List.of(), List.of());
                 Minecraft.getInstance().setScreen(Fete.figee("Bourg-Épine", "Duncan", duncan, Banniere.de(BOURG, 0xFFA32D2D), 2.5));
             }, s -> s instanceof Fete));
         }

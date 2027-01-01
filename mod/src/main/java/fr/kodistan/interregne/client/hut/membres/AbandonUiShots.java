@@ -11,7 +11,7 @@ import java.util.Objects;
 
 /**
  * UiShot targets {@code abandon-*} (lot 4 of tuto-suite), made-up data, nothing sent to the server: {@code abandon} or
- * {@code abandon-all} takes them all; libre (claimable), ville (the visitor already has a town), attente (his 24 h),
+ * {@code abandon-all} takes them all; libre (claimable), ville (the visitor already has a town), 
  * refuse (the server said no after the click), long (a long name, a big treasury), avis (the « est abandonnée » notice).
  */
 public final class AbandonUiShots
@@ -25,7 +25,6 @@ public final class AbandonUiShots
         final String arg = spec.length() > "abandon".length() ? spec.substring("abandon".length() + 1) : "all";
         ecran(targets, arg, "libre", new AbandonPaquets.Ouvrir(-1, "Bourg-Épine", 2, 11, 1250, ""), "");
         ecran(targets, arg, "ville", new AbandonPaquets.Ouvrir(-1, "Bourg-Épine", 2, 11, 1250, Regles.DEJA_MEMBRE), "");
-        ecran(targets, arg, "attente", new AbandonPaquets.Ouvrir(-1, "Bourg-Épine", 1, 4, 0, Regles.attente(23 * 3_600_000L + 59 * 60_000L)), "");
         ecran(targets, arg, "refuse", new AbandonPaquets.Ouvrir(-1, "Bourg-Épine", 2, 11, 1250, ""), "Cette ville n'est plus abandonnée.");
         ecran(targets, arg, "long", new AbandonPaquets.Ouvrir(-1, "Fort-aux-Saules-du-Vieux-Moulin", 5, 48, 1_234_567, ""), "");
         if (arg.equals("all") || arg.equals("avis"))
