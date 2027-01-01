@@ -65,7 +65,7 @@ capture 1 fiche-Météore
 1: key 256
 1: wait 20
 1: sorts
-ok staff_fire.*A=\S*:fire_blast.*F=\S*:fire_hydra :: Duncan porte Météore, quatre sorts sur la barre
+ok staff_fire.*Clic droit=\S*:fire_blast A=\S*:fire_slash E=\S*:fire_meteor R=\S*:fire_hydra :: Duncan porte Météore, quatre sorts sur la barre
 2: useent vendor
 2: waitscreen 60 EcranBuilds
 ok EcranBuilds :: Luca ouvre les builds au guichetier
@@ -82,16 +82,29 @@ capture 2 fiche-Berserker
 2: key 256
 2: wait 20
 2: sorts
-ok double_axe.*A=\S*:whirlwind.*F=\S*:mortal_strike :: Luca porte Berserker, quatre sorts sur la barre
+ok double_axe.*Clic droit=\S*:whirlwind A=\S*:throw E=\S*:charge R=\S*:mortal_strike :: Luca porte Berserker, quatre sorts sur la barre
 == Mort : le build revient
-rcon effect give Duncan minecraft:instant_damage 1 10
-rcon effect give Luca minecraft:instant_damage 1 10
-1: wait 160
+rcon kill Duncan
+rcon kill Luca
+1: wait 260
 1: sorts
-ok staff_fire.*A=\S*:fire_blast.*F=\S*:fire_hydra :: Duncan réapparaît avec Météore
+ok staff_fire.*Clic droit=\S*:fire_blast A=\S*:fire_slash E=\S*:fire_meteor R=\S*:fire_hydra :: Duncan réapparaît avec Météore
 2: sorts
-ok double_axe.*A=\S*:whirlwind.*F=\S*:mortal_strike :: Luca réapparaît avec Berserker
+ok double_axe.*Clic droit=\S*:whirlwind A=\S*:throw E=\S*:charge R=\S*:mortal_strike :: Luca réapparaît avec Berserker
 == Sorts
+2: wait 100
+rcon execute in interregne:arene_feu run tp Duncan 18.5 87 0.5 -90 0
+rcon execute in interregne:arene_feu run tp Luca 21.5 87 0.5 90 0
+rcon effect give @a minecraft:instant_health 1 5
+1: wait 12
+1: clicdroit on
+1: wait 8
+capture 2 fire_blast
+1: wait 40
+1: clicdroit off
+1: wait 5
+2: state
+ko vie 20\.0 :: fire_blast, sans recharge, blesse Luca
 2: wait 100
 rcon execute in interregne:arene_feu run tp Duncan 18.5 87 0.5 -90 0
 rcon execute in interregne:arene_feu run tp Luca 21.5 87 0.5 90 0
@@ -99,22 +112,9 @@ rcon effect give @a minecraft:instant_health 1 5
 1: wait 12
 1: enfonce 81
 1: wait 8
-capture 2 fire_blast
-1: wait 40
-1: relache 81
-1: wait 5
-1: sorts
-ok :fire_blast\(recharge :: Duncan lance fire_blast
-2: wait 100
-rcon execute in interregne:arene_feu run tp Duncan 18.5 87 0.5 -90 0
-rcon execute in interregne:arene_feu run tp Luca 21.5 87 0.5 90 0
-rcon effect give @a minecraft:instant_health 1 5
-1: wait 12
-1: enfonce 69
-1: wait 8
 capture 2 fire_slash
 1: wait 40
-1: relache 69
+1: relache 81
 1: wait 5
 1: sorts
 ok :fire_slash\(recharge :: Duncan lance fire_slash
@@ -123,11 +123,11 @@ rcon execute in interregne:arene_feu run tp Duncan 18.5 87 0.5 -90 0
 rcon execute in interregne:arene_feu run tp Luca 21.5 87 0.5 90 0
 rcon effect give @a minecraft:instant_health 1 5
 1: wait 12
-1: enfonce 82
+1: enfonce 69
 1: wait 8
 capture 2 fire_meteor
 1: wait 40
-1: relache 82
+1: relache 69
 1: wait 5
 1: sorts
 ok :fire_meteor\(recharge :: Duncan lance fire_meteor
@@ -136,11 +136,11 @@ rcon execute in interregne:arene_feu run tp Duncan 18.5 87 0.5 -90 0
 rcon execute in interregne:arene_feu run tp Luca 21.5 87 0.5 90 0
 rcon effect give @a minecraft:instant_health 1 5
 1: wait 12
-1: enfonce 70
+1: enfonce 82
 1: wait 8
 capture 2 fire_hydra
 1: wait 40
-1: relache 70
+1: relache 82
 1: wait 5
 1: sorts
 ok :fire_hydra\(recharge :: Duncan lance fire_hydra
@@ -149,11 +149,11 @@ rcon execute in interregne:arene_feu run tp Duncan 18.5 87 0.5 -90 0
 rcon execute in interregne:arene_feu run tp Luca 21.5 87 0.5 90 0
 rcon effect give @a minecraft:instant_health 1 5
 1: wait 12
-2: enfonce 81
+2: clicdroit on
 2: wait 8
 capture 1 whirlwind
 2: wait 40
-2: relache 81
+2: clicdroit off
 2: wait 5
 2: sorts
 ok :whirlwind\(recharge :: Luca lance whirlwind
@@ -162,11 +162,11 @@ rcon execute in interregne:arene_feu run tp Duncan 18.5 87 0.5 -90 0
 rcon execute in interregne:arene_feu run tp Luca 21.5 87 0.5 90 0
 rcon effect give @a minecraft:instant_health 1 5
 1: wait 12
-2: enfonce 69
+2: enfonce 81
 2: wait 8
 capture 1 throw
 2: wait 40
-2: relache 69
+2: relache 81
 2: wait 5
 2: sorts
 ok :throw\(recharge :: Luca lance throw
@@ -175,11 +175,11 @@ rcon execute in interregne:arene_feu run tp Duncan 18.5 87 0.5 -90 0
 rcon execute in interregne:arene_feu run tp Luca 21.5 87 0.5 90 0
 rcon effect give @a minecraft:instant_health 1 5
 1: wait 12
-2: enfonce 82
+2: enfonce 69
 2: wait 8
 capture 1 charge
 2: wait 40
-2: relache 82
+2: relache 69
 2: wait 5
 2: sorts
 ok :charge\(recharge :: Luca lance charge
@@ -188,11 +188,11 @@ rcon execute in interregne:arene_feu run tp Duncan 18.5 87 0.5 -90 0
 rcon execute in interregne:arene_feu run tp Luca 21.5 87 0.5 90 0
 rcon effect give @a minecraft:instant_health 1 5
 1: wait 12
-2: enfonce 70
+2: enfonce 82
 2: wait 8
 capture 1 mortal_strike
 2: wait 40
-2: relache 70
+2: relache 82
 2: wait 5
 2: sorts
 ok :mortal_strike\(recharge :: Luca lance mortal_strike

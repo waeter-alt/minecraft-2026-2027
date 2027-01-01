@@ -11,6 +11,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.arena.ClientArena;
+import fr.kodistan.interregne.client.arena.EtiquetteGuichet;
 import fr.kodistan.interregne.client.arena.builds.EcranBuilds;
 import fr.kodistan.interregne.client.arena.cine.CameraArene;
 import fr.kodistan.interregne.client.rpg.barre.BarreSorts;
@@ -37,6 +38,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.jetbrains.annotations.Nullable;
+import org.lwjgl.opengl.GL11;
 
 import java.util.List;
 
@@ -158,7 +160,7 @@ final class GuichetGuide
         final int h = g.guiHeight();
         final double[] ecran = WorldArrows.ecran(pointe().add(0, -1, 0));
         final boolean visible = ecran != null && ecran[0] > 0.03 && ecran[0] < 0.97 && ecran[1] > 0 && ecran[1] < 1;
-        final double ou = visible ? ecran[0] : versLaDroite(minecraft) ? 1 : 0;
+        final double ou = visible ? ecran[0] : EtiquetteGuichet.aGauche(minecraft.gameRenderer.getMainCamera(), pointe()) ? 0 : 1;
         // On the other side of the screen than the clerk; it only crosses when he does for good
         if (ou > 0.62)
         {
@@ -180,6 +182,9 @@ final class GuichetGuide
         final int y = hauteur(x, largeur, hauteur, h);
         final float entree = Dessin.doux(Math.min(1, (Util.getMillis() - depuis) / 180F));
 
+        // The layers under stack up in depth: without this the match's marker is drawn over the words
+        g.flush();
+        RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
         g.pose().pushPose();
         g.pose().translate((aDroite ? 1 : -1) * (1 - entree) * 20, 0, 0);
         Dessin.parchemin(g, x, y, x + largeur, y + hauteur, false);
@@ -205,13 +210,5 @@ final class GuichetGuide
         final int[] barre = BarreSorts.boite();
         final boolean dessus = barre != null && barre[0] < x + largeur + 4 && barre[2] > x - 4 && barre[1] < y + hauteur + 4 && barre[3] > y - 4;
         return dessus ? Math.max(4, barre[1] - hauteur - 4) : y;
-    }
-
-    /** Which way to turn to find the clerk. */
-    private static boolean versLaDroite(final Minecraft minecraft)
-    {
-        final Vec3 vers = pointe().subtract(minecraft.player.getEyePosition());
-        final double yaw = Math.toDegrees(Math.atan2(vers.z, vers.x)) - 90;
-        return Mth.wrapDegrees(yaw - minecraft.player.getYRot()) > 0;
     }
 }

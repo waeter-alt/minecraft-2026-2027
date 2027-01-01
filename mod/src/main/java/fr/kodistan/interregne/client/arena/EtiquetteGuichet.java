@@ -81,7 +81,8 @@ public final class EtiquetteGuichet implements HudPart
         return 0;
     }
 
-    private static boolean aGauche(final Camera camera, final Vec3 point)
+    /** Which way to turn to face a point. The bubble asks too: with the clerk right behind, both must take the same side. */
+    public static boolean aGauche(final Camera camera, final Vec3 point)
     {
         final Vec3 vers = point.subtract(camera.getPosition());
         return vers.x * camera.getLeftVector().x() + vers.y * camera.getLeftVector().y() + vers.z * camera.getLeftVector().z() > 0;
