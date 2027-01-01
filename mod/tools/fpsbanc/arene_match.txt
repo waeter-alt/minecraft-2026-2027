@@ -1,0 +1,25 @@
+# Arène du Feu en vrai joueur, écran de match affiché (monde « Arene Hub ») : mêmes places et mêmes regards avant et après
+mode creative
+dire arene quitter
+dire arene ouvrir feu
+attendre 900
+dire arene rejoindre
+attendre 300
+touche 256
+attendre 60
+etat
+dire effect give @s minecraft:resistance 600 4 true
+dire effect give @s minecraft:fire_resistance 600 0 true
+dire execute in interregne:arene_feu run tp @s 18.5 87 0.5 90 5
+attendre 200
+image match_forge
+mesure match_forge 10 fixe
+dire execute in interregne:arene_feu run tp @s 18.5 87 0.5 -90 5
+attendre 160
+image match_dos
+mesure match_dos 10 fixe
+dire execute in interregne:arene_feu run tp @s 18.5 87 0.5 90 5
+attendre 200
+image match_forge_bis
+mesure match_forge_bis 10 fixe
+etat
