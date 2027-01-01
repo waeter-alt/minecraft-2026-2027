@@ -443,7 +443,8 @@ public final class GimmickHudLayer
         for (int i = 0; i < queue.size() && i < 64; i++)
         {
             final float[] at = queue.get(i);
-            if (at[0] < 0 || at[0] + w > screenWidth || at[1] < minY || at[1] + h > maxY || seen(tried, at))
+            // Half a pixel over is a rounding, not a way out: wanted right on a limit, it was given up at once
+            if (at[0] < -0.5F || at[0] + w > screenWidth + 0.5F || at[1] < minY - 0.5F || at[1] + h > maxY + 0.5F || seen(tried, at))
             {
                 continue;
             }

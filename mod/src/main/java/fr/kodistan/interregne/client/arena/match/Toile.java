@@ -49,11 +49,13 @@ public final class Toile
 
     static void plaque(final GuiGraphics graphics, final int x, final int y, final int w, final int h, final int bord)
     {
-        graphics.fill(x + 3, y + 3, x + w - 3, y + h - 3, FOND);
-        graphics.fill(x, y, x + w, y + 3, bord);
-        graphics.fill(x, y + h - 3, x + w, y + h, bord);
-        graphics.fill(x, y + 3, x + 3, y + h - 3, bord);
-        graphics.fill(x + w - 3, y + 3, x + w, y + h - 3, bord);
+        graphics.drawManaged(() -> {
+            graphics.fill(x + 3, y + 3, x + w - 3, y + h - 3, FOND);
+            graphics.fill(x, y, x + w, y + 3, bord);
+            graphics.fill(x, y + h - 3, x + w, y + h, bord);
+            graphics.fill(x, y + 3, x + 3, y + h - 3, bord);
+            graphics.fill(x + w - 3, y + 3, x + w, y + h - 3, bord);
+        });
     }
 
     static Component gras(final Component texte)

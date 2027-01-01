@@ -85,9 +85,12 @@ public final class IconesMatch
         graphics.pose().scale(pixel, pixel, 1);
         graphics.pose().pushPose();
         graphics.pose().translate(0.5F, 0.5F, 0);
-        passe(graphics, icone, (int) ((argb >>> 24) * 0.55F) << 24);
-        graphics.pose().popPose();
-        passe(graphics, icone, argb);
+        // In one draw: out of drawManaged, each fill is a draw call of its own
+        graphics.drawManaged(() -> {
+            passe(graphics, icone, (int) ((argb >>> 24) * 0.55F) << 24);
+            graphics.pose().popPose();
+            passe(graphics, icone, argb);
+        });
         graphics.pose().popPose();
     }
 

@@ -152,12 +152,14 @@ public final class Reperes implements HudPart
             final float danse = Mth.sin(System.currentTimeMillis() % 100_000 / 250F) * 3;
             Toile.ouvrir(graphics, at[0], at[1] + danse * u, u);
             losange(graphics, icone, couleur);
-            for (int i = 0; i < 8; i++)
-            {
-                // The pointer under the diamond, down to the objective
-                final int demi = 7 - i;
-                graphics.fill(-demi, 37 + i, demi, 38 + i, couleur);
-            }
+            graphics.drawManaged(() -> {
+                for (int i = 0; i < 8; i++)
+                {
+                    // The pointer under the diamond, down to the objective
+                    final int demi = 7 - i;
+                    graphics.fill(-demi, 37 + i, demi, 38 + i, couleur);
+                }
+            });
             if (aDroite)
             {
                 Toile.texte(graphics, font, texte, 42, -7, 2, blanc);
@@ -185,11 +187,13 @@ public final class Reperes implements HudPart
         losange(graphics, icone, couleur);
         graphics.pose().pushPose();
         graphics.pose().mulPose(Axis.ZP.rotation(angle));
-        for (int i = 0; i < 16; i++)
-        {
-            final int demi = Math.round(13 * (1 - i / 16F));
-            graphics.fill(40 + i, -demi, 41 + i, demi, couleur);
-        }
+        graphics.drawManaged(() -> {
+            for (int i = 0; i < 16; i++)
+            {
+                final int demi = Math.round(13 * (1 - i / 16F));
+                graphics.fill(40 + i, -demi, 41 + i, demi, couleur);
+            }
+        });
         graphics.pose().popPose();
         Toile.texte(graphics, font, texte, texteAGauche ? -cote : 42, -7, 2, blanc);
         Toile.fermer(graphics);
