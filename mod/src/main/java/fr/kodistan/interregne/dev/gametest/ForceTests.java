@@ -407,8 +407,9 @@ public final class ForceTests
                 if (tick < reprise[0])
                 {
                     // A citizen fights even without AI: he charged while the troop did, and has to get his breath back
+                    // Out of reach of a charge meanwhile, or it would start and wear off on the spot
                     t.poser(garde, new BlockPos(LOIN - 14, 2, 36));
-                    t.poser(troupe, new BlockPos(LOIN - 14, 2, 30));
+                    t.poser(troupe, new BlockPos(LOIN - 14, 2, 24));
                     troupe.setDeltaMovement(Vec3.ZERO);
                     return;
                 }
