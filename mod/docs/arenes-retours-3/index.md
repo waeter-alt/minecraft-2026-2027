@@ -39,6 +39,4 @@ Les fichiers partagés ont été écrits une seule fois. Un texte oublié passe 
 | Colline noyée | `ArenaGimmick.submerged(level, pos)` (faux par défaut), `pos` étant la case de la colline dans le fichier d'arène ; `ArenaObjectives.submergedForTest` pour les GameTests |
 | Captures | `SoundShots`, `ZoneShots`, `HeartShots`, `PickupFxShots`, `GaugeShots`, `WheelShots`, `DarknessShots` : vides, déjà inscrites dans `ArenaShots` |
 
-Restent à nettoyer quand les cœurs seront en place (les fichiers de langue n'ont qu'un propriétaire) : les clés `pedestal.vie_*`, `ration`, `boost_*`, `family.vie` / `faim` / `boost`.
-
-Deux hauteurs de lecture hors de 0,8 à 1,25 restent, dans des fichiers hors de la portée des fondations : `ArenaBounty` (0,6 et 0,75 sur `arene.prime`) et `ArenaSafeZones` (1,4 sur le dernier `arene.zone.tictac`).
+Une hauteur de lecture hors de 0,8 à 1,25 reste, dans un fichier hors de la portée des fondations : `ArenaBounty` (0,6 et 0,75 sur `arene.prime`).

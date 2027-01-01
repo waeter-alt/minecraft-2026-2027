@@ -19,26 +19,26 @@ import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * A heart taken (retours 3, critère 7): a dozen glowing orbs leave the place it was taken, six for the health bar and
- * six for the food bar, and the two bars swell for {@value #PULSE} ticks when the first ones land. The path is a pure
+ * A heart taken (retours 3, critère 7): a dozen glowing orbs leave the place it was taken for the health bar, which
+ * swells for {@value #PULSE} ticks when the first ones land. The path is a pure
  * function of the orb and of its progress (HeartOrbsTest); only the place it starts from is read on the camera, once.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class HeartOrbs
 {
     static final int ORBS = 12;
-    /** Ticks between two orbs of the same bar. */
+    /** Ticks between two pairs of orbs. */
     static final float STAGGER = 0.8F;
     /** Ticks an orb flies. */
     static final float FLIGHT = 11F;
-    /** Ticks the bars swell, from the first landing. */
+    /** Ticks the bar swells, from the first landing. */
     static final int PULSE = 8;
     static final float GROWTH = 0.22F;
     /** Everything is over: the last orbs landed before the end of the swell. */
     static final float END = FLIGHT + PULSE;
-    /** The lowest an orb starts, in the screen's height: under it, the flight to the bars would not be seen. */
+    /** The lowest an orb starts, in the screen's height: under it, the flight to the bar would not be seen. */
     static final float LOWEST_START = 0.62F;
-    /** The middle of each bar from the screen's centre, and above its bottom. */
+    /** The middle of the health bar left of the screen's centre, and above its bottom. */
     private static final float BAR_FROM_CENTRE = 50.5F;
     private static final float BAR_ABOVE_BOTTOM = 34.5F;
 
@@ -86,25 +86,25 @@ public final class HeartOrbs
         return orb / 2 * STAGGER;
     }
 
-    /** 0 while the orb waits and as it leaves, 1 once it is in its bar. */
+    /** 0 while the orb waits and as it leaves, 1 once it is in the bar. */
     static float progress(final int orb, final float ticks)
     {
         return Math.clamp((ticks - delay(orb)) / FLIGHT, 0F, 1F);
     }
 
-    /** Even orbs go to the health bar, left of the centre; odd ones to the food bar, right of it. */
+    /** The side an orb bursts out on: even ones to the left, odd ones to the right. */
     static float side(final int orb)
     {
         return orb % 2 == 0 ? -1F : 1F;
     }
 
-    /** Where the orb lands: along its bar. */
+    /** Where the orb lands: along the health bar, each at its own place. */
     static float[] end(final int orb, final int width, final int height)
     {
-        return new float[] {width / 2F + side(orb) * (BAR_FROM_CENTRE + (orb / 2 - 2.5F) * 6F), height - BAR_ABOVE_BOTTOM};
+        return new float[] {width / 2F - BAR_FROM_CENTRE + (orb - (ORBS - 1) / 2F) * 6F, height - BAR_ABOVE_BOTTOM};
     }
 
-    /** The orb's place: it bursts out of the start to its bar's side, then dives on the bar from above. */
+    /** The orb's place: it bursts out of the start to its side, then dives on the bar from above. */
     static float[] at(final int orb, final float progress, final float startX, final float startY, final int width, final int height)
     {
         final float[] end = end(orb, width, height);
@@ -123,7 +123,7 @@ public final class HeartOrbs
         return new float[] {a * startX + b * x1 + c * x2 + d * end[0], a * startY + b * y1 + c * y2 + d * end[1]};
     }
 
-    /** The bars' size: 1, then up and back over {@value #PULSE} ticks from the first landing. */
+    /** The bar's size: 1, then up and back over {@value #PULSE} ticks from the first landing. */
     static float pulse(final float ticks)
     {
         if (ticks <= FLIGHT || ticks >= END)
@@ -135,7 +135,7 @@ public final class HeartOrbs
 
     /**
      * The screen's place of a point given from the camera, as shares of the width and height, brought back where a
-     * flight to the bars shows: a heart taken at one's own feet is under or behind the view.
+     * flight to the bar shows: a heart taken at one's own feet is under or behind the view.
      *
      * @param forward    along the view
      * @param right      to the right of the view
@@ -180,9 +180,7 @@ public final class HeartOrbs
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void beforeBar(final RenderGuiLayerEvent.Pre event)
     {
-        final float side = VanillaGuiLayers.PLAYER_HEALTH.equals(event.getName()) ? -1F
-          : VanillaGuiLayers.FOOD_LEVEL.equals(event.getName()) ? 1F : 0F;
-        if (side == 0F || !running())
+        if (!VanillaGuiLayers.PLAYER_HEALTH.equals(event.getName()) || !running())
         {
             return;
         }
@@ -191,7 +189,7 @@ public final class HeartOrbs
         {
             return;
         }
-        final float x = event.getGuiGraphics().guiWidth() / 2F + side * BAR_FROM_CENTRE;
+        final float x = event.getGuiGraphics().guiWidth() / 2F - BAR_FROM_CENTRE;
         final float y = event.getGuiGraphics().guiHeight() - BAR_ABOVE_BOTTOM;
         final PoseStack pose = event.getGuiGraphics().pose();
         pose.pushPose();

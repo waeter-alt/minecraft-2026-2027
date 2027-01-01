@@ -2,7 +2,7 @@
   "active": true,
   "nom": "Les Ténèbres",
   "dimension": "interregne:arene_tenebres",
-  "version": 1,
+  "version": 2,
   "type": "fermee",
   "boite": {
     "de": [-56, 64, -56],

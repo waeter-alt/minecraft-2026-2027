@@ -102,7 +102,7 @@ public final class ObjectiveShots
           new ArenaGimmickPayload.Objective("forge", ArenaObjectives.ZONE, around(-25, 4), 0F, -1, "", false, true));
         ObjectiveHud.holdFlashForDemo(true);
         GimmickHudLayer.demo(new ArenaGimmickPayload("portes", "", ArenaGimmickPayload.REST, 0, 0, objectives, ArenaGimmickPayload.Bounty.NONE,
-          -1, 0, extra));
+          false, extra));
     }
 
     private static void carrier()
@@ -131,6 +131,6 @@ public final class ObjectiveShots
           new ArenaGimmickPayload.Objective("porte_doree", ArenaObjectives.DOOR, around(28, 6), 0F, -1, "", false, false));
         ObjectiveHud.holdFlashForDemo(true);
         GimmickHudLayer.demo(new ArenaGimmickPayload("portes", "", ArenaGimmickPayload.REST, 0, 0, objectives, ArenaGimmickPayload.Bounty.NONE,
-          -1, 0, extra));
+          false, extra));
     }
 }

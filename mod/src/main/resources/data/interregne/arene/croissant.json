@@ -2,7 +2,7 @@
   "active": true,
   "nom": "Le Croissant",
   "dimension": "interregne:arene_croissant",
-  "version": 1,
+  "version": 2,
   "type": "ouverte",
   "boite": {
     "de": [-56, 76, -56],

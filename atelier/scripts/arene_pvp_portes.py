@@ -26,7 +26,7 @@ import tempfile
 from pathlib import Path
 
 from arene_pvp_commun import (ANCRAGE, CAPTURES, CONSOLE, EXPORTS, TREMPLIN, Origine, Structure, balcon, ecrire_json, ecrire_positions,
-                              est_passable, est_support, habiller_zone, palette_balcon, pose_dedans, retirer_blocs_commande, theme_zone,
+                              est_passable, est_support, facing_vers, habiller_zone, palette_balcon, pose_dedans, retirer_blocs_commande, theme_zone,
                               zone_json)
 
 ICI = Path(__file__).resolve().parent
@@ -265,10 +265,10 @@ def arc_ok(nom, depart, arrivee, apex, verifier_arrivee=True, ignorer=()):
 PAL = palette_balcon("minecraft:purpur_block", "minecraft:end_stone_bricks", "minecraft:purpur_block", "minecraft:glass",
                      "minecraft:smooth_quartz", "minecraft:lantern")
 # Habillage (arene_pvp_commun.habiller_zone) : balcon de l'End, plafond de froglight nacree, montants de purpur, comptoir
-# de quartz, amethyste, balise sur socle d'emeraude
+# de quartz, amethyste
 THEME = theme_zone(lumiere=("minecraft:pearlescent_froglight", {"axis": "y"}), montant=("minecraft:purpur_pillar", {"axis": "y"}),
                    comptoir="minecraft:smooth_quartz", comptoir_dalle="minecraft:smooth_quartz_slab", bois="warped",
-                   socle_balise="minecraft:emerald_block", deco=("minecraft:amethyst_cluster", {"facing": "up", "waterlogged": "false"}))
+                   deco=("minecraft:amethyst_cluster", {"facing": "up", "waterlogged": "false"}))
 HB = SOL + 12                  # 30 : les pieds dans le balcon, Y98 dans le monde
 # cote : (seuil, atterrissage visé dans le salon devant, apogee)
 BALCONS = {
@@ -335,7 +335,7 @@ tremplins = []
 
 def poser_tremplin(p, arrivee, apex, nom):
     degager(p[0] + .5, p[2] + .5, 2.2, h=4)
-    s.poser(p, TREMPLIN)
+    s.poser(p, TREMPLIN, {"facing": facing_vers(p, arrivee)})
     s.poser((p[0], p[1] + 1, p[2]), "air")
     s.poser((p[0], p[1] + 2, p[2]), "air")
     if not est_support(s.nom((p[0], p[1] - 1, p[2]))):

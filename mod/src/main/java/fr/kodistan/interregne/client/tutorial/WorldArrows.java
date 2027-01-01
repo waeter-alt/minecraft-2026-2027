@@ -52,7 +52,7 @@ public final class WorldArrows
     private static final float HEAD        = 0.9f;
     private static final float HEAD_H      = 1.4f;
 
-    private static final float GHOST_ALPHA = 0.35f;
+    public static final float GHOST_ALPHA = 0.35f;
     private static final float[] LIGHT = {1.00f, 0.84f, 0.30f, 0.95f};
     private static final float[] MID   = {0.92f, 0.70f, 0.18f, 0.95f};
     private static final float[] DARK  = {0.70f, 0.50f, 0.08f, 0.95f};
@@ -321,7 +321,7 @@ public final class WorldArrows
     /**
      * The arrow in local units: tip at the origin, pointing down, shaft above the head.
      */
-    private static void arrow(final VertexConsumer out, final Matrix4f m, final float alpha)
+    public static void arrow(final VertexConsumer out, final Matrix4f m, final float alpha)
     {
         final float[] light = {LIGHT[0], LIGHT[1], LIGHT[2], LIGHT[3] * alpha};
         final float[] mid = {MID[0], MID[1], MID[2], MID[3] * alpha};

@@ -102,6 +102,8 @@ public final class UiShot
     private static int savedHeight;
     private static int savedScale;
     private static IColonyView colony;
+    /** The arena's dimension the commands lead to, empty for none. */
+    private static String arenaAsked = "";
     private static int problems;
     private static boolean quit;
     private static boolean savedSuspended;
@@ -241,6 +243,7 @@ public final class UiShot
         // No tutorial bubble, card or arrow over the captures
         savedSuspended = ClientTutorial.suspended();
         ClientTutorial.setSuspended(true);
+        arenaAsked = "";
         ticks = 0;
         phase = Phase.LOADING;
     }
@@ -277,7 +280,9 @@ public final class UiShot
             protectedPlayer = !mc.player.isDeadOrDying();
             UiScenarios.protectPlayer();
         }
-        if (colony == null || colony.getTownHall() == null)
+        // The arenas' test world has no town, and their screens need none
+        final boolean arena = Stream.of(screen.split(",")).allMatch(spec -> spec.trim().startsWith("arene-"));
+        if (!arena && (colony == null || colony.getTownHall() == null))
         {
             colony = IColonyManager.getInstance().getClosestColonyView(mc.level, mc.player.blockPosition());
             if (colony != null && colony.getTownHall() != null)
@@ -290,13 +295,19 @@ public final class UiShot
         if (!commands.isEmpty() && mc.getSingleplayerServer() != null)
         {
             final var server = mc.getSingleplayerServer();
-            final List<String> run = commands.stream().map(c -> c.trim().replace("{colony}", String.valueOf(colony.getID()))).toList();
+            final List<String> run = commands.stream().map(c -> c.trim().replace("{colony}", colony == null ? "0" : String.valueOf(colony.getID()))).toList();
             commands = List.of();
             server.execute(() -> run.forEach(c -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), c)));
             report.add("Commands: " + run);
-            // Let the new buildings reach the colony view
-            ticks = LOAD_TIMEOUT_TICKS - 100;
+            // Let the new buildings reach the colony view, or an arena open
+            ticks = arena ? 0 : LOAD_TIMEOUT_TICKS - 100;
+            arenaAsked = arena ? "arene_" + run.getLast().substring(run.getLast().lastIndexOf(' ') + 1) : "";
             return;
+        }
+        if (arena && (arenaAsked.isEmpty() || mc.level.dimension().location().getPath().equals(arenaAsked)) && ticks < LOAD_TIMEOUT_TICKS - 160)
+        {
+            // In it: time for its chunks to be drawn
+            ticks = LOAD_TIMEOUT_TICKS - 160;
         }
         if (ticks < LOAD_TIMEOUT_TICKS - 1)
         {
