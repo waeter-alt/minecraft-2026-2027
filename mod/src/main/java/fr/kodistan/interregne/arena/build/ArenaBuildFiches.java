@@ -14,7 +14,9 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -111,6 +113,12 @@ public final class ArenaBuildFiches
         fiches = List.of();
     }
 
+    /** The figures of this level worked out on a player who really wears the build: what the sheets must say. */
+    public static Map<String, Map<String, Double>> portees(final ServerPlayer porteur, final ArenaBuild build, final int niveau)
+    {
+        return Moteur.portees(porteur, build, niveau);
+    }
+
     /** Every token of the texts of this spell or bonus, in both languages. */
     public static synchronized Set<String> jetons(final String sort)
     {
@@ -165,7 +173,7 @@ public final class ArenaBuildFiches
 
         private final ServerLevel level;
         private final Registry<Spell> sorts;
-        private final FakePlayer joueur;
+        private final ServerPlayer joueur;
         private final ArenaBuild build;
 
         static List<ArenaBuildsPayload.Build> fiches(final MinecraftServer server, final List<ArenaBuild> builds)
@@ -185,6 +193,33 @@ public final class ArenaBuildFiches
             }).toList();
             InterregneMod.LOGGER.info("Fiches des {} builds d'arène calculées en {} ms", fiches.size(), (System.nanoTime() - debut) / 1_000_000);
             return fiches;
+        }
+
+        static Map<String, Map<String, Double>> portees(final ServerPlayer porteur, final ArenaBuild build, final int niveau)
+        {
+            final Moteur moteur = new Moteur(porteur, build);
+            final List<String> sorts = new ArrayList<>(build.sorts());
+            sorts.addAll(build.bonus());
+            if (niveau > 1)
+            {
+                sorts.add(build.bonusAjoute());
+            }
+            final Map<String, Map<String, Double>> valeurs = new HashMap<>();
+            for (final String sort : sorts)
+            {
+                final Set<String> voulus = new LinkedHashSet<>(jetons(sort));
+                // What only level 2 lends cannot be read at level 1
+                voulus.removeIf(jeton -> niveau == 1 && (jeton.contains(":m.") || jeton.contains(":m|") || jeton.endsWith(":m")));
+                voulus.add(ArenaBuildsPayload.RECHARGE);
+                voulus.add(ArenaBuildsPayload.PORTEE);
+                if (build.sorts().contains(sort))
+                {
+                    voulus.add(moteur.incantation(sort));
+                }
+                final String lu = niveau > 1 ? build.bonusNiveau2().getOrDefault(sort, sort) : sort;
+                voulus.forEach(jeton -> valeurs.computeIfAbsent(sort, s -> new HashMap<>()).put(jeton, moteur.valeur(lu, sort, jeton)));
+            }
+            return valeurs;
         }
 
         private static Entree entree(final Moteur un, final String sortUn, final Moteur deux, final String sortDeux, final String sort, final Genre genre,
@@ -214,6 +249,14 @@ public final class ArenaBuildFiches
                 }
             }
             return new Entree(sort, genre, ameliore, valeurs);
+        }
+
+        private Moteur(final ServerPlayer porteur, final ArenaBuild build)
+        {
+            this.level = porteur.serverLevel();
+            this.sorts = SpellRegistry.from(level);
+            this.build = build;
+            this.joueur = porteur;
         }
 
         private Moteur(final MinecraftServer server, final ArenaBuild build, final int niveau)
@@ -320,6 +363,8 @@ public final class ArenaBuildFiches
                   + modificateurs(holder).stream().mapToInt(m -> m.summon_spawn_count_add).sum();
                 case "pieces" -> places(holder).size();
                 case "allonge" -> places(holder).stream().mapToDouble(p -> p.location_offset_by_look).max().orElseThrow();
+                // The cloud strikes its area, then the spell it carries strikes its own
+                case "coups" -> sort.deliver.clouds.get(0).impact_cap * (sort.area_impact == null ? 1 : 2);
                 case "battement" -> sort.deliver.clouds.get(0).impact_tick_interval / 20.0;
                 case "zone" -> sort.deliver.meteor.launch_radius + modificateurs(holder).stream().mapToDouble(m -> m.meteor_launch_radius_add).sum();
                 case "rayon" -> switch (ou)
@@ -414,7 +459,7 @@ public final class ArenaBuildFiches
             return switch (action.type)
             {
                 case STATUS_EFFECT -> action.status_effect.duration + modificateurs.stream().mapToDouble(m -> m.effect_duration_add).sum();
-                case FIRE -> action.fire.duration;
+                case FIRE -> action.fire.duration + action.fire.tick_offset / 20.0;
                 case SUMMON -> action.summon.behaviour.lifespan.active_seconds + modificateurs.stream().mapToInt(m -> m.summon_behaviour.lifespan.active_seconds_add).sum();
                 case SPAWN -> action.spawns.get(0).time_to_live_seconds + modificateurs.stream().mapToDouble(m -> m.spawn_duration_add).sum();
                 default -> throw new IllegalArgumentException("pas de durée : " + action.type);
@@ -471,17 +516,28 @@ public final class ArenaBuildFiches
             return BuiltInRegistries.MOB_EFFECT.getOptional(ResourceLocation.parse(id)).orElseThrow(() -> new IllegalStateException("effet inconnu : " + id));
         }
 
-        /** What one stack changes, always positive: the text says whether it is more or less. */
-        private static double pourcent(final MobEffect effet, final String attribut)
+        /**
+         * What one stack changes, always positive: the text says whether it is more or less. A bonus of the wearer's adds
+         * up with those of the armour, both counted on the bare value: what the player sees is its share of what he already has.
+         */
+        private double pourcent(final MobEffect effet, final String attribut)
         {
             final double[] trouve = {Double.NaN};
             effet.createModifiers(0, (lequel, m) -> {
                 if (Double.isNaN(trouve[0]) && lequel.unwrapKey().orElseThrow().location().getPath().endsWith(attribut))
                 {
-                    trouve[0] = 100 * Math.abs(m.amount());
+                    trouve[0] = 100 * Math.abs(m.amount()) / (effet.getCategory() == MobEffectCategory.HARMFUL ? 1 : deja(lequel, m));
                 }
             });
             return trouve(trouve[0], "l'effet ne change pas cet attribut");
+        }
+
+        /** By how much the outfit already multiplies what this modifier adds to; 1 for a chance, counted in points. */
+        private double deja(final Holder<Attribute> attribut, final AttributeModifier m)
+        {
+            final AttributeInstance instance = joueur.getAttribute(attribut);
+            return instance == null || m.operation() != AttributeModifier.Operation.ADD_MULTIPLIED_BASE || attribut.unwrapKey().orElseThrow().location().getPath().contains("chance") ? 1
+              : 1 + instance.getModifiers().stream().filter(d -> d.operation() == AttributeModifier.Operation.ADD_MULTIPLIED_BASE).mapToDouble(AttributeModifier::amount).sum();
         }
 
         private static double trouve(final double valeur, final String sinon)

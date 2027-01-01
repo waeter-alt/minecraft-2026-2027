@@ -510,7 +510,8 @@ public final class EcranBuilds extends Screen
 
     static void icone(final GuiGraphics g, final String sort, final int x, final int y, final int taille)
     {
-        final ResourceLocation id = ResourceLocation.parse(sort);
+        // Our copies of a bonus of the skill tree (arene/<its path>_n1 or _n2) have no picture of their own
+        final ResourceLocation id = ResourceLocation.parse(sort.replaceFirst("^interregne:arene/(.+)_n\\d$", "skill_tree_rpgs:$1"));
         g.blit(ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "textures/spell/" + id.getPath() + ".png"), x, y, taille, taille, 0, 0, 1, 1, 1, 1);
     }
 

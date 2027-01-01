@@ -124,7 +124,9 @@ final class TextesFiche
 
     private static boolean change(final Valeur v)
     {
-        return !nombre(v.jeton(), v.niveau1()).equals(nombre(v.jeton(), v.niveau2()));
+        // The same bonus weighs a little less on a stronger outfit: nothing that level 2 gives
+        final boolean dilue = v.jeton().startsWith("effet:") && v.niveau2() < v.niveau1();
+        return !dilue && !nombre(v.jeton(), v.niveau1()).equals(nombre(v.jeton(), v.niveau2()));
     }
 
     private static String unite(final String jeton)
@@ -133,11 +135,11 @@ final class TextesFiche
         return barre < 0 ? "" : "\u00A0" + jeton.substring(barre + 1);
     }
 
-    /** Damage and healing to the nearest point from 2 up, the rest as it is, two decimals at most. */
+    /** Damage, healing and the share of an effect to the nearest point from 2 up, the rest as it is, two decimals at most. */
     private static String nombre(final String jeton, final double v)
     {
         final boolean points = jeton.startsWith("d:") || jeton.startsWith("h:");
-        if (points && v >= 2)
+        if ((points || jeton.startsWith("effet:")) && v >= 2)
         {
             return Long.toString(Math.round(v));
         }

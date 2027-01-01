@@ -22,7 +22,7 @@
         "apply_to_caster": true,
         "cooldown": {
           "actives": {
-            "id": "#rogues:rogue",
+            "id": "#rogues:spell_book/rogue",
             "duration_multiplier": 0.0
           }
         }

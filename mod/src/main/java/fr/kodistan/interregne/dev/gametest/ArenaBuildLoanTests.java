@@ -266,6 +266,14 @@ public final class ArenaBuildLoanTests
                 }
             }
         });
+        // The bonus that refills the rogue's spells names a list the rogue mod does not have: our level 1 only puts that right
+        final List<String> repair = new ArrayList<>();
+        compare("", file(helper, "skill_tree_rpgs:rogue_tier_3_passive_2"), file(helper, "interregne:arene/rogue_tier_3_passive_2_n1"), repair);
+        helper.assertTrue(repair.size() == 1 && repair.getFirst().contains("#rogues:spell_book/rogue"), "Préparation : " + repair);
+        // Same for the archer's: its condition is a name the skill tree never registers
+        repair.clear();
+        compare("", file(helper, "skill_tree_rpgs:archer_tier_1_passive_2"), file(helper, "interregne:arene/archer_tier_1_passive_2_n1"), repair);
+        helper.assertTrue(!repair.isEmpty() && repair.stream().allMatch(ligne -> ligne.contains("entity_predicate")), "Rythme : " + repair);
         helper.assertTrue(copies.size() == 32, copies.size() + " copies au lieu de 32");
         helper.assertTrue(faults.isEmpty(), String.join("\n", faults));
         helper.succeed();
