@@ -374,6 +374,24 @@ public final class PillagesTests
             s.pilleur.setHealth(1000);
             GuerreEssai.ouvrir(s.server(), s.p, s.v);
             s.pilleur.teleportTo(s.level(), pres.getX() + 0.5, pres.getY(), pres.getZ() + 0.5, 180, 0);
+            // Around the caravan, on the seller's land: two of its members never hurt each other, the enemy at war is hurt
+            s.v.getPermissions().addPlayer(s.errant.getUUID(), s.errant.getGameProfile().getName(), s.v.getPermissions().getRankOfficer());
+            final boolean pvp = s.server().isPvpAllowed();
+            s.server().setPvpAllowed(true);
+            try
+            {
+                for (final ServerPlayer membre : List.of(s.vendeur, s.errant))
+                {
+                    membre.teleportTo(s.level(), pres.getX() + 1.5, pres.getY(), pres.getZ() + 0.5, 180, 0);
+                }
+                List.of(s.vendeur, s.errant, s.pilleur).forEach(ArenaSafeZoneTests::ready);
+                EcoTests.check(helper, !s.blesse(s.vendeur, s.errant, 1) && !s.blesse(s.errant, s.vendeur, 1), "deux joueurs d'une même ville se blessent autour de la caravane");
+                EcoTests.check(helper, s.blesse(s.pilleur, s.vendeur, 1), "un ennemi en guerre n'est plus blessable autour de la caravane");
+            }
+            finally
+            {
+                s.server().setPvpAllowed(pvp);
+            }
         }));
         helper.runAfterDelay(260, () -> s.etape(() -> {
             EcoTests.check(helper, engages(s, contract[0]) > 0, "l'escorte laisse passer un ennemi en guerre");
@@ -402,6 +420,14 @@ public final class PillagesTests
             final int p = s.p.getID();
             final long prix = Config.WAR_DECLARATION_COST.get();
             final long heure = Config.CARAVAN_REVENGE_SECONDS.get() * 20L;
+            final var motifs = s.level().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.BANNER_PATTERN);
+            final var drapeau = new net.minecraft.world.level.block.entity.BannerPatternLayers.Builder()
+              .add(motifs.getOrThrow(net.minecraft.world.level.block.entity.BannerPatterns.CREEPER), net.minecraft.world.item.DyeColor.RED).build();
+            s.p.setColonyFlag(drapeau);
+            final var tampon = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), s.level().registryAccess());
+            DiplomacySyncPayload.STREAM_CODEC.encode(tampon, synchro(s.server(), s.v));
+            EcoTests.check(helper, DiplomacySyncPayload.STREAM_CODEC.decode(tampon).entries().stream().anyMatch(e -> e.id() == p && e.banniere().equals(drapeau))
+                                     && tampon.readableBytes() == 0, "la bannière de l'autre ville n'arrive pas chez le joueur");
             GuerreEssai.garnison(s.level(), s.v, 2, 1);
             GuerreEssai.route(s.level(), s.v, s.p);
             Influence.remove(s.server(), v, Influence.get(s.server(), v), "essai");
@@ -445,12 +471,17 @@ public final class PillagesTests
     /** What the page of the plundered town shows for the plunderer. */
     private static long synchro(final Scene s)
     {
+        return synchro(s.server(), s.v).entries().stream().filter(e -> e.id() == s.p.getID()).findFirst().orElseThrow().revancheSecondes();
+    }
+
+    /** What the players of this town receive. */
+    static DiplomacySyncPayload synchro(final MinecraftServer server, final IColony ville)
+    {
         try
         {
             final var methode = Alliances.class.getDeclaredMethod("syncOf", MinecraftServer.class, IColony.class, ServerLevel.class);
             methode.setAccessible(true);
-            return ((DiplomacySyncPayload) methode.invoke(null, s.server(), s.v, s.level())).entries().stream().filter(e -> e.id() == s.p.getID()).findFirst().orElseThrow()
-              .revancheSecondes();
+            return (DiplomacySyncPayload) methode.invoke(null, server, ville, server.overworld());
         }
         catch (final ReflectiveOperationException e)
         {

@@ -1,11 +1,12 @@
 package fr.kodistan.interregne.network;
 
 import fr.kodistan.interregne.InterregneMod;
-import io.netty.buffer.ByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.entity.BannerPatternLayers;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -76,49 +77,57 @@ public record DiplomacySyncPayload(int colony, int legionAvailable, int archersA
      * @param roadLevel        the level of the road joining the two when {@code roadState} is {@link #ROAD_READY}
      * @param roadWhy          when it is {@link #ROAD_IMPOSSIBLE}, why ({@code AllianceRoad.WHY_*})
      * @param aidOut           soldiers this colony keeps in reserve for that one; {@code aidIn}: the other way round
+     * @param banniere         its banner: a client only knows by itself the towns it has come close to
      * @param engagedOut       soldiers of that contingent still standing while it is out, -1 when it is not; {@code engagedIn}: the other way round
      */
     public record Entry(int id, String name, String owner, int citizens, int x, int z, Etat etat, int bouclierSecondes, int arrivee, boolean attaquante, int troupes,
                         int revancheSecondes, long tributSiPerdu, long prixInfluence, long prixRoute, int roadState, int roadLevel, int roadWhy, int aidOut, int aidIn,
-                        int engagedOut, int engagedIn)
+                        int engagedOut, int engagedIn, BannerPatternLayers banniere)
     {
         /** A town with no war, shield nor aid. */
         public Entry(final int id, final String name, final String owner, final int citizens, final int x, final int z, final Etat etat, final int roadState)
         {
-            this(id, name, owner, citizens, x, z, etat, 0, 0, false, 0, 0, 0, 20, roadState == ROAD_READY || roadState == ROAD_BUILDING ? 0 : 300, roadState, 1, 0, 0, 0, -1, -1);
+            this(id, name, owner, citizens, x, z, etat, 0, 0, false, 0, 0, 0, 20, roadState == ROAD_READY || roadState == ROAD_BUILDING ? 0 : 300, roadState, 1, 0, 0, 0, -1, -1,
+              BannerPatternLayers.EMPTY);
         }
 
         public Entry enGuerre(final int arrivee, final boolean attaquante, final int troupes, final long tributSiPerdu)
         {
             return new Entry(id, name, owner, citizens, x, z, etat, bouclierSecondes, arrivee, attaquante, troupes, revancheSecondes, tributSiPerdu, prixInfluence, prixRoute,
-              roadState, roadLevel, roadWhy, aidOut, aidIn, engagedOut, engagedIn);
+              roadState, roadLevel, roadWhy, aidOut, aidIn, engagedOut, engagedIn, banniere);
         }
 
         public Entry protegee(final int secondes)
         {
             return new Entry(id, name, owner, citizens, x, z, etat, secondes, arrivee, attaquante, troupes, revancheSecondes, tributSiPerdu, prixInfluence, prixRoute,
-              roadState, roadLevel, roadWhy, aidOut, aidIn, engagedOut, engagedIn);
+              roadState, roadLevel, roadWhy, aidOut, aidIn, engagedOut, engagedIn, banniere);
         }
 
         public Entry prix(final long influence, final long route)
         {
             return new Entry(id, name, owner, citizens, x, z, etat, bouclierSecondes, arrivee, attaquante, troupes, revancheSecondes, tributSiPerdu, influence, route,
-              roadState, roadLevel, roadWhy, aidOut, aidIn, engagedOut, engagedIn);
+              roadState, roadLevel, roadWhy, aidOut, aidIn, engagedOut, engagedIn, banniere);
         }
 
         public Entry route(final int niveau, final int why)
         {
             return new Entry(id, name, owner, citizens, x, z, etat, bouclierSecondes, arrivee, attaquante, troupes, revancheSecondes, tributSiPerdu, prixInfluence, prixRoute,
-              roadState, niveau, why, aidOut, aidIn, engagedOut, engagedIn);
+              roadState, niveau, why, aidOut, aidIn, engagedOut, engagedIn, banniere);
         }
 
         public Entry aide(final int out, final int in, final int dehors, final int ici)
         {
             return new Entry(id, name, owner, citizens, x, z, etat, bouclierSecondes, arrivee, attaquante, troupes, revancheSecondes, tributSiPerdu, prixInfluence, prixRoute,
-              roadState, roadLevel, roadWhy, out, in, dehors, ici);
+              roadState, roadLevel, roadWhy, out, in, dehors, ici, banniere);
         }
 
-        private static void write(final ByteBuf buf, final Entry e)
+        public Entry banniere(final BannerPatternLayers motifs)
+        {
+            return new Entry(id, name, owner, citizens, x, z, etat, bouclierSecondes, arrivee, attaquante, troupes, revancheSecondes, tributSiPerdu, prixInfluence, prixRoute,
+              roadState, roadLevel, roadWhy, aidOut, aidIn, engagedOut, engagedIn, motifs);
+        }
+
+        private static void write(final RegistryFriendlyByteBuf buf, final Entry e)
         {
             ByteBufCodecs.VAR_INT.encode(buf, e.id);
             ByteBufCodecs.STRING_UTF8.encode(buf, e.name);
@@ -142,22 +151,23 @@ public record DiplomacySyncPayload(int colony, int legionAvailable, int archersA
             ByteBufCodecs.VAR_INT.encode(buf, e.aidIn);
             ByteBufCodecs.INT.encode(buf, e.engagedOut);
             ByteBufCodecs.INT.encode(buf, e.engagedIn);
+            BannerPatternLayers.STREAM_CODEC.encode(buf, e.banniere);
         }
 
-        private static Entry read(final ByteBuf buf)
+        private static Entry read(final RegistryFriendlyByteBuf buf)
         {
             return new Entry(ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf),
               ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.INT.decode(buf), ByteBufCodecs.INT.decode(buf), Etat.values()[ByteBufCodecs.VAR_INT.decode(buf)],
               ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.INT.decode(buf), ByteBufCodecs.BOOL.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
               ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_LONG.decode(buf), ByteBufCodecs.VAR_LONG.decode(buf), ByteBufCodecs.VAR_LONG.decode(buf),
               ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
-              ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.INT.decode(buf), ByteBufCodecs.INT.decode(buf));
+              ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.INT.decode(buf), ByteBufCodecs.INT.decode(buf), BannerPatternLayers.STREAM_CODEC.decode(buf));
         }
     }
 
     public static final Type<DiplomacySyncPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "diplomacy_sync"));
 
-    public static final StreamCodec<ByteBuf, DiplomacySyncPayload> STREAM_CODEC = StreamCodec.of((buf, payload) -> {
+    public static final StreamCodec<RegistryFriendlyByteBuf, DiplomacySyncPayload> STREAM_CODEC = StreamCodec.of((buf, payload) -> {
         ByteBufCodecs.VAR_INT.encode(buf, payload.colony());
         ByteBufCodecs.VAR_INT.encode(buf, payload.legionAvailable());
         ByteBufCodecs.VAR_INT.encode(buf, payload.archersAvailable());

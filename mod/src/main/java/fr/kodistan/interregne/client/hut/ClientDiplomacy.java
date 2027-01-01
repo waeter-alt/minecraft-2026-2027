@@ -20,7 +20,7 @@ public final class ClientDiplomacy
 {
     private static final Map<Integer, DiplomacySyncPayload> BY_COLONY = new HashMap<>();
     private static final Map<Integer, Long> RECEIVED_AT = new HashMap<>();
-    /** The banners seen so far: a town too far away has no view on this client. */
+    /** The other towns' banners, from their last sync: this client's own view of a town far away is missing, or old. */
     private static final Map<Integer, BannerPatternLayers> DRAPEAUX = new HashMap<>();
     private static final int RAFRAICHIR_SECONDES = 5;
 
@@ -40,6 +40,7 @@ public final class ClientDiplomacy
     public static void put(final DiplomacySyncPayload payload)
     {
         BY_COLONY.put(payload.colony(), payload);
+        payload.entries().forEach(ville -> DRAPEAUX.put(ville.id(), ville.banniere()));
         RECEIVED_AT.put(payload.colony(), net.minecraft.Util.getMillis());
     }
 
@@ -122,22 +123,13 @@ public final class ClientDiplomacy
         return secondes < 60 ? secondes + " s" : minutes < 60 ? minutes + " min" : minutes / 60 + " h" + (minutes % 60 == 0 ? "" : String.format(" %02d", minutes % 60));
     }
 
-    /** A town's banner: its own while this client sees the town, the last one seen after that, a blank one when it never did. */
+    /** A town's banner: for the player's own town the one this client sees, always up to date; the last one synced for the others. */
     public static BannerPatternLayers drapeau(final int colony)
     {
         final net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
         final IColonyView vue = minecraft.level == null ? null : IColonyManager.getInstance().getColonyView(colony, minecraft.level.dimension());
-        if (vue != null && vue.getColonyFlag() != null)
-        {
-            DRAPEAUX.put(colony, vue.getColonyFlag());
-        }
-        return DRAPEAUX.getOrDefault(colony, BannerPatternLayers.EMPTY);
-    }
-
-    /** Dev captures: the banner of a made-up town. */
-    public static void devDrapeau(final int colony, final BannerPatternLayers motifs)
-    {
-        DRAPEAUX.put(colony, motifs);
+        final BannerPatternLayers vu = vue == null || vue.getColonyFlag() == null ? BannerPatternLayers.EMPTY : vue.getColonyFlag();
+        return vue != null && minecraft.player != null && vue.getPermissions().isColonyMember(minecraft.player) ? vu : DRAPEAUX.getOrDefault(colony, vu);
     }
 
     public static void refresh(final int colony)

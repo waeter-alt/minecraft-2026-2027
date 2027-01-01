@@ -731,6 +731,8 @@ public final class UiScenarios
         {
             if (page.equals("diplomacy"))
             {
+                // Nothing made up: what the server sends of the other towns of the world
+                targets.add(new Target("hub-diplomacy-vraie", () -> ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0)));
                 diplomatie(targets, colony);
                 // Aide de clan: only allies, so the contingent lines are above the fold. « Remplir » payable (900 of
                 // 1240), then short; a full contingent, an engaged one, and reinforcements kept for us.
@@ -866,7 +868,7 @@ public final class UiScenarios
     private static Entry revanche(final Entry e, final int secondes)
     {
         return new Entry(e.id(), e.name(), e.owner(), e.citizens(), e.x(), e.z(), e.etat(), 0, 0, false, 0, secondes, e.tributSiPerdu(), 0, e.prixRoute(), e.roadState(),
-          e.roadLevel(), e.roadWhy(), 0, 0, -1, -1);
+          e.roadLevel(), e.roadWhy(), 0, 0, -1, -1, e.banniere());
     }
 
     private static void attaquer(final List<Target> targets, final IColonyView colony, final String nom, final int legionnaires, final int archeres, final long tresor,
@@ -899,12 +901,8 @@ public final class UiScenarios
     {
         DevOverrides.purse = 0L;
         DevOverrides.influence = HUB_INFLUENCE;
-        for (final Entry ville : villes)
-        {
-            fr.kodistan.interregne.client.hut.ClientDiplomacy.devDrapeau(ville.id(), drapeau(ville.id()));
-        }
         fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), legionnaires, archeres, tresor, 150L, 10,
-          List.of(villes), 200L, HUB_INFLUENCE));
+          java.util.Arrays.stream(villes).map(ville -> ville.banniere(drapeau(ville.id()))).toList(), 200L, HUB_INFLUENCE));
     }
 
     /** A banner with our own charges, as the founding menu makes them. */

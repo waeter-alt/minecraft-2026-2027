@@ -4,8 +4,10 @@ import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.Defaults;
 import fr.kodistan.interregne.commerce.ImperialMarketSeed;
 import fr.kodistan.interregne.network.DiplomacySyncPayload;
-import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.neoforged.neoforge.network.connection.ConnectionType;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -72,7 +74,7 @@ class AllianceRoadTest
         final DiplomacySyncPayload.Entry enemy = new DiplomacySyncPayload.Entry(9, "Val-Gris", "Ines", 15, -7, 9, DiplomacySyncPayload.Etat.MARCHE, DiplomacySyncPayload.ROAD_NONE)
           .enGuerre(DiplomacySyncPayload.ATTEND_LE_JOUEUR, true, 9, 310);
         final DiplomacySyncPayload sent = new DiplomacySyncPayload(3, 6, 3, 1240L, 150L, 10, List.of(ally, failed, enemy), 250L, 47L);
-        final ByteBuf buf = Unpooled.buffer();
+        final RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY, ConnectionType.NEOFORGE);
         DiplomacySyncPayload.STREAM_CODEC.encode(buf, sent);
         final DiplomacySyncPayload got = DiplomacySyncPayload.STREAM_CODEC.decode(buf);
         assertEquals(sent, got);

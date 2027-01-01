@@ -27,6 +27,7 @@ import fr.kodistan.interregne.walls.Walls;
 import fr.kodistan.interregne.war.AssaultTroop;
 import fr.kodistan.interregne.war.WarAssaults;
 import fr.kodistan.interregne.war.WarMarches;
+import fr.kodistan.interregne.war.ZoneDeBataille;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -146,6 +147,8 @@ public final class RivaleTests
             helper.assertTrue(reddition == null && !WarMarches.marching(m.ville.getID(), rival.getID()), "reddition à la rivale refusée, ou troupes restées : " + reddition);
             helper.assertTrue(!actions(m).contains(Parcours.GUERRE) && !actions(m).contains(Parcours.ASSAUT), "il s'est rendu, et la carte ne redemande pas l'attaque");
             helper.assertTrue(GuerreEssai.attaquer(m.joueur, m.ville, rival, 0, 0) == null, "seconde attaque refusée");
+            final int vus = PillagesTests.synchro(m.server, m.ville).entries().stream().filter(v -> v.id() == rival.getID()).findFirst().orElseThrow().troupes();
+            helper.assertTrue(vus == Rivale.RENFORTS_LEGION.size() + Rivale.RENFORTS_ARCHERES.size(), vus + " soldats affichés pendant la marche, sans les renforts offerts");
         }));
         helper.runAfterDelay(940, () -> etape(helper, m, () -> {
             final IColony rival = rivale(m, e);
@@ -192,6 +195,38 @@ public final class RivaleTests
             helper.succeed();
             m.nettoyer.run();
         }));
+    }
+
+    /** Deleted by hand while its troops get ready: nothing stays loaded, and another one is founded. */
+    @GameTest(template = "empty", batch = "tuto_rivale_supprimee", timeoutTicks = 200)
+    public static void laRivaleSupprimeeALaMainNeGardeRien(final GameTestHelper helper)
+    {
+        final Monde m = monde(helper, "sp");
+        final RivaleData.Entree e = m.data().entree(m.ville.getID());
+        etape(helper, m, () -> {
+            helper.assertTrue(Rivale.fonder(m.level, m.ville, e), "la rivale n'a pas pu être fondée");
+            final int ville = m.ville.getID();
+            final int rivale = e.rivale;
+            e.phase = RivaleData.DEFENSE;
+            e.pret = true;
+            Rivale.auto = true;
+            try
+            {
+                Rivale.etape(m.server, m.ville);
+            }
+            finally
+            {
+                Rivale.auto = false;
+            }
+            helper.assertTrue(!WarAssaults.hasAssault(m.ville) && ZoneDeBataille.tickets(rivale, ville) > 0, "ses troupes ne se préparent pas");
+            helper.assertTrue(ZoneDeBataille.tickets(ville, rivale) > 0, "la rivale n'est pas gardée chargée");
+            IColonyManager.getInstance().deleteColonyByWorld(rivale, false, m.level);
+            Rivale.etape(m.server, m.ville);
+            helper.assertTrue(e.rivale == -1 && e.phase == RivaleData.A_BATIR, "rivale " + e.rivale + ", phase " + e.phase);
+            helper.assertTrue(ZoneDeBataille.tickets(rivale, ville) == 0 && ZoneDeBataille.tickets(ville, rivale) == 0, "du terrain reste chargé");
+            helper.succeed();
+            m.nettoyer.run();
+        });
     }
 
     @GameTest(template = "empty", batch = "tuto_rivale_defaite", timeoutTicks = 600)

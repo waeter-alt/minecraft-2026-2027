@@ -20,6 +20,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BannerPatternLayers;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -246,9 +247,10 @@ public final class Alliances extends SavedData
               secondes(wars.shieldLeft(you, now)),
               war == null || war.etat() == Wars.Etat.BATAILLE ? 0 : war.arrivee() == Wars.SANS_ARRIVEE ? DiplomacySyncPayload.ATTEND_LE_JOUEUR : secondes(war.arrivee() - now),
               war != null && war.attacker() == me,
-              war == null ? 0 : war.etat() == Wars.Etat.MARCHE ? WarMarches.effectif(war.attacker(), war.defender()) : WarAssaults.troopsOf(war.defender() == you ? other : colony).size(),
+              war == null ? 0 : war.etat() == Wars.Etat.MARCHE ? WarMarches.attendus(server, war.attacker(), war.defender()) : WarAssaults.troopsOf(war.defender() == you ? other : colony).size(),
               war == null ? secondes(prix.revanche()) : 0, WarRules.tributSiPerdu(server, colony, other), prix.influence(), prix.route(), road, roadIndex >= 0 ? routes.level(roadIndex) : 1, roadWhy,
-              aid.reserve(me, you), aid.reserve(you, me), aid.isEngaged(me, you) ? aid.alive(me, you) : -1, aid.isEngaged(you, me) ? aid.alive(you, me) : -1));
+              aid.reserve(me, you), aid.reserve(you, me), aid.isEngaged(me, you) ? aid.alive(me, you) : -1, aid.isEngaged(you, me) ? aid.alive(you, me) : -1,
+              other.getColonyFlag() == null ? BannerPatternLayers.EMPTY : other.getColonyFlag()));
         }
         return new DiplomacySyncPayload(colony.getID(), Garrison.available(server, colony, Garrison.LEGIONNAIRE), Garrison.available(server, colony, Garrison.ARCHERE),
           RegionalTreasury.get(server).balance(colony), AllyAid.price(), AllyAid.max(), entries, Config.ALLIANCE_ROAD_COST.get(), Influence.get(server, colony.getID()));
