@@ -4,6 +4,10 @@
 #       sans client (environ 20 min) : table des forces, positions, ticks avec et sans bataille
 #   ONESHOT_TIMEOUT=5400 bash ~/.claude/skills/oneshot/heavy.sh "guerre images" -- bash tools/guerre_simple/clients.sh 1|2
 #       un ou deux clients cachés : images du rassemblement, de la brèche et du repli, positions, ticks
+#   ONESHOT_TIMEOUT=7200 bash ~/.claude/skills/oneshot/heavy.sh "guerre à deux" -- bash tools/guerre_simple/clients.sh jeu
+#       deux clients cachés qui jouent par les vrais écrans : attaquer, se rendre, s'allier, piller, se venger, se battre
+#       INTERACTIF=1 : après le déroulé, lit run/guerre-simple/jeu_a_deux/suite.txt (mêmes ordres) jusqu'à une ligne « fin »
+#       DEROULE=<fichier> : un autre déroulé que tools/guerre_simple/jeu_a_deux.txt
 # Tout est créé ici : monde neuf (graine fixe), deux villes, mur, écoles, garnison. Le monde bâti est gardé d'un passage à l'autre
 # dans run/guerre-simple/monde ; NEUF=1 le refait.
 # Le terrain est relâché avant la mesure : la bataille paie ce que le jeu paie pour le charger. TERRAIN=gardé le tient chargé d'avance.
@@ -17,8 +21,8 @@ MODE="${1:-reduit}"
 case "$MODE" in
   reduit) CLIENTS=0 ; RAM_MIN=3584 ;;
   un_client) RAM_MIN=6144 ;;
-  deux_clients) RAM_MIN=9216 ;;
-  *) echo "usage : guerre_simple.sh reduit, ou guerre_simple/clients.sh 1|2" >&2; exit 2 ;;
+  deux_clients|jeu_a_deux) RAM_MIN=9216 ;;
+  *) echo "usage : guerre_simple.sh reduit, ou guerre_simple/clients.sh 1|2|jeu" >&2; exit 2 ;;
 esac
 [ -n "${CLIENTS:-}" ] || { echo "Avec des clients, passer par tools/guerre_simple/clients.sh (il prend le verrou client)." >&2; exit 2; }
 case "${TERRAIN:=froid}" in froid) CHARGER=false ;; gardé) CHARGER=true ;; *) echo "TERRAIN=froid ou TERRAIN=gardé" >&2; exit 2 ;; esac
@@ -42,7 +46,7 @@ done
 
 mkdir -p "$SERVER/config" "$BASE" run/client
 SAUVE="$(mktemp -d "$BASE/avant.XXXXXX")"
-RENDUS="$SERVER/server.properties $SERVER/ops.json run/client/options.txt"
+RENDUS="$SERVER/server.properties $SERVER/ops.json $SERVER/config/interregne-server.toml run/client/options.txt"
 for f in $RENDUS; do [ -f "$f" ] && cp "$f" "$SAUVE/$(basename "$f")"; done
 MOT="guerre_simple : bataille sur serveur de test ($MODE, $$)"
 [ -e "$FLAG" ] || echo "$MOT" > "$FLAG"
@@ -89,7 +93,7 @@ fi
 
 passage() {  # $1 = déroulé, $2 = dossier de sortie
   rm -rf "${BASE:?}/$2"; mkdir -p "$BASE/$2"
-  python -I -X utf8 tools/guerre_simple/pilote.py "tools/guerre_simple/$1.txt" "$2" "$BASE/$2" "$PORT" "$RCON_PORT" "$RCON_PASS" "$BASE/$2/images" "$RAM_MIN"
+  python -I -X utf8 tools/guerre_simple/pilote.py "${3:-tools/guerre_simple/$1.txt}" "$2" "$BASE/$2" "$PORT" "$RCON_PORT" "$RCON_PASS" "$BASE/$2/images" "$RAM_MIN"
   local c=$?
   cp "$SERVER/logs/latest.log" "$BASE/$2/serveur.log" 2>/dev/null
   cp "$SERVER"/releves/mesure-troupes.* "$BASE/$2/" 2>/dev/null
@@ -117,7 +121,7 @@ v = json.load(open(sys.argv[1], encoding="utf-8"))
 v.update(a.split("=", 1) for a in sys.argv[2:])
 json.dump(v, open(sys.argv[1], "w", encoding="utf-8"), indent=1)
 PY
-passage "$MODE" "$MODE"; code=$?
+passage "$MODE" "$MODE" "${DEROULE:-}"; code=$?
 echo "Sorties :"; ls -l --time-style=+'%Y-%m-%d %H:%M:%S' "$BASE/$MODE" | tail -n +2
 return $code
 }; main "$@"; exit $?   # une seule ligne : bash a tout lu avant de lancer, on peut retoucher ce fichier pendant un passage

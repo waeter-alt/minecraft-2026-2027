@@ -6,6 +6,7 @@
 #                               deviennent des variables ; FAIL si rien n'est venu
 #   calme <s> <nom>             laisse tourner et retient ces secondes comme fenêtre de ticks
 #   fenetre <nom> <a> <b>       fenêtre de ticks entre deux heures en millisecondes (variables captées par « attends »)
+#   calcul <NOM> <opération>    garde dans $NOM le résultat d'une opération sur des entiers (+ - * // et parenthèses)
 #   heure <NOM>                 garde l'heure, en millisecondes, dans la variable $NOM
 #   ticks                       pour chaque fenêtre, écrits dans ticks.txt : durée des ticks, et temps réel entre deux fins de
 #                               tick (ce que le serveur fait entre deux ticks n'est dans la durée d'aucun), puis les arrêts
@@ -99,7 +100,7 @@ class Guerre(pf.Partie):
     def run(self, line):
         nu = line.strip()
         verbe = nu.split(" ", 1)[0]
-        if self.arret is not None or self.sauter > 0 or verbe not in ("monde", "garde-monde", "attends", "calme", "fenetre", "heure", "ticks", "montre", "cadre"):
+        if self.arret is not None or self.sauter > 0 or verbe not in ("monde", "garde-monde", "attends", "calme", "fenetre", "heure", "ticks", "montre", "cadre", "calcul"):
             return super().run(line)
         for k in sorted(self.vars, key=len, reverse=True):
             nu = nu.replace("$" + k, str(self.vars[k]))
@@ -126,6 +127,12 @@ class Guerre(pf.Partie):
                 self.note_resultat(False, "fenêtre « %s » sans début ou sans fin" % nom)
         elif verbe == "heure":
             super().run("set %s %d" % (arg, time.time() * 1000))
+        elif verbe == "calcul":
+            nom, _, operation = arg.partition(" ")
+            if re.fullmatch(r"[\d\s+*/()-]+", operation):
+                super().run("set %s %d" % (nom, eval(operation)))
+            else:
+                self.note_resultat(False, "calcul « %s » : une valeur manque" % arg)
         elif verbe == "ticks":
             self.ticks()
         elif verbe == "montre":

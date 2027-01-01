@@ -145,6 +145,14 @@ public class AssaultGoal extends Goal
         {
             return;
         }
+        if (anchor == null && WarAssaults.breche(troop))
+        {
+            // Asked before the gap is clear, the way in runs along the rampart to a dead end thirty blocks off
+            troop.getNavigation().stop();
+            marching = null;
+            etape = null;
+            return;
+        }
 
         if (anchor == null)
         {

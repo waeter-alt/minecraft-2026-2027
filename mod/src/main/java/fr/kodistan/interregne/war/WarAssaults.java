@@ -1696,6 +1696,13 @@ public final class WarAssaults
         return assault != null && assault.wallBreach != null && hut.equals(assault.wallBreach.center());
     }
 
+    /** Whether the rampart this troop has just breached is still coming down, block by block: nobody gets through yet. */
+    static boolean breche(final AssaultTroop troop)
+    {
+        final Assault assault = BY_DEFENDER.get(colonyOf(troop));
+        return assault != null && PENDING_SWEEPS.stream().anyMatch(job -> job.mur && job.ville == assault.defender.getID());
+    }
+
     private static BlockPos wallPoint(final WallBreach breach, final int along, final int out, final int y)
     {
         return new BlockPos(breach.center().getX() + breach.alongX() * along + breach.outX() * out, y,
