@@ -5,15 +5,12 @@ import com.minecolonies.api.colony.IColony;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.dev.gametest.RivaleTests.Monde;
 import fr.kodistan.interregne.garrison.Garrison;
-import fr.kodistan.interregne.network.DiplomacyActionPayload;
-import fr.kodistan.interregne.politics.Diplomacy;
 import fr.kodistan.interregne.tutorial.Rivale;
 import fr.kodistan.interregne.tutorial.RivaleData;
 import fr.kodistan.interregne.war.AssaultTroop;
 import fr.kodistan.interregne.war.EntArcher;
 import fr.kodistan.interregne.war.Force;
 import fr.kodistan.interregne.war.WarAssaults;
-import fr.kodistan.interregne.war.WarMarches;
 import fr.kodistan.interregne.war.ZoneDeBataille;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -152,10 +149,8 @@ public final class VengeanceTests
             e.phase = RivaleData.VENGEANCE;
             // From here on nothing but the battle's own zone keeps the rival going: nobody online there, its player at home
             garder(level, m.ville().getCenter().offset(Rivale.DISTANCE, 0, 0), false);
-            final String guerre = Diplomacy.apply(m.joueur(), m.ville(), rival, DiplomacyActionPayload.DECLARE_WAR);
-            helper.assertTrue(guerre == null, "déclaration refusée : " + guerre);
-            final String depart = WarMarches.start(m.server(), m.ville(), rival, 0, 0);
-            helper.assertTrue(depart == null, "départ refusé : " + depart);
+            final String refus = GuerreEssai.attaquer(m.joueur(), m.ville(), rival, 0, 0);
+            helper.assertTrue(refus == null, "attaque refusée : " + refus);
             m.joueur().setGameMode(GameType.CREATIVE);
             m.joueur().teleportTo(level, rival.getCenter().getX() + 0.5, rival.getCenter().getY() + 40, rival.getCenter().getZ() + 0.5, 0, 0);
             return false;

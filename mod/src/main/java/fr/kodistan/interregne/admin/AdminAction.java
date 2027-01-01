@@ -70,11 +70,11 @@ public enum AdminAction
     PUBLIC_LIBERER(33, 0, 0, false),
     /** cible = town id, n = -1 one player place fewer, 1 one more. Fewer than its members sends nobody off. */
     PLACES(34, -1, 1, true),
-    /** cible = attacker town id, arg = defender town id, n = 0 with its notice, 1 open at once. Free. */
-    GUERRE_DECLARER(35, 0, 1, true),
-    /** cible = attacker town id, arg = defender town id: the notice is over now. */
+    /** cible = attacker town id, arg = defender town id, who attacks it with its whole garrison, for free. */
+    GUERRE_DECLARER(35, 0, 0, true),
+    /** cible = attacker town id, arg = defender town id: the troops on the road are there now. */
     GUERRE_OUVRIR(36, 0, 0, true),
-    /** cible = attacker town id, arg = defender town id: fresh troops at the defender's gates (war open). */
+    /** cible = attacker town id, arg = defender town id: a war and its battle at once, with fresh troops at the defender's gates. */
     ASSAUT_LANCER(37, 0, 0, true),
     /** cible = attacker town id, arg = defender town id: the assault's chrono runs out now. */
     ASSAUT_FINIR(38, 0, 0, true),

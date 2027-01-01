@@ -106,6 +106,14 @@ public final class ColonyGone
         WarAssaults.colonyGone(server, colony);
 
         final Set<Integer> touched = new HashSet<>();
+        for (final Wars.War war : Wars.get(server).all())
+        {
+            // Nobody won: the attacker left without a target gets back what it paid
+            if (war.defender() == colony && war.influence() > 0 && others.apply(war.attacker()) != null)
+            {
+                Influence.add(server, war.attacker(), war.influence(), "guerre annulée");
+            }
+        }
         final Set<Integer> opponents = Wars.get(server).removeColony(colony);
         touched.addAll(opponents);
 

@@ -63,12 +63,11 @@ public final class WarRecapScreen extends ParchmentScreen
             return;
         }
         final boolean won = recap.victory();
-        // The figures read from the side of the war: after an abandon the winner is the defender
+        // The figures read from the side of the war: the winner may be the defender
         final boolean atk = recap.attacking();
         final LongFunction<String> plain = Long::toString;
         tiles.add(new Tile(COIN, atk ? "Butin" : "Couronnes pillées", recap.loot(), Wallet::format, atk ? Tone.GOOD : Tone.BAD));
-        if (recap.shieldTicks() != WarRecapPayload.TUTO
-              && (recap.outcome() == WarRecapPayload.CAPITULATION || recap.outcome() == WarRecapPayload.REDDITION || recap.outcome() == WarRecapPayload.REPOUSSE))
+        if (recap.shieldTicks() != WarRecapPayload.TUTO && recap.outcome() != WarRecapPayload.CONQUETE)
         {
             tiles.add(new Tile(COIN, won ? "Tribut" : "Tribut payé", recap.tribute(), Wallet::format, won ? Tone.GOOD : Tone.BAD));
         }
@@ -82,7 +81,6 @@ public final class WarRecapScreen extends ParchmentScreen
             final int aidFallen = recap.aidFallen();
             tiles.add(new Tile(item(Items.SHIELD), "Renforts alliés", recap.aidReceived(), v -> v + " · " + aidFallen + " tombés", Tone.GOOD));
         }
-        tiles.add(new Tile(item(Items.CROSSBOW), atk ? "Assauts" : "Assauts subis", recap.assaults(), plain, Tone.NEUTRAL));
         tiles.add(new Tile(item(Items.CLOCK), "Durée", recap.durationTicks(), WarRecapScreen::duration, Tone.NEUTRAL));
         if (won && recap.influence() > 0)
         {
@@ -186,10 +184,8 @@ public final class WarRecapScreen extends ParchmentScreen
 
         final String cause = switch (recap.outcome())
         {
-            case WarRecapPayload.CAPITULATION -> won ? "Ils ont capitulé" : "Tu as capitulé";
-            case WarRecapPayload.ABANDON -> won ? "Ils ont abandonné" : "Tu as abandonné";
-            case WarRecapPayload.REDDITION -> won ? "Reddition imposée" : "Reddition exigée par " + theirs;
-            case WarRecapPayload.REPOUSSE -> won ? "Assaut repoussé" : "Assaut repoussé par " + theirs;
+            case WarRecapPayload.REPOUSSEE -> won ? "Assaut repoussé" : "Assaut repoussé par " + theirs;
+            case WarRecapPayload.REDDITION_ATTAQUANTE, WarRecapPayload.REDDITION_DEFENSEURE -> won ? theirs + " s'est rendue" : "Tu t'es rendu";
             case WarRecapPayload.BREAK -> won ? "Tu as rompu l'alliance" : theirs + " a rompu l'alliance";
             default -> won ? "Hôtel de ville pris" : "Hôtel de ville perdu";
         };
@@ -235,16 +231,14 @@ public final class WarRecapScreen extends ParchmentScreen
         {
             Icon.of(Items.WHITE_BANNER).draw(g, x0 + 8, y, 16);
             Ui.wrapped(g, font, Component.literal(recap.attacking()
-              ? "Tes couronnes et ta ville sont intactes. Déclare-lui à nouveau la guerre, et bats-toi avec tes troupes."
+              ? "Tes couronnes et ta ville sont intactes. Attaque-la de nouveau, et bats-toi avec tes troupes."
               : "Ta ville se relève sans frais. Remplace tes soldats tombés, puis reparle au messager."), x0 + 28, y, w - 36, Palette.INK, 9);
         }
-        // The defender's shield, under a white flag of truce
+        // The loser's shield, under a white flag of truce
         if (recap.shieldTicks() > 0)
         {
             Icon.of(Items.WHITE_BANNER).draw(g, x0 + 8, y, 16);
-            // The shield is the defender's, except after a surrender demand or a repelled assault: the attacker, who lost, gets it
-            final boolean mineShielded = recap.attacking() == (recap.outcome() == WarRecapPayload.REDDITION || recap.outcome() == WarRecapPayload.REPOUSSE);
-            final String text = mineShielded
+            final String text = !won
               ? "Ta ville est à l'abri de toute guerre pendant " + duration(recap.shieldTicks()) + "."
               : theirs + " ne peut plus être attaquée pendant " + duration(recap.shieldTicks()) + ".";
             final int lines = font.split(Component.literal(text), w - 36).size();

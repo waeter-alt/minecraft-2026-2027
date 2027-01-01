@@ -17,7 +17,6 @@ ok-rcon ^Terrain $TERRAIN :: terrain $TERRAIN avant l'attaque
 calme 60 sans_bataille
 marque
 heure LANCE
-rcon diplomatie guerre $A $D true
 rcon war banc attaque $A $D $LEG $ARC
 ok-rcon ^Troupes en marche :: troupes envoyées
 attends 150 \[bataille\] début .*heure=(?P<DEBUT>\d+) :: bataille commencée

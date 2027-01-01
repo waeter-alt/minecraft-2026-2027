@@ -29,7 +29,6 @@ rcon item replace entity Duncan hotbar.3 with runes:fire_stone 64
 rcon attribute Duncan ranged_weapon:haste base set 1000
 rcon attribute Duncan spell_power:haste base set 1000
 == Assaut de Sandbox (Duncan) sur Valombre (Luca)
-rcon diplomatie guerre 1 2 true
 rcon war assaut-de 1 2 2 0
 ok-rcon Assaut lancé :: assaut engagé
 1: wait 20

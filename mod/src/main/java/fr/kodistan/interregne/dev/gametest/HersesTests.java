@@ -543,7 +543,7 @@ public final class HersesTests
                     level.setBlock(BlockPos.containing(s.passage(along, 2)).above(y), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
                 }
             }
-            Wars.get(level.getServer()).declare(9_000_001, s.ville().getID(), level.getServer().overworld().getGameTime());
+            GuerreEssai.ouvrir(level.getServer(), 9_000_001, s.ville().getID());
         }, FERME + GUERRE, () -> {
             s.etat(false, "guerre");
             s.clic(s.etranger(), -2, ItemStack.EMPTY);
@@ -584,7 +584,7 @@ public final class HersesTests
         derouler(s, Map.of(0, () -> {
             s.batir(2);
             // Declared this instant: the notice runs, the gates shut all the same
-            wars.declare(autre, s.ville().getID(), server.overworld().getGameTime());
+            GuerreEssai.ouvrir(server, autre, s.ville().getID());
         }, GUERRE, () -> {
             s.etat(false, "guerre déclarée contre la ville");
             s.clic(s.maire());
@@ -592,14 +592,14 @@ public final class HersesTests
         }, 2 * GUERRE, () -> {
             s.etat(true, "rouverte par un membre, la guerre dure");
             s.clic(s.maire());
-            wars.declare(s.ville().getID(), tiers, server.overworld().getGameTime());
+            GuerreEssai.ouvrir(server, s.ville().getID(), tiers);
             wars.end(autre, s.ville().getID());
         }, 3 * GUERRE, () -> {
             s.etat(false, "une guerre finie, une autre en cours");
             wars.end(s.ville().getID(), tiers);
         }, 4 * GUERRE, () -> {
             s.etat(true, "paix");
-            wars.declare(s.ville().getID(), tiers, server.overworld().getGameTime());
+            GuerreEssai.ouvrir(server, s.ville().getID(), tiers);
         }, 5 * GUERRE, () -> {
             s.etat(false, "guerre déclarée par la ville");
             // A wall raised a level in the middle of a war keeps its gate shut
@@ -620,7 +620,7 @@ public final class HersesTests
         final AbstractEntityCitizen[] habitant = {null};
         derouler(s, Map.of(0, () -> {
             s.batir(2);
-            Wars.get(level.getServer()).declare(9_000_001, s.ville().getID(), level.getServer().overworld().getGameTime());
+            GuerreEssai.ouvrir(level.getServer(), 9_000_001, s.ville().getID());
             habitant[0] = s.habitant();
         }, GUERRE, () -> {
             s.etat(false, "guerre");

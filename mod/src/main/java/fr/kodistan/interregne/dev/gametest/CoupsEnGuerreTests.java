@@ -11,7 +11,6 @@ import com.minecolonies.core.colony.buildings.modules.GuardBuildingModule;
 import com.minecolonies.core.entity.ai.workers.guard.AbstractEntityAIGuard;
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
-import fr.kodistan.interregne.politics.Diplomacy;
 import fr.kodistan.interregne.politics.Wars;
 import fr.kodistan.interregne.war.AssaultTroop;
 import fr.kodistan.interregne.war.WarAssaults;
@@ -108,7 +107,7 @@ public final class CoupsEnGuerreTests
                 helper.assertTrue(gens[i] != null, "habitant " + i + " absent du monde");
             }
             final AbstractEntityCitizen garde = gens[0];
-            wars.declare(a.getID(), d.getID(), server.overworld().getGameTime() - Diplomacy.noticeTicks() - 1);
+            GuerreEssai.ouvrir(server, a, d);
 
             helper.assertTrue(d.isCoordInColony(level, attaquant.blockPosition()), "l'attaquant n'est pas sur les terres du défenseur");
             // At war, no assault yet: nothing changes

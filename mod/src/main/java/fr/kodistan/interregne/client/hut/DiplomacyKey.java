@@ -71,8 +71,8 @@ public final class DiplomacyKey
     private static boolean attendu(final IColonyView view)
     {
         final fr.kodistan.interregne.network.DiplomacySyncPayload sync = ClientDiplomacy.of(view.getID());
-        return sync != null && sync.entries().stream().anyMatch(e -> e.status() >= fr.kodistan.interregne.politics.Alliances.WAR_OUT_NOTICE
-          || e.status() == fr.kodistan.interregne.politics.Alliances.RECEIVED);
+        return sync != null && sync.entries().stream().anyMatch(e -> e.etat().guerre()
+          || e.etat() == fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.RECUE);
     }
 
     @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)

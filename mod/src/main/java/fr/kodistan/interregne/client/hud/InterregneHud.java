@@ -631,7 +631,7 @@ public final class InterregneHud
         }
         for (final DiplomacySyncPayload.Entry entry : diplomacy.entries())
         {
-            if (entry.status() >= Alliances.WAR_OUT_NOTICE && entry.status() <= Alliances.WAR_IN)
+            if (entry.etat().guerre())
             {
                 return true;
             }

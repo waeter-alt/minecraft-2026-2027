@@ -200,7 +200,7 @@ public final class RevueVilleTests
             final Zombie zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(3, 2, 3));
             zombie.setTarget(player);
             helper.assertTrue(zombie.getTarget() == null, "le zombie prend pour cible un joueur en vue aérienne");
-            Wars.get(player.server).declare(town.getID(), 987_654, helper.getLevel().getGameTime());
+            GuerreEssai.ouvrir(player.server, town.getID(), 987_654);
             helper.assertFalse(VueAerienne.protege(player), "protégé pendant une guerre");
             zombie.discard();
         }

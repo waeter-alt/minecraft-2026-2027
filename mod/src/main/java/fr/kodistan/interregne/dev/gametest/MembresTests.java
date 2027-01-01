@@ -526,7 +526,7 @@ public final class MembresTests
         {
             ville = binome(helper, a, b, "Membres Guerre");
             ennemie = ville(helper, e, "Membres Guerre E");
-            Wars.get(server).declare(ennemie.getID(), ville.getID(), helper.getLevel().getGameTime());
+            GuerreEssai.ouvrir(server, ennemie, ville);
             refus(Regles.GUERRE, Membres.quitter(b), "quitter en guerre (préavis de guerre compris)");
             refus(Regles.GUERRE, Membres.renvoyer(a, b.getUUID()), "renvoyer en guerre");
             ok(Membres.etat(server, a.getUUID()).guerre(), "l'état dit « Ville en guerre »");
@@ -562,7 +562,7 @@ public final class MembresTests
             refus(Regles.PREAVIS_EN_COURS, Membres.renvoyer(b, a.getUUID()), "pas de second préavis");
             avance(server, 23 * Regles.HEURE);
             ok(Membership.isMember(ville, b.getUUID()), "toujours membre à 23 h");
-            Wars.get(server).declare(ennemie.getID(), ville.getID(), helper.getLevel().getGameTime());
+            GuerreEssai.ouvrir(server, ennemie, ville);
             avance(server, 2 * Regles.HEURE);
             ok(Membership.isMember(ville, b.getUUID()), "le préavis attend la paix");
             Wars.get(server).end(ennemie.getID(), ville.getID());

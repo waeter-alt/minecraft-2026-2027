@@ -151,7 +151,6 @@ ok-rcon \[(3[5-9]|4[0-9]|5[0-6])\.\d+d, [\d.]+d, 30[45] :: la caravane est sur l
 rcon execute as @e[tag=interregne_caravan,nbt={Tame:1b}] run data merge entity @s {BH_Coat:4}
 
 == L'assaut de la ville 2 sur la ville 1 : le jeu cerne lui-même Luca de rouge chez Duncan
-rcon diplomatie guerre 2 1 true
 rcon war assaut-de 2 1 1 0
 ok-rcon Assaut lancé
 

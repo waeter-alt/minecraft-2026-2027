@@ -306,19 +306,11 @@ public final class WarAssaults
         {
             return "Cette ville subit déjà un assaut.";
         }
-        // The dev slice attacks as the defender itself; a real attacker needs a war it declared, its notice over
+        // The dev slice attacks as the defender itself; a real attacker needs its war
         if (attacker.getID() != defender.getID()
               && !fr.kodistan.interregne.politics.Diplomacy.mayAssault(level.getServer(), attacker.getID(), defender.getID()))
         {
-            return "Aucune guerre ouverte contre cette ville.";
-        }
-        if (attacker.getID() != defender.getID())
-        {
-            final String locked = fr.kodistan.interregne.politics.WarRules.lockRefusal(level.getServer(), attacker.getID(), defender.getID());
-            if (locked != null)
-            {
-                return locked;
-            }
+            return "Aucune guerre contre cette ville.";
         }
         if (SafeZones.get(level.getServer()).at(level.dimension(), defender.getCenter()) != null)
         {
@@ -376,7 +368,7 @@ public final class WarAssaults
         }
         if (attacker.getID() != defender.getID())
         {
-            fr.kodistan.interregne.politics.WarRules.onAssaultLaunched(level.getServer(), attacker.getID(), defender.getID());
+            Wars.get(level.getServer()).combattre(attacker.getID(), defender.getID());
             fr.kodistan.interregne.politics.AllyAid.onAssault(level.getServer(), defender);
             SiegeBanners.plant(level, attacker, defender, spawnPos);
         }
@@ -2673,7 +2665,11 @@ public final class WarAssaults
         for (final Assault assault : new ArrayList<>(BY_DEFENDER.values()))
         {
             troops += assault.troopIds.size();
-            end(assault, "Assaut stoppé par un intendant.");
+            final Wars.War war = Wars.get(server).war(assault.attacker.getID(), assault.defender.getID());
+            if (war == null || !fr.kodistan.interregne.politics.Guerres.annuler(server, war, "L'Intendance l'a arrêtée."))
+            {
+                end(assault, "Assaut stoppé par un intendant.");
+            }
         }
         BY_DEFENDER.clear();
         if (reporter != null)
@@ -2930,7 +2926,6 @@ public final class WarAssaults
             Wars.get(level.getServer()).record(assault.attacker.getID(), assault.defender.getID(), assault.sent + assault.sansGarnison,
               perdus,
               assault.destroyed, assault.loot, assault.fallen);
-            Wars.get(level.getServer()).finishAssault(assault.attacker.getID(), assault.defender.getID(), level.getGameTime(), repelled);
             // No blow struck, no Influence (Duncan, 2026-12-22): two complicit towns could otherwise farm it by letting the
             // chrono run out again and again (GUE-06)
             if (repelled && assault.engaged)
@@ -2939,7 +2934,7 @@ public final class WarAssaults
             }
             Alliances.broadcast(level.getServer(), assault.attacker, assault.defender);
             fr.kodistan.interregne.tutorial.Rivale.onAssautFini(level.getServer(), assault.attacker, assault.defender, repelled);
-            // After the rival's own ending: a repelled assault loses the attacker its war (Duncan, 2026-12-24)
+            // After the rival's own ending
             if (repelled)
             {
                 Diplomacy.assaultRepelled(level.getServer(), assault.attacker, assault.defender, assault.engaged);

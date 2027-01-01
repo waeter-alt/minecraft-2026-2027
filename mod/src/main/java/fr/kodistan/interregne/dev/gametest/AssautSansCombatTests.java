@@ -5,7 +5,6 @@ import com.minecolonies.api.colony.IColonyManager;
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
-import fr.kodistan.interregne.politics.Diplomacy;
 import fr.kodistan.interregne.politics.Influence;
 import fr.kodistan.interregne.politics.Wars;
 import fr.kodistan.interregne.war.AssaultTroop;
@@ -195,8 +194,8 @@ public final class AssautSansCombatTests
         final IColony d = AdminTests.town(helper, pd, "Complice B " + tag, new BlockPos(40, 2, 40));
         final Wars wars = Wars.get(server);
         final long t0 = server.overworld().getGameTime();
-        wars.declare(a.getID(), d.getID(), t0 - Diplomacy.noticeTicks() - 1);
-        wars.declare(d.getID(), a.getID(), t0 - Diplomacy.noticeTicks() - 1);
+        GuerreEssai.ouvrir(server, a, d);
+        GuerreEssai.ouvrir(server, d, a);
         final long[] before = {Influence.get(server, a.getID()), Influence.get(server, d.getID())};
         // The troops spawn on a ring around the town: its chunks are loaded first, or a troop may land in one that is not
         final int ccx = d.getCenter().getX() >> 4;
@@ -239,7 +238,8 @@ public final class AssautSansCombatTests
         helper.runAfterDelay(80, () -> step(helper, clean, () -> {
             helper.assertTrue(!WarAssaults.hasAssault(d), "le premier assaut n'est pas fini au chrono");
             helper.assertTrue(!wars.declaredBy(a.getID(), d.getID()), "assaut repoussé : la guerre de l'attaquant dure encore");
-            helper.assertTrue(wars.shieldLeft(a.getID(), server.overworld().getGameTime()) > 0, "assaut repoussé : l'attaquant, vaincu, n'a pas le bouclier");
+            helper.assertTrue(wars.shieldLeft(a.getID(), server.overworld().getGameTime()) > 0 == paid,
+              paid ? "assaut repoussé : l'attaquant, vaincu, n'a pas le bouclier" : "assaut sans combat : l'attaquant gagne un bouclier");
             final long repelled = Config.INFLUENCE_REPELLED.get() + Config.WAR_VICTORY_INFLUENCE.get();
             final long gainD = Influence.get(server, d.getID()) - before[1];
             if (paid)

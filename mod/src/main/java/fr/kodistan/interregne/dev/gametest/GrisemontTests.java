@@ -8,7 +8,6 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.dev.RivaleControle;
 import fr.kodistan.interregne.dev.gametest.RivaleTests.Monde;
 import fr.kodistan.interregne.garrison.Garrison;
-import fr.kodistan.interregne.network.DiplomacyActionPayload;
 import fr.kodistan.interregne.network.WarRecapPayload;
 import fr.kodistan.interregne.politics.Diplomacy;
 import fr.kodistan.interregne.politics.Wars;
@@ -298,8 +297,8 @@ public final class GrisemontTests
             {
                 helper.assertTrue(Garrison.welcomeBack(m.server(), m.ville(), Garrison.LEGIONNAIRE, 1), "garnison du joueur : soldat " + i + " refusé");
             }
-            final String refus = Diplomacy.apply(m.joueur(), m.ville(), rival, DiplomacyActionPayload.DECLARE_WAR);
-            helper.assertTrue(refus == null, "déclaration refusée : " + refus);
+            GuerreEssai.ouvrir(m.server(), m.ville(), rival);
+            Rivale.onDeclaration(m.server(), m.ville(), rival, m.joueur());
         });
         helper.runAfterDelay(40, () -> etape(helper, m, () -> {
             final IColony rival = rivale(m, e);
@@ -344,8 +343,8 @@ public final class GrisemontTests
     {
         final MinecraftServer server = helper.getLevel().getServer();
         final GameProfile profil = ArenaSessionTests.profile();
-        final WarRecapPayload recap = new WarRecapPayload(true, WarRecapPayload.CONQUEST, "Ici", "Grisemont", BannerPatternLayers.EMPTY,
-          BannerPatternLayers.EMPTY, 1200, 1, 5, 2, 3, 40, 6, 0, 10, 0);
+        final WarRecapPayload recap = new WarRecapPayload(true, WarRecapPayload.CONQUETE, "Ici", "Grisemont", BannerPatternLayers.EMPTY,
+          BannerPatternLayers.EMPTY, 1200, 5, 2, 3, 40, 6, 0, 10, 0);
         final ServerPlayer avant = ArenaSessionTests.join(helper, profil);
         Effondrement.bilanApres(server, avant, recap);
         helper.runAfterDelay(20, () -> {
@@ -408,8 +407,8 @@ public final class GrisemontTests
             {
                 helper.assertTrue(Garrison.welcomeBack(m.server(), m.ville(), Garrison.LEGIONNAIRE, 1), "garnison du joueur : soldat " + i + " refusé");
             }
-            final String refus = Diplomacy.apply(m.joueur(), m.ville(), rival, DiplomacyActionPayload.DECLARE_WAR);
-            helper.assertTrue(refus == null, "déclaration refusée : " + refus);
+            GuerreEssai.ouvrir(m.server(), m.ville(), rival);
+            Rivale.onDeclaration(m.server(), m.ville(), rival, m.joueur());
         });
         helper.runAfterDelay(40, () -> etape(helper, m, () -> {
             final IColony rival = rivale(m, e);

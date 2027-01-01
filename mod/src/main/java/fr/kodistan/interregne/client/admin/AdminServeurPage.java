@@ -110,10 +110,10 @@ final class AdminServeurPage extends AdminPage
             if (assaults + marches > 0)
             {
                 final String label = "Pause · " + recalled(assaults, marches);
-                final String armed = "Confirmer · rappeler et geler";
-                final String shown = s.confirmW(label, armed) <= width ? label : "Pause · rappels";
+                final String armed = "Confirmer · annuler et geler";
+                final String shown = s.confirmW(label, armed) <= width ? label : "Pause · guerres";
                 s.confirm(g, mx, my, x, y, "pause", shown, armed, Ui.ButtonStyle.DANGER, true,
-                  "Les assauts et marches en cours sont rappelés sans vainqueur avant la pause ; les guerres restent déclarées.",
+                  "Les guerres en cours sont annulées sans vainqueur : Influence rendue, troupes rentrées.",
                   () -> ClientAdmin.act(AdminAction.PAUSE));
             }
             else
@@ -129,16 +129,7 @@ final class AdminServeurPage extends AdminPage
 
     private static String recalled(final int assaults, final int marches)
     {
-        final StringBuilder text = new StringBuilder();
-        if (assaults > 0)
-        {
-            text.append(assaults).append(assaults > 1 ? " assauts" : " assaut");
-        }
-        if (marches > 0)
-        {
-            text.append(text.isEmpty() ? "" : " et ").append(marches).append(marches > 1 ? " marches" : " marche");
-        }
-        return text.append(assaults + marches > 1 ? " rappelés" : assaults > 0 ? " rappelé" : " rappelée").toString();
+        return assaults + marches > 1 ? assaults + marches + " guerres annulées" : "1 guerre annulée";
     }
 
     private int announce(final GuiGraphics g, final int mx, final int my, final int x, int y, final int width, final AdminOpenPayload header)

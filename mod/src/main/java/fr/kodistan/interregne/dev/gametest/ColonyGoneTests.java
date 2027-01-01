@@ -108,9 +108,9 @@ public final class ColonyGoneTests
         treasury.credit(foeColony, 700);
         treasury.credit(victimColony, 300);
         final Wars wars = Wars.get(server);
-        wars.declare(gone, victim, 10);
-        wars.declare(foe, gone, 10);
-        wars.declare(foe, victim, 10);
+        GuerreEssai.ouvrir(server, gone, victim);
+        GuerreEssai.ouvrir(server, foe, gone);
+        GuerreEssai.ouvrir(server, foe, victim);
         wars.shield(gone, 999_999);
         wars.shield(victim, 999_999);
 
@@ -189,7 +189,7 @@ public final class ColonyGoneTests
         final int vanished = 9221;
         final int alive = 9222;
         final Wars wars = Wars.get(server);
-        wars.declare(vanished, alive, 10);
+        GuerreEssai.ouvrir(server, vanished, alive);
         final Contracts contracts = Contracts.get(server);
         final Contract contract = contract(contracts, 9_221_001, alive, vanished, Contract.OFFER);
 

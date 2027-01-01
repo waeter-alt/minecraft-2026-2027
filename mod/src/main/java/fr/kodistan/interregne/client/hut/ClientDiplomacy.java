@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.client.hut;
 
+import fr.kodistan.interregne.network.AttaquerPayload;
 import fr.kodistan.interregne.network.DiplomacyActionPayload;
 import fr.kodistan.interregne.network.DiplomacySyncPayload;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -39,7 +40,7 @@ public final class ClientDiplomacy
         return BY_COLONY.get(colony);
     }
 
-    /** Seconds since the colony's last sync arrived, to run a war notice's countdown between two syncs. */
+    /** Seconds since the colony's last sync arrived, to run a march's countdown between two syncs. */
     public static int secondsSince(final int colony)
     {
         return (int) ((net.minecraft.Util.getMillis() - RECEIVED_AT.getOrDefault(colony, net.minecraft.Util.getMillis())) / 1000);
@@ -47,16 +48,17 @@ public final class ClientDiplomacy
 
     public static void refresh(final int colony)
     {
-        PacketDistributor.sendToServer(new DiplomacyActionPayload(colony, DiplomacyActionPayload.REFRESH, 0, 0));
+        PacketDistributor.sendToServer(new DiplomacyActionPayload(colony, DiplomacyActionPayload.REFRESH, 0));
     }
 
     public static void act(final int colony, final int action, final int target)
     {
-        act(colony, action, target, 0);
+        PacketDistributor.sendToServer(new DiplomacyActionPayload(colony, action, target));
     }
 
-    public static void act(final int colony, final int action, final int target, final int amount)
+    /** Attacks at the prices this entry shows: the server refuses if they have risen since. */
+    public static void attaquer(final int colony, final DiplomacySyncPayload.Entry cible, final int legionnaires, final int archeres)
     {
-        PacketDistributor.sendToServer(new DiplomacyActionPayload(colony, action, target, amount));
+        PacketDistributor.sendToServer(new AttaquerPayload(colony, cible.id(), legionnaires, archeres, cible.prixInfluence(), cible.prixRoute()));
     }
 }

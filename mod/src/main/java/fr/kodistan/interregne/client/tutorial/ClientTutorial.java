@@ -744,24 +744,19 @@ public final class ClientTutorial
         return null;
     }
 
-    /** Where the troops sent against the rival are ({@code DiplomacySyncPayload.CAMPAIGN_*}). */
-    private static int campagneRivale()
+    /** The player's war on the rival, or null (none, or the client does not know: the diplomacy page never asked). */
+    @Nullable
+    private static fr.kodistan.interregne.network.DiplomacySyncPayload.Entry guerreRivale()
     {
         final IColonyView colony = colony();
         final fr.kodistan.interregne.network.DiplomacySyncPayload.Entry entry = colony == null ? null : ligneRivale(colony.getID());
-        return entry == null ? fr.kodistan.interregne.network.DiplomacySyncPayload.CAMPAIGN_NONE : entry.campaign();
+        return entry != null && entry.etat().guerre() && entry.attaquante() ? entry : null;
     }
 
-    /**
-     * At war with the rival and no troops out (its assault lost, or never launched): « Lance l'assaut » is to do again.
-     * False when the client does not know (the diplomacy page never asked).
-     */
+    /** Always false: a lost assault ends the war, and the whole attack is to do again (T8 takes this fact out of the cards). */
     public static boolean relancer()
     {
-        final IColonyView colony = colony();
-        final fr.kodistan.interregne.network.DiplomacySyncPayload.Entry entry = colony == null ? null : ligneRivale(colony.getID());
-        // 5: the war is ours and open (HubDiplomacyPage.A_WAR_OUT)
-        return entry != null && entry.status() == 5 && entry.campaign() == fr.kodistan.interregne.network.DiplomacySyncPayload.CAMPAIGN_NONE;
+        return false;
     }
 
     /**
@@ -777,7 +772,7 @@ public final class ClientTutorial
         {
             faits.put(fr.kodistan.interregne.client.tutorial.conseils.Cartes.RELANCER, relancer() ? "oui" : "non");
             faits.put(fr.kodistan.interregne.client.tutorial.conseils.Cartes.ATTENDU,
-              campagneRivale() == fr.kodistan.interregne.network.DiplomacySyncPayload.CAMPAIGN_MARCHING ? "oui" : "non");
+              guerreRivale() != null && guerreRivale().etat() == fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.MARCHE ? "oui" : "non");
         }
         return faits;
     }

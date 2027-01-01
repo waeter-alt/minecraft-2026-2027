@@ -16,23 +16,37 @@ public record AdminGuerresPayload(List<GuerreRow> guerres, List<BouclierRow> bou
     public static final int MAX_GUERRES   = 100;
     public static final int MAX_BOUCLIERS = 200;
 
+    /** {@code arriveeS}: troops that wait for the player before his tutorial rival. */
+    public static final long ATTEND = -1;
+
     /**
      * @param a         attacker town id
      * @param b         defender town id
-     * @param ouverte   the notice is over (assaults allowed)
-     * @param preavisS  seconds of notice left, 0 once open
+     * @param arriveeS  seconds before the troops arrive, or {@link #ATTEND}
      * @param assaut    an assault of a on b is running
      * @param chronoS   seconds left of that assault (0 without one)
      * @param capture   capture progress of that assault, 0 to 100
-     * @param marche    a march of a toward b is under way
      */
-    public record GuerreRow(int a, int b, String nomA, String nomB, boolean ouverte, long preavisS, boolean assaut, long chronoS, int capture,
-                            boolean marche)
+    public record GuerreRow(int a, int b, String nomA, String nomB, long arriveeS, boolean assaut, long chronoS, int capture)
     {
         public GuerreRow
         {
             nomA = Wire.clip(nomA, 40);
             nomB = Wire.clip(nomB, 40);
+        }
+
+        /** Only for {@code AdminPayloadCodecTest}, still written for the wars with a notice. */
+        @Deprecated
+        public GuerreRow(final int a, final int b, final String nomA, final String nomB, final boolean ouverte, final int arriveeS, final boolean assaut,
+          final int chronoS, final int capture, final boolean peutAssaillir)
+        {
+            this(a, b, nomA, nomB, (long) arriveeS, assaut, (long) chronoS, capture);
+        }
+
+        /** The troops are still on the road. */
+        public boolean marche()
+        {
+            return !assaut;
         }
 
         static void write(final FriendlyByteBuf buf, final GuerreRow r)
@@ -41,18 +55,16 @@ public record AdminGuerresPayload(List<GuerreRow> guerres, List<BouclierRow> bou
             buf.writeVarInt(r.b());
             buf.writeUtf(r.nomA(), 40);
             buf.writeUtf(r.nomB(), 40);
-            buf.writeBoolean(r.ouverte());
-            buf.writeVarLong(r.preavisS());
+            buf.writeVarLong(r.arriveeS() + 1);
             buf.writeBoolean(r.assaut());
             buf.writeVarLong(r.chronoS());
             buf.writeVarInt(r.capture());
-            buf.writeBoolean(r.marche());
         }
 
         static GuerreRow read(final FriendlyByteBuf buf)
         {
-            return new GuerreRow(buf.readVarInt(), buf.readVarInt(), buf.readUtf(40), buf.readUtf(40), buf.readBoolean(), buf.readVarLong(),
-              buf.readBoolean(), buf.readVarLong(), buf.readVarInt(), buf.readBoolean());
+            return new GuerreRow(buf.readVarInt(), buf.readVarInt(), buf.readUtf(40), buf.readUtf(40), buf.readVarLong() - 1,
+              buf.readBoolean(), buf.readVarLong(), buf.readVarInt());
         }
     }
 

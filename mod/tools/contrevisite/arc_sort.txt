@@ -422,7 +422,6 @@ ok vie 20.0 :: en paix, par-dessus la frontière : sort de Duncan : aucun dégâ
 ok vie 20.0 :: en paix, par-dessus la frontière : sort de Duncan, 5 s plus tard (feu) : aucun dégât
 rcon data get entity Luca Fire
 == Assaut de Sandbox (Duncan) sur Valombre (Luca)
-rcon diplomatie guerre 1 2 true
 rcon war assaut-de 1 2 2 0
 ok-rcon Assaut lancé :: assaut engagé
 1: wait 20

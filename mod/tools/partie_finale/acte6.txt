@@ -62,7 +62,6 @@ ok Shop :: la boutique se rouvre normalement
 1: close
 
 == Déconnexion pendant un assaut (défenseur)
-rcon diplomatie guerre 1 2 true
 dors 30
 rcon war assaut-de 1 2 2 0
 dors 20
@@ -77,7 +76,7 @@ client-start 2
 capture 2 retour-pendant-assaut
 rcon diplomatie etat 1 2
 
-== Arrêt propre au milieu de l'assaut
+== Arrêt propre au milieu de l'assaut (le redémarrage annule la guerre, rien n'est perdu)
 releve acte6-avant-stop
 serveur-stop
 serveur-start

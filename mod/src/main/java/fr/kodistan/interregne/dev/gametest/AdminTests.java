@@ -476,7 +476,7 @@ public final class AdminTests
             // Wars and shields
             final Wars wars = Wars.get(server);
             final long now = server.overworld().getGameTime();
-            wars.declare(town.getID(), enemy.getID(), now);
+            GuerreEssai.ouvrir(server, town, enemy);
             final long townInfluence = Influence.get(server, town.getID());
             final long enemyInfluence = Influence.get(server, enemy.getID());
             expect(helper, run(op, act(AdminAction.GUERRE_FIN, id, enemyId, 0)), AdminAction.GUERRE_FIN, done);
@@ -484,7 +484,7 @@ public final class AdminTests
             helper.assertTrue(Influence.get(server, town.getID()) == townInfluence && Influence.get(server, enemy.getID()) == enemyInfluence,
               "Influence versée sans vainqueur");
             helper.assertTrue(wars.shieldLeft(enemy.getID(), now) == 0, "bouclier posé sans vainqueur");
-            wars.declare(town.getID(), enemy.getID(), now);
+            GuerreEssai.ouvrir(server, town, enemy);
             expect(helper, run(op, act(AdminAction.GUERRE_FIN, id, enemyId, 1)), AdminAction.GUERRE_FIN, done);
             helper.assertTrue(Influence.get(server, town.getID()) == townInfluence + Config.WAR_VICTORY_INFLUENCE.get(), "le vainqueur n'a pas son Influence");
             helper.assertTrue(wars.shieldLeft(enemy.getID(), now) > 0, "le perdant n'a pas son bouclier");
@@ -558,7 +558,7 @@ public final class AdminTests
     }
 
     /**
-     * The tablet's tools for the V1 test game: war declared then opened, declared open at once, alliance signed and
+     * The tablet's tools for the V1 test game: an attack with the garrison then its arrival, alliance signed and
      * broken, Influence taken back, the town hall's level, the server's speed, and the actions on one player.
      */
     private static void v1Tools(final GameTestHelper helper, final ServerPlayer op, final IColony town, final IColony enemy, final Set<AdminAction> done)
@@ -570,19 +570,26 @@ public final class AdminTests
         wars.unshield(town.getID());
         wars.unshield(enemy.getID());
 
-        // War: declared with its notice, then opened
+        // War: with the whole garrison, then its troops brought there
+        helper.assertFalse(run(op, act(AdminAction.GUERRE_DECLARER, id, enemyId, 0)).ok(), "attaque acceptée sans un soldat");
+        helper.assertFalse(wars.between(town.getID(), enemy.getID()), "guerre ouverte malgré le refus");
+        GuerreEssai.garnison(helper.getLevel(), town, 2, 1);
+        wars.shield(enemy.getID(), server.overworld().getGameTime() + 1000);
+        final long avant = Influence.get(server, town.getID());
         expect(helper, run(op, act(AdminAction.GUERRE_DECLARER, id, enemyId, 0)), AdminAction.GUERRE_DECLARER, done);
-        helper.assertTrue(wars.declaredBy(town.getID(), enemy.getID()), "guerre non déclarée");
-        helper.assertFalse(Diplomacy.mayAssault(server, town.getID(), enemy.getID()), "préavis sauté sans le demander");
-        helper.assertFalse(run(op, act(AdminAction.GUERRE_DECLARER, id, enemyId, 1)).ok(), "seconde guerre entre les mêmes villes acceptée");
+        final Wars.War war = wars.war(town.getID(), enemy.getID());
+        helper.assertTrue(war != null && war.etat() == Wars.Etat.MARCHE && war.influence() == 0 && Influence.get(server, town.getID()) == avant, "attaque de l'Intendance : " + war);
+        helper.assertTrue(WarMarches.effectif(town.getID(), enemy.getID()) == 3, WarMarches.effectif(town.getID(), enemy.getID()) + " soldats en marche, toute la garnison attendue");
+        helper.assertFalse(run(op, act(AdminAction.GUERRE_DECLARER, id, enemyId, 0)).ok(), "seconde guerre entre les mêmes villes acceptée");
         expect(helper, run(op, act(AdminAction.GUERRE_OUVRIR, id, enemyId, 0)), AdminAction.GUERRE_OUVRIR, done);
-        helper.assertTrue(Diplomacy.mayAssault(server, town.getID(), enemy.getID()), "préavis non levé");
-        helper.assertFalse(run(op, act(AdminAction.GUERRE_OUVRIR, id, enemyId, 0)).ok(), "préavis levé deux fois");
-        Diplomacy.forceEnd(server, town, enemy, Diplomacy.Issue.SANS_VAINQUEUR);
-        expect(helper, run(op, act(AdminAction.GUERRE_DECLARER, id, enemyId, 1)), AdminAction.GUERRE_DECLARER, done);
-        helper.assertTrue(Diplomacy.mayAssault(server, town.getID(), enemy.getID()), "guerre « sans préavis » pas ouverte");
+        helper.assertTrue(wars.war(town.getID(), enemy.getID()).arrivee() <= server.overworld().getGameTime(), "les troupes n'arrivent pas tout de suite");
         helper.assertFalse(run(op, act(AdminAction.ALLIANCE_POSER, id, enemyId, 0)).ok(), "alliance acceptée en pleine guerre");
         Diplomacy.forceEnd(server, town, enemy, Diplomacy.Issue.SANS_VAINQUEUR);
+        helper.assertTrue(!WarMarches.marching(town.getID(), enemy.getID()) && fr.kodistan.interregne.garrison.Garrison.count(town, fr.kodistan.interregne.garrison.Garrison.LEGIONNAIRE) == 2,
+          "guerre annulée, la garnison n'est pas rentrée");
+        helper.assertTrue(Influence.get(server, town.getID()) == avant, "une attaque gratuite annulée rend de l'Influence");
+        helper.assertFalse(run(op, act(AdminAction.GUERRE_OUVRIR, id, enemyId, 0)).ok(), "arrivée acceptée sans guerre");
+        wars.unshield(enemy.getID());
 
         // Alliance: signed with its Influence, then broken
         final fr.kodistan.interregne.politics.Alliances alliances = fr.kodistan.interregne.politics.Alliances.get(server);
@@ -651,7 +658,7 @@ public final class AdminTests
         }
     }
 
-    /** From the tablet: a war declared open, an assault launched on it, then its chrono run out: repelled, the attacker loses the war. */
+    /** From the tablet: a war and its battle at once, then its chrono run out: repelled, the attacker loses the war. */
     @GameTest(template = "empty", batch = "admin_assaut", timeoutTicks = 400)
     public static void anAssaultFromTheTabletStartsAndEnds(final GameTestHelper helper)
     {
@@ -674,10 +681,9 @@ public final class AdminTests
         };
         try
         {
-            helper.assertFalse(run(op, act(AdminAction.ASSAUT_LANCER, ida, idd, 0)).ok(), "assaut accepté sans guerre");
-            expect(helper, run(op, act(AdminAction.GUERRE_DECLARER, ida, idd, 1)), AdminAction.GUERRE_DECLARER, EnumSet.noneOf(AdminAction.class));
             helper.assertFalse(run(op, act(AdminAction.ASSAUT_FINIR, ida, idd, 0)).ok(), "fin d'un assaut absent acceptée");
             expect(helper, run(op, act(AdminAction.ASSAUT_LANCER, ida, idd, 0)), AdminAction.ASSAUT_LANCER, EnumSet.noneOf(AdminAction.class));
+            helper.assertTrue(Wars.get(server).war(a.getID(), d.getID()).etat() == Wars.Etat.BATAILLE, "la guerre n'est pas en bataille");
             helper.assertTrue(WarAssaults.assaulting(a.getID(), d.getID()), "l'assaut ne tourne pas");
             helper.assertFalse(run(op, act(AdminAction.ASSAUT_LANCER, ida, idd, 0)).ok(), "second assaut simultané accepté");
         }
@@ -761,7 +767,7 @@ public final class AdminTests
         final IColony a = town(helper, op, "Assaillante", new BlockPos(2, 2, 2));
         final IColony d = town(helper, defender, "Assiégée", new BlockPos(40, 2, 40));
         final Wars wars = Wars.get(server);
-        wars.declare(a.getID(), d.getID(), server.overworld().getGameTime() - Diplomacy.noticeTicks() - 1);
+        GuerreEssai.ouvrir(server, a, d);
         final String refusal = WarAssaults.launch(helper.getLevel(), a, d, null, 2);
         if (refusal != null)
         {
@@ -813,7 +819,7 @@ public final class AdminTests
 
     /**
      * The pause: what is left of each deadline holds for 200 ticks, a site does not move, nothing starts that would need
-     * time (war, march, assault, game), an assault running is called back, and the state survives a save.
+     * time (war, march, assault, game), a war is called off and its Influence given back, and the state survives a save.
      */
     @GameTest(template = "empty", batch = "admin_pause", timeoutTicks = 500)
     public static void thePauseHoldsEveryDeadline(final GameTestHelper helper)
@@ -827,47 +833,42 @@ public final class AdminTests
         final Wars wars = Wars.get(server);
         final Empire empire = Empire.get(server);
         final long t0 = server.overworld().getGameTime();
-        wars.declare(a.getID(), d.getID(), t0 - Diplomacy.noticeTicks() - 1);
+        GuerreEssai.ouvrir(server, a, d);
         final String launched = WarAssaults.launch(helper.getLevel(), a, d, null, 1);
-        wars.declare(d.getID(), a.getID(), t0);
+        wars.ouvrir(d.getID(), a.getID(), t0, t0 + 2000, 17, 0);
+        final long payee = Influence.get(server, d.getID());
         wars.shield(9701, t0 + 10_000);
-        wars.startLock(9702, 9703, t0, 8000);
         empire.startTithe(System.currentTimeMillis() + 3_600_000L);
         final AtomicInteger built = new AtomicInteger();
         WallSite.launch(helper.getLevel(), List.of(new WallBlocks.Step(helper.absolutePos(new BlockPos(6, 2, 6)), Blocks.STONE_BRICKS.defaultBlockState(), 0)),
           3, 1, null, a.getCenter(), null, built::incrementAndGet);
-        final long[] before = {wars.noticeLeft(d.getID(), a.getID(), t0, Diplomacy.noticeTicks()), wars.shieldLeft(9701, t0), wars.lockLeft(9703, t0),
-                               empire.titheDueAt() - System.currentTimeMillis()};
+        final long[] before = {wars.shieldLeft(9701, t0), empire.titheDueAt() - System.currentTimeMillis()};
         helper.assertTrue(launched == null, "l'assaut d'essai ne part pas : " + launched);
         helper.assertTrue(Pause.campaigns()[0] == 1, "l'assaut n'est pas compté");
         final AdminActions.Result paused = run(op, act(AdminAction.PAUSE, "", "", 0));
         helper.assertTrue(paused.ok(), "pause refusée : " + paused.message());
         helper.assertTrue(WarAssaults.running().isEmpty(), "l'assaut n'a pas été rappelé par la pause");
+        helper.assertTrue(wars.all().isEmpty(), "une guerre tient encore pendant la pause : " + wars.all());
+        helper.assertTrue(Influence.get(server, d.getID()) == payee + 17, "l'Influence payée n'est pas rendue par la pause");
         helper.assertTrue(Pause.reload(Pause.get(server)).pausedField(), "l'état de pause ne survit pas à une sauvegarde");
         // Refusals of what would need time
         helper.assertTrue(Pause.REFUS.equals(WarAssaults.launch(helper.getLevel(), a, d, null, 1)), "assaut lancé en pause");
-        helper.assertTrue(Pause.REFUS.equals(WarMarches.start(server, a, d, 1, 0)), "marche lancée en pause");
+        helper.assertTrue(Pause.REFUS.equals(GuerreEssai.attaquer(op, a, d, 1, 0)), "attaque lancée en pause");
         helper.assertTrue(Pause.REFUS.equals(ArcheryGame.start(op, null).notice()), "partie de tir lancée en pause");
-        wars.end(d.getID(), a.getID());
-        helper.assertTrue(Pause.REFUS.equals(Diplomacy.apply(op, a, d, DiplomacyActionPayload.DECLARE_WAR)), "guerre déclarée en pause");
-        wars.declare(d.getID(), a.getID(), t0);
+        helper.assertFalse(run(op, act(AdminAction.GUERRE_DECLARER, Integer.toString(a.getID()), Integer.toString(d.getID()), 0)).ok(), "attaque de l'Intendance en pause");
         helper.runAfterDelay(200, () -> {
             try
             {
                 final long now = server.overworld().getGameTime();
-                final long[] after = {wars.noticeLeft(d.getID(), a.getID(), now, Diplomacy.noticeTicks()), wars.shieldLeft(9701, now),
-                                      wars.lockLeft(9703, now), empire.titheDueAt() - System.currentTimeMillis()};
+                final long[] after = {wars.shieldLeft(9701, now), empire.titheDueAt() - System.currentTimeMillis()};
                 // Slid once a second: at most a second's drift, never more
-                helper.assertTrue(Math.abs(after[1] - before[1]) <= 20 && Math.abs(after[2] - before[2]) <= 20, "bouclier ou verrou entamé : "
-                                                                                                                + java.util.Arrays.toString(before) + " -> "
-                                                                                                                + java.util.Arrays.toString(after));
-                helper.assertTrue(after[0] >= before[0] - 20 - (now - t0 - 200 > 0 ? 0 : 0) - 40, "préavis entamé : " + before[0] + " -> " + after[0]);
-                helper.assertTrue(Math.abs(after[3] - before[3]) <= 1500, "dîme entamée : " + before[3] + " -> " + after[3]);
+                helper.assertTrue(Math.abs(after[0] - before[0]) <= 20, "bouclier entamé : " + before[0] + " -> " + after[0]);
+                helper.assertTrue(Math.abs(after[1] - before[1]) <= 1500, "dîme entamée : " + before[1] + " -> " + after[1]);
                 helper.assertTrue(built.get() == 0 && ConstructionManager.sitesOf(a).size() == 1, "un chantier a avancé pendant la pause");
                 final AdminActions.Result resumed = run(op, act(AdminAction.REPRISE, "", "", 0));
                 helper.assertTrue(resumed.ok(), "reprise refusée");
                 final long r = server.overworld().getGameTime();
-                helper.assertTrue(Math.abs(wars.shieldLeft(9701, r) - before[1]) <= 20, "le bouclier a sauté à la reprise");
+                helper.assertTrue(Math.abs(wars.shieldLeft(9701, r) - before[0]) <= 20, "le bouclier a sauté à la reprise");
             }
             catch (final RuntimeException e)
             {
@@ -898,7 +899,6 @@ public final class AdminTests
         Empire.get(server).endTithe();
         final Wars wars = Wars.get(server);
         wars.unshield(9701);
-        wars.end(9702, 9703);
         drop(helper, a, d);
         quit(op);
         quit(other);

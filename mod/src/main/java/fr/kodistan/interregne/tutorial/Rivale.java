@@ -160,7 +160,7 @@ public final class Rivale
 
     /**
      * {@code Diplomacy}: the war of {@code attacker} on {@code defender} ended without its town hall taken. Against the
-     * rival, the declaration and the assault are to do again: the card asks for them again.
+     * rival, the attack is to do again: the card asks for it again.
      */
     public static void onVengeanceManquee(final MinecraftServer server, final IColony attacker, final IColony defender)
     {
@@ -188,7 +188,7 @@ public final class Rivale
 
     // --- Hooks ---
 
-    /** {@code Diplomacy.declareWar}: the player declared war on his rival (free, no notice). */
+    /** {@code Guerres}: the player attacks his rival (free). */
     public static void onDeclaration(final MinecraftServer server, final IColony ville, final IColony rival, @Nullable final ServerPlayer player)
     {
         final RivaleData.Entree e = RivaleData.get(server).entreeSiPresente(ville.getID());
@@ -201,7 +201,7 @@ public final class Rivale
         envoyer(server, ville, e);
     }
 
-    /** {@code WarMarches.start}: troops set off against the rival. */
+    /** {@code Guerres}: troops set off against the rival. */
     public static void onDepart(final MinecraftServer server, final IColony ville, final IColony rival)
     {
         if (estRivaleDe(server, ville.getID(), rival.getID()))
@@ -477,7 +477,7 @@ public final class Rivale
                     return;
                 }
                 envoyer(server, ville, e);
-                if (WarAssaults.hasAssault(ville))
+                if (WarAssaults.hasAssault(ville) || Wars.get(server).defending(ville.getID()))
                 {
                     return;
                 }
@@ -1176,14 +1176,13 @@ public final class Rivale
 
     // --- War ---
 
+    /** The rival's war, as long as its assault: a new one each time. */
     private static void declarer(final MinecraftServer server, final IColony rival, final IColony ville)
     {
         final Wars wars = Wars.get(server);
-        if (!wars.declaredBy(rival.getID(), ville.getID()))
-        {
-            wars.end(ville.getID(), rival.getID());
-            wars.declare(rival.getID(), ville.getID(), server.overworld().getGameTime() - Diplomacy.noticeTicks() - 1);
-        }
+        wars.end(ville.getID(), rival.getID());
+        final long now = server.overworld().getGameTime();
+        wars.ouvrir(rival.getID(), ville.getID(), now, now, 0, 0);
     }
 
     /** « Je suis prêt »: the rival attacks as soon as the ground before the town is loaded and a place found there, a slice a pass. */
@@ -1219,6 +1218,7 @@ public final class Rivale
         final String refus = WarAssaults.lancer(level, rival, ville, null, legionAttaque(e.defaites), archeresAttaque(e.defaites), depart, false, List.of(), List.of());
         if (refus != null)
         {
+            Wars.get(server).end(rival.getID(), ville.getID());
             ZoneDeBataille.fermer(rival.getID(), ville.getID());
             InterregneMod.LOGGER.warn("Rivale du tuto : assaut de {} refusé : {}", rival.getName(), refus);
             e.prochain = level.getGameTime() + APPROCHE_TICKS;

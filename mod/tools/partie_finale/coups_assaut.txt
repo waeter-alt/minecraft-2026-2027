@@ -35,7 +35,6 @@ ok vie 20.0 :: en paix, Duncan ne blesse pas Luca
 note en paix, chez lui, Luca peut frapper un étranger : règle de MineColonies, inchangée
 rcon effect give @a minecraft:instant_health 1 5
 == Assaut ouvert
-rcon diplomatie guerre 1 2 true
 rcon war assaut-de 1 2 2 0
 ok-rcon Assaut lancé :: assaut engagé
 1: wait 40

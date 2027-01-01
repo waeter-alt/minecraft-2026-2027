@@ -514,20 +514,15 @@ public final class TutoShots
                 apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE, Parcours.DECORE), Parcours.FIN);
                 ColonyHubScreen.open(hall);
             });
-            // The war act on the Diplomatie page: the rival's war button, then its « Lancer l'assaut » at 0/0
+            // The war act on the Diplomatie page: the rival's war button, at 0/0 soldiers
             target(targets, "tuto-diplo-onglet", "hub.page.diplomatie", List.of(), () -> {
                 guerre(key, Set.of(Parcours.REPOUSSE), fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE);
-                rivale(rivaleForce, diplomatie(colony, 0, 0));
+                rivale(rivaleForce, diplomatie(colony, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.NEUTRE));
                 ColonyHubScreen.openOn(hall, ColonyHubScreen.Page.OVERVIEW);
             });
             target(targets, "tuto-diplo-guerre", "diplomatie.guerre", List.of(), () -> {
                 guerre(key, Set.of(Parcours.REPOUSSE), fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE);
-                rivale(rivaleForce, diplomatie(colony, 0, 0));
-                ColonyHubScreen.openOn(hall, ColonyHubScreen.Page.DIPLOMACY);
-            });
-            target(targets, "tuto-diplo-assaut", "diplomatie.assaut", List.of(), () -> {
-                guerre(key, Set.of(Parcours.REPOUSSE, Parcours.GUERRE), fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE);
-                rivale(rivaleForce, diplomatie(colony, 5, 0));
+                rivale(rivaleForce, diplomatie(colony, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.NEUTRE));
                 ColonyHubScreen.openOn(hall, ColonyHubScreen.Page.DIPLOMACY);
             });
             // The page the pauses are read again from, all their buttons there
@@ -1138,14 +1133,14 @@ public final class TutoShots
         return new fr.kodistan.interregne.network.RivaleSyncPayload("Sombreval", mc.player.blockPosition().offset(300, 0, 0).asLong(), phase, mc.player.blockPosition().offset(6, 0, 0).asLong());
     }
 
-    /** The diplomacy list: another town, and the rival at peace (status 0) or at war with no troops out (5). */
-    private static fr.kodistan.interregne.network.DiplomacySyncPayload diplomatie(final IColonyView colony, final int statut, final int soldats)
+    /** The diplomacy list: another town, and the rival in this state. */
+    private static fr.kodistan.interregne.network.DiplomacySyncPayload diplomatie(final IColonyView colony, final fr.kodistan.interregne.network.DiplomacySyncPayload.Etat etat)
     {
         final net.minecraft.core.BlockPos pos = net.minecraft.core.BlockPos.of(rivaleForce.pos());
         final List<fr.kodistan.interregne.network.DiplomacySyncPayload.Entry> lignes = List.of(
-          new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(11, "Port-Sombrebois", "Alix", 14, 410, -120, 0, 0, 0, 0),
-          new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(21, "Sombreval", "", 9, pos.getX(), pos.getZ(), statut, 0, 2, 0));
-        return new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), soldats, 0, 20, 500L, 1240L, lignes, 0L);
+          new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(11, "Port-Sombrebois", "Alix", 14, 410, -120, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.NEUTRE, 0),
+          new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(21, "Sombreval", "", 9, pos.getX(), pos.getZ(), etat, 2).prix(0, 0));
+        return new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 0, 0, 1240L, 150L, 10, lignes, 200L, 0L);
     }
 
     /** Act 3 done: the war act, these of its actions done, the rival in this phase. */

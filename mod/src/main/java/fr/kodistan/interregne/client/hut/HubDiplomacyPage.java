@@ -3,9 +3,12 @@ package fr.kodistan.interregne.client.hut;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.network.DiplomacyActionPayload;
+import fr.kodistan.interregne.network.DiplomacySyncPayload.Etat;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+
+import java.util.List;
 
 /**
  * Diplomatie : les autres colonies du serveur et le lien avec chacune (proposer, accepter, refuser, rompre une alliance).
@@ -14,38 +17,17 @@ import net.minecraft.network.chat.Component;
 final class HubDiplomacyPage
 {
     private final ColonyHubScreen hub;
-    /**
-     * Whether the colonies list was asked from the server, and the ally whose « Rompre » (or the enemy whose
-     * « Abandonner ») was clicked once (a second click confirms).
-     */
+    /** Whether the colonies list was asked from the server. */
     boolean asked;
+    /** The ally whose « Rompre », or the enemy whose « Se rendre », was clicked once (a second click confirms). */
     private int confirmBreak = -1;
-    /** The colony whose « Guerre » was clicked once (a second click declares it). */
+    /** The town whose « Attaquer » was clicked once (a second click sends the troops). */
     private int confirmWar = -1;
-    /** The war just declared and when: « Abandonner » takes the place of « Confirmer », under a cursor that did not move. */
-    private int declaree = -1;
-    private long declareeA;
-    private static final long REPIT_MS = 2000;
-    /** The assault just launched and when: « Rappeler les troupes » takes the place of « Lancer l'assaut », the same way. */
-    private int lance = -1;
-    private long lanceA;
-    /** The attacker whose « Capituler » was clicked once (a second click pays the tribute). */
-    private int confirmCapitulate = -1;
-    /** The attacker whose « Exiger la reddition » was clicked once (a second click ends the war). */
-    private int confirmDemand = -1;
 
     /** « Confirmer » comes up under the click that asked for it. */
     private final fr.kodistan.interregne.client.ui.Repit confirmation = new fr.kodistan.interregne.client.ui.Repit();
 
-    private static final int A_NONE = 0;
-    private static final int A_ALLIED = 1;
-    private static final int A_SENT = 2;
-    private static final int A_RECEIVED = 3;
-    private static final int A_WAR_OUT_NOTICE = 4;
-    private static final int A_WAR_OUT = 5;
-    private static final int A_WAR_IN_NOTICE = 6;
-    private static final int A_WAR_IN = 7;
-    /** Soldiers chosen for the next assault, by target colony: {legionnaires, archers}. */
+    /** Soldiers chosen for the next attack, by target colony: {legionnaires, archers}. */
     private final java.util.Map<Integer, int[]> chosen = new java.util.HashMap<>();
 
     HubDiplomacyPage(final ColonyHubScreen hub)
@@ -71,19 +53,17 @@ final class HubDiplomacyPage
             return y + 20;
         }
         final boolean mayAct = fr.kodistan.interregne.politics.Membership.isMember(hub.colony, hub.minecraft().player);
-        // Same rule as Alliances.mayAct: the war is paid with the colony's Influence, so any member may declare it.
-        final boolean mayDeclare = fr.kodistan.interregne.politics.Membership.isMember(hub.colony, hub.minecraft().player);
         int allies = 0;
         int received = 0;
         for (final var entry : sync.entries())
         {
-            allies += entry.status() == fr.kodistan.interregne.politics.Alliances.ALLIED ? 1 : 0;
-            received += entry.status() == fr.kodistan.interregne.politics.Alliances.RECEIVED ? 1 : 0;
+            allies += entry.etat() == Etat.ALLIEE ? 1 : 0;
+            received += entry.etat() == Etat.RECUE ? 1 : 0;
         }
         int wars = 0;
         for (final var entry : sync.entries())
         {
-            wars += entry.status() >= A_WAR_OUT_NOTICE ? 1 : 0;
+            wars += entry.etat().guerre() ? 1 : 0;
         }
         final String allied = allies == 0 ? "" : allies + (allies > 1 ? " alliés" : " allié");
         final String pressing = wars > 0 ? wars + (wars > 1 ? " guerres" : " guerre")
@@ -103,18 +83,13 @@ final class HubDiplomacyPage
             return Ui.wrapped(graphics, hub.font(), Component.literal("Aucune autre ville sur le serveur pour l'instant."), x + 2, y, width - 4, Palette.MUTED, 10) + 6;
         }
         final String[] titles = { "PROPOSITIONS REÇUES", "ALLIÉS", "PROPOSITIONS ENVOYÉES", "EN GUERRE", "AUTRES VILLES" };
-        final int[][] order = { { A_RECEIVED }, { A_ALLIED }, { A_SENT }, { A_WAR_IN_NOTICE, A_WAR_IN, A_WAR_OUT_NOTICE, A_WAR_OUT }, { A_NONE } };
+        final Etat[][] order = { { Etat.RECUE }, { Etat.ALLIEE }, { Etat.PROPOSEE }, { Etat.MARCHE, Etat.BATAILLE }, { Etat.NEUTRE, Etat.PROTEGEE } };
         for (int section = 0; section < order.length; section++)
         {
             boolean titled = false;
             for (final var entry : sync.entries())
             {
-                boolean inSection = false;
-                for (final int status : order[section])
-                {
-                    inSection |= entry.status() == status;
-                }
-                if (!inSection)
+                if (!List.of(order[section]).contains(entry.etat()))
                 {
                     continue;
                 }
@@ -124,7 +99,7 @@ final class HubDiplomacyPage
                     Ui.label(graphics, hub.font(), titles[section], x, y);
                     y += 11;
                 }
-                y = diplomacyRow(graphics, mouseX, mouseY, x, y, width, sync, entry, mayAct, mayDeclare);
+                y = diplomacyRow(graphics, mouseX, mouseY, x, y, width, sync, entry, mayAct);
             }
             if (titled)
             {
@@ -135,116 +110,66 @@ final class HubDiplomacyPage
     }
 
     private int diplomacyRow(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width,
-      final fr.kodistan.interregne.network.DiplomacySyncPayload sync, final fr.kodistan.interregne.network.DiplomacySyncPayload.Entry entry, final boolean mayAct,
-      final boolean mayDeclare)
+      final fr.kodistan.interregne.network.DiplomacySyncPayload sync, final fr.kodistan.interregne.network.DiplomacySyncPayload.Entry entry, final boolean mayAct)
     {
-        final int status = entry.status();
-        final boolean war = status >= A_WAR_OUT_NOTICE;
-        final boolean campaign = entry.campaign() != fr.kodistan.interregne.network.DiplomacySyncPayload.CAMPAIGN_NONE;
-        // An open war of ours with no troops out: a second line to pick the soldiers and launch the assault.
-        final boolean launcher = status == A_WAR_OUT && !campaign;
-        // Troops of ours out: the recall button gets that second line, so the march news stays readable.
-        final boolean recall = (status == A_WAR_OUT || status == A_WAR_OUT_NOTICE) && campaign;
-        // At war against us (notice or open): the tribute that ends it gets that second line.
-        // The tutorial's rival takes no tribute and never surrenders: its assault is to repel.
-        final boolean surrender = (status == A_WAR_IN_NOTICE || status == A_WAR_IN) && !fr.kodistan.interregne.client.tutorial.ClientTutorial.estRivale(entry);
-        // An ally: the contingent kept for it (Aide de clan) gets that second line, the trade road a third one.
-        final boolean aid = status == A_ALLIED;
-        // « Exiger la reddition » shares the line of « Capituler » when both fit, else it gets a line of its own
-        final int surrenderRoom = width - 13;
-        final int capitulateW = surrender ? capitulateWidth(sync, surrenderRoom, true) : 0;
-        final boolean demandStacked = surrender && capitulateW + 4 + hub.font().width(DEMAND_SHORT) + 16 > surrenderRoom;
-        // A war that also pays for its road carries two prices: its button gets a line of its own
-        final boolean needsRoad = entry.roadState() == fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_NONE
-                                    || entry.roadState() == fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_IMPOSSIBLE;
-        final long warRoad = status == A_NONE && needsRoad && !fr.kodistan.interregne.client.tutorial.ClientTutorial.estRivale(entry) ? sync.warRoadCost() : 0L;
-        final boolean launchBelow = launcher && launchBelow(width - 13, sync);
-        final int rowH = (warRoad > 0 || launchBelow ? Ui.BUTTON_H + 4 : 0) + (launcher || recall || surrender || aid ? 26 + Ui.BUTTON_H + 4 : 26) + (demandStacked || aid ? Ui.BUTTON_H + 4 : 0);
+        final Etat etat = entry.etat();
+        final boolean war = etat.guerre();
+        // The tutorial's rival (tutorial.Rivale): attacked for free, with no soldier if need be; it takes no surrender
+        final boolean rivale = fr.kodistan.interregne.client.tutorial.ClientTutorial.estRivale(entry);
+        final boolean detruite = rivale
+          && fr.kodistan.interregne.client.tutorial.ClientTutorial.phaseRivale() == fr.kodistan.interregne.network.RivaleSyncPayload.DETRUITE;
+        // A second line to pick the soldiers and attack
+        final boolean attack = (etat == Etat.NEUTRE || etat == Etat.PROTEGEE) && !detruite;
+        // An ally: the contingent kept for it (Aide de clan) gets that second line, the trade road a third one
+        final boolean aid = etat == Etat.ALLIEE;
+        final boolean below = attack && attackBelow(width - 13, sync, entry);
+        final int rowH = 26 + (attack || aid ? Ui.BUTTON_H + 4 : 0) + (below || aid ? Ui.BUTTON_H + 4 : 0);
         Ui.card(graphics, x, y, width, rowH, false, false, false);
-        graphics.fill(x + 1, y + 1, x + 4, y + rowH - 1, war ? Palette.RED : switch (status)
+        graphics.fill(x + 1, y + 1, x + 4, y + rowH - 1, war ? Palette.RED : switch (etat)
         {
-            case A_ALLIED -> Palette.GREEN;
-            case A_NONE -> Palette.MUTED;
+            case ALLIEE -> Palette.GREEN;
+            case NEUTRE, PROTEGEE -> Palette.MUTED;
             default -> Palette.AMBER;
         });
 
         final int id = entry.id();
         final int mine = hub.colony.getID();
-        // The tutorial's rival (tutorial.Rivale): its war is free and without notice, its assault launches with no soldier
-        final boolean rivale = fr.kodistan.interregne.client.tutorial.ClientTutorial.estRivale(entry);
+        final boolean armed = confirmBreak == id;
         String primary = null;
         int primaryAction = 0;
         String secondary = null;
-        int secondaryAction = 0;
         Ui.ButtonStyle primaryStyle = Ui.ButtonStyle.PRIMARY;
-        Ui.ButtonStyle secondaryStyle = Ui.ButtonStyle.SECONDARY;
-        boolean secondaryEnabled = mayAct;
-        String secondaryLack = null;
-        switch (status)
+        switch (etat)
         {
-            case A_ALLIED ->
+            case ALLIEE ->
             {
-                primary = confirmBreak == id ? "Confirmer la rupture" : "Rompre";
+                primary = armed ? "Confirmer la rupture" : "Rompre";
                 primaryAction = DiplomacyActionPayload.BREAK;
                 primaryStyle = Ui.ButtonStyle.DANGER;
             }
-            case A_SENT ->
-            {
-                primary = "Annuler";
-                primaryAction = DiplomacyActionPayload.WITHDRAW;
-                primaryStyle = Ui.ButtonStyle.SECONDARY;
-            }
-            case A_RECEIVED ->
+            case PROPOSEE -> primary = "Proposée";
+            case RECUE ->
             {
                 primary = "Accepter";
                 primaryAction = DiplomacyActionPayload.ACCEPT;
                 secondary = "Refuser";
-                secondaryAction = DiplomacyActionPayload.WITHDRAW;
             }
-            case A_WAR_OUT_NOTICE, A_WAR_OUT ->
+            case MARCHE, BATAILLE ->
             {
-                if (rivale)
+                if (!rivale || entry.attaquante())
                 {
-                    // Giving up the tutorial's war would only bring « Déclare la guerre » back
-                    break;
-                }
-                primary = confirmBreak == id ? "Confirmer l'abandon" : "Abandonner";
-                primaryAction = DiplomacyActionPayload.MAKE_PEACE;
-                primaryStyle = Ui.ButtonStyle.DANGER;
-            }
-            case A_NONE ->
-            {
-                if (rivale && fr.kodistan.interregne.client.tutorial.ClientTutorial.phaseRivale() == fr.kodistan.interregne.network.RivaleSyncPayload.DETRUITE)
-                {
-                    break;
-                }
-                if (rivale)
-                {
-                    secondary = confirmWar == id ? "Confirmer" : "Guerre";
-                    secondaryAction = DiplomacyActionPayload.DECLARE_WAR;
-                    secondaryStyle = Ui.ButtonStyle.DANGER;
-                    final int phase = fr.kodistan.interregne.client.tutorial.ClientTutorial.phaseRivale();
-                    final boolean repoussee = phase == fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE;
-                    secondaryEnabled = mayDeclare && repoussee;
-                    secondaryLack = repoussee ? null : "Repousse d'abord son assaut.";
-                    break;
-                }
-                primary = "Proposer";
-                primaryAction = DiplomacyActionPayload.PROPOSE;
-                secondary = confirmWar == id ? "Confirmer · " + sync.warCost() + " ★" : "Guerre · " + sync.warCost() + " ★";
-                secondaryAction = DiplomacyActionPayload.DECLARE_WAR;
-                secondaryStyle = Ui.ButtonStyle.DANGER;
-                // The HUD's live value for the player's own colony, the sync's for another one; the server checks again.
-                final boolean own = fr.kodistan.interregne.client.hud.InterregneHud.influenceColony() == hub.colony.getID();
-                final long influence = own ? fr.kodistan.interregne.client.hud.InterregneHud.influence() : sync.influence();
-                secondaryEnabled = mayDeclare && influence >= sync.warCost() && money(sync) >= warRoad;
-                if (mayDeclare && influence < sync.warCost())
-                {
-                    secondaryLack = "Il manque " + (sync.warCost() - influence) + " Influence à la ville.";
+                    primary = armed ? "Confirmer" : "Se rendre";
+                    primaryAction = DiplomacyActionPayload.SE_RENDRE;
+                    primaryStyle = Ui.ButtonStyle.DANGER;
                 }
             }
-            default ->
+            case NEUTRE, PROTEGEE ->
             {
+                if (!rivale)
+                {
+                    primary = "S'allier";
+                    primaryAction = DiplomacyActionPayload.PROPOSE;
+                }
             }
         }
         final int by = y + (26 - Ui.BUTTON_H) / 2;
@@ -255,15 +180,9 @@ final class HubDiplomacyPage
             final int pw = hub.font().width(primary) + 16;
             bx -= pw;
             reserved += pw;
-            final boolean twoClicks = status == A_ALLIED || status == A_WAR_OUT || status == A_WAR_OUT_NOTICE;
             final int action = primaryAction;
-            final boolean over = Ui.inside(mouseX, mouseY, bx, by, pw, Ui.BUTTON_H);
-            if (declaree == id && (!over || net.minecraft.Util.getMillis() - declareeA > REPIT_MS))
-            {
-                declaree = -1;
-            }
-            final boolean repit = declaree == id;
-            hub.seatButton(graphics, mouseX, mouseY, bx, by, pw, primary, primaryStyle, mayAct && !repit, () -> {
+            final boolean twoClicks = action == DiplomacyActionPayload.BREAK || action == DiplomacyActionPayload.SE_RENDRE;
+            hub.seatButton(graphics, mouseX, mouseY, bx, by, pw, primary, primaryStyle, mayAct && etat != Etat.PROPOSEE, () -> {
                 if (twoClicks && confirmBreak != id)
                 {
                     confirmBreak = id;
@@ -277,61 +196,19 @@ final class HubDiplomacyPage
                 confirmBreak = -1;
                 ClientDiplomacy.act(mine, action, id);
             });
-            if (action == DiplomacyActionPayload.MAKE_PEACE && over && !repit)
+            if (action == DiplomacyActionPayload.SE_RENDRE && Ui.inside(mouseX, mouseY, bx, by, pw, Ui.BUTTON_H))
             {
-                hub.hint = "Si tu abandonnes, tu perds la guerre : l'adversaire gagne l'Influence de la victoire et un bouclier.";
+                hub.hint = rivale ? "Tu ne perds rien : tu pourras l'attaquer de nouveau."
+                  : "Tu perds la guerre" + (entry.tributSiPerdu() > 0 ? " et " + fr.kodistan.interregne.economy.Wallet.couronnes(entry.tributSiPerdu(), null) : "") + ".";
             }
         }
         if (secondary != null)
         {
-            final Component roadPrice = warRoad <= 0 ? null : Component.literal(money(sync) >= warRoad ? fr.kodistan.interregne.economy.Wallet.format(warRoad)
-              : fr.kodistan.interregne.economy.Wallet.format(money(sync)) + "/" + fr.kodistan.interregne.economy.Wallet.format(warRoad)).withStyle(ChatFormatting.BOLD);
-            final int bw = hub.font().width(secondary) + 16 + (roadPrice == null ? 0 : ColonyHubScreen.PRICE_ICON + 9 + hub.font().width(roadPrice));
-            if (roadPrice == null)
-            {
-                bx -= bw + 4;
-                reserved += bw + 4;
-            }
-            final int action = secondaryAction;
-            final boolean declaring = action == DiplomacyActionPayload.DECLARE_WAR;
-            final int sx = roadPrice == null ? bx : x + width - 4 - bw;
-            final int sy = roadPrice == null ? by : y + 26;
-            final Runnable press = () -> {
-                if (declaring && confirmWar != id)
-                {
-                    confirmWar = id;
-                    confirmation.armer();
-                    return;
-                }
-                if (declaring && confirmation.retient())
-                {
-                    return;
-                }
-                confirmWar = -1;
-                if (declaring)
-                {
-                    declaree = id;
-                    declareeA = net.minecraft.Util.getMillis();
-                }
-                ClientDiplomacy.act(mine, action, id);
-            };
-            if (roadPrice == null)
-            {
-                hub.seatButton(graphics, mouseX, mouseY, sx, sy, bw, secondary, secondaryStyle, secondaryEnabled, press);
-            }
-            else
-            {
-                warButton(graphics, mouseX, mouseY, sx, sy, bw, secondary, roadPrice, money(sync) >= warRoad, secondaryEnabled, press);
-            }
-            if (secondaryLack != null && mouseX >= sx && mouseX < sx + bw && mouseY >= sy && mouseY < sy + Ui.BUTTON_H)
-            {
-                hub.hint = secondaryLack;
-            }
-            if (rivale && declaring)
-            {
-                fr.kodistan.interregne.client.tutorial.Anchors.mark(fr.kodistan.interregne.client.tutorial.Anchors.DIPLO_WAR, bx, by, bw, Ui.BUTTON_H, hub.viewTop,
-                  hub.viewBottom);
-            }
+            final int bw = hub.font().width(secondary) + 16;
+            bx -= bw + 4;
+            reserved += bw + 4;
+            hub.seatButton(graphics, mouseX, mouseY, bx, by, bw, secondary, Ui.ButtonStyle.SECONDARY, mayAct,
+              () -> ClientDiplomacy.act(mine, DiplomacyActionPayload.REFUSE, id));
         }
 
         final int textRoom = width - reserved - 18;
@@ -342,65 +219,39 @@ final class HubDiplomacyPage
         int detailColor = Palette.MUTED;
         if (war)
         {
-            final boolean attacker = status == A_WAR_OUT_NOTICE || status == A_WAR_OUT;
-            final int left = Math.max(0, entry.noticeSeconds() - ClientDiplomacy.secondsSince(mine));
-            final boolean notice = (status == A_WAR_OUT_NOTICE || status == A_WAR_IN_NOTICE) && left > 0;
-            detail = notice ? (attacker ? "Guerre déclarée · ouverte dans " : "Te déclare la guerre · ouverte dans ") + left / 60 + ":" + String.format("%02d", left % 60)
-                            : "Guerre ouverte";
-            if (entry.campaign() == fr.kodistan.interregne.network.DiplomacySyncPayload.CAMPAIGN_MARCHING)
-            {
-                detail = attacker ? (rivale ? "Tes troupes t'attendent devant elle" : "Tes troupes marchent sur elle") : "Ses troupes marchent sur toi";
-            }
-            else if (entry.campaign() == fr.kodistan.interregne.network.DiplomacySyncPayload.CAMPAIGN_ASSAULTING)
-            {
-                detail = attacker ? "Tes troupes l'assaillent" : "Ses troupes t'assaillent";
-            }
-            else if (attacker && entry.roadState() != fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_READY)
-            {
-                // Road news replaces the longer sentence: both together get cut at GUI scale 4.
-                final String road = entry.roadState() == fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_BUILDING
-                                      || entry.roadState() == fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_STUDYING ? "route en chantier" : "sans route";
-                detail = notice ? "Ouverte dans " + left / 60 + ":" + String.format("%02d", left % 60) + " · " + road
-                                : "Ouverte · " + road;
-            }
             detailColor = Palette.RED;
-            if (rivale && launcher)
+            final int left = Math.max(0, entry.arrivee() - ClientDiplomacy.secondsSince(mine));
+            final String clock = left / 60 + ":" + String.format("%02d", left % 60);
+            if (etat == Etat.BATAILLE)
             {
-                // What the player weighs before « Lancer l'assaut » at 0/0: who joins him anyway
-                final int legion = fr.kodistan.interregne.tutorial.Rivale.RENFORTS_LEGION.size();
-                final int archeres = fr.kodistan.interregne.tutorial.Rivale.RENFORTS_ARCHERES.size();
-                detail = longest(textRoom, "Renforts offerts : " + legion + " légionnaires, " + archeres + " archères", "Renforts : +" + legion + " lég. · +" + archeres + " arc.",
-                  "+" + legion + " lég. · +" + archeres + " arc.");
-                detailColor = Palette.GREEN;
+                detail = entry.attaquante() ? "Tes troupes l'assaillent" : "Ses troupes t'assaillent";
             }
-        }
-        graphics.drawString(hub.font(), Ui.fit(hub.font(), detail, textRoom), x + 9, y + 15, detailColor, false);
-        if (launcher)
-        {
-            assaultLine(graphics, mouseX, mouseY, x + 9, y + 26, width - 13, sync, entry, mayAct, rivale);
-        }
-        else if (recall)
-        {
-            final String label = "Rappeler les troupes";
-            final int rw = hub.font().width(label) + 16;
-            if (lance == id && (!Ui.inside(mouseX, mouseY, x + width - 4 - rw, y + 26, rw, Ui.BUTTON_H) || net.minecraft.Util.getMillis() - lanceA > REPIT_MS))
+            else if (entry.arrivee() == fr.kodistan.interregne.network.DiplomacySyncPayload.ATTEND_LE_JOUEUR)
             {
-                lance = -1;
-            }
-            hub.seatButton(graphics, mouseX, mouseY, x + width - 4 - rw, y + 26, rw, label, Ui.ButtonStyle.SECONDARY, mayAct && lance != id,
-              () -> ClientDiplomacy.act(mine, DiplomacyActionPayload.RECALL_TROOPS, id));
-        }
-        else if (surrender)
-        {
-            final int capitulateX = surrenderButton(graphics, mouseX, mouseY, x + width - 4, y + 26, surrenderRoom, sync, id, mayAct);
-            if (demandStacked)
-            {
-                demandButton(graphics, mouseX, mouseY, x + width - 4, y + 26 + Ui.BUTTON_H + 4, surrenderRoom, entry, mayAct);
+                detail = entry.attaquante() ? "Tes troupes t'attendent devant elle" : "Ses troupes approchent";
             }
             else
             {
-                demandButton(graphics, mouseX, mouseY, capitulateX - 4, y + 26, capitulateX - 4 - (x + 9), entry, mayAct);
+                detail = longest(textRoom, entry.attaquante() ? "Tes troupes arrivent dans " + clock : "Ses troupes arrivent dans " + clock, "Arrivée dans " + clock);
             }
+        }
+        else if (etat == Etat.PROTEGEE && !rivale)
+        {
+            detail = "Protégée encore " + waitText(Math.max(0, entry.bouclierSecondes() - ClientDiplomacy.secondsSince(mine)));
+        }
+        else if (rivale && attack && repoussee())
+        {
+            // What the player weighs before « Attaquer » at 0/0: who joins him anyway
+            final int legion = fr.kodistan.interregne.tutorial.Rivale.RENFORTS_LEGION.size();
+            final int archeres = fr.kodistan.interregne.tutorial.Rivale.RENFORTS_ARCHERES.size();
+            detail = longest(textRoom, "Renforts offerts : " + legion + " légionnaires, " + archeres + " archères", "Renforts : +" + legion + " lég. · +" + archeres + " arc.",
+              "+" + legion + " lég. · +" + archeres + " arc.");
+            detailColor = Palette.GREEN;
+        }
+        graphics.drawString(hub.font(), Ui.fit(hub.font(), detail, textRoom), x + 9, y + 15, detailColor, false);
+        if (attack)
+        {
+            attackLine(graphics, mouseX, mouseY, x + 9, y + 26, width - 13, sync, entry, mayAct, rivale);
         }
         else if (aid)
         {
@@ -408,6 +259,12 @@ final class HubDiplomacyPage
             roadLine(graphics, mouseX, mouseY, x + 9, x + width - 4, y + 26 + Ui.BUTTON_H + 4, sync, entry, mayAct);
         }
         return y + rowH + 2;
+    }
+
+    /** The rival's assault was repelled: the player's turn. */
+    private static boolean repoussee()
+    {
+        return fr.kodistan.interregne.client.tutorial.ClientTutorial.phaseRivale() == fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE;
     }
 
     /** What the server lets this player spend for the town: its treasury, then the coins they carry ({@code TreasuryPayment}). */
@@ -420,7 +277,7 @@ final class HubDiplomacyPage
     }
 
     /**
-     * « Guerre » with both prices inside: the Influence in the label, then the couronnes of the war road, grey with have/cost
+     * « Attaquer » with both prices inside: the Influence in the label, then the couronnes of the war road, grey with have/cost
      * in red when the treasury and the player's coins fall short.
      */
     private void warButton(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int w, final String label,
@@ -652,130 +509,6 @@ final class HubDiplomacyPage
         return x;
     }
 
-    /**
-     * « Capituler » with the tribute inside, right-aligned and ending at {@code right}: green when the regional treasury
-     * pays it, grey with have/cost in red when not. One click arms it, a second one pays.
-     */
-    private int surrenderButton(final GuiGraphics graphics, final int mouseX, final int mouseY, final int right, final int y, final int room,
-      final fr.kodistan.interregne.network.DiplomacySyncPayload sync, final int id, final boolean mayAct)
-    {
-        final long tribute = sync.tribute();
-        final long money = sync.treasury();
-        final boolean payable = mayAct && money >= tribute;
-        final boolean armed = confirmCapitulate == id;
-        final Component price = Component.literal(money >= tribute ? fr.kodistan.interregne.economy.Wallet.format(tribute)
-                                                                   : fr.kodistan.interregne.economy.Wallet.format(money) + "/" + fr.kodistan.interregne.economy.Wallet.format(tribute))
-                                  .withStyle(ChatFormatting.BOLD);
-        final int priceW = ColonyHubScreen.PRICE_ICON + 3 + hub.font().width(price);
-        String verb = armed ? "Confirmer le tribut" : "Capituler";
-        if (hub.font().width(Component.literal(verb).withStyle(ChatFormatting.BOLD)) + 10 + priceW + 16 > room)
-        {
-            verb = armed ? "Confirmer" : "Capituler";
-        }
-        final Component verbText = Component.literal(verb).withStyle(ChatFormatting.BOLD);
-        final int w = Math.min(room, hub.font().width(verbText) + 10 + priceW + 16);
-        final int x = right - w;
-        final int h = Ui.BUTTON_H;
-        final boolean over = Ui.inside(mouseX, mouseY, x, y, w, h);
-        Ui.plate(graphics, x, y, x + w, y + h, payable ? (over ? Palette.GREEN_HOVER : Palette.GREEN) : Palette.PAPER_DARK, Palette.EDGE,
-          payable ? Palette.GREEN_LIGHT : Palette.PAPER_DARK);
-        final int textY = y + (h - 8) / 2;
-        int cx = x + (w - (hub.font().width(verbText) + 10 + priceW)) / 2;
-        graphics.drawString(hub.font(), verbText, cx, textY, payable ? Palette.GREEN_TEXT : Palette.MUTED, false);
-        cx += hub.font().width(verbText) + 10;
-        Ui.coinTight(graphics, cx, y + (h - ColonyHubScreen.PRICE_ICON) / 2, ColonyHubScreen.PRICE_ICON);
-        graphics.drawString(hub.font(), price, cx + ColonyHubScreen.PRICE_ICON + 3, textY, money >= tribute ? (payable ? Palette.GREEN_TEXT : Palette.INK) : Palette.RED, false);
-        if (payable)
-        {
-            final int mine = hub.colony.getID();
-            hub.addHit(x, y, w, h, () -> {
-                if (confirmCapitulate != id)
-                {
-                    confirmCapitulate = id;
-                    confirmation.armer();
-                    return;
-                }
-                if (confirmation.retient())
-                {
-                    return;
-                }
-                confirmCapitulate = -1;
-                ClientDiplomacy.act(mine, DiplomacyActionPayload.CAPITULATE, id);
-            });
-        }
-        if (over)
-        {
-            hub.hint = money < tribute ? "Il manque " + fr.kodistan.interregne.economy.Wallet.format(tribute - money) + " Couronnes au Trésor."
-                                       : "La guerre s'arrête : tu verses le tribut à l'assaillant et gagnes un bouclier.";
-        }
-        return x;
-    }
-
-    private static final String DEMAND_FULL = "Exiger la reddition";
-    private static final String DEMAND_SHORT = "Reddition";
-
-    /**
-     * Width of the « Capituler » button as {@link #surrenderButton} lays it out, to know whether another button fits beside it.
-     */
-    private int capitulateWidth(final fr.kodistan.interregne.network.DiplomacySyncPayload sync, final int room, final boolean armed)
-    {
-        final long tribute = sync.tribute();
-        final long money = sync.treasury();
-        final Component price = Component.literal(money >= tribute ? fr.kodistan.interregne.economy.Wallet.format(tribute)
-                                                                   : fr.kodistan.interregne.economy.Wallet.format(money) + "/" + fr.kodistan.interregne.economy.Wallet.format(tribute))
-                                  .withStyle(ChatFormatting.BOLD);
-        final int priceW = ColonyHubScreen.PRICE_ICON + 3 + hub.font().width(price);
-        String verb = armed ? "Confirmer le tribut" : "Capituler";
-        if (hub.font().width(Component.literal(verb).withStyle(ChatFormatting.BOLD)) + 10 + priceW + 16 > room)
-        {
-            verb = armed ? "Confirmer" : "Capituler";
-        }
-        return Math.min(room, hub.font().width(Component.literal(verb).withStyle(ChatFormatting.BOLD)) + 10 + priceW + 16);
-    }
-
-    /**
-     * « Exiger la reddition », right-aligned and ending at {@code right}: the defender may end the war once it repelled an
-     * assault or the attacker stayed idle long enough. Grey otherwise, the hover saying what is missing and the time left.
-     * One click arms it, a second one demands. The shorter wording is used when the full one does not fit {@code room}.
-     */
-    private void demandButton(final GuiGraphics graphics, final int mouseX, final int mouseY, final int right, final int y, final int room,
-      final fr.kodistan.interregne.network.DiplomacySyncPayload.Entry entry, final boolean mayAct)
-    {
-        final int id = entry.id();
-        final boolean armed = confirmDemand == id;
-        final int mine = hub.colony.getID();
-        final int wait = entry.surrenderSeconds() > 0 ? Math.max(0, entry.surrenderSeconds() - ClientDiplomacy.secondsSince(mine)) : entry.surrenderSeconds();
-        final boolean ready = wait == 0;
-        final boolean enabled = mayAct && ready;
-        String label = armed ? "Confirmer" : DEMAND_FULL;
-        if (hub.font().width(label) + 16 > room)
-        {
-            label = armed ? "Confirmer" : DEMAND_SHORT;
-        }
-        final int w = Math.min(room, hub.font().width(label) + 16);
-        final int x = right - w;
-        hub.seatButton(graphics, mouseX, mouseY, x, y, w, label, armed ? Ui.ButtonStyle.DANGER : Ui.ButtonStyle.PRIMARY, enabled, () -> {
-            if (confirmDemand != id)
-            {
-                confirmDemand = id;
-                confirmation.armer();
-                return;
-            }
-            if (confirmation.retient())
-            {
-                return;
-            }
-            confirmDemand = -1;
-            ClientDiplomacy.act(mine, DiplomacyActionPayload.DEMAND_SURRENDER, id);
-        });
-        if (Ui.inside(mouseX, mouseY, x, y, w, Ui.BUTTON_H))
-        {
-            hub.hint = ready ? "La guerre s'arrête : " + entry.name() + " te verse un tribut, tu gagnes l'Influence de la victoire, elle reçoit le bouclier."
-                 : wait > 0 ? "Pas encore : " + entry.name() + " doit rester sans attaquer encore " + waitText(wait) + "."
-                 : "Pas pour l'instant : la guerre n'est pas encore ouverte, ou les troupes de " + entry.name() + " sont en campagne.";
-        }
-    }
-
     /** The first wording that fits {@code room}, else the last one. */
     private String longest(final int room, final String... wordings)
     {
@@ -803,7 +536,6 @@ final class HubDiplomacyPage
         return minutes > 0 ? minutes + " min" : seconds + " s";
     }
 
-    private static final String LAUNCH = "⚔ Lancer l'assaut";
     private static final int STEP = 14;
     private static final String[][] TROOPS = { { "Légionnaires", "Lég." }, { "Archères", "Arc." } };
 
@@ -823,18 +555,40 @@ final class HubDiplomacyPage
         return (kind == 0 ? sync.legionAvailable() : sync.archersAvailable()) > 0 || sync.legionAvailable() + sync.archersAvailable() == 0;
     }
 
-    /** The full names do not fit beside « Lancer l'assaut », but do on a line of their own: the button goes under them. */
-    private boolean launchBelow(final int width, final fr.kodistan.interregne.network.DiplomacySyncPayload sync)
+    private static String attackLabel(final fr.kodistan.interregne.network.DiplomacySyncPayload.Entry entry, final boolean armed)
     {
-        final int full = pickerWidth(sync, 0);
-        return full > width - hub.font().width(LAUNCH) - 16 - 8 && full <= width;
+        return (armed ? "Confirmer" : "⚔ Attaquer") + (entry.prixInfluence() > 0 ? " · " + entry.prixInfluence() + " ★" : "");
+    }
+
+    /** The couronnes of the road an attack lays, have/cost when they are short; null without one. */
+    @org.jetbrains.annotations.Nullable
+    private static Component roadPrice(final fr.kodistan.interregne.network.DiplomacySyncPayload sync, final fr.kodistan.interregne.network.DiplomacySyncPayload.Entry entry)
+    {
+        final long cost = entry.prixRoute();
+        return cost <= 0 ? null : Component.literal(money(sync) >= cost ? fr.kodistan.interregne.economy.Wallet.format(cost)
+          : fr.kodistan.interregne.economy.Wallet.format(money(sync)) + "/" + fr.kodistan.interregne.economy.Wallet.format(cost)).withStyle(ChatFormatting.BOLD);
+    }
+
+    /** One width for « Attaquer » and « Confirmer »: the button does not move under the cursor. */
+    private int attackWidth(final fr.kodistan.interregne.network.DiplomacySyncPayload sync, final fr.kodistan.interregne.network.DiplomacySyncPayload.Entry entry)
+    {
+        final Component road = roadPrice(sync, entry);
+        return Math.max(hub.font().width(attackLabel(entry, false)), hub.font().width(attackLabel(entry, true))) + 16
+                 + (road == null ? 0 : ColonyHubScreen.PRICE_ICON + 9 + hub.font().width(road));
+    }
+
+    /** The soldiers' full names do not fit beside « Attaquer »: the button goes under them. */
+    private boolean attackBelow(final int width, final fr.kodistan.interregne.network.DiplomacySyncPayload sync,
+      final fr.kodistan.interregne.network.DiplomacySyncPayload.Entry entry)
+    {
+        return pickerWidth(sync, 0) > width - attackWidth(sync, entry) - 8;
     }
 
     /**
-     * Soldiers to send ({@code -}/{@code +} per kind, at most what the garrison has at home) and the button that sends
-     * them. Names shrink to abbreviations only when even a line of their own is too narrow.
+     * Soldiers to send ({@code -}/{@code +} per kind, at most what the garrison has at home) and the button that attacks
+     * with them, its whole price inside. Names shrink to abbreviations only when even a line of their own is too narrow.
      */
-    private void assaultLine(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width,
+    private void attackLine(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width,
       final fr.kodistan.interregne.network.DiplomacySyncPayload sync, final fr.kodistan.interregne.network.DiplomacySyncPayload.Entry entry, final boolean mayAct,
       final boolean rivale)
     {
@@ -843,12 +597,10 @@ final class HubDiplomacyPage
         final int[] pick = chosen.computeIfAbsent(id, k -> max.clone());
         pick[0] = Math.min(pick[0], max[0]);
         pick[1] = Math.min(pick[1], max[1]);
-        final int lw = hub.font().width(LAUNCH) + 16;
         final int step = STEP;
         final int countW = hub.font().width("00/00") + 4;
-        final boolean below = launchBelow(width, sync);
-        final int naming = below || pickerWidth(sync, 0) <= width - lw - 8 ? 0 : 1;
-        final int by = below ? y + Ui.BUTTON_H + 4 : y;
+        final boolean below = attackBelow(width, sync, entry);
+        final int naming = pickerWidth(sync, 0) <= width ? 0 : 1;
         final int ty = y + (Ui.BUTTON_H - 8) / 2;
         int cx = x;
         for (int kind = 0; kind < 2; kind++)
@@ -869,28 +621,60 @@ final class HubDiplomacyPage
             hub.seatButton(graphics, mouseX, mouseY, cx, y, step, "+", Ui.ButtonStyle.SECONDARY, mayAct && pick[k] < max[k], () -> pick[k]++);
             cx += step + 8;
         }
+
         final int mine = hub.colony.getID();
-        // Another colony has this one reserved for its assaults: the button stays grey and the hover says until when
-        final int lockLeft = entry.lockSeconds() > 0 ? Math.max(0, entry.lockSeconds() - ClientDiplomacy.secondsSince(mine)) : 0;
-        final boolean locked = !entry.lockHolder().isEmpty() && lockLeft > 0;
-        hub.seatButton(graphics, mouseX, mouseY, x + width - lw - 4, by, lw, LAUNCH, Ui.ButtonStyle.DANGER, mayAct && (pick[0] + pick[1] > 0 || rivale) && !locked, () -> {
-            ClientDiplomacy.act(mine, DiplomacyActionPayload.LAUNCH_ASSAULT, id, DiplomacyActionPayload.troops(pick[0], pick[1]));
+        // The HUD's live value for the player's own colony, the sync's for another one; the server checks again.
+        final boolean own = fr.kodistan.interregne.client.hud.InterregneHud.influenceColony() == mine;
+        final long influence = own ? fr.kodistan.interregne.client.hud.InterregneHud.influence() : sync.influence();
+        final boolean afford = money(sync) >= entry.prixRoute();
+        final int shield = rivale || entry.etat() != Etat.PROTEGEE ? 0 : Math.max(0, entry.bouclierSecondes() - ClientDiplomacy.secondsSince(mine));
+        final String lack = !mayAct ? "Réservé aux membres de la ville."
+          : rivale && !repoussee() ? "Repousse d'abord son assaut."
+          : shield > 0 ? "Protégée encore " + waitText(shield) + "."
+          : !rivale && max[0] + max[1] == 0 ? "Aucun garde : achète-en à l'Académie de combat ou à l'Archerie."
+          : !rivale && pick[0] + pick[1] == 0 ? "Choisis au moins un soldat."
+          : influence < entry.prixInfluence() ? "Il manque " + (entry.prixInfluence() - influence) + " Influence à la ville."
+          : !afford ? "Il manque " + fr.kodistan.interregne.economy.Wallet.couronnes(entry.prixRoute() - money(sync), null) + " (Trésor et couronnes sur toi)."
+          : null;
+        final int bw = attackWidth(sync, entry);
+        final int bx = x + width - bw;
+        final int by = below ? y + Ui.BUTTON_H + 4 : y;
+        final boolean armed = confirmWar == id;
+        final String label = attackLabel(entry, armed);
+        final Runnable press = () -> {
+            if (confirmWar != id)
+            {
+                confirmWar = id;
+                confirmation.armer();
+                return;
+            }
+            if (confirmation.retient())
+            {
+                return;
+            }
+            confirmWar = -1;
+            ClientDiplomacy.attaquer(mine, entry, pick[0], pick[1]);
             chosen.remove(id);
-            lance = id;
-            lanceA = net.minecraft.Util.getMillis();
-        });
+        };
+        final Component road = roadPrice(sync, entry);
+        if (road == null)
+        {
+            hub.seatButton(graphics, mouseX, mouseY, bx, by, bw, label, Ui.ButtonStyle.DANGER, lack == null, press);
+        }
+        else
+        {
+            warButton(graphics, mouseX, mouseY, bx, by, bw, label, road, afford, lack == null, press);
+        }
+        if (Ui.inside(mouseX, mouseY, bx, by, bw, Ui.BUTTON_H))
+        {
+            hub.hint = lack != null ? lack
+              : entry.tributSiPerdu() > 0 ? "Si tu perds : -" + fr.kodistan.interregne.economy.Wallet.couronnes(entry.tributSiPerdu(), null) + "." : hub.hint;
+        }
         if (rivale)
         {
-            fr.kodistan.interregne.client.tutorial.Anchors.mark(fr.kodistan.interregne.client.tutorial.Anchors.DIPLO_ASSAULT, x + width - lw - 4, by, lw, Ui.BUTTON_H,
-              hub.viewTop, hub.viewBottom);
-        }
-        if (locked && Ui.inside(mouseX, mouseY, x + width - lw - 4, by, lw, Ui.BUTTON_H))
-        {
-            hub.hint = entry.name() + " est aux prises avec " + entry.lockHolder() + " : encore " + Math.max(1, (lockLeft + 59) / 60) + " min avant de pouvoir l'attaquer.";
-        }
-        else if (!rivale && max[0] == 0 && max[1] == 0 && Ui.inside(mouseX, mouseY, x + width - lw - 4, by, lw, Ui.BUTTON_H))
-        {
-            hub.hint = "Aucun garde : achète-en à l'Académie de combat ou à l'Archerie.";
+            fr.kodistan.interregne.client.tutorial.Anchors.mark(fr.kodistan.interregne.client.tutorial.Anchors.DIPLO_WAR, bx, by, bw, Ui.BUTTON_H, hub.viewTop, hub.viewBottom);
+            fr.kodistan.interregne.client.tutorial.Anchors.mark(fr.kodistan.interregne.client.tutorial.Anchors.DIPLO_ASSAULT, bx, by, bw, Ui.BUTTON_H, hub.viewTop,
+              hub.viewBottom);
         }
     }
 }

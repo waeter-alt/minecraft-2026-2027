@@ -6,11 +6,13 @@ import fr.kodistan.interregne.admin.net.AdminRequestPayload;
 import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.colony.StarterKit;
 import fr.kodistan.interregne.politics.Diplomacy;
+import fr.kodistan.interregne.politics.Guerres;
 import fr.kodistan.interregne.politics.Influence;
 import fr.kodistan.interregne.politics.Membership;
 import fr.kodistan.interregne.politics.Politics;
 import fr.kodistan.interregne.politics.membres.Membres;
 import fr.kodistan.interregne.war.WarAssaults;
+import fr.kodistan.interregne.war.WarCommands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,7 +27,7 @@ import java.util.UUID;
  */
 final class AdminPilotage
 {
-    /** The troops of an assault launched from the tablet: those of {@code /war assaut-de} and two archers. */
+    /** The troops of an assault launched from the tablet: four legionaries and two archers. */
     static final int LEGIONNAIRES = 4;
     static final int ARCHERS = 2;
     static final int HDV_MAX = 5;
@@ -47,7 +49,7 @@ final class AdminPilotage
         return Politics.resolveColony(server, id);
     }
 
-    static AdminActions.Result declare(final MinecraftServer server, final IColony a, @Nullable final IColony b, final boolean immediate)
+    static AdminActions.Result declare(final MinecraftServer server, final IColony a, @Nullable final IColony b)
     {
         if (b == null)
         {
@@ -57,8 +59,7 @@ final class AdminPilotage
         {
             return AdminActions.Result.no(Pause.REFUS);
         }
-        return of(Diplomacy.adminDeclare(server, a, b, immediate),
-          a.getName() + " déclare la guerre à " + b.getName() + (immediate ? ", ouverte tout de suite." : ", préavis en cours."), AdminRequestPayload.GUERRES);
+        return of(Guerres.attaquerGratuitement(server, a, b), a.getName() + " attaque " + b.getName() + " avec sa garnison.", AdminRequestPayload.GUERRES);
     }
 
     static AdminActions.Result openNow(final MinecraftServer server, final IColony a, @Nullable final IColony b)
@@ -67,7 +68,7 @@ final class AdminPilotage
         {
             return AdminActions.Result.no("Ville introuvable.");
         }
-        return of(Diplomacy.adminOpenNow(server, a, b), "Préavis levé : " + a.getName() + " peut attaquer " + b.getName() + ".", AdminRequestPayload.GUERRES);
+        return of(Guerres.faireArriver(server, a, b), "Les troupes de " + a.getName() + " arrivent devant " + b.getName() + ".", AdminRequestPayload.GUERRES);
     }
 
     static AdminActions.Result launchAssault(final MinecraftServer server, final IColony a, @Nullable final IColony b)
@@ -76,13 +77,8 @@ final class AdminPilotage
         {
             return AdminActions.Result.no("Ville introuvable.");
         }
-        if (WarAssaults.assaulting(a.getID(), b.getID()))
-        {
-            return AdminActions.Result.no("Un assaut de " + a.getName() + " tourne déjà.");
-        }
-        final String refusal = WarAssaults.launch(server.overworld(), a, b, null, Collections.nCopies(LEGIONNAIRES, 0), Collections.nCopies(ARCHERS, 0),
-          null, false);
-        return of(refusal, "Assaut lancé sur " + b.getName() + " : " + LEGIONNAIRES + " légionnaires, " + ARCHERS + " archers.", AdminRequestPayload.GUERRES);
+        return of(WarCommands.attaquer(server.overworld(), a, b, Collections.nCopies(LEGIONNAIRES, 1), Collections.nCopies(ARCHERS, 1)),
+          "Bataille lancée sur " + b.getName() + " : " + LEGIONNAIRES + " légionnaires, " + ARCHERS + " archères.", AdminRequestPayload.GUERRES);
     }
 
     static AdminActions.Result endAssault(final IColony a, @Nullable final IColony b)

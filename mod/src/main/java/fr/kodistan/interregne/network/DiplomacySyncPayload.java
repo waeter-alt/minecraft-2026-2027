@@ -11,21 +11,33 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Server to client: every other colony of the dimension with the tie it has to {@code colony} (see
- * {@code Alliances.NONE/ALLIED/SENT/RECEIVED}), for the town hall's Diplomatie page. Also the guards {@code colony} can
- * send to war, the Influence a declaration costs, and the couronnes tribute a capitulation costs against what its treasury holds.
- * Aide de clan: the price of one soldier of a contingent and the most a contingent holds. {@code roadCost}: what tracing the
- * road to an ally costs the treasury (« Tracer la route »). {@code warRoadCost}: the couronnes a declaration takes when no road joins the two. {@code influence}: what {@code colony} holds, for a page showing a
- * colony other than the player's own (the HUD has the live value of his own).
+ * Server to client: every other colony of the dimension with what stands between it and {@code colony}, for the town hall's
+ * Diplomatie page. Also the soldiers {@code colony} can send and its treasury. Aide de clan: the price of one soldier of a
+ * contingent and the most a contingent holds. {@code roadCost}: what tracing the road to an ally costs (« Tracer la route »).
+ * {@code influence}: what {@code colony} holds, for a page showing a colony other than the player's own (the HUD has the live
+ * value of his own).
  */
-public record DiplomacySyncPayload(int colony, int legionAvailable, int archersAvailable, int warCost, long tribute, long treasury, long aidPrice, int aidMax,
-                                   List<Entry> entries, long roadCost, long influence,
-                                   long warRoadCost) implements CustomPacketPayload
+public record DiplomacySyncPayload(int colony, int legionAvailable, int archersAvailable, long treasury, long aidPrice, int aidMax, List<Entry> entries, long roadCost,
+                                   long influence) implements CustomPacketPayload
 {
-    public DiplomacySyncPayload(final int colony, final int legionAvailable, final int archersAvailable, final int warCost, final long tribute, final long treasury,
-                                final List<Entry> entries, final long influence)
+    /** What stands between the two towns. */
+    public enum Etat
     {
-        this(colony, legionAvailable, archersAvailable, warCost, tribute, treasury, 150L, 10, entries, 200L, influence, 300L);
+        NEUTRE,
+        /** This colony proposed an alliance and waits for the answer. */
+        PROPOSEE,
+        /** The other colony proposed one. */
+        RECUE,
+        ALLIEE,
+        /** The other colony is under a shield: it cannot be attacked. */
+        PROTEGEE,
+        MARCHE,
+        BATAILLE;
+
+        public boolean guerre()
+        {
+            return this == MARCHE || this == BATAILLE;
+        }
     }
 
     public static final int ROAD_NONE = 0;
@@ -34,6 +46,9 @@ public record DiplomacySyncPayload(int colony, int legionAvailable, int archersA
     public static final int ROAD_IMPOSSIBLE = 3;
     /** The road's way is being worked out (before its site starts). */
     public static final int ROAD_STUDYING = 4;
+
+    /** {@link Entry#arrivee}: the troops wait for the player (the tutorial's war). */
+    public static final int ATTEND_LE_JOUEUR = -1;
 
     /**
      * What the Diplomatie tab shows of the road between two colonies. A site under way wins over a road already there
@@ -49,45 +64,96 @@ public record DiplomacySyncPayload(int colony, int legionAvailable, int archersA
         return studying ? ROAD_STUDYING : building ? ROAD_BUILDING : ready ? ROAD_READY : why != 0 ? ROAD_IMPOSSIBLE : ROAD_NONE;
     }
 
-    public static final int CAMPAIGN_NONE = 0;
-    public static final int CAMPAIGN_MARCHING = 1;
-    public static final int CAMPAIGN_ASSAULTING = 2;
-
     /**
-     * {@code aidOut}: soldiers this colony keeps in reserve for that one; {@code aidIn}: the other way round.
-     * {@code engagedOut} / {@code engagedIn}: soldiers of that contingent still standing while it is out, -1 when it is not.
-     * {@code surrenderSeconds}: for an open war that colony wages on this one, the seconds before this one may demand its surrender
-     * (see {@link #SURRENDER_NO}). {@code lockHolder} / {@code lockSeconds}: for an open war this colony wages on that one, the other colony
-     * that has it reserved for its assaults and for how many seconds yet ({@code ""} and 0 when none).
-     * {@code roadLevel}: the level of the road joining the two when {@code roadState} is {@link #ROAD_READY}; {@code roadWhy}: when it is
-     * {@link #ROAD_IMPOSSIBLE}, why ({@code AllianceRoad.WHY_*}).
+     * @param bouclierSecondes seconds left on that colony's shield, 0 without one
+     * @param arrivee          on the march: seconds before the troops arrive, or {@link #ATTEND_LE_JOUEUR}
+     * @param attaquante       at war: {@code colony} is the one that attacks
+     * @param troupes          at war: soldiers on the road, or still standing in the battle
+     * @param revancheSecondes seconds left to attack that colony for free, 0 without that right
+     * @param tributSiPerdu    couronnes {@code colony} pays if it loses a war between the two now (surrender or repelled assault)
+     * @param prixInfluence    Influence an attack on that colony costs
+     * @param prixRoute        couronnes it costs on top, for the road when it is missing
+     * @param roadLevel        the level of the road joining the two when {@code roadState} is {@link #ROAD_READY}
+     * @param roadWhy          when it is {@link #ROAD_IMPOSSIBLE}, why ({@code AllianceRoad.WHY_*})
+     * @param aidOut           soldiers this colony keeps in reserve for that one; {@code aidIn}: the other way round
+     * @param engagedOut       soldiers of that contingent still standing while it is out, -1 when it is not; {@code engagedIn}: the other way round
      */
-    public record Entry(int id, String name, String owner, int citizens, int x, int z, int status, int noticeSeconds, int roadState, int campaign,
-                        int aidOut, int aidIn, int engagedOut, int engagedIn, int surrenderSeconds, String lockHolder, int lockSeconds, int roadLevel, int roadWhy)
+    public record Entry(int id, String name, String owner, int citizens, int x, int z, Etat etat, int bouclierSecondes, int arrivee, boolean attaquante, int troupes,
+                        int revancheSecondes, long tributSiPerdu, long prixInfluence, long prixRoute, int roadState, int roadLevel, int roadWhy, int aidOut, int aidIn,
+                        int engagedOut, int engagedIn)
     {
-        public Entry(final int id, final String name, final String owner, final int citizens, final int x, final int z, final int status, final int noticeSeconds,
-                     final int roadState, final int campaign, final int aidOut, final int aidIn, final int engagedOut, final int engagedIn, final int surrenderSeconds,
-                     final String lockHolder, final int lockSeconds)
+        /** A town with no war, shield nor aid. */
+        public Entry(final int id, final String name, final String owner, final int citizens, final int x, final int z, final Etat etat, final int roadState)
         {
-            this(id, name, owner, citizens, x, z, status, noticeSeconds, roadState, campaign, aidOut, aidIn, engagedOut, engagedIn, surrenderSeconds, lockHolder,
-              lockSeconds, 1, 0);
+            this(id, name, owner, citizens, x, z, etat, 0, 0, false, 0, 0, 0, 20, roadState == ROAD_READY || roadState == ROAD_BUILDING ? 0 : 300, roadState, 1, 0, 0, 0, -1, -1);
         }
 
-        public Entry(final int id, final String name, final String owner, final int citizens, final int x, final int z, final int status, final int noticeSeconds,
-                     final int roadState, final int campaign, final int aidOut, final int aidIn, final int engagedOut, final int engagedIn)
+        public Entry enGuerre(final int arrivee, final boolean attaquante, final int troupes, final long tributSiPerdu)
         {
-            this(id, name, owner, citizens, x, z, status, noticeSeconds, roadState, campaign, aidOut, aidIn, engagedOut, engagedIn, SURRENDER_NO, "", 0);
+            return new Entry(id, name, owner, citizens, x, z, etat, bouclierSecondes, arrivee, attaquante, troupes, revancheSecondes, tributSiPerdu, prixInfluence, prixRoute,
+              roadState, roadLevel, roadWhy, aidOut, aidIn, engagedOut, engagedIn);
         }
 
-        public Entry(final int id, final String name, final String owner, final int citizens, final int x, final int z, final int status, final int noticeSeconds,
-                     final int roadState, final int campaign)
+        public Entry protegee(final int secondes)
         {
-            this(id, name, owner, citizens, x, z, status, noticeSeconds, roadState, campaign, 0, 0, -1, -1);
+            return new Entry(id, name, owner, citizens, x, z, etat, secondes, arrivee, attaquante, troupes, revancheSecondes, tributSiPerdu, prixInfluence, prixRoute,
+              roadState, roadLevel, roadWhy, aidOut, aidIn, engagedOut, engagedIn);
+        }
+
+        public Entry prix(final long influence, final long route)
+        {
+            return new Entry(id, name, owner, citizens, x, z, etat, bouclierSecondes, arrivee, attaquante, troupes, revancheSecondes, tributSiPerdu, influence, route,
+              roadState, roadLevel, roadWhy, aidOut, aidIn, engagedOut, engagedIn);
+        }
+
+        public Entry route(final int niveau, final int why)
+        {
+            return new Entry(id, name, owner, citizens, x, z, etat, bouclierSecondes, arrivee, attaquante, troupes, revancheSecondes, tributSiPerdu, prixInfluence, prixRoute,
+              roadState, niveau, why, aidOut, aidIn, engagedOut, engagedIn);
+        }
+
+        public Entry aide(final int out, final int in, final int dehors, final int ici)
+        {
+            return new Entry(id, name, owner, citizens, x, z, etat, bouclierSecondes, arrivee, attaquante, troupes, revancheSecondes, tributSiPerdu, prixInfluence, prixRoute,
+              roadState, roadLevel, roadWhy, out, in, dehors, ici);
+        }
+
+        private static void write(final ByteBuf buf, final Entry e)
+        {
+            ByteBufCodecs.VAR_INT.encode(buf, e.id);
+            ByteBufCodecs.STRING_UTF8.encode(buf, e.name);
+            ByteBufCodecs.STRING_UTF8.encode(buf, e.owner);
+            ByteBufCodecs.VAR_INT.encode(buf, e.citizens);
+            ByteBufCodecs.INT.encode(buf, e.x);
+            ByteBufCodecs.INT.encode(buf, e.z);
+            ByteBufCodecs.VAR_INT.encode(buf, e.etat.ordinal());
+            ByteBufCodecs.VAR_INT.encode(buf, e.bouclierSecondes);
+            ByteBufCodecs.INT.encode(buf, e.arrivee);
+            ByteBufCodecs.BOOL.encode(buf, e.attaquante);
+            ByteBufCodecs.VAR_INT.encode(buf, e.troupes);
+            ByteBufCodecs.VAR_INT.encode(buf, e.revancheSecondes);
+            ByteBufCodecs.VAR_LONG.encode(buf, e.tributSiPerdu);
+            ByteBufCodecs.VAR_LONG.encode(buf, e.prixInfluence);
+            ByteBufCodecs.VAR_LONG.encode(buf, e.prixRoute);
+            ByteBufCodecs.VAR_INT.encode(buf, e.roadState);
+            ByteBufCodecs.VAR_INT.encode(buf, e.roadLevel);
+            ByteBufCodecs.VAR_INT.encode(buf, e.roadWhy);
+            ByteBufCodecs.VAR_INT.encode(buf, e.aidOut);
+            ByteBufCodecs.VAR_INT.encode(buf, e.aidIn);
+            ByteBufCodecs.INT.encode(buf, e.engagedOut);
+            ByteBufCodecs.INT.encode(buf, e.engagedIn);
+        }
+
+        private static Entry read(final ByteBuf buf)
+        {
+            return new Entry(ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf),
+              ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.INT.decode(buf), ByteBufCodecs.INT.decode(buf), Etat.values()[ByteBufCodecs.VAR_INT.decode(buf)],
+              ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.INT.decode(buf), ByteBufCodecs.BOOL.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
+              ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_LONG.decode(buf), ByteBufCodecs.VAR_LONG.decode(buf), ByteBufCodecs.VAR_LONG.decode(buf),
+              ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
+              ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.INT.decode(buf), ByteBufCodecs.INT.decode(buf));
         }
     }
-
-    /** {@link Entry#surrenderSeconds}: nothing to wait for, the attacker's troops are out (or there is no open war against this colony). 0 means the surrender may be demanded now. */
-    public static final int SURRENDER_NO = -1;
 
     public static final Type<DiplomacySyncPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "diplomacy_sync"));
 
@@ -95,43 +161,17 @@ public record DiplomacySyncPayload(int colony, int legionAvailable, int archersA
         ByteBufCodecs.VAR_INT.encode(buf, payload.colony());
         ByteBufCodecs.VAR_INT.encode(buf, payload.legionAvailable());
         ByteBufCodecs.VAR_INT.encode(buf, payload.archersAvailable());
-        ByteBufCodecs.VAR_INT.encode(buf, payload.warCost());
-        ByteBufCodecs.VAR_LONG.encode(buf, payload.tribute());
         ByteBufCodecs.VAR_LONG.encode(buf, payload.treasury());
         ByteBufCodecs.VAR_LONG.encode(buf, payload.aidPrice());
         ByteBufCodecs.VAR_INT.encode(buf, payload.aidMax());
         ByteBufCodecs.VAR_INT.encode(buf, payload.entries().size());
-        for (final Entry entry : payload.entries())
-        {
-            ByteBufCodecs.VAR_INT.encode(buf, entry.id());
-            ByteBufCodecs.STRING_UTF8.encode(buf, entry.name());
-            ByteBufCodecs.STRING_UTF8.encode(buf, entry.owner());
-            ByteBufCodecs.VAR_INT.encode(buf, entry.citizens());
-            ByteBufCodecs.INT.encode(buf, entry.x());
-            ByteBufCodecs.INT.encode(buf, entry.z());
-            ByteBufCodecs.VAR_INT.encode(buf, entry.status());
-            ByteBufCodecs.VAR_INT.encode(buf, entry.noticeSeconds());
-            ByteBufCodecs.VAR_INT.encode(buf, entry.roadState());
-            ByteBufCodecs.VAR_INT.encode(buf, entry.campaign());
-            ByteBufCodecs.VAR_INT.encode(buf, entry.aidOut());
-            ByteBufCodecs.VAR_INT.encode(buf, entry.aidIn());
-            ByteBufCodecs.INT.encode(buf, entry.engagedOut());
-            ByteBufCodecs.INT.encode(buf, entry.engagedIn());
-            ByteBufCodecs.INT.encode(buf, entry.surrenderSeconds());
-            ByteBufCodecs.STRING_UTF8.encode(buf, entry.lockHolder());
-            ByteBufCodecs.VAR_INT.encode(buf, entry.lockSeconds());
-            ByteBufCodecs.VAR_INT.encode(buf, entry.roadLevel());
-            ByteBufCodecs.VAR_INT.encode(buf, entry.roadWhy());
-        }
+        payload.entries().forEach(entry -> Entry.write(buf, entry));
         ByteBufCodecs.VAR_LONG.encode(buf, payload.roadCost());
         ByteBufCodecs.VAR_LONG.encode(buf, payload.influence());
-        ByteBufCodecs.VAR_LONG.encode(buf, payload.warRoadCost());
     }, buf -> {
         final int colony = ByteBufCodecs.VAR_INT.decode(buf);
         final int legion = ByteBufCodecs.VAR_INT.decode(buf);
         final int archers = ByteBufCodecs.VAR_INT.decode(buf);
-        final int warCost = ByteBufCodecs.VAR_INT.decode(buf);
-        final long tribute = ByteBufCodecs.VAR_LONG.decode(buf);
         final long treasury = ByteBufCodecs.VAR_LONG.decode(buf);
         final long aidPrice = ByteBufCodecs.VAR_LONG.decode(buf);
         final int aidMax = ByteBufCodecs.VAR_INT.decode(buf);
@@ -139,14 +179,9 @@ public record DiplomacySyncPayload(int colony, int legionAvailable, int archersA
         final List<Entry> entries = new ArrayList<>(count);
         for (int i = 0; i < count; i++)
         {
-            entries.add(new Entry(ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf),
-              ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.INT.decode(buf), ByteBufCodecs.INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
-              ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
-              ByteBufCodecs.INT.decode(buf), ByteBufCodecs.INT.decode(buf), ByteBufCodecs.INT.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf),
-              ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf)));
+            entries.add(Entry.read(buf));
         }
-        return new DiplomacySyncPayload(colony, legion, archers, warCost, tribute, treasury, aidPrice, aidMax, entries, ByteBufCodecs.VAR_LONG.decode(buf),
-          ByteBufCodecs.VAR_LONG.decode(buf), ByteBufCodecs.VAR_LONG.decode(buf));
+        return new DiplomacySyncPayload(colony, legion, archers, treasury, aidPrice, aidMax, entries, ByteBufCodecs.VAR_LONG.decode(buf), ByteBufCodecs.VAR_LONG.decode(buf));
     });
 
     @Override

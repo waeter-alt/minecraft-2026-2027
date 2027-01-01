@@ -21,9 +21,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The road a declaration of war lays between two colonies that have none: same tracing and building as a trade road,
- * dressed for war (deepslate, blackstone, soul lanterns). The declarer pays for it (its treasury, then the coins of
- * whoever declares); if no road can be traced, the price goes back where it came from and the troops will have to come without one.
+ * The road an attack lays between two colonies that have none: same tracing and building as a trade road,
+ * dressed for war (deepslate, blackstone, soul lanterns). The attacker pays for it (its treasury, then the coins of
+ * whoever attacks); if no road can be traced, the price goes back where it came from and the troops will have to come without one.
  * <p>
  * Once built it is an ordinary road of the registry: it stays after the war, like every road, but for the one to the tutorial's
  * rival ({@link RouteTuto}).
@@ -119,7 +119,7 @@ public final class WarRoad
                 if (!fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(level.getServer(), a, b)
                       || !fr.kodistan.interregne.war.WarMarches.marching(a, b) && !fr.kodistan.interregne.war.WarAssaults.assaulting(a, b))
                 {
-                    tell(level, a, "⚔ La route de guerre est achevée : les troupes peuvent marcher.");
+                    tell(level, a, "⚔ La route de guerre est achevée.");
                 }
                 tell(level, b, "⚔ La route de guerre de l'ennemi atteint tes terres.");
                 AllianceRoad.sync(level.getServer(), a, b);
@@ -155,7 +155,7 @@ public final class WarRoad
             return;
         }
         tell(level, a, "Aucune route de guerre possible jusqu'à l'ennemi" + (rendu.isEmpty() ? "." : " : " + rendu + ".")
-          + " Les troupes partiront sans route.");
+          + " Les troupes s'en passent.");
     }
 
     private static String refund(final MinecraftServer server, final RouteRegistry.Pair pair)

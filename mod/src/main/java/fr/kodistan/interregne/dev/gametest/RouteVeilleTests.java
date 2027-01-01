@@ -407,7 +407,7 @@ public final class RouteVeilleTests
             villes[1] = banc.ville("Partage B", 312, 104, 1);
             villes[2] = banc.ville("Partage C", 40, 168, 1);
             // A war road: the second one may not end on it, it goes to the gate itself
-            Wars.get(server).declare(villes[0].getID(), villes[1].getID(), banc.level.getGameTime());
+            GuerreEssai.ouvrir(server, villes[0], villes[1]);
             WarRoad.start(banc.level, villes[0], villes[1], null);
         });
         final ServerPlayer maire = banc.joueurs.get(1);
@@ -820,7 +820,7 @@ public final class RouteVeilleTests
     private static boolean annoncee(final ServerPlayer player)
     {
         return ((io.netty.channel.embedded.EmbeddedChannel) player.connection.getConnection().channel()).outboundMessages().stream()
-          .anyMatch(p -> p instanceof final net.minecraft.network.protocol.game.ClientboundSystemChatPacket chat && chat.content().getString().contains("les troupes peuvent marcher"));
+          .anyMatch(p -> p instanceof final net.minecraft.network.protocol.game.ClientboundSystemChatPacket chat && chat.content().getString().contains("La route de guerre est achevée"));
     }
 
     /** What players put on the track is there during the war and after it, the road laid around it. */
@@ -1091,12 +1091,12 @@ public final class RouteVeilleTests
         // The leaves settle their distance to the trunk first
         new Suite(banc, quand("les arbres posés", () -> helper.getTick() > 60, () -> {
             avant.putAll(banc.releve(7));
-            Wars.get(server).declare(villes[0].getID(), villes[1].getID(), banc.level.getGameTime() - fr.kodistan.interregne.politics.Diplomacy.noticeTicks());
+            GuerreEssai.ouvrir(server, villes[0], villes[1]);
             WarRoad.start(banc.level, villes[0], villes[1], null);
             if (tuto)
             {
-                final String refus = fr.kodistan.interregne.war.WarMarches.start(server, villes[0], villes[1], 0, 0);
-                helper.assertTrue(refus == null, "départ refusé : " + refus);
+                WarMarches.partir(villes[0].getID(), villes[1].getID(), List.of(), List.of());
+                fr.kodistan.interregne.tutorial.Rivale.onDepart(server, villes[0], villes[1]);
             }
             if (repli)
             {
@@ -1104,7 +1104,7 @@ public final class RouteVeilleTests
                 banc.placer(combattant, 300, 40);
             }
         }), quand("route de guerre construite", () -> banc.route() >= 0, () -> {
-            helper.assertTrue(annoncee(combattant) != tuto, tuto ? "« les troupes peuvent marcher », et elles attendent déjà devant la rivale" : "la fin du chantier n'est pas dite");
+            helper.assertTrue(annoncee(combattant) != tuto, tuto ? "« la route est achevée », et les troupes attendent déjà devant la rivale" : "la fin du chantier n'est pas dite");
             if (tuto)
             {
                 fr.kodistan.interregne.war.WarMarches.recall(server, villes[0], villes[1].getID());
@@ -1213,7 +1213,7 @@ public final class RouteVeilleTests
             final BlockPos centre = villes[1].getCenter();
             batir(banc, banc.joueurs.get(1), villes[1], 24, new WallTrace.Point(centre.getX() - 24, centre.getZ()));
             herse[0] = passage(banc, villes[1], "muraille bâtie");
-            Wars.get(server).declare(villes[0].getID(), villes[1].getID(), banc.level.getGameTime() - fr.kodistan.interregne.politics.Diplomacy.noticeTicks() - 1);
+            GuerreEssai.ouvrir(server, villes[0], villes[1]);
             WarRoad.start(banc.level, villes[0], villes[1], null);
         }), quand("route de guerre construite", () -> banc.route() >= 0, () -> {
             avant.putAll(banc.releve(7));
@@ -1266,7 +1266,7 @@ public final class RouteVeilleTests
             avant.putAll(banc.releve(7));
             final BlockPos centre = villes[1].getCenter();
             batir(banc, banc.joueurs.get(1), villes[1], 24, new WallTrace.Point(centre.getX() + 24, centre.getZ()));
-            Wars.get(server).declare(villes[0].getID(), villes[1].getID(), banc.level.getGameTime() - fr.kodistan.interregne.politics.Diplomacy.noticeTicks() - 1);
+            GuerreEssai.ouvrir(server, villes[0], villes[1]);
             final String surLEau = fr.kodistan.interregne.war.WarAssaults.launch(banc.level, villes[0], villes[1], null, List.of(2, 2), List.of(2), banc.at(282, 1, 40), false);
             helper.assertTrue(surLEau == null && fr.kodistan.interregne.war.WarAssaults.troopsOf(villes[1]).size() == 3, "ralliement au milieu de l'eau : " + surLEau);
             fr.kodistan.interregne.war.WarAssaults.recall(villes[0], villes[1].getID());
@@ -1306,13 +1306,13 @@ public final class RouteVeilleTests
             neutre[0] = banc.joueur("neutre_", 60, 44);
         });
         new Suite(banc, quand("le terrain posé", () -> helper.getTick() > 40, () -> {
-            Wars.get(server).declare(villes[0].getID(), villes[1].getID(), banc.level.getGameTime() - fr.kodistan.interregne.politics.Diplomacy.noticeTicks() - 1);
+            GuerreEssai.ouvrir(server, villes[0], villes[1]);
             WarRoad.start(banc.level, villes[0], villes[1], null);
         }), quand("route de guerre construite", () -> banc.route() >= 0, () -> {
             banc.placer(banc.joueurs.get(0), 60, 44);
             banc.placer(banc.joueurs.get(1), 62, 44);
             helper.assertTrue(CampsSync.vue(banc.joueurs.get(0)).vide(), "des camps avant la marche");
-            WarMarches.lancerEssai(villes[0], villes[1], List.of(2, 2), List.of(2));
+            WarMarches.lancerEssai(villes[0], villes[1], List.of(2, 2), List.of(2), 6000);
         }), quand("les troupes sur la route", () -> soldats(banc).size() == 3 && !CampsSync.envoye(banc.joueurs.get(0)).vide(), () -> {
             final CampsPayload envoi = CampsSync.envoye(banc.joueurs.get(0));
             final CampsPayload cible = CampsSync.envoye(banc.joueurs.get(1));
@@ -1325,7 +1325,7 @@ public final class RouteVeilleTests
             helper.assertTrue(envoi.etendards().isEmpty() && cible.etendards().isEmpty(), "un étendard avant l'assaut");
             helper.assertTrue(!envoi.ennemis().contains(banc.joueurs.get(1).getId()) && !cible.ennemis().contains(banc.joueurs.get(0).getId()), "un joueur a un contour avant l'assaut");
             helper.assertTrue(CampsSync.vue(neutre[0]).vide(), "un neutre a un camp");
-            helper.assertTrue(WarMarches.recall(server, villes[0], villes[1].getID()) == null, "rappel refusé");
+            helper.assertTrue(WarMarches.recall(server, villes[0], villes[1].getID()), "rappel refusé");
             helper.assertTrue(CampsSync.vue(banc.joueurs.get(0)).vide() && CampsSync.vue(banc.joueurs.get(1)).vide(), "des camps après le rappel");
         }));
     }

@@ -142,18 +142,16 @@ public final class Pause extends SavedData
 
     private static void recallCampaigns(final MinecraftServer server)
     {
-        final java.util.Set<Integer> towns = new java.util.HashSet<>();
+        final int guerres = fr.kodistan.interregne.politics.Guerres.annulerTout(server, "Le jeu est en pause.");
+        // An assault of a town on itself (/war etendard) has no war
         for (final IColony[] pair : WarAssaults.running())
         {
-            towns.add(pair[0].getID());
-            towns.add(pair[1].getID());
             WarAssaults.recall(pair[0], pair[1].getID());
         }
-        WarMarches.recallAll(server);
         AssaultRespawn.forgetAll();
-        if (!towns.isEmpty())
+        if (guerres > 0)
         {
-            InterregneMod.LOGGER.info("[admin] pause : assauts rappelés sans vainqueur ({} villes)", towns.size());
+            InterregneMod.LOGGER.info("[admin] pause : {} guerres annulées", guerres);
         }
     }
 

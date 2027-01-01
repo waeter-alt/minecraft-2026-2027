@@ -7,7 +7,6 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.ConstructionManager;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.network.WallBuildPayload;
-import fr.kodistan.interregne.politics.Diplomacy;
 import fr.kodistan.interregne.politics.Wars;
 import fr.kodistan.interregne.routes.RouteBuilder;
 import fr.kodistan.interregne.routes.RouteEnds;
@@ -247,7 +246,7 @@ public final class RouteAssautTests
                 }
             }
         });
-        Wars.get(server).declare(a.getID(), d.getID(), server.overworld().getGameTime() - Diplomacy.noticeTicks() - 1);
+        GuerreEssai.ouvrir(server, a, d);
         helper.runAfterDelay(70, () -> etape(nettoyer, () -> {
             final BlockPos rally = new BlockPos(hall.getX() + ecart(depart), hall.getY(), hall.getZ() + depart);
             final String refus = WarAssaults.launch(level, a, d, null, Collections.nCopies(6, 2), Collections.nCopies(3, 2), rally, false);

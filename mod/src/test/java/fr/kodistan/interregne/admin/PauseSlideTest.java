@@ -15,8 +15,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class PauseSlideTest
 {
-    private static final long NOTICE = 3600;
-
     @Test
     void elapsedNeverGoesBack()
     {
@@ -27,16 +25,12 @@ class PauseSlideTest
     }
 
     @Test
-    void warDeadlinesKeepWhatIsLeftWhileTheGameRuns()
+    void aShieldKeepsWhatIsLeftWhileTheGameRuns()
     {
         final Wars wars = new Wars();
-        wars.declare(1, 2, 1000);
         wars.shield(3, 5000);
-        wars.startLock(1, 2, 1000, 2000);
         long now = 1500;
-        final long notice = wars.noticeLeft(1, 2, now, NOTICE);
         final long shield = wars.shieldLeft(3, now);
-        final long lock = wars.lockLeft(2, now);
         // Ten pauses in a row, each a second slid ten times
         for (int pause = 0; pause < 10; pause++)
         {
@@ -45,26 +39,11 @@ class PauseSlideTest
                 final long next = now + 20;
                 wars.slideGameTime(PauseClock.elapsed(now, next));
                 now = next;
-                assertEquals(notice, wars.noticeLeft(1, 2, now, NOTICE));
                 assertEquals(shield, wars.shieldLeft(3, now));
-                assertEquals(lock, wars.lockLeft(2, now));
             }
-            // Out of the pause the game runs: deadlines come closer, then the next pause holds them again
-            now += 0;
         }
-        assertTrue(wars.declaredAt(1, 2) <= now, "a slid declaration never lies in the future");
         wars.slideGameTime(-500);
-        assertEquals(notice, wars.noticeLeft(1, 2, now, NOTICE), "a negative slide changes nothing");
-    }
-
-    @Test
-    void outOfAPauseTheNoticeRunsOutAndTheWarOpens()
-    {
-        final Wars wars = new Wars();
-        wars.declare(1, 2, 0);
-        wars.slideGameTime(1000);
-        assertFalse(wars.isOpen(1, 2, 1000 + NOTICE - 1, NOTICE));
-        assertTrue(wars.isOpen(1, 2, 1000 + NOTICE, NOTICE), "a slid war still opens: the pause only delays it by its own length");
+        assertEquals(shield, wars.shieldLeft(3, now), "a negative slide changes nothing");
     }
 
     @Test

@@ -233,7 +233,7 @@ public final class AbandonTests
             final long tresor = RegionalTreasury.get(server).balance(ville);
             ok(tresor >= 500, "le trésor est garni");
             Influence.add(server, id, 120, "test abandon");
-            Wars.get(server).declare(autre.getID(), id, level.getGameTime());
+            GuerreEssai.ouvrir(server, autre.getID(), id);
             Alliances.get(server).doPropose(id, autre.getID());
             Alliances.get(server).doAccept(autre.getID(), id);
             RouteRegistry.get(server).linkColonies(id, autre.getID());
@@ -272,8 +272,8 @@ public final class AbandonTests
             ok(!Contracts.get(server).colonyIds().contains(id), "plus de contrat");
             ok(RouteRegistry.get(server).colonyIds().contains(id), "les routes restent");
             // No war, no alliance with it
-            final String guerre = Diplomacy.apply(o, autre, ville, DiplomacyActionPayload.DECLARE_WAR);
-            ok(guerre != null && guerre.contains("abandonnée"), "déclaration de guerre refusée : " + guerre);
+            final String guerre = GuerreEssai.attaquer(o, autre, ville, 1, 0);
+            ok(guerre != null && guerre.contains("abandonnée"), "attaque refusée : " + guerre);
             ok(!Wars.get(server).between(id, autre.getID()), "aucune guerre déclarée");
             ok(Diplomacy.apply(o, autre, ville, DiplomacyActionPayload.PROPOSE) != null, "alliance refusée");
 

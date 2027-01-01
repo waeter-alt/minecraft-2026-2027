@@ -89,35 +89,39 @@ Code : `war/SiegeBanners` (règles), `war/SiegeBannerEntity` (modèle), `client/
 - **Capture** : défenseurs (et alliés du défenseur) dans le cercle (`siegeBannerRadius` = 6) sans assaillant : le drapeau descend, `siegeBannerCaptureSeconds` (20 s) seul, plus vite à plusieurs (plafond 3). Un assaillant (joueur ou troupe) dans le cercle gèle la capture ; un cercle vide la fait remonter lentement (3× plus lent). À 100 % : cor de raid, annonce, l'étendard disparaît. **Pas de replantation** dans le même assaut.
 - **Visible** : rayon aux couleurs de l'assaillant (vu au-delà de la distance d'affichage, clignote pendant une capture), cercle lumineux au sol qui se remplit comme une jauge, repère à l'écran (icône + distance, collé au bord, caché à moins de 32 m). Rendu additif « éclair » vanilla, aucun shader à nous ni passe post-process : n'interfère pas avec le shaderpack d'un joueur.
 - **Indestructible** : entité non sauvegardée, ni frappable ni poussable ; elle est recréée quand son chunk se charge.
-- **Tests** (op) : `/war assaut-de <attaquant> <défenseur> [légionnaires archers]` (la guerre doit être ouverte : `/diplomatie guerre <a> <b> true`), `/war etendard <défenseur>` (état), `/war etendard <défenseur> figer <pourcent> <état 0-3>` (fige un état pour le regarder ; `-1` rend la main au jeu, état 3 l'abat).
+- **Tests** (op) : `/war assaut-de <attaquant> <défenseur> [légionnaires archers] [niveau]` (ouvre la guerre et la bataille d'un coup, avec des troupes neuves ; 24 de chaque au plus), `/war etendard <défenseur>` (état), `/war etendard <défenseur> figer <pourcent> <état 0-3>` (fige un état pour le regarder ; `-1` rend la main au jeu, état 3 l'abat).
 
-## Verrou d'assaut : une colonie à la fois
+## Une guerre = une bataille
 
-- Quand une colonie A lance un assaut contre D, **D est réservée à A pendant 2 h de temps de jeu** (`warAssaultLockMinutes` = 120), comptées depuis ce premier assaut. A peut relancer des assauts contre D pendant la fenêtre, mais elle ne se prolonge pas.
-- Les autres colonies en guerre contre D sont refusées : « D est aux prises avec A : encore N min avant de pouvoir l'attaquer. » Le refus tombe au départ de la troupe (le bouton « Lancer l'assaut » est grisé dans la Diplomatie, la raison au survol) et à l'arrivée si la fenêtre s'est fermée entre-temps.
-- La fenêtre expirée, le premier qui lance un assaut prend une nouvelle fenêtre de 2 h. Le verrou tombe aussitôt que la guerre A–D se termine (paix, capitulation, reddition, chute). Il est sauvegardé (`Wars`) et survit à un redémarrage.
+Code : `politics/Guerres` (attaquer, se rendre, annuler), `politics/PrixAttaque` (seule fonction de prix), `politics/Wars` (état sauvegardé), `politics/WarRules` (issues).
 
-## Assaut repoussé : l'attaquant perd la guerre (Duncan, 2026-12-24)
+- **Attaquer** (Diplomatie) : soldats choisis, « Attaquer » puis « Confirmer ». Prix : `warDeclarationCost` Influence, plus `warRoadCost` couronnes s'il n'y a pas de route entre les deux villes. Tous les contrôles passent avant le paiement : un refus ne coûte ni Influence, ni couronne, ni soldat. Le client envoie le prix affiché ; plus cher entre-temps, l'attaque est refusée.
+- **Une seule à la fois** : une ville n'attaque qu'une ville à la fois, et une ville n'est attaquée que par une ville à la fois.
+- **Marche** : les troupes arrivent `warMarchSeconds` (180 s) après l'attaque, quelle que soit la distance. La ville attaquée est prévenue tout de suite.
+- **Bataille** : à l'arrivée. Elle finit la guerre, quelle que soit l'issue.
 
-Un assaut fini sans prise de l'hôtel de ville parce que toutes les troupes sont tombées ou que le chrono a atteint zéro ferme aussitôt la guerre, perdue par l'attaquant, aux conditions de la reddition imposée ci-dessous : troupes en marche rappelées, tribut, Influence de victoire au défenseur, bouclier de 2 h à l'attaquant. Bilan de guerre des deux côtés, cause « Assaut repoussé ». Un rappel par l'attaquant ou un arrêt du serveur ne comptent pas.
+### Issues
 
-Sans un coup porté pendant l'assaut (GUE-06), le défenseur ne gagne ni l'Influence de l'assaut repoussé ni celle de la victoire : la guerre se ferme quand même.
+| Issue | Perd | Tribut | Influence de victoire | Bouclier |
+|---|---|---|---|---|
+| Hôtel de ville pris | défenseure | non (le butin a été pris en détruisant) | oui | défenseure |
+| Assaut repoussé (troupes tombées ou chrono à zéro) | attaquante | oui | si un coup a été échangé | attaquante, si un coup a été échangé |
+| L'attaquante se rend | attaquante | oui | si un coup a été échangé | attaquante, si un coup a été échangé |
+| La défenseure se rend | défenseure | oui | si un coup a été échangé | défenseure |
 
-Tuto de la rivale : son assaut repoussé ferme sa guerre sans bouclier ni tribut (`Rivale.onAssautFini`), et la revanche du joueur est une autre guerre, déclarée par lui. Si l'assaut du joueur est repoussé pendant la revanche, il perd cette guerre comme n'importe quel attaquant et peut la redéclarer, gratuitement.
+- **Se rendre** : les deux camps, en marche comme en bataille (deux clics dans la Diplomatie).
+- **Tribut** : `warTributePercent` (25 %) de tout le trésor du perdant. La réserve inviolable (`warTreasuryReserve`) ne protège que du butin.
+- **Coup échangé** : un joueur ou une troupe d'un camp a touché l'autre pendant la bataille. Sans lui, deux villes complices se passeraient l'Influence et le bouclier.
+- **Bouclier** : `warShieldSeconds` (2 h).
 
-## Reddition imposée par le défenseur
+### Guerre annulée
 
-Bouton « Exiger la reddition » de l'onglet Diplomatie, à côté de « Capituler » (deux clics). Disponible quand, dans cette guerre (un assaut repoussé, lui, ferme la guerre tout seul) :
+`Guerres.annuler` est la seule annulation : pause du jeu, redémarrage du serveur, bataille impossible à l'arrivée, guerre sans marche ni bataille (vérifié chaque seconde), `/diplomatie paix`, « Sans vainqueur » dans la tablette. Pas de vainqueur, de tribut ni de bouclier ; les soldats rentrent et l'Influence **réellement payée** est rendue (rien pour une attaque gratuite de l'Intendance). La route payée reste.
 
-- l'attaquant n'a lancé **aucun assaut depuis 6 h de temps de jeu** (`warIdleSurrenderHours`), comptées depuis la fin du préavis ou la fin de son dernier assaut. Troupes en marche ou sur le terrain : pas d'inaction, donc indisponible.
+### Tuto de la rivale
 
-Effets : la guerre se ferme comme une défaite de l'attaquant (ses troupes rentrent). Un **tribut** est pris au trésor régional de l'attaquant et versé au défenseur : une part de ce trésor (`warTributePercent`, 25 % par défaut, comme pour la capitulation), sans jamais descendre sous la réserve inviolable du butin (`warTreasuryReserve`) ; il peut donc être partiel ou nul. Le défenseur gagne l'Influence de victoire (`warVictoryInfluence`). Le **bouclier de 2 h va à l'attaquant**, qui a perdu. Bilan de guerre des deux côtés, cause « Reddition imposée ». Indisponible : bouton grisé, le survol dit la condition manquante et le temps d'inaction restant.
+Attaquer la rivale est gratuit, sans soldat si l'on veut : les troupes offertes attendent le joueur devant elle. Perdre ou se rendre ne coûte rien (ni tribut ni bouclier) et il peut la réattaquer aussitôt. Quand c'est elle qui attaque, elle refuse la reddition : il faut repousser son assaut.
 
-## Fins d'assaut
-
-- Hôtel de ville tombé : victoire de l'attaquant.
-- Toutes les troupes mortes : repoussé, l'attaquant perd la guerre.
-- Chrono à zéro : repoussé (idem).
-- Rappel des troupes par l'attaquant, ou arrêt du serveur.
+Tests : `WarRulesTests` (deux vraies villes), `RivaleTests`, `RevueTutoTests`.
 
 Les messages d'assaut vont aux membres connectés des deux colonies.

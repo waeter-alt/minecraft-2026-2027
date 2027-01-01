@@ -6,7 +6,6 @@ import com.minecolonies.api.colony.buildings.IBuilding;
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.economy.RegionalTreasury;
-import fr.kodistan.interregne.politics.Diplomacy;
 import fr.kodistan.interregne.politics.Wars;
 import fr.kodistan.interregne.war.AssaultTroop;
 import fr.kodistan.interregne.war.PlayerWalls;
@@ -309,7 +308,7 @@ public final class PlayerWallTests
         fx.hall = d.getCenter();
         final Wars wars = Wars.get(server);
         final long t0 = server.overworld().getGameTime();
-        wars.declare(a.getID(), d.getID(), t0 - Diplomacy.noticeTicks() - 1);
+        GuerreEssai.ouvrir(server, a, d);
         // The ring stands 3 blocks outside the town hall's footprint, whatever its blueprint's size
         final IBuilding building = d.getBuildingManager().getBuilding(fx.hall);
         // A building never built is no target: the town hall stands at level 1 (its blocks need not be there)

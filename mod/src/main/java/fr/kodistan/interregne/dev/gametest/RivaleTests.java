@@ -13,6 +13,7 @@ import fr.kodistan.interregne.network.DiplomacyActionPayload;
 import fr.kodistan.interregne.network.WallBuildPayload;
 import fr.kodistan.interregne.politics.Diplomacy;
 import fr.kodistan.interregne.politics.Influence;
+import fr.kodistan.interregne.politics.Guerres;
 import fr.kodistan.interregne.politics.Wars;
 import fr.kodistan.interregne.tutorial.Parcours;
 import fr.kodistan.interregne.tutorial.Rivale;
@@ -137,17 +138,14 @@ public final class RivaleTests
             helper.assertTrue(actions(m).contains(Parcours.REPOUSSE), "« repousse » pas compté");
             helper.assertTrue(!Wars.get(m.server).between(m.ville.getID(), rival.getID()), "la guerre de la rivale dure encore");
             final long influence = Influence.get(m.server, m.ville.getID());
-            final String refus = Diplomacy.apply(m.joueur, m.ville, rival, DiplomacyActionPayload.DECLARE_WAR);
-            helper.assertTrue(refus == null, "déclaration refusée : " + refus);
-            helper.assertTrue(Diplomacy.mayAssault(m.server, m.ville.getID(), rival.getID()), "préavis sur la guerre du tuto");
-            helper.assertTrue(Influence.get(m.server, m.ville.getID()) == influence, "la déclaration a coûté de l'Influence");
-            helper.assertTrue(actions(m).contains(Parcours.GUERRE), "« guerre » pas comptée");
-            final String marche = WarMarches.start(m.server, m.ville, rival, 0, 0);
-            helper.assertTrue(marche == null, "départ sans soldat refusé : " + marche);
-            helper.assertTrue(actions(m).contains(Parcours.ASSAUT), "« assaut » pas compté");
-            WarMarches.recall(m.server, m.ville, rival.getID());
-            helper.assertTrue(!actions(m).contains(Parcours.ASSAUT), "troupes rappelées, et la carte ne redemande pas l'assaut");
-            helper.assertTrue(WarMarches.start(m.server, m.ville, rival, 0, 0) == null, "second départ refusé");
+            final String refus = GuerreEssai.attaquer(m.joueur, m.ville, rival, 0, 0);
+            helper.assertTrue(refus == null, "attaque sans soldat refusée : " + refus);
+            helper.assertTrue(Influence.get(m.server, m.ville.getID()) == influence, "l'attaque a coûté de l'Influence");
+            helper.assertTrue(actions(m).contains(Parcours.GUERRE) && actions(m).contains(Parcours.ASSAUT), "« guerre » ou « assaut » pas compté : " + actions(m));
+            final String reddition = Diplomacy.apply(m.joueur, m.ville, rival, DiplomacyActionPayload.SE_RENDRE);
+            helper.assertTrue(reddition == null && !WarMarches.marching(m.ville.getID(), rival.getID()), "reddition à la rivale refusée, ou troupes restées : " + reddition);
+            helper.assertTrue(!actions(m).contains(Parcours.GUERRE) && !actions(m).contains(Parcours.ASSAUT), "il s'est rendu, et la carte ne redemande pas l'attaque");
+            helper.assertTrue(GuerreEssai.attaquer(m.joueur, m.ville, rival, 0, 0) == null, "seconde attaque refusée");
         }));
         helper.runAfterDelay(940, () -> etape(helper, m, () -> {
             final IColony rival = rivale(m, e);
@@ -206,11 +204,11 @@ public final class RivaleTests
             e.phase = RivaleData.DEFENSE;
             final String refus = Rivale.attaquer(m.level, m.ville, rivale(m, e), e);
             helper.assertTrue(refus == null, "assaut refusé : " + refus);
-            // Cut short (a restart): the assault ends with no winner, the rival keeps its war and comes back
-            WarAssaults.recall(rivale(m, e), m.ville.getID());
+            // Cut short (a restart): its war is called off with no winner, and the rival comes back with a new one
+            Guerres.annuler(m.server, Wars.get(m.server).war(e.rivale, m.ville.getID()), "Essai.");
+            helper.assertTrue(!WarAssaults.hasAssault(m.ville), "l'assaut dure après sa guerre");
             helper.assertTrue(e.phase == RivaleData.DEFENSE, "un assaut écourté a changé la phase : " + e.phase);
-            // Its assault over, the rival is still at war, and he may leave his town all the same
-            helper.assertTrue(Wars.get(m.server).declaredBy(e.rivale, m.ville.getID()), "la rivale n'est plus en guerre");
+            helper.assertFalse(Wars.get(m.server).between(e.rivale, m.ville.getID()), "la rivale est encore en guerre sans assaut");
             helper.assertFalse(fr.kodistan.interregne.politics.membres.Membres.guerre(m.server, m.ville.getID()), "la rivale au loin empêche de quitter la ville");
             e.pret = true;
             Rivale.etape(m.server, m.ville);

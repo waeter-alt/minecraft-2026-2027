@@ -389,9 +389,9 @@ public final class ClientAdmin
         joueur = new UUID(0, 8);
 
         guerres = new AdminGuerresPayload(List.of(
-          new AdminGuerresPayload.GuerreRow(1, 2, towns.get(0).nom(), towns.get(1).nom(), true, 0, true, 252, 35, false),
-          new AdminGuerresPayload.GuerreRow(3, 4, towns.get(2).nom(), towns.get(3).nom(), true, 0, false, 0, 0, true),
-          new AdminGuerresPayload.GuerreRow(7, 2, towns.get(6).nom(), towns.get(1).nom(), false, 1500, false, 0, 0, false)),
+          new AdminGuerresPayload.GuerreRow(1, 2, towns.get(0).nom(), towns.get(1).nom(), 0, true, 252, 35),
+          new AdminGuerresPayload.GuerreRow(3, 4, towns.get(2).nom(), towns.get(3).nom(), 95, false, 0, 0),
+          new AdminGuerresPayload.GuerreRow(7, 2, towns.get(6).nom(), towns.get(1).nom(), AdminGuerresPayload.ATTEND, false, 0, 0)),
           List.of(new AdminGuerresPayload.BouclierRow(6, towns.get(5).nom(), 7200), new AdminGuerresPayload.BouclierRow(9, towns.get(8).nom(), 86_000)),
           List.of(new AdminGuerresPayload.AllianceRow(1, 5, towns.get(0).nom(), towns.get(4).nom()),
             new AdminGuerresPayload.AllianceRow(9, 10, towns.get(8).nom(), towns.get(9).nom())));

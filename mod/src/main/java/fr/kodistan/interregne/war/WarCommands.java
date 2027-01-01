@@ -24,6 +24,7 @@ import static net.minecraft.commands.Commands.literal;
  * Slice commands: the assault is triggered by hand while the war table UI doesn't exist yet.
  * <pre>
  *   /war assault [legionnaires] [archers]       — assault the colony the player stands in (default 3 légionnaires, op)
+ *   /war assaut-de &lt;a&gt; &lt;b&gt; [lég] [arch] [niveau] — a war of a on b and its battle, at once and for free (op)
  *   /war stop                                   — pull every troop out (op)
  *   /war debug archers-siege-only &lt;true|false&gt; — dev-only: archers skip their guard scan and bombard outright
  *   /war debug troop-level &lt;1-5&gt;                — dev-only: look of every légionnaire and archer (one model per upgrade level)
@@ -47,11 +48,15 @@ public final class WarCommands
           .then(literal("assaut-de")
             .then(net.minecraft.commands.Commands.argument("attaquant", IntegerArgumentType.integer(1))
               .then(net.minecraft.commands.Commands.argument("defenseur", IntegerArgumentType.integer(1))
-                .executes(ctx -> assaultFrom(ctx, 3, 0))
-                .then(net.minecraft.commands.Commands.argument("legionnaires", IntegerArgumentType.integer(0, 12))
-                  .then(net.minecraft.commands.Commands.argument("archers", IntegerArgumentType.integer(0, 12))
+                .executes(ctx -> assaultFrom(ctx, 3, 0, 1))
+                .then(net.minecraft.commands.Commands.argument("legionnaires", IntegerArgumentType.integer(0, 24))
+                  .executes(ctx -> assaultFrom(ctx, IntegerArgumentType.getInteger(ctx, "legionnaires"), 0, 1))
+                  .then(net.minecraft.commands.Commands.argument("archers", IntegerArgumentType.integer(0, 24))
                     .executes(ctx -> assaultFrom(ctx, IntegerArgumentType.getInteger(ctx, "legionnaires"),
-                      IntegerArgumentType.getInteger(ctx, "archers"))))))))
+                      IntegerArgumentType.getInteger(ctx, "archers"), 1))
+                    .then(net.minecraft.commands.Commands.argument("niveau", IntegerArgumentType.integer(1, AssaultTroop.MAX_LEVEL))
+                      .executes(ctx -> assaultFrom(ctx, IntegerArgumentType.getInteger(ctx, "legionnaires"),
+                        IntegerArgumentType.getInteger(ctx, "archers"), IntegerArgumentType.getInteger(ctx, "niveau")))))))))
           .then(literal("etendard")
             .then(net.minecraft.commands.Commands.argument("defenseur", IntegerArgumentType.integer(1))
               .executes(ctx -> {
@@ -108,12 +113,13 @@ public final class WarCommands
     }
 
     /**
-     * Test shortcut: an assault of one colony on another, as if the attacker's troops had just marched in (fresh troops,
-     * not taken from its garrison). The war must be open, e.g. {@code /diplomatie guerre <a> <b> immediat}.
+     * Test shortcut: a war of one colony on another and its battle in one go, as if the attacker's troops had just marched in
+     * (fresh troops, not taken from its garrison). Free: nothing is given back if it is called off.
      */
-    private static int assaultFrom(final CommandContext<CommandSourceStack> ctx, final int legionnaires, final int archers)
+    private static int assaultFrom(final CommandContext<CommandSourceStack> ctx, final int legionnaires, final int archers, final int niveau)
     {
-        final ServerLevel level = ctx.getSource().getServer().overworld();
+        final net.minecraft.server.MinecraftServer server = ctx.getSource().getServer();
+        final ServerLevel level = server.overworld();
         final IColony attacker = com.minecolonies.api.colony.IColonyManager.getInstance()
           .getColonyByWorld(IntegerArgumentType.getInteger(ctx, "attaquant"), level);
         final IColony defender = com.minecolonies.api.colony.IColonyManager.getInstance()
@@ -123,9 +129,7 @@ public final class WarCommands
             ctx.getSource().sendFailure(Component.literal("Deux villes différentes, par leur numéro (/mc colony list)."));
             return 0;
         }
-        final java.util.List<Integer> legion = java.util.Collections.nCopies(legionnaires, 1);
-        final java.util.List<Integer> bows = java.util.Collections.nCopies(archers, 1);
-        final String refusal = WarAssaults.launch(level, attacker, defender, null, legion, bows, null, false);
+        final String refusal = attaquer(level, attacker, defender, java.util.Collections.nCopies(legionnaires, niveau), java.util.Collections.nCopies(archers, niveau));
         if (refusal != null)
         {
             ctx.getSource().sendFailure(Component.literal(refusal));
@@ -133,6 +137,36 @@ public final class WarCommands
         }
         ctx.getSource().sendSystemMessage(Component.literal("Assaut lancé : " + SiegeBanners.describe(defender.getID())));
         return 1;
+    }
+
+    /** The war and its battle, or neither: the refusal. */
+    @org.jetbrains.annotations.Nullable
+    public static String attaquer(final ServerLevel level, final IColony attacker, final IColony defender, final java.util.List<Integer> legion,
+      final java.util.List<Integer> archers)
+    {
+        final net.minecraft.server.MinecraftServer server = level.getServer();
+        final String refus = fr.kodistan.interregne.admin.Pause.active() ? fr.kodistan.interregne.admin.Pause.REFUS
+          : fr.kodistan.interregne.politics.Guerres.empechement(server, attacker, defender);
+        if (refus != null)
+        {
+            return refus;
+        }
+        final PointDeDepart.Depart depart = PointDeDepart.immediat(level, attacker, defender, legion.size(), archers.size(), null);
+        if (depart == null)
+        {
+            ZoneDeBataille.ouvrirPourUnEssai(level, attacker, defender);
+            return "Le terrain autour de cette ville se charge : réessaie dans quelques secondes.";
+        }
+        final fr.kodistan.interregne.politics.Wars wars = fr.kodistan.interregne.politics.Wars.get(server);
+        fr.kodistan.interregne.politics.Diplomacy.cutTies(server, attacker.getID(), defender.getID());
+        wars.ouvrir(attacker.getID(), defender.getID(), level.getGameTime(), level.getGameTime(), 0, 0);
+        final String refusal = WarAssaults.lancer(level, attacker, defender, null, legion, archers, depart, false, java.util.List.of(), java.util.List.of());
+        if (refusal != null)
+        {
+            wars.end(attacker.getID(), defender.getID());
+        }
+        fr.kodistan.interregne.politics.Alliances.broadcast(server, attacker, defender);
+        return refusal;
     }
 
     private static int stop(final CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException
