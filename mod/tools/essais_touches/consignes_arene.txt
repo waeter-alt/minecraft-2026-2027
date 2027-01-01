@@ -26,9 +26,15 @@ wait 10
 log === noms des bonus améliorés
 press key.inventory
 wait 10
-survol 249 296
+survol 167 217
 wait 10
-shot co-noms
+shot co-noms-arme
+survol 167 100
+wait 10
+shot co-noms-plastron
+survol 236 134
+wait 10
+shot co-noms-gauche
 key 256
 wait 10
 say /effect give @s minecraft:resistance infinite 4 true
