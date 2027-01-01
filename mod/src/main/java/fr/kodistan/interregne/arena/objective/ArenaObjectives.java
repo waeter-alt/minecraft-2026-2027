@@ -59,6 +59,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -114,6 +115,12 @@ public final class ArenaObjectives
     /** Keys of the state's {@code extra}: the list of per-objective details, and the last announcement. */
     public static final String EXTRA_LIST = "objectifs";
     public static final String EXTRA_ANNOUNCE = "objectif_annonce";
+    /** In a detail: ticks before it opens, ticks before it is held or closes, ticks before a dropped relic goes back. */
+    private static final String WAIT = "attente";
+    private static final String LEFT = "reste";
+    private static final String ON_GROUND = "sol";
+    /** The keys of a detail that go down by themselves, in ticks. */
+    public static final List<String> COUNTDOWNS = List.of(WAIT, LEFT, ON_GROUND);
 
     /** What a gimmick does when an objective is taken (Forge, Feu de la tour, Noyau, Cœur, Porte dorée). */
     @FunctionalInterface
@@ -157,6 +164,8 @@ public final class ArenaObjectives
         @Nullable
         Side side;
         boolean contested;
+        /** The {@link Side#key} of each side standing in it. */
+        Set<String> inside = Set.of();
         /** Ticks before it opens at {@link #place}, 0 when open. */
         int wait;
         /** Ticks open since it came to this place. */
@@ -231,6 +240,8 @@ public final class ArenaObjectives
         final Random random = new Random();
         int players;
         int ticks;
+        /** Game time of the last tick. */
+        long tickedAt = Long.MIN_VALUE;
         @Nullable
         Announce announce;
 
@@ -366,6 +377,7 @@ public final class ArenaObjectives
             return;
         }
         state.ticks++;
+        state.tickedAt = level.getGameTime();
         state.players = (int) players.stream().filter(player -> !ArenaIncognito.is(player)).count();
         final List<ServerPlayer> fighters = ArenaTargets.fighters(level, arena);
         for (final Live live : state.objectives)
@@ -450,6 +462,7 @@ public final class ArenaObjectives
                 continue;
             }
             hill.open++;
+            final Set<String> before = hill.inside;
             final Map<String, List<ServerPlayer>> inside = new LinkedHashMap<>();
             final Map<String, Side> sides = new LinkedHashMap<>();
             for (final ServerPlayer fighter : fighters)
@@ -461,6 +474,7 @@ public final class ArenaObjectives
                     sides.putIfAbsent(side.key(), side);
                 }
             }
+            hill.inside = Set.copyOf(sides.keySet());
             if (inside.isEmpty())
             {
                 hill.contested = false;
@@ -519,6 +533,10 @@ public final class ArenaObjectives
                     captureHill(level, arena, state, zone, hill, inside.get(side.key()), side);
                 }
             }
+            if (!hill.inside.equals(before))
+            {
+                ArenaEvents.pushAll(level.getServer(), arena.id());
+            }
         }
     }
 
@@ -543,6 +561,7 @@ public final class ArenaObjectives
         hill.got = 0;
         hill.side = null;
         hill.contested = false;
+        hill.inside = Set.of();
         hill.open = 0;
         hill.wait = wait;
     }
@@ -1133,7 +1152,7 @@ public final class ArenaObjectives
                     final CompoundTag detail = detail(builder.objectives.size());
                     if (hill.wait > 0)
                     {
-                        detail.putInt("attente", hill.wait);
+                        detail.putInt(WAIT, hill.wait);
                     }
                     detail.putFloat("rayon", (float) zone.def.radius());
                     detail.putFloat("hauteur", (float) zone.def.height());
@@ -1155,11 +1174,11 @@ public final class ArenaObjectives
                         pos = holder.position().add(0, 2.2, 0);
                     }
                     detail.putUUID("porteur", carrier.carrier);
-                    detail.putInt("reste", Math.max(0, holdTicks - carrier.held));
+                    detail.putInt(LEFT, Math.max(0, holdTicks - carrier.held));
                 }
                 if (carrier.ground != null)
                 {
-                    detail.putInt("sol", carrier.dropLeft);
+                    detail.putInt(ON_GROUND, carrier.dropLeft);
                 }
                 details.add(detail);
                 builder.objectives.add(new ArenaGimmickPayload.Objective(id, CARRIER, pos, Math.min(1F, (float) carrier.held / holdTicks),
@@ -1169,10 +1188,7 @@ public final class ArenaObjectives
             {
                 final CompoundTag detail = detail(builder.objectives.size());
                 final boolean opened = door.place >= 0;
-                if (!opened)
-                {
-                    detail.putInt("attente", door.left);
-                }
+                detail.putInt(opened ? LEFT : WAIT, door.left);
                 details.add(detail);
                 final int total = seconds(door.def, "duree", DOOR_OPEN_SECONDS) * 20;
                 builder.objectives.add(new ArenaGimmickPayload.Objective(id, DOOR, doorCenter(door.def, opened ? door.place : door.next),
@@ -1213,6 +1229,46 @@ public final class ArenaObjectives
     {
         final Live live = find(id);
         return live instanceof Carrier carrier ? carrier.carrier : null;
+    }
+
+    /** The game time the countdowns are counted from, as {@link ArenaEvents#clockTime}. */
+    public static long clockTime(final ServerLevel level)
+    {
+        final Open state = open;
+        final long now = level.getGameTime();
+        return state != null && state.tickedAt == now ? now : now - 1;
+    }
+
+    /**
+     * Who stands in an objective with a circle.
+     *
+     * @param sides how many sides
+     * @param mine  the player's own is one of them
+     */
+    public record Presence(String id, int sides, boolean mine)
+    {
+    }
+
+    /** One per objective with a circle; with two hills, the one the player stands in, else the nearest. */
+    public static List<Presence> presence(final ServerPlayer player)
+    {
+        final Open state = open;
+        final List<Presence> list = new ArrayList<>();
+        if (state == null)
+        {
+            return list;
+        }
+        final String mine = Side.of(player).key();
+        for (final Live live : state.objectives)
+        {
+            if (live instanceof Zone zone && zone.enabled && !zone.hills.isEmpty())
+            {
+                final Hill hill = zone.hills.stream().min(Comparator.<Hill>comparingInt(h -> inHill(zone.def, h.place, player.position()) ? 0 : 1)
+                  .thenComparingDouble(h -> center(zone.def, h.place).distanceToSqr(player.position()))).orElseThrow();
+                list.add(new Presence(zone.def.id(), hill.inside.size(), hill.inside.contains(mine)));
+            }
+        }
+        return list;
     }
 
     /** Whether this player carries an objective of the open arena. */
@@ -1387,6 +1443,34 @@ public final class ArenaObjectives
             }
         }
         return true;
+    }
+
+    /**
+     * {@code /arene dev match moi|ennemi}: the first hill of the open arena half taken, by the player's side or by one that
+     * is not there. It lives on from there: the bar goes down with nobody inside.
+     *
+     * @return false in an arena without a hill
+     */
+    public static boolean halfTaken(final ServerLevel level, final ArenaDefinition arena, final ServerPlayer player, final boolean byThem)
+    {
+        final Open state = ensure(level, arena);
+        for (final Live live : state.objectives)
+        {
+            if (live instanceof Zone zone)
+            {
+                if (zone.hills.isEmpty())
+                {
+                    trigger(level, arena, zone.def.id(), null);
+                }
+                final Hill hill = zone.hills.get(0);
+                hill.wait = 0;
+                hill.side = byThem ? new Side("dev", "Ennemi", ArenaEventPayload.NOBODY, -1) : Side.of(player);
+                hill.got = captureTicks(state) / 2;
+                ArenaEvents.pushAll(level.getServer(), arena.id());
+                return true;
+            }
+        }
+        return false;
     }
 
     // ---------------------------------------------------------------------------------------------------------------

@@ -344,7 +344,11 @@ public final class PortesGimmick implements ArenaGimmick
         {
             return;
         }
-        if (phase == ArenaEventClock.Phase.ACTIVE)
+        if (phase == ArenaEventClock.Phase.WARNING)
+        {
+            ArenaEvents.noticeSound(level, arena);
+        }
+        else if (phase == ArenaEventClock.Phase.ACTIVE)
         {
             scrambled = scramble(data.twin(), random);
             flicker(level, data);

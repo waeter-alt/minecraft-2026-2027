@@ -9,17 +9,26 @@ package fr.kodistan.interregne.arena.match;
  */
 public final class MatchKeys
 {
-    /** Compound: the next event, {@link #ID} and {@link #A} (when it starts, notice over). Absent while one is active. */
+    /**
+     * Compound: the next event, {@link #ID} and {@link #A} (when it starts, notice over). The one announced during a notice,
+     * absent while one is active.
+     */
     public static final String PROCHAIN = "prochain";
     /** Int: length of the notice, in ticks. */
     public static final String PREAVIS = "preavis";
-    /** List of compounds: {@link #X}, {@link #Y}, {@link #Z}, {@link #A} (when it lands), {@link #ETAT}. Two at most. */
+    /**
+     * List of compounds: {@link #X}, {@link #Y}, {@link #Z}, {@link #A} (when it lands), {@link #ETAT}. Two at most, one just opened
+     * included: it is told for {@code ArenaAirdrops.OPENED_TICKS}, {@link #A} being when it was.
+     */
     public static final String COFFRES = "coffres";
     /** Int: Influence for an objective taken now, 0 when it would pay nothing. */
     public static final String GAIN_OBJECTIF = "gainObjectif";
     /** Int: Influence for an elimination. */
     public static final String GAIN_KILL = "gainKill";
-    /** Compound: objective id to a compound {@link #CAMPS} and {@link #MOI}, for the objectives with a circle. */
+    /**
+     * Compound: objective id to a compound {@link #CAMPS} and {@link #MOI}, for the objectives with a circle. With two hills,
+     * the one the player stands in, else the nearest.
+     */
     public static final String DEDANS = "dedans";
 
     /** String. */

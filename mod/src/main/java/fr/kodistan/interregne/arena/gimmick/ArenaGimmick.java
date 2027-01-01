@@ -58,7 +58,10 @@ public interface ArenaGimmick
         return List.of();
     }
 
-    /** One of its events changed phase (announcement, start, end). */
+    /**
+     * One of its events changed phase (announcement, start, end). At the announcement it plays its own sound, one only, or
+     * {@link ArenaEvents#noticeSound} without one.
+     */
     default void onEventPhase(final ServerLevel level, final ArenaDefinition arena, final ArenaLayout layout, final String event,
       final ArenaEventClock.Phase phase)
     {

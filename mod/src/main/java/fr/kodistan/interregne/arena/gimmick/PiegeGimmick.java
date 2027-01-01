@@ -29,9 +29,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
-import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
-import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -1081,7 +1078,7 @@ public final class PiegeGimmick implements ArenaGimmick
                 fired++;
             }
         }
-        announce(level, inArena, side, where);
+        announce(level, inArena, where);
         InterregneMod.LOGGER.info("Arène {} : surcharge du Noyau par {} ({} piège(s), camp de {} joueur(s), plateforme {})", arena.id(),
           winners.isEmpty() ? "personne" : winners.get(0).getGameProfile().getName(), fired, side.size(), platform != null);
     }
@@ -1172,11 +1169,10 @@ public final class PiegeGimmick implements ArenaGimmick
     }
 
     /**
-     * « SURCHARGE » to the whole arena: title, sound, a bolt over the Noyau, the camera shaking. The vanilla title is
-     * drawn bold at 4x the GUI scale: one short word (about 63 px, 252 once scaled) is what fits the narrowest GUI
-     * (320 px wide) without reaching the bonus plates in the top left; « SURCHARGE DU NOYAU » ran off the screen.
+     * The Overload to the whole arena: sound, a bolt over the Noyau, the camera shaking. What it means for each side is
+     * said by the capture's announcement.
      */
-    private static void announce(final ServerLevel level, final List<ServerPlayer> inArena, final Set<UUID> side, final Vec3 where)
+    private static void announce(final ServerLevel level, final List<ServerPlayer> inArena, final Vec3 where)
     {
         final LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
         if (bolt != null)
@@ -1188,17 +1184,8 @@ public final class PiegeGimmick implements ArenaGimmick
         level.sendParticles(ParticleTypes.ELECTRIC_SPARK, where.x, where.y + 1, where.z, 80, 1.5, 1.2, 1.5, 0.4);
         level.sendParticles(ParticleTypes.FLASH, where.x, where.y + 1.5, where.z, 1, 0, 0, 0, 0);
         PacketDistributor.sendToPlayersInDimension(level, ArenaFxPayload.at(FX_CHANNEL, FX_ARC, where, OVERLOAD_COLOR, 10, 1F));
-        final Component title = Component.translatableWithFallback("interregne.arena.piege.overload", "SURCHARGE")
-          .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
-        final Component ours = Component.translatableWithFallback("interregne.arena.piege.overload_ours", "Les pièges frappent l'ennemi")
-          .withStyle(ChatFormatting.GREEN);
-        final Component theirs = Component.translatableWithFallback("interregne.arena.piege.overload_theirs", "Tous les pièges contre toi !")
-          .withStyle(ChatFormatting.RED);
         for (final ServerPlayer player : inArena)
         {
-            player.connection.send(new ClientboundSetTitlesAnimationPacket(4, 40, 12));
-            player.connection.send(new ClientboundSetSubtitleTextPacket(side.contains(player.getUUID()) ? ours : theirs));
-            player.connection.send(new ClientboundSetTitleTextPacket(title));
             player.playNotifySound(OVERLOAD, SoundSource.MASTER, 1.0F, 1.0F);
             PacketDistributor.sendToPlayer(player, new ArenaShakePayload(1.4F, 20));
         }

@@ -1,5 +1,7 @@
 package fr.kodistan.interregne.arena.gimmick;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -122,6 +124,39 @@ public final class ArenaEventClock
             throw new IllegalArgumentException("événement inconnu : " + id);
         }
         return index == running ? 0 : Math.max(0, due[index]);
+    }
+
+    /**
+     * The next event to start.
+     *
+     * @param ticks        before it is active, its warning included
+     * @param warningTicks the whole length of its warning
+     */
+    public record Next(String event, int ticks, int warningTicks)
+    {
+    }
+
+    /**
+     * The event announced now, else the first to fall due (the first declared when two do together); null while one is
+     * active, whose end moves the others, and for a clock without events.
+     */
+    @Nullable
+    public Next next()
+    {
+        if (running >= 0)
+        {
+            final Spec spec = specs.get(running);
+            return phase == Phase.WARNING ? new Next(spec.id(), left, spec.warningTicks()) : null;
+        }
+        int first = -1;
+        for (int i = 0; i < due.length; i++)
+        {
+            if (first < 0 || due[i] < due[first])
+            {
+                first = i;
+            }
+        }
+        return first < 0 ? null : new Next(specs.get(first).id(), due[first] + specs.get(first).warningTicks(), specs.get(first).warningTicks());
     }
 
     public Status status()
