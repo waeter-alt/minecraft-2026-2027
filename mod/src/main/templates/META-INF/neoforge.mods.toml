@@ -18,6 +18,10 @@ config="${mod_id}.mixins.json"
 [[mixins]]
 config="${mod_id}.spellengine.mixins.json"
 
+# De même pour Combat Roll (la roulade)
+[[mixins]]
+config="${mod_id}.combatroll.mixins.json"
+
 [[accessTransformers]]
 file="META-INF/accesstransformer.cfg"
 

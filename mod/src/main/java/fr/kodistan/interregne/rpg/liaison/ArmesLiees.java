@@ -1,9 +1,11 @@
 package fr.kodistan.interregne.rpg.liaison;
 
 import fr.kodistan.interregne.InterregneMod;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.component.Unbreakable;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.ModifyDefaultComponentsEvent;
@@ -93,6 +95,9 @@ public final class ArmesLiees
     public static final String WARRIOR = "warrior";
     public static final String PALADIN = "paladin";
 
+    /** Fixed skill of the plain swords, that Spell Engine only gives them once the tags are loaded (weapon_fallback.json). */
+    private static final String COMPETENCE_EPEE = "rpg_series:swift_strikes";
+
     private static final Map<String, Arme> ARMES = new LinkedHashMap<>();
 
     static
@@ -147,8 +152,8 @@ public final class ArmesLiees
         staff("arsenal:unique_staff_heal_sw", PRIEST, 5, Qualite.SUPERIEURE, "paladins:holy_shock");
 
         // Melee weapons: the class of each weapon type, as Rogues & Warriors and Paladins share them out. Golden is
-        // outside the loot tiers: it counts as iron. Aether only exists with the Aether mod. Spears and the longsword
-        // (archer / generic weapons) take no class spells.
+        // outside the loot tiers: it counts as iron. Aether only exists with the Aether mod. Spears (archer)
+        // take no class spells.
         meleeMateriaux("rogues", "dagger", ROGUE, "flint", "iron", "golden", "diamond", "netherite", "aeternium", "ruby", "aether");
         meleeMateriaux("rogues", "sickle", ROGUE, "iron", "golden", "diamond", "netherite", "aeternium", "ruby", "aether");
         meleeMateriaux("rogues", "double_axe", WARRIOR, "stone", "iron", "golden", "diamond", "netherite", "aeternium", "ruby", "aether");
@@ -163,6 +168,17 @@ public final class ArmesLiees
         meleeUniques("claymore", PALADIN);
         meleeUniques("hammer", PALADIN);
         meleeUniques("mace", PALADIN);
+
+        // Plain swords go to the paladin (Duncan, 2026-12-31): LiaisonMeleeTests checks that no sword of the pack is left out
+        for (final String materiau : List.of("wooden", "stone", "iron", "golden", "diamond", "netherite"))
+        {
+            epee("minecraft:" + materiau + "_sword", rangMateriau(materiau));
+        }
+        // Swords by their class, not by the tag: the raiders' two by their material, the cardboard one with the wooden ones
+        epee("minecolonies:iron_scimitar", rangMateriau("iron"));
+        epee("minecolonies:chiefsword", rangMateriau("diamond"));
+        epee("create:cardboard_sword", rangMateriau("wooden"));
+        melee("arsenal:unique_longsword_sw", PALADIN, 5);
     }
 
     private ArmesLiees()
@@ -198,6 +214,11 @@ public final class ArmesLiees
     private static void melee(final String id, final String vivier, final int rang)
     {
         ARMES.put(id, new Arme(id, vivier, false, rang, qualiteMelee(rang), null, true));
+    }
+
+    private static void epee(final String id, final int rang)
+    {
+        ARMES.put(id, new Arme(id, PALADIN, false, rang, qualiteMelee(rang), COMPETENCE_EPEE, true));
     }
 
     /**
@@ -340,7 +361,15 @@ public final class ArmesLiees
                     InterregneMod.LOGGER.warn("L'Interregne RPG: {} {} de choix de sort, la table dit l'inverse", arme.id(), aChoix ? "porte" : "n'a pas");
                 }
                 final SpellContainer lie = lier(actuel, arme, aChoix);
-                event.modify(item, builder -> builder.set(SpellDataComponents.SPELL_CONTAINER, lie));
+                // A durability of 0 (the cardboard sword) means it never wears out in its mod, but the first spell cast broke it
+                final boolean sansUsure = item.components().getOrDefault(DataComponents.MAX_DAMAGE, 1) <= 0;
+                event.modify(item, builder -> {
+                    builder.set(SpellDataComponents.SPELL_CONTAINER, lie);
+                    if (sansUsure)
+                    {
+                        builder.set(DataComponents.UNBREAKABLE, new Unbreakable(false));
+                    }
+                });
                 liees++;
             }
             InterregneMod.LOGGER.info("L'Interregne RPG: {} armes liables ({} absentes du jeu, {} conteneurs reconstruits)", liees, absentes, reconstruites);

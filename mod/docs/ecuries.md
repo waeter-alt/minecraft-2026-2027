@@ -21,6 +21,7 @@ Les chevaux viennent du mod Icy's Better Horses (huit races, robes, lien, capaci
 - Une seule monture active. Le sifflet (P, la touche du mod) la fait venir ; il refuse en arène, pendant un assaut et hors des trois mondes du jeu.
 - Un cheval ne meurt pas : il se repose au box, 10 min sans écurie de ville. Le soin met fin au repos.
 - Le lien donne au plus +15 % (`MontureLienMixin`). La Seconde chance de l'Andalou et le cabrage du Frison ne marchent ni en arène ni en assaut (`MontureSecondeChanceMixin`, `MontureCabrageMixin`).
+- R en selle ouvre les ordres du cheval monté (`mixin/client/MontureMenuMixin` ; le mod ne l'ouvrait qu'à pied, en visant un cheval, et R y lance maintenant un sort). L'ordre choisi en selle tient à la descente (`MontureEntites.retenirOrdre` / `rendreOrdre`) ; sans choix, le cheval se promène.
 - En selle, la vue passe derrière le cavalier, et revient à la descente.
 - **Premier cheval offert** : le tutoriel montre « Va chercher ton cheval » avant « Fonde ta ville », à un joueur sans ville, dans les murs de la cité (`ecurie/PremierCheval`, carte dans `client/tutorial/conseils/Cartes`). L'étape s'efface dès qu'il monte, passe le pont-levis, ou si le marchand manque. Cadeau à la main : `/interregne ecurie cadeau <joueur>`.
 

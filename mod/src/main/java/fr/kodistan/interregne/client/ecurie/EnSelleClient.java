@@ -77,11 +77,11 @@ public final class EnSelleClient
         delier(minecraft, CHARGE, "keybind.sophisticatedbackpacks.open_backpack");
     }
 
-    /** The whistle's key, as the game names it. */
+    /** The whistle's key, as the player's keyboard writes it; empty when it has none. */
     public static String toucheSifflet()
     {
         final KeyMapping sifflet = touche(Minecraft.getInstance(), SIFFLET);
-        return sifflet == null ? "P" : sifflet.getTranslatedKeyMessage().getString();
+        return sifflet == null ? "" : fr.kodistan.interregne.client.touches.Touches.nom(sifflet);
     }
 
     private static void delier(final Minecraft minecraft, final String perdante, final String gagnante)

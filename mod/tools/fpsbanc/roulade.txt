@@ -1,0 +1,10 @@
+# Un combattant dans la ville de Duncan, baguette en main, icône de roulade et barre de sorts à l'écran : ~40 s de mesure
+mode survival
+tp 262 72 2835 180 5
+attendre 200
+dire give @s wizards:wand_netherite_arcane
+attendre 100
+image place
+mesure immobile 12 fixe
+mesure tourne 12 tourner 700
+mesure immobile_2 12 fixe

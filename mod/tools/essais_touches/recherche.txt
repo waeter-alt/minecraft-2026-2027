@@ -1,0 +1,75 @@
+# Champ de recherche de l'entrepôt : les touches de sort, du sac et de roulade écrivent ou se taisent, rien ne part derrière l'écran.
+# bash tools/pilote_essai.sh SandboxV2 tools/essais_touches/recherche.txt <images>   (A=81 E=69 R=82 F=70, places QWERTY)
+wait 40
+tuto off
+taille 1553 1011 4
+say /gamemode creative
+say /minecolonies colony setowner 1 Duncan
+say /tp @s 45 41 57 180 20
+wait 60
+sol
+say /clear @s
+say /item replace entity @s hotbar.0 with wizards:wand_netherite_arcane
+slot 0
+wait 20
+log === avant
+sorts
+use 45 39 53 south
+wait 40
+screen
+shot r1-entrepot
+log === champ : clic, puis les vraies touches
+clickat 230 39
+wait 3
+tape 66
+type b
+tape 76
+type l
+tape 81
+type a
+tape 69
+type e
+tape 82
+type r
+tape 70
+type f
+tape 78
+type n
+wait 5
+screen
+sorts
+shot r2-tape
+log === Tab puis Alt pendant la saisie : l'écran reste, le texte aussi
+tape 258
+wait 5
+screen
+clickat 230 39
+tape 342 10
+wait 5
+screen
+sorts
+log === tout effacer, « blé » trouve la caisse, « zz » rien
+tape 259
+tape 259
+tape 259
+tape 259
+tape 259
+tape 259
+tape 259
+tape 259
+type blé
+wait 5
+screen
+shot r3-ble
+type zz
+wait 5
+screen
+shot r4-rien
+log === hors du champ, Tab ferme
+clickat 200 150
+wait 3
+tape 258
+wait 5
+state
+sorts
+quit

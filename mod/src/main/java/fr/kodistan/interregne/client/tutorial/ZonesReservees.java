@@ -62,7 +62,7 @@ public final class ZonesReservees
             }
         }
         for (final int[] each : new int[][] {InterregneHud.onglets(), Bandeaux.boitePetit(), Bandeaux.boiteGrand(), LimiteHud.boite(), GesteHud.boite(),
-          PanneauZone.boite(), ColonyBanner.boite(), fr.kodistan.interregne.client.walls.HerseBandeau.boite(),
+          PanneauZone.boite(), ColonyBanner.boite(), fr.kodistan.interregne.client.rpg.barre.BoiteSorts.lire(), fr.kodistan.interregne.client.walls.HerseBandeau.boite(),
           InterregneHud.effets(minecraft, width)})
         {
             if (each != null)
@@ -73,16 +73,12 @@ public final class ZonesReservees
         return out;
     }
 
-    /** The same, with the weapon's spell under the crosshair (Spell Engine, placed by env/config/spell_engine/hud_config.json), the names over the roofs and the action bar line, where the city's games write their timer and score. */
+    /** The same, with the names over the roofs and the action bar line, where the city's games write their timer and score. */
     public static List<int[]> toutes(final Minecraft minecraft, final int width, final int height)
     {
         final List<int[]> out = occupees(minecraft, width, height);
         out.addAll(BuildingNames.boites());
         out.add(new int[] {width / 2 - 160, height - 82, width / 2 + 160, height - 54});
-        if (!net.spell_engine.client.input.SpellHotbar.INSTANCE.slots.isEmpty())
-        {
-            out.add(new int[] {width / 2 - 12, height - 105, width / 2 + 12, height - 73});
-        }
         return out;
     }
 
