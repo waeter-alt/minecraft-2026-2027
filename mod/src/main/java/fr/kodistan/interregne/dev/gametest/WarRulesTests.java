@@ -96,10 +96,7 @@ public final class WarRulesTests
         static Duel de(final GameTestHelper helper)
         {
             final ServerLevel level = helper.getLevel();
-            for (final BlockPos pos : BlockPos.betweenClosed(helper.absolutePos(new BlockPos(-20, 1, -20)), helper.absolutePos(new BlockPos(60, 1, 60))))
-            {
-                level.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
-            }
+            sol(helper, Blocks.STONE);
             final int n = NEXT.incrementAndGet();
             final ServerPlayer pa = joueur(helper, "duel_a" + n, new BlockPos(1, 2, 1));
             final ServerPlayer pd = joueur(helper, "duel_d" + n, new BlockPos(39, 2, 39));
@@ -115,6 +112,15 @@ public final class WarRulesTests
                 duel.relever();
             });
             return duel;
+        }
+
+        /** The floor of the two towns, or air: left there, it stands a block high across the next tests' ground. */
+        private static void sol(final GameTestHelper helper, final Block bloc)
+        {
+            for (final BlockPos pos : BlockPos.betweenClosed(helper.absolutePos(new BlockPos(-20, 1, -20)), helper.absolutePos(new BlockPos(60, 1, 60))))
+            {
+                helper.getLevel().setBlock(pos, bloc.defaultBlockState(), Block.UPDATE_ALL);
+            }
         }
 
         private static ServerPlayer joueur(final GameTestHelper helper, final String nom, final BlockPos rel)
@@ -247,6 +253,7 @@ public final class WarRulesTests
             }
             ArenaSessionTests.leave(pa);
             ArenaSessionTests.leave(pd);
+            sol(helper, Blocks.AIR);
             garder(false);
         }
     }
