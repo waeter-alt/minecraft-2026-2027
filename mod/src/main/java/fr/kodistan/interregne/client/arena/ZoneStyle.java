@@ -3,8 +3,8 @@ package fr.kodistan.interregne.client.arena;
 import java.util.function.IntToDoubleFunction;
 
 /**
- * How a capture zone looks, without anything of Minecraft (retours 3, critère 5): its state as this player sees it, its
- * colour and blink, how much of the ring a progress fills, whether the camera stands in it, and where its floor is.
+ * How a capture zone looks, without anything of Minecraft (retours 3, critère 5): the colour and blink of its
+ * state, how much of the ring a progress fills, whether the camera stands in it, and where its floor is.
  */
 public final class ZoneStyle
 {
@@ -45,29 +45,6 @@ public final class ZoneStyle
 
     private ZoneStyle()
     {
-    }
-
-    /**
-     * @param waiting   it is not open yet at this place
-     * @param contested two sides stand in it
-     * @param held      a side holds the bar
-     * @param own       that side is this player's
-     */
-    static State state(final boolean waiting, final boolean contested, final boolean held, final boolean own)
-    {
-        if (waiting)
-        {
-            return State.WAITING;
-        }
-        if (contested)
-        {
-            return State.CONTESTED;
-        }
-        if (!held)
-        {
-            return State.FREE;
-        }
-        return own ? State.MINE : State.ENEMY;
     }
 
     /** The opacity of the zone at this moment: only a contested one blinks. */

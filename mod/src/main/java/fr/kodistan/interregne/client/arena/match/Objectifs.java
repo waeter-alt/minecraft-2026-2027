@@ -23,11 +23,16 @@ public final class Objectifs
     /**
      * One objective.
      *
+     * @param rang   what the server said of it, its circle included
      * @param dedans this player stands in its circle
      * @param ticks  before it opens, closes, or its carrier has held it long enough; 0 without any of these
      */
-    public record Vu(ArenaGimmickPayload.Objective objectif, EtatObjectif etat, boolean dedans, int ticks)
+    public record Vu(ObjectiveHud.Row rang, EtatObjectif etat, boolean dedans, int ticks)
     {
+        public ArenaGimmickPayload.Objective objectif()
+        {
+            return rang.objective();
+        }
     }
 
     /** What the clock shows: the next event, its notice, or the one running. */
@@ -65,7 +70,7 @@ public final class Objectifs
             final EtatObjectif etat = EtatObjectif.de(new EtatObjectif.Situation(objectif.type(), row.waiting(), objectif.contested(),
               !objectif.holderName().isEmpty(), ObjectiveHud.ownSide(objectif), dans, su ? compte.getInt(MatchKeys.CAMPS) : -1,
               compte.getBoolean(MatchKeys.MOI), ObjectiveHud.mine(row)));
-            vus.add(new Vu(objectif, etat, dans, row.waiting() ? row.opensIn() : row.holdLeft()));
+            vus.add(new Vu(row, etat, dans, row.waiting() ? row.opensIn() : row.holdLeft()));
         }
         return vus;
     }

@@ -13,16 +13,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ZoneStyleTest
 {
     @Test
-    void theStateFollowsWaitingThenContestedThenWhoHolds()
-    {
-        assertEquals(ZoneStyle.State.WAITING, ZoneStyle.state(true, true, true, true));
-        assertEquals(ZoneStyle.State.CONTESTED, ZoneStyle.state(false, true, true, true));
-        assertEquals(ZoneStyle.State.FREE, ZoneStyle.state(false, false, false, false));
-        assertEquals(ZoneStyle.State.MINE, ZoneStyle.state(false, false, true, true));
-        assertEquals(ZoneStyle.State.ENEMY, ZoneStyle.state(false, false, true, false));
-    }
-
-    @Test
     void eachStateHasItsOwnColour()
     {
         assertEquals(ZoneStyle.State.values().length, Arrays.stream(ZoneStyle.State.values()).mapToInt(ZoneStyle.State::rgb).distinct().count());

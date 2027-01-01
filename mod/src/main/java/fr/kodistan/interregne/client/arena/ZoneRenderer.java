@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.block.PedestalBeam;
 import fr.kodistan.interregne.arena.objective.ArenaObjectives;
+import fr.kodistan.interregne.client.arena.match.Objectifs;
 import fr.kodistan.interregne.network.ArenaGimmickPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -35,8 +36,8 @@ import java.util.Map;
 
 /**
  * The capture zones in the world (retours 3, critère 5; mod/docs/arenes-retours-3/zones.md): the floor tinted in the
- * colour of who holds it, a lit edge, a see-through wall of light seen from far, the capture filling the foot of that
- * wall and an arc on the floor, and a thin column up to the first ceiling.
+ * colour of the match panel ({@link Objectifs}), a lit edge, a see-through wall of light seen from far, the capture
+ * filling the foot of that wall and an arc on the floor, and a thin column up to the first ceiling.
  * <p>
  * Drawn with the vanilla translucent beacon beam and a white texture of ours: no shader of ours, a player's shader pack
  * (Iris) lights it like a beacon's beam and keeps its colour and opacity.
@@ -90,21 +91,24 @@ public final class ZoneRenderer
         {
             return List.of();
         }
-        final List<ObjectiveHud.Row> rows = ObjectiveHud.rows(state);
         final List<Zone> zones = new ArrayList<>();
-        for (final ObjectiveHud.Row row : rows)
+        for (final Objectifs.Vu vu : Objectifs.lire(state))
         {
-            final ArenaGimmickPayload.Objective objective = row.objective();
-            if (!ArenaObjectives.ZONE.equals(objective.type()) || row.radius() <= 0)
+            if (ArenaObjectives.ZONE.equals(vu.objectif().type()) && vu.rang().radius() > 0)
             {
-                continue;
+                zones.add(zone(vu));
             }
-            final ZoneStyle.State style = ZoneStyle.state(row.waiting(), objective.contested(), !objective.holderName().isEmpty(),
-              ObjectiveHud.ownSide(objective));
-            zones.add(new Zone(objective.id() + "@" + BlockPos.containing(objective.pos()).toShortString(), objective.pos(), (float) row.radius(),
-              (float) row.height(), row.waiting() ? 0F : objective.progress(), style));
         }
         return zones;
+    }
+
+    /** Its colour is the panel's and the marker's: who stands in it decides, not whose bar it still is. */
+    static Zone zone(final Objectifs.Vu vu)
+    {
+        final ObjectiveHud.Row row = vu.rang();
+        final ArenaGimmickPayload.Objective objective = vu.objectif();
+        return new Zone(objective.id() + "@" + BlockPos.containing(objective.pos()).toShortString(), objective.pos(), (float) row.radius(),
+          (float) row.height(), row.waiting() ? 0F : objective.progress(), vu.etat().style());
     }
 
     @SubscribeEvent

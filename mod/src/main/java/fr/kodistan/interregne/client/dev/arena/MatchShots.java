@@ -36,7 +36,8 @@ public final class MatchShots
     private static final List<String> NOMS = List.of("arene-match-libre", "arene-match-moi", "arene-match-conteste", "arene-match-ennemi",
       "arene-match-pris", "arene-match-dos", "arene-match-alerte", "arene-match-eruption", "arene-match-largage", "arene-match-coffre",
       "arene-match-kill", "arene-match-prime", "arene-match-pris-ennemi", "arene-match-serie", "arene-match-porteur", "arene-match-porte",
-      "arene-match-attente", "arene-match-deux-collines", "arene-match-sans-sorts", "arene-match-panne", "arene-match-long");
+      "arene-match-attente", "arene-match-deux-collines", "arene-match-sans-sorts", "arene-match-reprends", "arene-match-aide",
+      "arene-match-bloque", "arene-match-abandon", "arene-match-panne", "arene-match-long");
 
     /** A weapon with spells: the spell bar shows, the bonuses go beside it. */
     private static final ResourceLocation BATON = ResourceLocation.fromNamespaceAndPath("wizards", "staff_fire");
@@ -104,6 +105,11 @@ public final class MatchShots
             case "moi" -> s.cercle("forge", player.position(), 0.4F, nom, false, 1, true);
             case "conteste" -> s.cercle("forge", player.position(), 0.58F, nom, true, 2, true);
             case "ennemi" -> s.cercle("forge", s.devant(10, -2), 0.5F, "Ragnhild", false, 1, false);
+            // The bar is still the other side's: the circle on the ground has the panel's colour all the same
+            case "reprends" -> s.cercle("forge", player.position(), 0.6F, "Ragnhild", false, 1, true);
+            case "aide" -> s.cercle("forge", s.devant(10, -2), 0.6F, "Ragnhild", false, 1, true);
+            case "bloque" -> s.cercle("forge", s.devant(10, -2), 0.6F, nom, false, 1, false);
+            case "abandon" -> s.cercle("forge", s.devant(10, -2), 0.6F, "Ragnhild", false, 0, false);
             case "pris" ->
             {
                 s.cercle("forge", s.devant(14, 5), 0F, "", false, 0, false).putInt("attente", 8 * 20);
