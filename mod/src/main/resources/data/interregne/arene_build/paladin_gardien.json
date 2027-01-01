@@ -8,5 +8,8 @@
     "paladins:battle_banner": ["skill_tree_rpgs:paladin_tier_4_spell_1_modifier_2"]
   },
   "bonus": ["skill_tree_rpgs:paladin_tier_2_passive_2", "skill_tree_rpgs:paladin_tier_3_passive_1"],
+  "bonus_niveau_2": {
+    "skill_tree_rpgs:paladin_tier_3_passive_1": "interregne:arene/paladin_tier_3_passive_1_n2"
+  },
   "bonus_ajoute": "skill_tree_rpgs:paladin_tier_2_passive_1"
 }

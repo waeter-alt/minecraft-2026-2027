@@ -8,5 +8,9 @@
     "wizards:arcane_blink": ["skill_tree_rpgs:arcane_tier_4_spell_1_modifier_1"]
   },
   "bonus": ["skill_tree_rpgs:arcane_tier_2_passive_2", "skill_tree_rpgs:arcane_tier_3_passive_2"],
+  "bonus_niveau_2": {
+    "skill_tree_rpgs:arcane_tier_2_passive_2": "interregne:arene/arcane_tier_2_passive_2_n2",
+    "skill_tree_rpgs:arcane_tier_3_passive_2": "interregne:arene/arcane_tier_3_passive_2_n2"
+  },
   "bonus_ajoute": "skill_tree_rpgs:arcane_tier_2_passive_1"
 }

@@ -8,5 +8,9 @@
     "archers:magic_arrow": ["skill_tree_rpgs:archer_tier_4_spell_2_modifier_1"]
   },
   "bonus": ["skill_tree_rpgs:archer_tier_1_passive_2", "skill_tree_rpgs:archer_tier_3_passive_1"],
-  "bonus_ajoute": "skill_tree_rpgs:archer_tier_2_passive_1"
+  "bonus_niveau_2": {
+    "skill_tree_rpgs:archer_tier_1_passive_2": "interregne:arene/archer_tier_1_passive_2_n2",
+    "skill_tree_rpgs:archer_tier_3_passive_1": "interregne:arene/archer_tier_3_passive_1_n2"
+  },
+  "bonus_ajoute": "interregne:arene/archer_tier_2_passive_1_n2"
 }
