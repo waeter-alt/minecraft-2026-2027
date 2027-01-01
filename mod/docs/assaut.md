@@ -8,7 +8,7 @@ Les défenseurs tuent, les attaquants détruisent. Un assaut est un duel entre l
 
 ## Déroulé
 
-1. **Approche** : les troupes apparaissent au point de ralliement (bout de la route de guerre) et marchent vers la colonie.
+1. **Approche** : les troupes apparaissent en rangs autour de leur étendard (voir « Point de départ ») et marchent vers la colonie.
 2. **Brèche** : la muraille, s'il y en a une, est la première cible. On peut la frapper même si des gardes sont vivants.
 3. **Combat** : un garde du défenseur qui se bat (il a donné ou reçu un coup d'une troupe d'assaut dans les 10 dernières secondes) et qui se trouve à 24 blocs ou moins du bâtiment visé **fige** ce bâtiment : il ne perd plus de points de structure, mais garde ses dégâts. Un garde emmuré ou hors d'atteinte ne se bat pas, donc il ne bloque rien.
 4. **Destruction** : les bâtiments tombent du plus proche au plus éloigné du point de ralliement. Quand les gardes reviennent, on repasse en phase 3.
@@ -46,7 +46,7 @@ Un mur ou un labyrinthe posé par les joueurs donne du temps et un couloir où p
 - Le terrain naturel (terre, pierre, arbres) n'est jamais touché : le couloir s'arrête devant, et la téléportation reste le dernier recours. Les bâtiments de la ville et sa muraille ne sont jamais coupés par un couloir (la muraille a sa propre brèche).
 - Nos routes (de guerre, commerciales, impériales) ne sont jamais cassées : chaussée, parapets, lanternes, ponts, décor des côtés. `RouteRegistry` retient chaque bloc qu'un chantier de route pose (`roadBlock`) : un mur de joueur en travers de la route se perce donc toujours, même bâti dans la même pierre. Une route posée avant cette règle (R36, 2026-12-27) n'est pas retenue : elle reste cassable tant qu'elle n'est pas refaite.
 - Vers la muraille, la troupe marche jusqu'au pied de la brèche, côté campagne. Viser la brèche elle-même menait au chemin de ronde : le chemin y monte par l'intérieur de la ville, passait pour un labyrinthe, et les troupes perçaient tout droit au lieu d'avancer.
-- Dans la guerre du tuto, les troupes ne se rallient pas au fond d'un ravin, étroit ou large, d'où aucun terrain praticable ne mène vers la ville (`Rivale.ralliement`) : elles n'en sortaient jamais.
+- Les troupes ne partent pas du fond d'un ravin, étroit ou large, d'où aucun terrain praticable ne mène vers la ville (`PointDeDepart`) : elles n'en sortaient jamais.
 - Un bloc cassé par les troupes ne lâche rien. Ce que contenait un coffre tombe sur place, comme quand un bâtiment s'effondre.
 - « Tout reconstruire » (hôtel de ville) remet chaque bloc cassé, retenu avec sa position et son type, même après un redémarrage : les murs percés tout de suite (prix au tarif des décorations, ajouté au bouton), les blocs du joueur dans l'emprise d'un bâtiment tombé quand ce bâtiment est rebâti à son niveau, ceux de la brèche quand la muraille est réparée. Un endroit où le joueur a construit depuis reste tel quel ; un coffre revient vide.
 
@@ -57,11 +57,34 @@ Valeurs de départ, à régler après un essai en jeu (`WallPierce`). Code : `Wa
 - Pas d'achat de garde pendant un assaut sur sa propre colonie : la garnison qui défend est celle qu'on avait avant.
 - Le plafond de la garnison reste celui des tours (inchangé).
 
+## Point de départ
+
+Code : `war/PointDeDepart`, seule fonction qui choisit où commence un assaut. L'étendard et les troupes sortent du même calcul, contre une ville de joueur comme contre la rivale du tuto, dans les deux sens.
+
+- **Où** : là où la route de guerre arrive à `siegeBannerDistance` (40) blocs de la bordure du défenseur, à 11 blocs sur le côté (distance à la ville, pas le long de la route : elle longe parfois la bordure avant d'entrer). Sans route : sur la droite attaquant → défenseur. Ville contre elle-même (`/war assault`) : au nord.
+- **Conditions** : sol sec, plat (1 bloc de pente au plus), hors de toute colonie, et un chemin **à pied et au sec** jusqu'au pied du mur visé, ou jusqu'au bord de la ville sans mur (montée de 1, descente de 3, ni eau, ni lave, ni clôture).
+- **Balayage** : plus près, plus loin, de l'autre côté de la route, puis autour de la ville. Rien ne convient : le moins mauvais endroit vu, avec un `WARN` au journal. Jamais de hasard.
+- **Rangs** : troupes à 12 blocs de l'étendard au plus, tournées vers la ville, légionnaires devant.
+- **Journal** : `[war] départ de <attaquant> vers <défenseur> : étendard x y z, <n> troupes à <d> blocs au plus, route=<oui|non|rivale|imposé>` (« imposé » : point donné par un test).
+- Le calcul est étalé (`BUDGET` cases par tick) et ne lit que du terrain déjà chargé.
+
+## Zone de bataille
+
+Code : `war/ZoneDeBataille`. Garde chargés et vivants la ville visée (169 chunks et ceux de ses bâtiments), la fin de la route et le point de départ, même sans personne sur place. Aucun chunk n'est attendu sur le fil du serveur.
+
+- **Demandée** 90 s avant l'arrivée (contre la rivale : au départ des troupes), 8 chunks par tick.
+- **Pas prête à l'arrivée** : les troupes attendent. La zone a toujours ses 90 s pour se charger, puis le report est de 30 s au plus ; ensuite les troupes rentrent à la garnison.
+- **Pendant l'assaut** : le chrono est suspendu tant que la ville ou l'étendard ne sont pas actifs.
+- **Relâchée** par `ZoneDeBataille.fermer`, seul point de sortie, appelé par toute fin de marche ou d'assaut. Si un bâtiment finit de tomber, elle attend la fin de sa chute.
+- **Commandes et tests** (`WarAssaults.launch`) : le départ est cherché tout de suite sur le terrain déjà chargé. Rien de chargé : refus, la zone se charge, on réessaie.
+
+Tests : `PointDeDepartTests`, `VengeanceTests`, `RouteAssautTests` (GameTests).
+
 ## Étendard de siège
 
 Code : `war/SiegeBanners` (règles), `war/SiegeBannerEntity` (modèle), `client/war/SiegeBannerFx` (rayon, cercle, repère), `client/war/SiegeBannerRenderer`. Modèle Blockbench : `art/etendard/etendard_siege.bbmodel`, texture régénérable par `mod/tools/gen_etendard_texture.py`.
 
-- **Pose** : automatique au lancement d'un assaut entre deux colonies, là où la route de guerre arrive à `siegeBannerDistance` (40) blocs de la bordure du défenseur, à 11 blocs sur le côté de la route, sur un sol plat (1 bloc de pente au plus), sec, hors de toute colonie. Sans route : sur la ligne attaquant → défenseur. Position annoncée aux deux colonies.
+- **Pose** : automatique au lancement d'un assaut entre deux colonies, au milieu de ses troupes (voir « Point de départ »). Position annoncée aux deux colonies.
 - **Réapparition** : tant qu'il tient, les assaillants tombés dans l'assaut réapparaissent à son pied ; une fois tombé, chez eux. Défenseur et alliés : toujours à l'hôtel de ville.
 - **Capture** : défenseurs (et alliés du défenseur) dans le cercle (`siegeBannerRadius` = 6) sans assaillant : le drapeau descend, `siegeBannerCaptureSeconds` (20 s) seul, plus vite à plusieurs (plafond 3). Un assaillant (joueur ou troupe) dans le cercle gèle la capture ; un cercle vide la fait remonter lentement (3× plus lent). À 100 % : cor de raid, annonce, l'étendard disparaît. **Pas de replantation** dans le même assaut.
 - **Visible** : rayon aux couleurs de l'assaillant (vu au-delà de la distance d'affichage, clignote pendant une capture), cercle lumineux au sol qui se remplit comme une jauge, repère à l'écran (icône + distance, collé au bord, caché à moins de 32 m). Rendu additif « éclair » vanilla, aucun shader à nous ni passe post-process : n'interfère pas avec le shaderpack d'un joueur.

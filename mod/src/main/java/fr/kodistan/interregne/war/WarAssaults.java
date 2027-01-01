@@ -4,7 +4,6 @@ import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.buildings.IBuilding;
 import com.minecolonies.api.entity.citizen.AbstractEntityCitizen;
-import com.minecolonies.api.entity.mobs.RaiderMobUtils;
 import com.minecolonies.api.util.BlockPosUtil;
 import net.minecraft.util.Tuple;
 import com.minecolonies.core.entity.citizen.EntityCitizen;
@@ -265,8 +264,8 @@ public final class WarAssaults
     }
 
     /**
-     * Launches an assault with one entry per troop, its level (0 = the default level). {@code rally} is where the
-     * troops appear (the end of the war road), or null for a spot on the ring around the colony. {@code fromGarrison}
+     * Launches an assault with one entry per troop, its level (0 = the default level), at once and on the ground loaded
+     * now (commands, tests). {@code rally} imposes where it starts, null leaves it to {@link PointDeDepart}. {@code fromGarrison}
      * troops go back to the attacker's garrison when the assault ends, if they survived.
      *
      * @return a human-readable refusal, or null when the assault is on.
@@ -283,6 +282,16 @@ public final class WarAssaults
      */
     public static String launch(final ServerLevel level, final IColony attacker, final IColony defender, @Nullable final Player commander,
       final List<Integer> ownLegion, final List<Integer> ownArchers, @Nullable final BlockPos rally, final boolean fromGarrison,
+      final List<Integer> extraLegion, final List<Integer> extraArchers)
+    {
+        return lancer(level, attacker, defender, commander, ownLegion, ownArchers,
+          PointDeDepart.immediat(level, attacker, defender, ownLegion.size() + extraLegion.size(), ownArchers.size() + extraArchers.size(), rally),
+          fromGarrison, extraLegion, extraArchers);
+    }
+
+    /** Same, from a starting place already found: the banner and the troops come from it alone. */
+    public static String lancer(final ServerLevel level, final IColony attacker, final IColony defender, @Nullable final Player commander,
+      final List<Integer> ownLegion, final List<Integer> ownArchers, @Nullable final PointDeDepart.Depart depart, final boolean fromGarrison,
       final List<Integer> extraLegion, final List<Integer> extraArchers)
     {
         final List<Integer> legionLevels = ownLegion;
@@ -320,11 +329,12 @@ public final class WarAssaults
             return "Cette ville n'a aucun bâtiment.";
         }
 
-        final BlockPos spawnPos = rally != null ? rally : pickSpawn(level, defender);
-        if (spawnPos == null)
+        if (depart == null)
         {
-            return "Aucun point de ralliement autour de la ville.";
+            ZoneDeBataille.ouvrirPourUnEssai(level, attacker, defender);
+            return "Le terrain autour de cette ville se charge : réessaie dans quelques secondes.";
         }
+        final BlockPos spawnPos = depart.etendard();
 
         final AssautEvent event = new AssautEvent(defender);
         event.setSpawnPoint(spawnPos);
@@ -339,12 +349,11 @@ public final class WarAssaults
         STRIKES.remove(defender.getID());
         GARRISON_WINS.remove(defender.getID());
 
-        spawnTroops(level, WarEntities.LEGIONNAIRE.get(), legionLevels, Garrison.LEGIONNAIRE, 0, spawnPos, defender, event, assault, fromGarrison);
-        spawnTroops(level, WarEntities.ARCHER.get(), archerLevels, Garrison.ARCHERE, legionLevels.size(), spawnPos, defender, event, assault, fromGarrison);
-        spawnTroops(level, WarEntities.LEGIONNAIRE.get(), extraLegion, Garrison.LEGIONNAIRE, legionLevels.size() + archerLevels.size(), spawnPos, defender, event,
-          assault, false);
-        spawnTroops(level, WarEntities.ARCHER.get(), extraArchers, Garrison.ARCHERE, legionLevels.size() + archerLevels.size() + extraLegion.size(), spawnPos,
-          defender, event, assault, false);
+        // The ranks begin with every légionnaire, wherever he comes from
+        spawnTroops(level, WarEntities.LEGIONNAIRE.get(), legionLevels, Garrison.LEGIONNAIRE, 0, depart, defender, event, assault, fromGarrison);
+        spawnTroops(level, WarEntities.LEGIONNAIRE.get(), extraLegion, Garrison.LEGIONNAIRE, legionLevels.size(), depart, defender, event, assault, false);
+        spawnTroops(level, WarEntities.ARCHER.get(), archerLevels, Garrison.ARCHERE, legionnaires, depart, defender, event, assault, fromGarrison);
+        spawnTroops(level, WarEntities.ARCHER.get(), extraArchers, Garrison.ARCHERE, legionnaires + archerLevels.size(), depart, defender, event, assault, false);
         if (assault.troopIds.isEmpty())
         {
             BY_DEFENDER.remove(defender.getID());
@@ -352,6 +361,10 @@ public final class WarAssaults
             return "Les troupes n'ont pas pu apparaître.";
         }
 
+        ZoneDeBataille.ouvrir(level, attacker, defender);
+        ZoneDeBataille.planter(attacker.getID(), defender.getID(), spawnPos);
+        InterregneMod.LOGGER.info("[war] départ de {} vers {} : étendard {} {} {}, {} troupes à {} blocs au plus, route={}", attacker.getName(), defender.getName(),
+          spawnPos.getX(), spawnPos.getY(), spawnPos.getZ(), assault.troopIds.size(), depart.ecart(), depart.route());
         CampsSync.presser();
         assault.rallyPoint = spawnPos;
         planTargets(assault, level, spawnPos);
@@ -380,10 +393,9 @@ public final class WarAssaults
         return null;
     }
 
-    /** Spawns {@code count} troops of one type, rallied around {@code spawnPos} — {@code offset} just keeps two
-      * calls for two troop types (see {@link #launch}) from spawning on top of each other. */
+    /** Spawns the troops of one type on their places of {@code depart}, from the {@code offset}-th on. */
     private static <T extends AssaultTroop> void spawnTroops(final ServerLevel level, final EntityType<T> type, final List<Integer> levels,
-      final int kind, final int offset, final BlockPos spawnPos, final IColony defender, final AssautEvent event, final Assault assault,
+      final int kind, final int offset, final PointDeDepart.Depart depart, final IColony defender, final AssautEvent event, final Assault assault,
       final boolean fromGarrison)
     {
         for (int i = 0; i < levels.size(); i++)
@@ -401,12 +413,10 @@ public final class WarAssaults
             {
                 troop.setTroopLevel(levels.get(i));
             }
-            final int slot = offset + i;
-            final BlockPos place = spawnPos.offset(slot % 3, 0, slot / 3);
-            final BlockPos libre = debout(level, place, 4, 3);
-            // Nothing to stand on nearby (water, a cliff): the surface right there, or the assault would crash
-            final BlockPos at = libre != null ? libre : level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, place);
-            troop.absMoveTo(at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D, level.random.nextFloat() * 360.0F, 0.0F);
+            final BlockPos at = depart.rangs().get(offset + i);
+            troop.absMoveTo(at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D, depart.face().toYRot(), 0.0F);
+            troop.setYHeadRot(depart.face().toYRot());
+            troop.setYBodyRot(depart.face().toYRot());
             // Colony and event before the first tick: aiStep registers the troop with the event, and an
             // unregistered (eventID 0) raider discards itself.
             troop.setColony(defender);
@@ -420,7 +430,7 @@ public final class WarAssaults
             // snapped back off within a tick). The effect itself is what has to be applied. Everyone sees it, neutrals
             // in the attacker's colour, the two sides in blue or red (see CampsSync).
             troop.addEffect(new MobEffectInstance(MobEffects.GLOWING, Integer.MAX_VALUE, 0, true, false));
-            RaiderMobUtils.setMobAttributes(troop, defender);
+            Force.equiper(troop, defender);
             assault.troopIds.add(troop.getId());
             if (fromGarrison)
             {
@@ -432,48 +442,6 @@ public final class WarAssaults
                 assault.sansGarnison++;
             }
         }
-    }
-
-    /**
-     * Rally ring for the troops. Building claims (3-4 chunks per hut) can push the colony far past its
-     * nominal radius, so the ring walks outwards 90 to 180 blocks; outside-the-claim spots win, any
-     * solid-air spot is a last resort so an assault never refuses to exist.
-     */
-    private static BlockPos pickSpawn(final ServerLevel level, final IColony defender)
-    {
-        BlockPos outside = null;
-        BlockPos anywhere = null;
-        for (final int margin : new int[] {Walls.COLONY_RADIUS * 16 + 10, 120, 150, 180})
-        {
-            for (int attempt = 0; attempt < 24; attempt++)
-            {
-                final double angle = level.random.nextDouble() * Math.PI * 2.0D;
-                final int x = defender.getCenter().getX() + (int) (Math.cos(angle) * margin);
-                final int z = defender.getCenter().getZ() + (int) (Math.sin(angle) * margin);
-                // The real ground, not the colony centre's height ± a few blocks (found nothing on a superflat test
-                // world); loading the chunk first, since on a fresh world nobody has been out on the ring yet.
-                level.getChunkAt(new BlockPos(x, 0, z));
-                final int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-                final BlockPos found = standable(level, x, y, z) ? new BlockPos(x, y, z) : null;
-                if (found == null)
-                {
-                    continue;
-                }
-                if (anywhere == null)
-                {
-                    anywhere = found;
-                }
-                if (outside == null && !defender.isCoordInColony(level, found))
-                {
-                    outside = found;
-                }
-            }
-            if (outside != null)
-            {
-                return outside;
-            }
-        }
-        return anywhere;
     }
 
     /** Every building is a target, nearest to the rally point first so the band advances through the colony, the
@@ -529,17 +497,39 @@ public final class WarAssaults
       * still stands. A no-op when there's no wall, or it has no trace yet. */
     private static void planWallBreach(final Assault assault, final ServerLevel level, final BlockPos rallyPoint)
     {
-        final WallRegistry.Wall wall = WallRegistry.get(level.getServer()).of(assault.defender);
-        if (wall == null || wall.points().isEmpty())
+        final WallBreach breach = viserMur(level, assault.defender, rallyPoint);
+        if (breach == null)
         {
             return;
         }
-        final WallBreach breach = fr.kodistan.interregne.walls.Herses.viser(level, assault.defender, pickWallBreach(level, wall, rallyPoint, assault.defender.getCenter()), WallBreach::center, WallBreach::new);
+        final WallRegistry.Wall wall = WallRegistry.get(level.getServer()).of(assault.defender);
         assault.wallBreach = breach;
         final int sp = SP_BASE + SP_LEVEL * wall.level();
         assault.targets.add(breach.center());
         assault.structure.put(breach.center(), sp);
         assault.spTotal.put(breach.center(), sp);
+    }
+
+    @Nullable
+    private static WallBreach viserMur(final ServerLevel level, final IColony defender, final BlockPos from)
+    {
+        final WallRegistry.Wall wall = WallRegistry.get(level.getServer()).of(defender);
+        return wall == null || wall.points().isEmpty() ? null : fr.kodistan.interregne.walls.Herses.viser(level, defender,
+          pickWallBreach(level, wall, from, defender.getCenter()), WallBreach::center, WallBreach::new);
+    }
+
+    /** Outside, at the foot of the wall or the gate that troops starting from {@code from} would attack; null without a wall. */
+    @Nullable
+    static BlockPos piedDuMur(final ServerLevel level, final IColony defender, final BlockPos from)
+    {
+        final WallBreach breach = viserMur(level, defender, from);
+        return breach == null ? null : breach.center().offset(breach.outX() * (WALL_OUTER_HALF + 3), 0, breach.outZ() * (WALL_OUTER_HALF + 3));
+    }
+
+    /** Whether a building of this town is still falling, block by block. */
+    static boolean effondrement(final int ville)
+    {
+        return PENDING_SWEEPS.stream().anyMatch(job -> job.ville == ville);
     }
 
     /** Nearest point of the wall's trace to {@code from} (the troops' rally point): projects {@code from} onto
@@ -1922,6 +1912,11 @@ public final class WarAssaults
                     assault.deadline++;
                     assault.wallDelay++;
                 }
+                else if (!ZoneDeBataille.active(assault.attacker.getID(), assault.defender.getID()))
+                {
+                    // Nobody moves on a ground asleep: the time spent there is nobody's
+                    assault.deadline++;
+                }
                 final long left = assault.deadline - level.getGameTime();
                 if (left <= 0)
                 {
@@ -2840,6 +2835,7 @@ public final class WarAssaults
     {
         assault.over = true;
         BY_DEFENDER.remove(assault.defender.getID());
+        ZoneDeBataille.fermer(assault.attacker.getID(), assault.defender.getID());
         PlayerWalls.forget(assault.defender.getID());
         if (assault.clock != null)
         {

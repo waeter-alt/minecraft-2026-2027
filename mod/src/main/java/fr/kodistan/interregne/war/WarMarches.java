@@ -54,6 +54,10 @@ public final class WarMarches
         double progress;
         final List<UUID> puppets = new ArrayList<>();
         boolean announced;
+        /** Set near its target, or as the player it waits for shows up. */
+        @Nullable PointDeDepart.Approche approche;
+        /** Game time at which it reached its target, or -1. */
+        long arrivee = -1;
 
         March(final int attacker, final int defender, final List<Integer> legion, final List<Integer> archers)
         {
@@ -238,11 +242,14 @@ public final class WarMarches
             if (fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, march.attacker, march.defender))
             {
                 // The tutorial's assault waits for the player: fought without him, he would win a war he never saw
-                if (check && fr.kodistan.interregne.tutorial.Rivale.joueurDevant(server, attacker, defender))
+                if (march.approche == null && check && fr.kodistan.interregne.tutorial.Rivale.joueurDevant(server, attacker, defender))
+                {
+                    march.approche = new PointDeDepart.Approche(level, attacker, defender);
+                    march.arrivee = level.getGameTime();
+                }
+                if (march.approche != null && approcher(level, march, attacker, defender))
                 {
                     it.remove();
-                    march.path = new BlockPos[] {defender.getCenter()};
-                    arrive(level, march, attacker, defender);
                 }
                 continue;
             }
@@ -254,11 +261,19 @@ public final class WarMarches
                 }
                 continue;
             }
-            march.progress = Math.min(march.path.length - 1, march.progress + Config.CARAVAN_BLOCKS_PER_SECOND.get() / 20.0);
-            if (march.progress >= march.path.length - 1)
+            final double pas = Config.CARAVAN_BLOCKS_PER_SECOND.get() / 20.0;
+            march.progress = Math.min(march.path.length - 1, march.progress + pas);
+            if (march.approche == null && (march.path.length - 1 - march.progress) / pas <= PointDeDepart.AVANCE)
+            {
+                march.approche = new PointDeDepart.Approche(level, attacker, defender);
+            }
+            if (march.arrivee < 0 && march.progress >= march.path.length - 1)
+            {
+                march.arrivee = level.getGameTime();
+            }
+            if (march.approche != null && approcher(level, march, attacker, defender))
             {
                 it.remove();
-                arrive(level, march, attacker, defender);
                 continue;
             }
             if (check)
@@ -298,23 +313,49 @@ public final class WarMarches
             }
             return null;
         }
-        // No road and none on the way: straight to the enemy, the assault itself picks a spot around the colony
+        // No road and none on the way: straight to the enemy
         return new BlockPos[] {defender.getCenter()};
+    }
+
+    /**
+     * Prepares the ground of the assault, and starts it once the troops are there and the ground ready: thirty seconds late
+     * at most, or they go home.
+     *
+     * @return whether the march is over
+     */
+    private static boolean approcher(final ServerLevel level, final March march, final IColony attacker, final IColony defender)
+    {
+        final PointDeDepart.Approche.Etat etat = march.approche.avancer(PointDeDepart.BUDGET);
+        if (march.arrivee < 0)
+        {
+            return false;
+        }
+        if (etat == PointDeDepart.Approche.Etat.PRETE)
+        {
+            arrive(level, march, attacker, defender);
+            return true;
+        }
+        if (etat == PointDeDepart.Approche.Etat.IMPOSSIBLE || march.approche.tropTard(march.arrivee))
+        {
+            InterregneMod.LOGGER.warn("[war] terrain de {} pas prêt ({}) : la marche de {} est annulée", defender.getName(), etat, attacker.getName());
+            sendHome(level, march, attacker, "⚔ Le terrain devant " + defender.getName() + " n'a pas pu se charger : tes troupes rentrent à la garnison.");
+            return true;
+        }
+        return false;
     }
 
     private static void arrive(final ServerLevel level, final March march, final IColony attacker, final IColony defender)
     {
         clearPuppets(level, march);
         final boolean tuto = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(level.getServer(), attacker.getID(), defender.getID());
-        BlockPos rally = march.path.length > 1 ? march.path[march.path.length - 1] : null;
+        final List<Integer> legion = tuto ? fr.kodistan.interregne.tutorial.Rivale.RENFORTS_LEGION : List.of();
+        final List<Integer> archers = tuto ? fr.kodistan.interregne.tutorial.Rivale.RENFORTS_ARCHERES : List.of();
+        final PointDeDepart.Depart depart = march.approche.depart(march.legion.size() + legion.size(), march.archers.size() + archers.size());
         if (tuto)
         {
-            final BlockPos near = fr.kodistan.interregne.tutorial.Rivale.ralliementAttaque(level, attacker, defender);
-            rally = near != null ? near : rally;
-            fr.kodistan.interregne.tutorial.Rivale.garnir(level, defender, rally != null ? rally : attacker.getCenter());
+            fr.kodistan.interregne.tutorial.Rivale.garnir(level, defender, depart.etendard());
         }
-        final String refusal = WarAssaults.launch(level, attacker, defender, null, march.legion, march.archers, rally, true,
-          tuto ? fr.kodistan.interregne.tutorial.Rivale.RENFORTS_LEGION : List.of(), tuto ? fr.kodistan.interregne.tutorial.Rivale.RENFORTS_ARCHERES : List.of());
+        final String refusal = WarAssaults.lancer(level, attacker, defender, null, march.legion, march.archers, depart, true, legion, archers);
         if (refusal != null)
         {
             sendHome(level, march, attacker, "⚔ Arrivées devant " + defender.getName() + ", les troupes ne peuvent pas attaquer. "
@@ -350,6 +391,7 @@ public final class WarMarches
     private static void sendHome(final ServerLevel level, final March march, @Nullable final IColony attacker, final String line)
     {
         clearPuppets(level, march);
+        ZoneDeBataille.fermer(march.attacker, march.defender);
         if (attacker == null)
         {
             return;

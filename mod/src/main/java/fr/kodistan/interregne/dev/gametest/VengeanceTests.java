@@ -11,8 +11,10 @@ import fr.kodistan.interregne.tutorial.Rivale;
 import fr.kodistan.interregne.tutorial.RivaleData;
 import fr.kodistan.interregne.war.AssaultTroop;
 import fr.kodistan.interregne.war.EntArcher;
+import fr.kodistan.interregne.war.Force;
 import fr.kodistan.interregne.war.WarAssaults;
 import fr.kodistan.interregne.war.WarMarches;
+import fr.kodistan.interregne.war.ZoneDeBataille;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -39,8 +41,8 @@ import static fr.kodistan.interregne.dev.gametest.RivaleTests.rivale;
 @PrefixGameTestTemplate(false)
 public final class VengeanceTests
 {
-    /** Half side of the ground laid under the rival: its troops gather up to 120 blocks out. */
-    private static final int R = 130;
+    /** Half side of the ground laid under the rival: its troops start about 130 blocks out. */
+    private static final int R = 150;
     /** The guards fell 30 to 50 seconds after the start in every measured fight. */
     private static final int DUREE_MAX = 3600;
 
@@ -124,8 +126,10 @@ public final class VengeanceTests
             });
             if (fini[0])
             {
-                helper.succeed();
+                final int rival = e.rivale;
                 m.nettoyer().run();
+                // A building hit last may still be falling: its ground is given back once it is down
+                helper.succeedWhen(() -> helper.assertTrue(ZoneDeBataille.tickets(m.ville().getID(), rival) == 0, "la rivale reste chargée après la bataille"));
             }
         });
     }
@@ -146,6 +150,8 @@ public final class VengeanceTests
         {
             parti[0] = true;
             e.phase = RivaleData.VENGEANCE;
+            // From here on nothing but the battle's own zone keeps the rival going: nobody online there, its player at home
+            garder(level, m.ville().getCenter().offset(Rivale.DISTANCE, 0, 0), false);
             final String guerre = Diplomacy.apply(m.joueur(), m.ville(), rival, DiplomacyActionPayload.DECLARE_WAR);
             helper.assertTrue(guerre == null, "déclaration refusée : " + guerre);
             final String depart = WarMarches.start(m.server(), m.ville(), rival, 0, 0);
@@ -158,6 +164,7 @@ public final class VengeanceTests
         {
             if (WarAssaults.hasAssault(rival))
             {
+                PointDeDepartTests.memeDepart(helper, rival, "rivale");
                 assaut[0] = t;
                 m.joueur().teleportTo(level, m.ville().getCenter().getX() + 0.5, m.ville().getCenter().getY() + 5, m.ville().getCenter().getZ() + 0.5, 0, 0);
             }
@@ -169,7 +176,7 @@ public final class VengeanceTests
         // A few ticks in: MineColonies writes its raiders' health on their first one
         if (t == assaut[0] + 5)
         {
-            helper.assertTrue(gardes.size() == Rivale.DEFENSEURS && gardes.stream().allMatch(g -> g.getHealth() == Rivale.VIE_DEFENSEUR),
+            helper.assertTrue(gardes.size() == Rivale.DEFENSEURS && gardes.stream().allMatch(g -> g.getHealth() == Force.VIE_DEFENSEUR_RIVALE),
               "gardes : " + gardes.stream().map(AbstractEntityCitizen::getHealth).toList());
             helper.assertTrue(troupes.size() == Rivale.RENFORTS_LEGION.size() + Rivale.RENFORTS_ARCHERES.size(), troupes.size() + " renforts");
             for (final AssaultTroop troupe : troupes)

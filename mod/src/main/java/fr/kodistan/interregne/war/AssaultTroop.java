@@ -269,14 +269,14 @@ public abstract class AssaultTroop extends AbstractEntityMinecoloniesRaider impl
         }
     }
 
-    /** Its first tick gives it MineColonies' raider stats, over whatever was set at its birth. */
+    /** Its first tick gives it MineColonies' raider stats, over whatever was set at its birth: it is armed again. */
     @Override
     public void registerWithColony()
     {
         super.registerWithColony();
-        if (getColony() != null && level().getServer() != null && fr.kodistan.interregne.tutorial.Rivale.estRivale(level().getServer(), getColony().getID()))
+        if (getColony() != null)
         {
-            fr.kodistan.interregne.tutorial.Rivale.equiper(this);
+            Force.equiper(this, getColony());
         }
     }
 

@@ -156,7 +156,7 @@ public final class RivaleTests
             final BlockPos devant = rival.getCenter();
             m.joueur.teleportTo(m.level, devant.getX() + 80.5, devant.getY() + 30, devant.getZ() + 0.5, 0, 0);
         }));
-        helper.runAfterDelay(970, () -> etape(helper, m, () -> {
+        helper.runAfterDelay(1060, () -> etape(helper, m, () -> {
             final IColony rival = rivale(m, e);
             helper.assertTrue(WarAssaults.hasAssault(rival), "le joueur est devant la rivale, et l'assaut ne part pas");
             final var herses = fr.kodistan.interregne.walls.Herses.toutes(m.server, rival);
@@ -187,7 +187,7 @@ public final class RivaleTests
             m.hotelRival[0] = rival.getCenter();
             Rivale.etape(m.server, m.ville);
         }));
-        helper.runAfterDelay(980, () -> etape(helper, m, () -> {
+        helper.runAfterDelay(1070, () -> etape(helper, m, () -> {
             helper.assertTrue(e.rivale < 0 && IColonyManager.getInstance().getColonyByPosFromWorld(m.level, m.hotelRival[0]) == null,
               "la rivale existe encore comme ville");
             helper.assertTrue(m.level.getBlockEntity(m.hotelRival[0]) == null, "le bloc de l'hôtel de ville est encore là");
