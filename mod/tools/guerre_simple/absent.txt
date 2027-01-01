@@ -30,12 +30,17 @@ ok-client 1 Pendant ton absence, la guerre contre .* est annulée\. Le serveur a
 1: screen
 ko WarRecapScreen :: pas de bilan, la guerre n'a pas eu de vainqueur
 capture 1 retour-redemarrage
-== L'attaque échoue sans lui
+== Deux attaques échouent sans lui
 marque
 rcon war banc attaque $A $D 2 0 60
 ok-rcon ^Troupes en marche :: troupes envoyées
 client-quit 1
 attends 780 \[bataille\] fin :: la bataille finit sans lui
+dors 10
+marque
+rcon war banc attaque $A $D 2 0 60
+ok-rcon ^Troupes en marche :: troupes envoyées
+attends 780 \[bataille\] fin :: une seconde bataille finit sans lui
 dors 30
 client-start 1
 1: connect localhost:$PORT
@@ -45,5 +50,14 @@ ko-client 1 Pendant ton absence :: la première nouvelle n'est pas redite
 1: screen
 ok WarRecapScreen :: le bilan s'ouvre à son retour
 capture 1 retour-bilan
+1: click Fermer
+1: wait 10
+1: screen
+ok WarRecapScreen :: le bilan de la seconde s'ouvre ensuite
+capture 1 retour-bilan-2
+1: click Fermer
+1: wait 10
+1: screen
+ko WarRecapScreen :: rien après
 client-quit 1
 serveur-stop
