@@ -1,0 +1,13 @@
+# Le monde du banc : deux villes sur relief naturel, celle visée murée, avec ses écoles
+serveur-start
+rcon gamerule doDaylightCycle false
+rcon gamerule doWeatherCycle false
+rcon gamerule doMobSpawning false
+rcon time set 3500
+marque
+rcon war banc fonder
+ok-rcon fondées :: deux villes fondées
+attends 900 \[banc\] villes prêtes : attaquante=(?P<A>\d+) .*?defenseure=(?P<D>\d+) :: villes bâties, mur et écoles compris
+rcon save-all flush
+serveur-stop
+garde-monde

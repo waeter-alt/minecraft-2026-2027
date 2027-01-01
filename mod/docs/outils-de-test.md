@@ -420,6 +420,50 @@ Une route n'entre dans une ville que de sa frontière à sa porte. `routes/Terre
 
 Une route enregistrée à la main par un test, sans chantier, n'a pas de mémoire du terrain : la veille l'ignore. Passer le `RouteBuilder` à `RouteRegistry.record` pour qu'elle la suive.
 
+## 4 quinquies. Guerre : une bataille entière et ses preuves
+
+`tools/guerre_simple.sh` joue une bataille entre deux villes sur un serveur dédié local. Il fabrique tout : monde neuf (graine fixe), deux villes sur relief naturel, mur, Académie, Archerie, caserne, garnison. Le monde bâti est gardé dans `run/guerre-simple/monde` ; `NEUF=1` le refait.
+
+```bash
+# sans client, environ 20 min : table des forces, positions, ticks
+bash ~/.claude/skills/oneshot/heavy.sh "guerre réduit" -- bash tools/guerre_simple.sh reduit
+# un ou deux clients cachés : en plus, les images du rassemblement, de la brèche et du repli
+ONESHOT_TIMEOUT=5400 bash ~/.claude/skills/oneshot/heavy.sh "guerre images" -- bash tools/guerre_simple/clients.sh 2
+```
+
+Par défaut 12 légionnaires et 8 archères de niveau 1 contre 8 légionnaires et 6 archères : `LEG`, `ARC`, `GARDES_LEG`, `GARDES_ARC`, `NIVEAU` changent cela. Le contrat de Minecraft (`run/server/eula.txt`) doit déjà être accepté : le script ne le fait pas. Un client demande 6 Go libres, deux en demandent 9.
+
+Sorties dans `run/guerre-simple/<mode>/`, refaites à chaque passage (le script finit par leur liste datée) :
+
+| Fichier | Contenu |
+|---|---|
+| `resultat.txt`, `deroule.log` | les PASS et FAIL, puis tout le déroulé |
+| `mesure-troupes.txt`, `.csv` | la table des forces (mode réduit seulement) |
+| `bataille-*.csv` | une ligne par seconde et par combattant : place, vie, état, durée sur place, distance au front |
+| `bataille-*-resume.txt` | les moments de la bataille, les immobiles de plus de 15 s, les éparpillés à plus de 48 blocs du front |
+| `ticks.txt`, `ticks.csv` | médiane, 99e centile et pire tick, 60 s sans bataille puis toute la bataille |
+| `images/` | les prises des clients |
+
+Les déroulés sont dans `tools/guerre_simple/*.txt` (ordres de `tools/partie_finale.py`, plus ceux décrits en tête de `pilote.py`).
+
+Les mêmes outils à la main, sur n'importe quel monde de test (commandes de dev, absentes du jeu livré) :
+
+```
+/war mesure 1 2                   # table des forces dans releves/ : la ville 2 doit avoir Académie, Archerie et caserne ou tour
+/war releve true                  # relève toutes les batailles qui suivent, dans releves/
+/war banc fonder                  # deux villes sur un monde neuf ; « [banc] villes prêtes » au journal quand c'est fini
+/war banc charger true            # garde les deux villes et la campagne entre elles chargées, même sans joueur
+/war banc garnison 2 8 6 1        # 8 légionnaires et 6 archères de niveau 1 dans la ville 2
+/war banc cadre Duncan breche     # ce joueur en spectateur devant : rassemblement, breche ou repli
+```
+
+- **Table des forces** : de vrais duels en boîte fermée, au-dessus de la ville, 60 s par niveau, les deux camps soignés à chaque tick. « Coup » est le dégât avant l'armure, « perdu/coup » la vie vraiment ôtée, « cadence » les ticks entre deux coups (ou deux flèches), « écart » la dispersion des flèches dans l'unité de `AbstractArrow.shoot`. Les dernières lignes opposent des troupes de niveau 5 au contingent d'une alliée, dans une ville aux écoles de niveau 1.
+- **Immobile** : resté dans 2 blocs sans coup donné ni reçu, sans bâtiment entamé à portée, et, pour un garde, hors de son poste fixe. Le relevé ne juge pas : un garde de caserne sans ordre y figure aussi.
+- **Front** : le milieu des troupes en vie ou la cible du moment, le plus proche des deux.
+- **« repli »** est pour l'instant le moment où le gros des troupes passe le mur.
+
+---
+
 ## 5. Outils de routes (à venir)
 
 RouteBench (tracé de route testé hors du jeu en ~2 s), TerrainDump (copie d'un vrai terrain) et RouteShot (captures des routes en jeu) sont sur la branche `feature/route-commerciale-test`, pas encore sur `main`. Leur mode d'emploi sera ajouté ici avec la PR des routes.

@@ -1,0 +1,28 @@
+# Un client (Duncan, attaquant) : les trois moments en images, sans la table des forces
+monde
+serveur-start
+rcon war banc charger true
+rcon war banc garnison $D $GARDES_LEG $GARDES_ARC $NIVEAU
+ok-rcon ^Garnison :: garnison complète
+client-start 1
+1: connect localhost:$PORT
+ok connecté :: Duncan rejoint le serveur
+1: wait 100
+1: tuto off
+rcon minecolonies colony setowner $A Duncan
+calme 60 sans_bataille
+marque
+rcon diplomatie guerre $A $D true
+rcon war assaut-de $A $D $LEG $ARC
+attends 30 \[bataille\] début .*heure=(?P<DEBUT>\d+) :: bataille commencée
+cadre 1 Duncan rassemblement
+attends 600 \[bataille\] brèche :: mur ouvert
+cadre 1 Duncan breche
+attends 300 \[bataille\] repli :: troupes dans la ville
+cadre 1 Duncan repli
+attends 780 \[bataille\] fin .*heure=(?P<FIN>\d+) :: bataille finie d'elle-même
+attends 10 \[bataille\] résumé :: relevé des positions écrit
+fenetre bataille $DEBUT $FIN
+client-quit 1
+serveur-stop
+ticks
