@@ -103,6 +103,8 @@ public final class BuildShots
     private static void figer(final ArenaBuildStatePayload etat, final Niveau niveau, final ClasseRpg classe, final int rang, final int ligne,
       final EcranBuilds.Pose pose)
     {
+        // Again at each view: the survival switch of the inventory view, or a respawn, drops the invulnerability
+        UiScenarios.protectPlayer();
         Minecraft.getInstance().options.hideGui = true;
         EcranBuilds.figer(new ArenaBuildsPayload(BuildsDemo.builds(), etat), niveau, classe, rang, ligne, pose);
     }
@@ -135,6 +137,7 @@ public final class BuildShots
             mc.getSingleplayerServer().execute(() -> mc.getSingleplayerServer().getPlayerList().getPlayer(id).setGameMode(GameType.SURVIVAL));
         }
         mc.gameMode.setLocalMode(GameType.SURVIVAL);
+        UiScenarios.protectPlayer();
         BuildClientParts.demo(etat);
         mc.setScreen(new InventoryScreen(mc.player));
     }

@@ -1998,7 +1998,7 @@ public final class UiScenarios
      * From the moment the world is loaded until {@link #restorePlayer()}: the player can't be hurt, whatever game mode
      * the save left him in, and a player the save left dead is respawned, so no capture shows a death screen.
      */
-    static void protectPlayer()
+    public static void protectPlayer()
     {
         final Minecraft mc = Minecraft.getInstance();
         final var server = mc.getSingleplayerServer();
