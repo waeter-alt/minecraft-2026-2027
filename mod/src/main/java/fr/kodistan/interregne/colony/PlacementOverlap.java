@@ -8,6 +8,7 @@ import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.buildings.IBuilding;
 import com.minecolonies.api.util.ColonyUtils;
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Tuple;
@@ -15,8 +16,11 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -118,6 +122,8 @@ public final class PlacementOverlap
     private static final Map<Forme, Optional<BoundingBox>> BOITES = new ConcurrentHashMap<>();
     /** Server side, the ground anchor offset of each plan ({@link #plateau}), read once for the same reason. */
     private static final Map<Forme, Optional<Integer>> ANCRES_SOL = new ConcurrentHashMap<>();
+    /** The plans {@link #plateauxLus} is reading. */
+    private static final Set<Forme> EN_LECTURE = ConcurrentHashMap.newKeySet();
 
     /** The footprint of a blueprint about to be placed at {@code pos}, at its highest level (server side: the plans are read here). */
     public static BoundingBox maxLevelBox(
@@ -235,6 +241,37 @@ public final class PlacementOverlap
             final Blueprint plan = load(world, pack, path);
             return plan == null ? Optional.empty() : Optional.of(AncreSol.decalage(plan));
         }).map(offset -> pos.getY() - offset).orElse(Integer.MIN_VALUE);
+    }
+
+    /**
+     * Reads, off the server thread, the plans {@link #plateau(Level, BlockPos, String, String)} will need for these
+     * buildings: one plan read and unzipped in the tick costs 20 to 35 ms, and a town has dozens.
+     *
+     * @return true once they are all known: {@code plateau} then reads nothing
+     */
+    public static boolean plateauxLus(final Level world, final Collection<IBuilding> buildings)
+    {
+        boolean lus = true;
+        for (final IBuilding b : buildings)
+        {
+            final String pack = b.getStructurePack();
+            final String path = b.getBlueprintPath();
+            if (pack == null || path == null)
+            {
+                continue;
+            }
+            final Forme forme = new Forme(pack, path, RotationMirror.NONE);
+            if (!ANCRES_SOL.containsKey(forme))
+            {
+                lus = false;
+                if (EN_LECTURE.add(forme))
+                {
+                    CompletableFuture.runAsync(() -> plateau(world, BlockPos.ZERO, pack, path), Util.ioPool())
+                      .whenComplete((r, e) -> EN_LECTURE.remove(forme));
+                }
+            }
+        }
+        return lus;
     }
 
     /** Forgets the plans read server side (to measure a placement tick from cold, or after the packs changed). */
