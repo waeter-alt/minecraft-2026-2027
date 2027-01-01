@@ -387,6 +387,7 @@ Conception complète : `docs/oneshot/arenes-combat-conception.md`, §5. Remplace
 | Curios et Accessories | `ring`, `necklace`, `bracelet`, `wrist`, `anklet`, `spell_book`, `spell_scroll`, `spell_trinket` (reliques) |
 
 - **Refusés partout** : sacs Sophisticated, tout objet qui contient ou expose un inventaire, totem, et les objets de déplacement du mod donjon (paravoile) : chaque arène prête les siens. Les consommables ne sont pas copiés non plus.
+- **Armure sans arme** : l'armure est copiée, et l'épée et l'arc du kit de base viennent en plus.
 - **Kit de base** (`arene_kit/base.json` : épée de fer, arc, armure de cuir) : donné à la place quand il n'y a ni arme ni armure. Les outils et les armes en bois ou en pierre ne comptent pas comme des armes : tout nouveau joueur en reçoit à sa première connexion.
 - Sauvegarde illisible : kit de base, message au joueur, ligne au journal ; nouvel essai à la réapparition suivante.
 - **Trois gardes contre les fuites** : les blocs qui rangent des objets ne s'ouvrent pas en arène ; un objet prêté ramassé par un autre est détruit à sa sortie, et l'arme d'un build est retirée en moins d'une seconde à qui ne le porte pas ; en dernier recours, tout objet marqué trouvé sur un joueur hors arène (connexion, retour) est détruit et écrit au journal. Cette dernière garde ne doit jamais rien trouver : les GameTests le contrôlent.

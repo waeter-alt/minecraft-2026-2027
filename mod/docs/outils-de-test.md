@@ -164,6 +164,17 @@ ONESHOT_SLOTS=1 bash ~/.claude/skills/oneshot/heavy.sh "banc fps" -- bash tools/
 
 Les deux ouvrent le monde `Arene Hub` (installé par `./gradlew syncEnv`), depuis `mod/`, client caché et muet, toujours sous le verrou machine (`heavy.sh`) quand un agent les lance. `SOLAS=1` active le shader Solas le temps du client (`run/client/config/iris.properties`, remis ensuite) : sans lui les shaders sont coupés dans le client de test, et un effet visuel n'est pas prouvé pour les joueurs.
 
+**Écrans des arènes** (UiShot, section 3, sur `SandboxV2`) : `arene-builds` (choix du kit) et `arene-match` (écran de match), données inventées ; `arene-builds-tous` montre chaque sort et chaque bonus aux deux niveaux, pour relire les textes. Liste dans [`outils-de-test-cibles.md`](outils-de-test-cibles.md).
+
+**Kits : essayer les règles en jeu** (elles sont dans `mode-pvp.md`, §4). Un kit se débloque une seule fois avec l'Influence de la ville, puis s'améliore une fois ; sans kit, on porte une copie de son équipement (« Mon équipement »). Sans ville ni Influence :
+
+- `/arene dev builds debloquer [1|2]` : tous les kits acquis, au niveau 1 ou 2 ; `/arene dev builds oublier` efface ces achats ;
+- `/arene dev guichet` : ouvre le choix du kit hors de la salle ;
+- `/arene dev build <id> [1|2]` : porte ce kit tout de suite, débloqué ou non (perdu à la mort) ;
+- `/arene dev match <état>` : `repos`, `preavis` (10 s, pour tous les événements), `actif`, `libre`, `moi`, `ennemi`, `pris`, `largage`, `coffre` ; `etat` écrit ce que le joueur reçoit.
+
+GameTests (`-Ptests=` prend un morceau du nom de la méthode) : `ArenaBuildTests` (déblocage, amélioration, lieux, paiement), `ArenaOwnGearTests` (copie de l'équipement, rien de perdu ni de doublé), `ArenaBuildFichesTests` (chiffres des fiches), `ArenaBuildEssaisTests` (chaque sort et chaque bonus contre sa fiche ; mesures dans `run/gametest/arene-builds-essais/`), `ArenaMatchTests` (préavis et état du match).
+
 **Décor et effets (caméra spectateur, poses fixes)** : `ARENES=feu SOLAS=1 bash ../atelier/scripts/controle-routeshot.sh`. Poses dans `tools/captures-arenes/<arène>.txt`, autres variables (`PASSES`, `POSES_FICHIER`, `OUT`, `SETTLE`) décrites en tête du script.
 
 **Vrai combattant** (capture en cours, jauge, nage, ramassage, tout ce qu'un spectateur ne déclenche pas) : `SOLAS=1 ORDRES=<fichier> bash ../atelier/scripts/pilote-arene.sh`. Le script recopie `Arene Hub` dans `run/client1/saves` (neuf à chaque fois), ouvre le monde, puis envoie les ordres du fichier à PlayDriver (`client/dev/PlayDriver.java`, liste des ordres en tête de classe). La vue est en première personne (`EPAULE=1` garde la vue à l'épaule de ShoulderSurfing, où `look` tourne le joueur mais pas la caméra). Les ordres ne partent qu'environ 2 minutes après l'ouverture : le monde n'a pas de colonie, et UiShot, qui l'ouvre, ferme l'écran affiché quand il renonce à l'attendre. Exemple :

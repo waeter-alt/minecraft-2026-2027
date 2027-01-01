@@ -197,6 +197,7 @@ Par joueur : `niveaux` (build → 1 ou 2, achats seulement) et `porte` (dernier 
 - Arcs : pas de flèches à copier, l'arène les donne déjà sans compter (`ArenaInfiniteArrows`) ; à vérifier avec un arc personnel.
 - Sous « Mon équipement », l'arbre et les sorts du joueur sont actifs (`ArenaBuildLoan.clear` rétablit les récompenses).
 - Rien à copier (ni arme ni armure) : le kit de base actuel (`arene_kit/base.json`) est donné à la place (E4). `ArenaKit` et `ArenaKits` ne gardent que lui ; les six autres fichiers `arene_kit/*.json` partent.
+- **Armure sans arme** : l'armure est copiée, et l'épée et l'arc du kit de base viennent en plus. Une armure seule laissait le joueur sans rien pour se battre. Les outils et les armes en bois ou en pierre ne comptent pas comme des armes.
 - Mort : comme un build, la copie revient à la réapparition. Usure et consommation : sans effet sur les vraies affaires.
 
 **Pourquoi rien ne se perd ni ne se double** : hors de l'arène, seule la sauvegarde rend des objets, et elle n'a pas bougé. Dans l'arène, tout est détruit à la sortie de celui qui le porte. Cela ne vaut que pour des piles qui **portent** leur contenu, d'où la liste blanche ci-dessus. Restent trois fuites possibles, à fermer et à tester :
@@ -355,10 +356,10 @@ Touchés : `ArenaHudLayer.java` (fil à 3 lignes avec crâne, retrait des plaque
 | noyau | « Tous les pièges contre toi ! » (texte actuel du jeu) |
 | forge | « Sa lame brûle : garde tes distances » |
 | feu_tour | « Il ne craint plus le froid » |
-| coeur | « Il a la Faveur du Cœur » |
-| relique | « Il a la Bénédiction » |
+| coeur | « Il nage vite et voit clair sous l'eau » |
+| relique | « Il court plus vite et se soigne » |
 | flamme | « Il voit dans le noir » |
-| porte_doree | « Il file : plus rapide quelques secondes » |
+| porte_doree | « Il court plus vite quelques secondes » |
 
 **Consignes de préavis** (7 à écrire, celle du Feu vient de la maquette). Une consigne dit **quoi faire**, pas ce qui va arriver : le nom de l'événement le dit déjà. Chacune doit être vraie : T6 la vérifie dans le gimmick, et n'invente rien.
 
@@ -369,11 +370,11 @@ Touchés : `ArenaHudLayer.java` (fil à 3 lignes avec crâne, retrait des plaque
 | orage | « Ne reste pas à découvert » |
 | surtension | « Éloigne-toi des pièges » |
 | brouillage | « Prends ton portail maintenant : sa sortie va changer » |
-| panne | « Cherche la Flamme : elle éclaire son porteur » |
+| panne | « Seule la Flamme éclairera : prends-la » (avant la première panne, elle n'existe pas encore : la chercher ne sert à rien) |
 | maelström | « Éloigne-toi du centre » |
-| frénésie | « Garde tes sorts : bientôt sans recharge » |
+| frénésie | « Lance tous tes sorts : ils vont se recharger » (les recharges tombent à zéro au début : garder ses sorts ferait perdre des lancers) |
 
-Frénésie : les recharges sont remises à zéro toutes les 5 ticks (`ArenaFrenzy.REFILL_TICKS`), pas raccourcies ; le texte de l'actif (« Recharges à zéro, socles pleins ») est juste et reste.
+Frénésie : les recharges sont remises à zéro toutes les 5 ticks (`ArenaFrenzy.REFILL_TICKS`), pas raccourcies ; le texte de l'actif devient « Sorts sans recharge, cœurs sur les socles » (les socles de bonus ne se remplissent pas).
 
 **Icônes** : 6 viennent de la maquette (enclume, volcan, coffre, crâne, couronne, flamme). 12 à dessiner en 12×12 dans le même style, en code comme `accueil/Icones.java` : tour de feu, noyau, cœur, relique, porte, blizzard, orage, surtension, brouillage, panne, maelström, frénésie.
 

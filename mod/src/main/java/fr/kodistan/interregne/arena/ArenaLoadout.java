@@ -453,7 +453,7 @@ public final class ArenaLoadout
         {
             return new Refus("interregne.arena.builds.refused.owned");
         }
-        final Refus impaye = payer(player, Config.ARENA_BUILD_UNLOCK_PRICE.get(), "build d'arène débloqué : " + build.id());
+        final Refus impaye = payer(player, Config.ARENA_BUILD_UNLOCK_PRICE.get(), "kit d'arène débloqué : " + build.id());
         if (impaye != null)
         {
             return impaye;
@@ -481,7 +481,7 @@ public final class ArenaLoadout
         }
         else
         {
-            final Refus impaye = payer(player, Config.ARENA_BUILD_UPGRADE_PRICE.get(), "build d'arène amélioré : " + build.id());
+            final Refus impaye = payer(player, Config.ARENA_BUILD_UPGRADE_PRICE.get(), "kit d'arène amélioré : " + build.id());
             if (impaye != null)
             {
                 return impaye;

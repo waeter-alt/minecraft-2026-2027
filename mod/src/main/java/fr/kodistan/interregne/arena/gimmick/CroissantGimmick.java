@@ -471,8 +471,6 @@ public final class CroissantGimmick implements ArenaGimmick
             if (isWarm(player))
             {
                 ArenaZoneBonuses.grant(player, ArenaZoneBonuses.WARMTH, WARM_TICKS);
-                player.displayClientMessage(Component.translatable("interregne.arena.glace.warm").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
-                  true);
             }
         }
         InterregneMod.LOGGER.info("Arène {} : Feu de la tour pris par {}", arena.id(),
