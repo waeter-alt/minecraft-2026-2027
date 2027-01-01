@@ -1009,6 +1009,7 @@ public final class WarAssaults
             return false;
         }
         troop.avance();
+        troop.entame = troop.level().getGameTime();
         final boolean isWall = assault.wallBreach != null && hut.equals(assault.wallBreach.center());
         // The wall can be breached under fire; a building can't lose structure while a guard fights near it.
         if (!isWall && assault.defender.getWorld() instanceof ServerLevel held && guardHolds(assault, held, hut))

@@ -189,6 +189,14 @@ public abstract class AssaultTroop extends AbstractEntityMinecoloniesRaider impl
         return remise;
     }
 
+    long entame = Long.MIN_VALUE / 2;
+
+    /** Game time of its last blow on a wall or a building. */
+    public long dernierCoupAuBatiment()
+    {
+        return entame;
+    }
+
     /** It just struck its target: it is where it must be. */
     public void avance()
     {

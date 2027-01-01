@@ -290,7 +290,8 @@ public final class ReleveBataille
         {
             final BlockPos cible = WarAssaults.assignedTarget(t);
             // Une cible tombée quitte la liste : son dernier éclat compte encore quelques secondes
-            final boolean siege = cible != null && now - b.entames.getOrDefault(cible, -ACTIF - 1L) <= ACTIF
+            // Une archère tire sur un coin de mur jusqu'à 30 blocs de la hutte : ses propres coups comptent, où qu'elle soit
+            final boolean siege = now - t.dernierCoupAuBatiment() <= ACTIF || cible != null && now - b.entames.getOrDefault(cible, -ACTIF - 1L) <= ACTIF
                                     && t.blockPosition().distSqr(cible) <= PRES_DE_LA_CIBLE * PRES_DE_LA_CIBLE;
             noter(b, now, t, "attaque", t.getType().toShortString(), t.getTroopLevel(), siege ? "siège" : null, milieu, cibles);
         }

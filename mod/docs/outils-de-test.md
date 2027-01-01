@@ -435,7 +435,7 @@ ONESHOT_TIMEOUT=5400 bash ~/.claude/skills/oneshot/heavy.sh "guerre images" -- b
 ONESHOT_TIMEOUT=7200 bash ~/.claude/skills/oneshot/heavy.sh "guerre à deux" -- bash tools/guerre_simple/clients.sh jeu
 ```
 
-`jeu_a_deux.txt` joue Duncan (ville 1) et Luca (ville 2). `INTERACTIF=1` garde la séance ouverte après le déroulé : elle lit `run/guerre-simple/jeu_a_deux/suite.txt` jusqu'à une ligne `fin` ; `DEROULE=<fichier>` joue un autre déroulé. `DEROULE=tools/guerre_simple/redemarrage.txt` avec `reduit` arrête le serveur en plein assaut et vérifie que les gardes reprennent leurs rondes (environ 8 min).
+`jeu_a_deux.txt` joue Duncan (ville 1) et Luca (ville 2). `INTERACTIF=1` garde la séance ouverte après le déroulé : elle lit `run/guerre-simple/jeu_a_deux/suite.txt` jusqu'à une ligne `fin` ; `DEROULE=<fichier>` joue un autre déroulé. `DEROULE=tools/guerre_simple/redemarrage.txt` avec `reduit` arrête le serveur en plein assaut et vérifie que les gardes reprennent leurs rondes (environ 5 min).
 
 Par défaut 12 légionnaires et 8 archères de niveau 1 contre 8 légionnaires et 6 archères : `LEG`, `ARC`, `GARDES_LEG`, `GARDES_ARC`, `NIVEAU` changent cela. Avant la mesure, le banc relâche le terrain des deux villes et vérifie que celle visée n'est plus chargée : la bataille paie donc ce que le jeu paie pour charger son champ de bataille, et échoue s'il se charge mal. `TERRAIN=gardé` le tient chargé d'avance, comme si des joueurs y étaient : ses ticks ne disent rien du chargement. Le contrat de Minecraft (`run/server/eula.txt`) doit déjà être accepté : le script ne le fait pas. Un client demande 6 Go libres, deux en demandent 9.
 

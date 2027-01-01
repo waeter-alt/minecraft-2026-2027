@@ -25,6 +25,7 @@ cadre 1 Duncan defense
 attends 150 \[bataille\] début .*heure=(?P<DEBUT>\d+) :: bataille commencée
 cadre 1 Duncan rassemblement
 attends 600 \[bataille\] brèche :: mur ouvert
+cadre 1 Duncan dedans breche-dedans
 cadre 1 Duncan breche
 attends 300 \[bataille\] repli :: la défense se replie
 cadre 1 Duncan repli

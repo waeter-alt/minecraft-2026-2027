@@ -1,4 +1,4 @@
-# Le serveur s'arrête en plein assaut, puis repart : les gardes sont rendus à leurs rondes (sans client, environ 8 min)
+# Le serveur s'arrête en plein assaut, puis repart : les gardes sont rendus à leurs rondes (sans client, environ 5 min)
 #   DEROULE=tools/guerre_simple/redemarrage.txt bash ~/.claude/skills/oneshot/heavy.sh "guerre redémarrage" -- bash tools/guerre_simple.sh reduit
 monde
 serveur-start
