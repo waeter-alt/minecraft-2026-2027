@@ -696,6 +696,11 @@ public final class AdminTests
         helper.onEachTick(() -> {
             if (fin[0] != 0 || !WarAssaults.assaulting(a.getID(), d.getID()) && helper.getTick() < 1500)
             {
+                if (fin[0] == 0)
+                {
+                    // The ground loads in real time, and here the minute it is given can go by in one second
+                    java.util.concurrent.locks.LockSupport.parkNanos(5_000_000);
+                }
                 return;
             }
             try
