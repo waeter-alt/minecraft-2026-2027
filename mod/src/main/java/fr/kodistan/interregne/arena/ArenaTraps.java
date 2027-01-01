@@ -854,6 +854,10 @@ public final class ArenaTraps
         effect(level, arena, run, t);
         if (t >= run.trap.effectTicks())
         {
+            if (run.trap.type() == Type.TRAPPE)
+            {
+                rescue(level, arena, run, true);
+            }
             finish(level, run);
             return true;
         }
@@ -909,7 +913,7 @@ public final class ArenaTraps
                     strike(level, arena, run, t / 6);
                 }
             }
-            case TRAPPE -> rescue(level, arena, run);
+            case TRAPPE -> rescue(level, arena, run, false);
             case FLECHETTES ->
             {
                 if (t % 10 == 0 && t / 10 < 3)
@@ -1058,15 +1062,20 @@ public final class ArenaTraps
         }
     }
 
-    /** A spared or immune player who fell through the open floor anyway goes to the run's rescue. */
-    private static void rescue(final ServerLevel level, final ArenaDefinition arena, final Running run)
+    /**
+     * A spared or immune player who fell through the open floor anyway goes to the run's rescue.
+     *
+     * @param closing the floor comes back at this tick: whoever is still going through it is caught too
+     */
+    private static void rescue(final ServerLevel level, final ArenaDefinition arena, final Running run, final boolean closing)
     {
         final BoundingBox floor = run.trap.floor();
         if (floor == null || run.opened.isEmpty())
         {
             return;
         }
-        final AABB below = new AABB(floor.minX(), floor.minY() - 64, floor.minZ(), floor.maxX() + 1, floor.minY() - 1, floor.maxZ() + 1);
+        final AABB below = new AABB(floor.minX(), floor.minY() - 64, floor.minZ(), floor.maxX() + 1,
+          closing ? floor.maxY() + 0.99 : floor.minY() - 1, floor.maxZ() + 1);
         final AABB over = new AABB(floor.minX(), floor.minY(), floor.minZ(), floor.maxX() + 1, floor.maxY() + 1 + OVER_TRAPDOOR, floor.maxZ() + 1);
         for (final ServerPlayer player : ArenaTargets.fighters(level, arena))
         {
@@ -1078,7 +1087,7 @@ public final class ArenaTraps
             {
                 run.above.add(player.getUUID());
             }
-            else if (run.above.contains(player.getUUID()) && below.contains(player.position()) && sheltered(run, player))
+            if (run.above.contains(player.getUUID()) && below.contains(player.position()) && sheltered(run, player))
             {
                 if (run.rescue == null)
                 {

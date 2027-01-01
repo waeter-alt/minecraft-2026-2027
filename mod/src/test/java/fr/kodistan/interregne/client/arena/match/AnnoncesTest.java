@@ -256,13 +256,20 @@ class AnnoncesTest
     @Test
     void nobodyIsSentToADeadlyObjective()
     {
-        for (final boolean dedans : new boolean[] {false, true})
+        final EtatObjectif libre = EtatObjectif.de(new EtatObjectif.Situation("zone", false, false, false, false, false, 0, false, false, true));
+        assertEquals(EtatObjectif.MENACE, libre);
+        assertTrue(libre.gris());
+        assertFalse(libre.barre());
+        // Somebody takes it all the same: the colour and the bar say so, the order is still to keep off
+        final EtatObjectif ennemi = EtatObjectif.de(new EtatObjectif.Situation("zone", false, false, true, false, false, 1, false, false, true));
+        final EtatObjectif moi = EtatObjectif.de(new EtatObjectif.Situation("zone", false, false, true, true, true, 1, true, false, true));
+        assertEquals(EtatObjectif.ENNEMI, ennemi);
+        assertEquals(EtatObjectif.PRENDS, moi);
+        for (final EtatObjectif etat : List.of(libre, ennemi, moi))
         {
-            final EtatObjectif etat = EtatObjectif.de(new EtatObjectif.Situation("zone", false, false, false, false, dedans, 0, false, false, true));
-            assertEquals(EtatObjectif.MENACE, etat);
-            assertTrue(etat.gris());
-            assertFalse(etat.barre());
+            assertEquals("interregne.arena.match.menace.noyau", cle(etat.consigne("noyau", true)));
         }
+        assertEquals("interregne.arena.match.stay", cle(moi.consigne("noyau", false)));
         assertEquals(EtatObjectif.ATTENTE, EtatObjectif.de(new EtatObjectif.Situation("zone", true, false, false, false, false, 0, false, false, true)));
         // With two places open, the panel follows the one that does not kill
         assertEquals(1, EtatObjectif.suivi(List.of(new EtatObjectif.Candidat(false, EtatObjectif.MENACE.gris(), 2), new EtatObjectif.Candidat(false, false, 60)), 0));

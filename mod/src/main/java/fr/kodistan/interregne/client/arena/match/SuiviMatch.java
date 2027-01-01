@@ -223,7 +223,7 @@ public final class SuiviMatch
         connu = true;
     }
 
-    /** What the state has new since the last tick; the first one after the entry is only taken note of. */
+    /** What the state has new since the last tick; of the first one after the entry, only the event running is told. */
     private static void etat(final ArenaGimmickPayload state, final long now)
     {
         final boolean preavis = preavis();
@@ -233,7 +233,8 @@ public final class SuiviMatch
             Announcer.son(ArenaSounds.EVENT_TICK);
         }
         seconde = s;
-        if (connu && state.eventRunning() && state.phase() == ArenaGimmickPayload.ACTIVE && !(phase == ArenaGimmickPayload.ACTIVE && evenement.equals(state.event())))
+        if (state.eventRunning() && state.phase() == ArenaGimmickPayload.ACTIVE
+              && !(connu && phase == ArenaGimmickPayload.ACTIVE && evenement.equals(state.event())))
         {
             FILE.offrir(debut(state.event()), now, false);
         }

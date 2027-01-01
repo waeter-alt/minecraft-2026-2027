@@ -976,6 +976,39 @@ public final class ArenaPiegeTests
         });
     }
 
+    /** Still going through the floor when it comes back: the immune is put back on the edge, not left in it or under it. */
+    @GameTest(template = "empty", batch = "arene_piege_trappe_fermeture", timeoutTicks = 400)
+    public static void anImmunePlayerInTheClosingTrapdoorIsCaught(final GameTestHelper helper)
+    {
+        final ArenaDefinition arena = open(helper);
+        final ServerPlayer immune = fighter(helper, 1);
+        final BlockPos floorFrom = BASE.offset(-2, -1, -2);
+        final BlockPos floorTo = BASE.offset(2, -1, 2);
+        final JsonArray traps = new JsonArray();
+        traps.add(trapJson("trappe_noyau", "trappe", BASE.offset(6, 0, 0), floorFrom, BASE.offset(2, 2, 2), floorFrom, floorTo));
+        final ServerLevel level = setUp(helper, arena, traps, List.of(), BASE.offset(-4, -1, -4), BASE.offset(4, -1, 4));
+        helper.runAfterDelay(JOINED, () -> {
+            standAt(immune, level, BASE);
+            ArenaTraps.grantTrapImmunity(immune, 300);
+            final ArenaTraps.Trap trap = ArenaTraps.traps(ArenaLayouts.get(arena)).get(0);
+            helper.assertTrue(ArenaTraps.fire(level, arena, trap, null, true) == ArenaTraps.Pull.FIRED, "la trappe ne part pas");
+            final int ouverte = Config.ARENA_TRAP_SIGNAL_TICKS.get() + 2;
+            helper.runAfterDelay(ouverte, () -> {
+                helper.assertTrue(level.getBlockState(BASE.below()).isAir(), "la trappe ne s'ouvre pas");
+                immune.teleportTo(immune.getX(), BASE.getY() - 0.6, immune.getZ());
+            });
+            helper.runAfterDelay(ouverte + trap.effectTicks() - 10L, () -> helper.assertTrue(immune.getY() < BASE.getY(),
+              "replacé avant la fermeture : le test ne prouve rien"));
+            helper.runAfterDelay(ouverte + trap.effectTicks() + 5L, () -> {
+                helper.assertFalse(level.getBlockState(BASE.below()).isAir(), "la trappe ne se referme pas");
+                helper.assertTrue(Math.abs(immune.getY() - BASE.getY()) < 0.1 && !trap.floor().isInside(immune.blockPosition().below()),
+                  "l'immunisé n'est pas replacé au bord : " + immune.position());
+                done(helper, level, BASE.offset(-6, -8, -6), BASE.offset(7, 4, 7), immune);
+                helper.succeed();
+            });
+        });
+    }
+
     /** While the Surge runs or is announced, the Noyau of the trapdoor calls nobody; the two others still do. */
     @GameTest(template = "empty", batch = "arene_piege_menace")
     public static void onlyTheTrapdoorsCoreIsDeadlyInASurge(final GameTestHelper helper)

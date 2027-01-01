@@ -264,6 +264,8 @@ public final class ArenaObjectives
     /** GameTests: the drowned hill places, in place of the gimmick's answer. */
     @Nullable
     private static volatile Predicate<BlockPos> submergedForTest;
+    @Nullable
+    private static volatile Predicate<BlockPos> menacedForTest;
 
     private ArenaObjectives()
     {
@@ -911,19 +913,37 @@ public final class ArenaObjectives
         return pickPlace(arena, state, def, List.of(), taken, current);
     }
 
-    /** {@link #pickPlace} for a hill: the drowned places are set aside first, unless they all are. */
+    /** {@link #pickPlace} for a hill: the places drowned or that the event makes deadly are set aside, unless none is left. */
     private static int pickHill(final ServerLevel level, final ArenaDefinition arena, final Open state, final ArenaLayout.Objective def,
       final List<Integer> taken, final int current)
     {
         final List<Integer> drowned = new ArrayList<>();
+        final List<Integer> unsafe = new ArrayList<>();
         for (int i = 0; i < def.positions().size(); i++)
         {
-            if (submerged(level, state, def.positions().get(i)))
+            final boolean under = submerged(level, state, def.positions().get(i));
+            if (under)
             {
                 drowned.add(i);
             }
+            if (under || menaced(state, def.positions().get(i)))
+            {
+                unsafe.add(i);
+            }
         }
-        return pickPlace(arena, state, def, drowned, taken, current);
+        return pickPlace(arena, state, def, unsafe.size() < def.positions().size() ? unsafe : drowned, taken, current);
+    }
+
+    /** Whether the event running, or about to, makes this place deadly. */
+    private static boolean menaced(final Open state, final BlockPos pos)
+    {
+        final Predicate<BlockPos> test = menacedForTest;
+        if (test != null)
+        {
+            return test.test(pos);
+        }
+        final ArenaGimmick gimmick = Gimmicks.of(state.layout);
+        return gimmick != null && gimmick.menaces(state.layout, ArenaEvents.status(), pos);
     }
 
     private static boolean submerged(final ServerLevel level, final Open state, final BlockPos pos)
@@ -1141,8 +1161,6 @@ public final class ArenaObjectives
         final ListTag details = new ListTag();
         final int holdTicks = Config.ARENA_CARRIER_HOLD_SECONDS.get() * 20;
         final int captureTicks = captureTicks(state);
-        final ArenaGimmick gimmick = Gimmicks.of(state.layout);
-        final ArenaEventClock.Status status = ArenaEvents.status();
         for (final Live live : state.objectives)
         {
             if (!live.enabled)
@@ -1159,7 +1177,7 @@ public final class ArenaObjectives
                     {
                         detail.putInt(WAIT, hill.wait);
                     }
-                    if (gimmick != null && gimmick.menaces(state.layout, status, zone.def.positions().get(hill.place)))
+                    if (menaced(state, zone.def.positions().get(hill.place)))
                     {
                         detail.putBoolean(MENACE, true);
                     }
@@ -1495,6 +1513,12 @@ public final class ArenaObjectives
     public static void submergedForTest(@Nullable final Predicate<BlockPos> drowned)
     {
         submergedForTest = drowned;
+    }
+
+    /** The hill places {@code deadly} says the event threatens, in place of the gimmick's; null gives the gimmick back. */
+    public static void menacedForTest(@Nullable final Predicate<BlockPos> deadly)
+    {
+        menacedForTest = deadly;
     }
 
     /** Ticks the objectives of the open arena {@code ticks} times, with the players in it now. */

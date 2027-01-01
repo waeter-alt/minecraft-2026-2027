@@ -195,7 +195,7 @@ public final class PanneauObjectif implements HudPart
             barre = BARRE.valeur(suivi + objectif.id(), state, objectif.progress(), objectif.contested(), now);
         }
         final boolean libre = etat == EtatObjectif.LIBRE || etat == EtatObjectif.PORTE_OUVERTE;
-        return new Contenu(objectif.id(), etat, etat.consigne(objectif.id()),
+        return new Contenu(objectif.id(), etat, etat.consigne(objectif.id(), vu.rang().menace()),
           etat.precision(objectif.id(), Objectifs.secondes(vu.ticks()), objectif.holderName(), objectif.unpaid()), barre,
           libre && !objectif.unpaid() ? state.extra().getInt(MatchKeys.GAIN_OBJECTIF) : 0);
     }

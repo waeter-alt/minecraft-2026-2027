@@ -85,10 +85,13 @@ public enum EtatObjectif
         {
             return ATTENTE;
         }
-        if (s.menace())
-        {
-            return MENACE;
-        }
+        // Only a free one turns into a warning: whoever takes a deadly one still takes it, and the others must see it
+        final EtatObjectif etat = sansMenace(s);
+        return s.menace() && etat == LIBRE ? MENACE : etat;
+    }
+
+    private static EtatObjectif sansMenace(final Situation s)
+    {
         if (ArenaObjectives.DOOR.equals(s.type()))
         {
             return PORTE_OUVERTE;
@@ -111,6 +114,12 @@ public enum EtatObjectif
             return LIBRE;
         }
         return (s.camps() < 0 ? s.aMoi() : s.campDedans()) ? AIDE : ENNEMI;
+    }
+
+    /** @param menace its place is deadly now: nobody is told to go or to stay there, whatever happens in the circle */
+    public Component consigne(final String id, final boolean menace)
+    {
+        return menace && this != ATTENTE ? texte("menace." + id) : consigne(id);
     }
 
     public Component consigne(final String id)
