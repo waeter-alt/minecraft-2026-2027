@@ -23,3 +23,8 @@ execute in interregne:donjon_1 run schedule clear atelier:suspendu_pose_2_8
 execute in interregne:donjon_1 run schedule clear atelier:suspendu_pose_2_9
 execute in interregne:donjon_1 run schedule clear atelier:suspendu_pose_3
 execute in interregne:donjon_1 run schedule clear atelier:suspendu_pose_fin
+execute in interregne:donjon_1 run scoreboard players reset * suspendu
+execute in interregne:donjon_1 run function atelier:suspendu_charger
+execute in interregne:donjon_1 run function atelier:suspendu_mus_charger
+execute in interregne:donjon_1 run function atelier:suspendu_cp_charger
+execute in interregne:donjon_1 run function atelier:suspendu_butin_charger

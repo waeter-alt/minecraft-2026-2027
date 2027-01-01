@@ -206,7 +206,7 @@ def construire():
     for k, sp in LEVIERS.items():
         x, z = cellule_de(sp)
         leviers[k] = (x, cases[(x, z)][0] + 1, z)
-        blocs[leviers[k]] = S("lever", face="floor", facing="north", powered=False)
+        blocs[leviers[k]] = S("donjon:levier_racine", face="floor", facing="north", powered=False)
     coffres = []
     for sp in COFFRES:
         x, z = cellule_de(sp)

@@ -14,4 +14,3 @@ tp 262 74 2835 180 5
 attendre 200
 image ville
 mesure ville_marche 12 aller 262 74 2790
-mesure ville_tourne 10 tourner 700

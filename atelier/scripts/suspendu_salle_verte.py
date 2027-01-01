@@ -276,8 +276,9 @@ def main():
     (dossier / "suspendu_ss1_boss_debut.mcfunction").write_text(BOSS_DEBUT, encoding="utf-8")
     # l'enigme musicale donne la cle verte
     fin = dossier / "suspendu_mus_fin.mcfunction"
-    fin.write_text(fin.read_text(encoding="utf-8").replace('"donjon:cle_jaune"', '"donjon:cle_verte"')
-                   .replace("Ouvre la porte jaune", "Ouvre la porte verte"), encoding="utf-8")
+    texte = fin.read_text(encoding="utf-8").replace('"donjon:cle_jaune"', '"donjon:cle_verte"').replace("Ouvre la porte jaune", "Ouvre la porte verte")
+    assert '"donjon:cle_verte"' in texte, "l'enigme musicale ne donne pas la cle verte : la base du donjon est trop ancienne"
+    fin.write_text(texte, encoding="utf-8")
     decalage = ecrire_structure(BLOCS, pack / "data/atelier/structure/suspendu_salle_verte.nbt")
     assert decalage == DECALAGE
     for nom, texte in fonctions().items():

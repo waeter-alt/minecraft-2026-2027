@@ -137,7 +137,9 @@ dans `test-local` du dépôt principal), puis Solo, « Tour des Souffles ». Le 
 secondes). Le monde d'avant la version 1 est gardé dans `mod/run/client/sauvegardes/`. Après une modification :
 `atelier/scripts/capture_retouches_souffles.py` (jeu fermé), puis `donjon_souffles.py --retouches-capturees`. La capture refuse
 un monde installé mais pas encore rouvert (ses blocs sont ceux de la version d'avant : le 1/12, une seconde capture en avait fait
-58 000 fausses retouches, défaites sans dégât).
+58 000 fausses retouches, défaites sans dégât). Commiter ensuite `atelier/donjon/souffles_retouches.json` et les
+`atelier/exports/souffles_*.nbt` dont le contenu change : jusqu'au 30/12 ils restaient sur le PC de Luca, et les autres avaient une
+Tour sans ses retouches. Depuis un clone, `python atelier/scripts/donjon_souffles.py` suffit : il crée le monde, retouches comprises.
 
 ## Version 2 : la Galerie, les Deux Souffles, les Rotors (plan du 1/12/2026 au soir)
 

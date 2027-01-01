@@ -89,7 +89,7 @@ class TestSalleMoins2(unittest.TestCase):
         for k, (x, y, z) in self.infos["leviers"].items():
             self.assertIn(self.cases[(x, z)][2], ("ile", "grotte"), k)
             nom, props = self.blocs[(x, y, z)]
-            self.assertEqual(nom, "minecraft:lever")
+            self.assertEqual(nom, "donjon:levier_racine")
             self.assertEqual(dict(props)["powered"], "false")
         cyan = self.infos["ancrages_cyan"]
         self.assertEqual({k: len(v) for k, v in cyan.items()}, {1: 2, 2: 1, 3: 2, 4: 1, 5: 4})
@@ -303,7 +303,7 @@ class TestFonctionsSalleMoins2(unittest.TestCase):
     def test_chaque_levier_fait_apparaitre_ses_ancrages(self):
         tick = self.f["suspendu_tick"]
         for k in range(1, 6):
-            self.assertRegex(tick, r"if score #l%d suspendu matches 0 if block -?\d+ -?\d+ -?\d+ minecraft:lever\[powered=true\] run function atelier:suspendu_ss2_levier%d" % (k, k))
+            self.assertRegex(tick, r"if score #l%d suspendu matches 0 if block -?\d+ -?\d+ -?\d+ donjon:levier_racine\[powered=true\] run function atelier:suspendu_ss2_levier%d" % (k, k))
             texte = self.texte_levier(k)
             self.assertEqual(texte.count("donjon:ancrage"), len(self.infos3["ancrages_cyan"][k]))
             self.assertEqual(len(re.findall(r"^setblock \S+ \S+ \S+ donjon:ancrage$", texte, re.M)), len(self.infos3["ancrages_cyan"][k]))
@@ -371,19 +371,19 @@ class TestFonctionsSalleMoins2(unittest.TestCase):
         reset = self.f["suspendu_reset"]
         for k in range(1, 6):
             self.assertIn(f"scoreboard players set #l{k} suspendu 0", reset)
-        self.assertEqual(reset.count("lever[face=floor,facing=north,powered=false]"), 5)
+        self.assertEqual(reset.count("donjon:levier_racine[face=floor,facing=north,powered=false]"), 5)
         for k, liste in self.infos3["ancrages_cyan"].items():
             for (x, y, z) in liste:
                 self.assertIn(f"minecraft:air", reset)
         self.assertGreaterEqual(reset.count("minecraft:air"), 5)
         self.assertIn("kill @e[tag=suspendu_ss2e]", reset)
-        self.assertEqual([l for l in reset.splitlines() if l.startswith("setblock") and "tripwire_hook" in l], [])        # la remise a zero ne pose plus le coffre de la cle : il n'apparait qu'au levier 5
+        self.assertEqual([l for l in reset.splitlines() if l.startswith("setblock") and "donjon:cle_rouge" in l], [])        # la remise a zero ne pose plus le coffre de la cle : il n'apparait qu'au levier 5
         self.assertIn(f"setblock {dj.txt(self.infos3['coffre_cle'])} minecraft:air", reset)                            # elle le retire
 
     def test_le_coffre_de_la_cle_n_apparait_qu_au_levier_5(self):
         coffre = dj.txt(self.infos3["coffre_cle"])
         pose = self.f["suspendu_ss2_cle_coffre"]
-        lignes = [l for l in pose.splitlines() if l.startswith(f"setblock {coffre} minecraft:chest") and "tripwire_hook" in l and "Clé rouge" in l]
+        lignes = [l for l in pose.splitlines() if l.startswith(f"setblock {coffre} minecraft:chest") and "donjon:cle_rouge" in l]
         self.assertEqual(len(lignes), 1)                                                             # le coffre et la cle rouge qu'il contient
         self.assertIn(f"setblock {coffre} minecraft:air", pose)                                      # on repart d'une case vide
         self.assertIn("particle minecraft:end_rod", pose)
