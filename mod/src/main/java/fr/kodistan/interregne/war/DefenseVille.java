@@ -99,6 +99,8 @@ public final class DefenseVille
 
     private static final int BLOQUE = 10 * 20;
     private static final int BLOQUE_ENCORE = 4 * 20;
+    /** Stuck this long, a guard is put back at his post even before a player's eyes: a player who defends stands right there. */
+    private static final int BLOQUE_VU = 20 * 20;
     private static final int BOUDER = 10 * 20;
     private static final double VITESSE = 1.2;
     private static final double VUE = 48;
@@ -134,7 +136,6 @@ public final class DefenseVille
     private List<AbstractEntityCitizen> gardes = List.of();
     private List<AssaultTroop> troupes = List.of();
     private List<BlockPos> cases = List.of();
-    private final LongSet rejetees = new LongOpenHashSet();
     @Nullable private Champ champ;
     private boolean fermee;
 
@@ -156,10 +157,13 @@ public final class DefenseVille
         private long depuis;
         private boolean arrive;
         private boolean enFile;
+        /** He has tried another place since he last stood at his post. */
         private boolean change;
         private int entite = -1;
         private Vec3 ancre = Vec3.ZERO;
+        /** Since when he has neither moved nor fought. */
         private long ancreDepuis;
+        private long essai;
         /** Foes found out of reach, until when they are left alone. */
         private final Map<Integer, Long> boudees = new HashMap<>();
 
@@ -489,8 +493,9 @@ public final class DefenseVille
             regarder(garde);
             return;
         }
-        if (now - p.ancreDepuis >= (p.change ? BLOQUE_ENCORE : BLOQUE))
+        if (now - p.ancreDepuis >= BLOQUE && now - p.essai >= BLOQUE_ENCORE)
         {
+            p.essai = now;
             debloquer(p, garde, cible, now);
         }
         if (!p.arrive && (cible == null || p.archere))
@@ -499,30 +504,36 @@ public final class DefenseVille
         }
     }
 
-    /** Neither moved nor fought for a while: its foe is out of reach, or its post is. */
+    /**
+     * Neither moved nor fought for a while: his foe is out of reach, or his post is. Two foes given up, one other place, then he
+     * is put there: a guard in a hole is in nobody's reach, whatever the place.
+     */
     private void debloquer(final Poste p, final AbstractEntityCitizen garde, @Nullable final LivingEntity cible, final long now)
     {
-        if (cible != null)
+        final long immobile = now - p.ancreDepuis;
+        if (cible != null && (p.arrive || immobile < BLOQUE + 2 * BLOQUE_ENCORE))
         {
             p.boudees.put(cible.getId(), now + BOUDER);
             ((IThreatTableEntity) garde).getThreatTable().resetTable();
             garde.getNavigation().stop();
-            p.ancreDepuis = p.arrive ? now : now - BLOQUE + BLOQUE_ENCORE;
+            if (p.arrive)
+            {
+                p.ancreDepuis = now;
+            }
             return;
         }
         if (!p.change)
         {
-            p.change = true;
-            p.ancreDepuis = now;
             autrePlace(p);
             return;
         }
-        if (vu(garde.getEyePosition()) || vu(p.place.getBottomCenter().add(0, 1, 0)))
+        if (immobile < BLOQUE_VU && (vu(garde.getEyePosition()) || vu(p.place.getBottomCenter().add(0, 1, 0))))
         {
             return;
         }
         InterregneMod.LOGGER.info("[défense] garde {} bloqué en {}, mis à son poste en {}", p.citoyen, garde.blockPosition().toShortString(), p.place.toShortString());
         garde.stopRiding();
+        ((IThreatTableEntity) garde).getThreatTable().resetTable();
         garde.getNavigation().stop();
         garde.teleportTo(p.place.getX() + 0.5, p.place.getY(), p.place.getZ() + 0.5);
         p.ancreDepuis = now;
@@ -615,7 +626,7 @@ public final class DefenseVille
             {
                 return;
             }
-            if (chemin.failedToReachDestination())
+            if (chemin.failedToReachDestination() && !p.change)
             {
                 autrePlace(p);
             }
@@ -730,6 +741,28 @@ public final class DefenseVille
             }
         }
         return dedans;
+    }
+
+    /** Whether one straight line between these two points goes through this trace, its ends left open. */
+    public static boolean coupe(final List<WallTrace.Point> mur, final double x1, final double z1, final double x2, final double z2)
+    {
+        for (int i = 1; i < mur.size(); i++)
+        {
+            final WallTrace.Point a = mur.get(i - 1);
+            final WallTrace.Point b = mur.get(i);
+            if (cote(a.x(), a.z(), b.x(), b.z(), x1, z1) * cote(a.x(), a.z(), b.x(), b.z(), x2, z2) < 0
+                  && cote(x1, z1, x2, z2, a.x(), a.z()) * cote(x1, z1, x2, z2, b.x(), b.z()) <= 0)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** On which side of the line from a to b this point is: the sign of a cross product. */
+    private static double cote(final double ax, final double az, final double bx, final double bz, final double x, final double z)
+    {
+        return Math.signum((bx - ax) * (z - az) - (bz - az) * (x - ax));
     }
 
     private static double plat(final BlockPos a, final BlockPos b)
@@ -996,7 +1029,6 @@ public final class DefenseVille
         }
         phase = fini.pour;
         alerte = -1;
-        rejetees.clear();
         gardes = WarAssaults.guardsOf(ville);
         final List<AbstractEntityCitizen> legion = gardes.stream().filter(g -> !archere(g)).toList();
         final List<AbstractEntityCitizen> archeres = gardes.stream().filter(DefenseVille::archere).toList();
@@ -1022,8 +1054,8 @@ public final class DefenseVille
         final List<AbstractEntityCitizen> restent = new ArrayList<>(qui);
         for (final BlockPos voulue : voulues(phase, archeres, qui.size(), legion))
         {
-            final BlockPos place = libre(voulue, null);
-            if (place == null || restent.isEmpty())
+            final BlockPos place = restent.isEmpty() ? null : libre(voulue, null);
+            if (place == null)
             {
                 return;
             }
@@ -1055,15 +1087,10 @@ public final class DefenseVille
         return place == null ? null : poster(garde, archere, place);
     }
 
+    /** Once, until he has stood at a post again: the ground is all reached on foot, so a second failure is his, not the place's. */
     private void autrePlace(final Poste p)
     {
-        for (int dx = -1; dx <= 1; dx++)
-        {
-            for (int dz = -1; dz <= 1; dz++)
-            {
-                rejetees.add(BlockPos.asLong(p.place.getX() + dx, 0, p.place.getZ() + dz));
-            }
-        }
+        p.change = true;
         final BlockPos place = libre(p.place, p);
         if (place != null)
         {
@@ -1072,7 +1099,10 @@ public final class DefenseVille
         }
     }
 
-    /** The free place nearest to this one: firm ground, two blocks from any other post. */
+    /**
+     * The free place nearest to this one: firm ground, two blocks from any other post. {@code sauf}: who moves, away from where he
+     * is; anyone else gets a place even on ground already full, for without a post he would go back on his rounds.
+     */
     @Nullable
     private BlockPos libre(final BlockPos voulue, @Nullable final Poste sauf)
     {
@@ -1081,7 +1111,7 @@ public final class DefenseVille
         for (final BlockPos c : cases)
         {
             final double d = plat(c, voulue);
-            if (d >= ecart || rejetees.contains(BlockPos.asLong(c.getX(), 0, c.getZ())))
+            if (d >= ecart || sauf != null && Math.abs(c.getX() - sauf.place.getX()) <= 1 && Math.abs(c.getZ() - sauf.place.getZ()) <= 1)
             {
                 continue;
             }
@@ -1100,6 +1130,7 @@ public final class DefenseVille
                 ecart = d;
             }
         }
-        return mieux;
+        return mieux != null || sauf != null ? mieux
+                 : cases.stream().min(Comparator.comparing((BlockPos c) -> !ferme(c)).thenComparingDouble(c -> plat(c, voulue))).orElse(null);
     }
 }

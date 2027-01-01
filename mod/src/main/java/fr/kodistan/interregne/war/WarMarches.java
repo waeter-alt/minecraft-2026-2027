@@ -350,7 +350,7 @@ public final class WarMarches
         final List<Integer> legion = tuto ? fr.kodistan.interregne.tutorial.Rivale.RENFORTS_LEGION : List.of();
         final List<Integer> archers = tuto ? fr.kodistan.interregne.tutorial.Rivale.RENFORTS_ARCHERES : List.of();
         final PointDeDepart.Depart depart = march.approche.depart(march.legion.size() + legion.size(), march.archers.size() + archers.size());
-        if (tuto && !DefenseVille.active(defender.getID()))
+        if (tuto)
         {
             fr.kodistan.interregne.tutorial.Rivale.garnir(level, defender);
         }

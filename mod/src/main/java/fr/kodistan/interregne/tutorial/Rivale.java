@@ -1016,7 +1016,10 @@ public final class Rivale
         return centre.offset(plan.dx() * Math.abs(ex), 0, plan.dz() * Math.abs(ez));
     }
 
-    /** Recruits the rival's defenders, back to {@link #DEFENSEURS} at every assault. Their town posts them ({@code war.DefenseVille}). */
+    /**
+     * Recruits the rival's defenders, back to {@link #DEFENSEURS} at every assault, and feeds them: they wait at their posts as long
+     * as the player likes, and nobody eats there. Their town posts them ({@code war.DefenseVille}).
+     */
     public static void garnir(final ServerLevel level, final IColony rival)
     {
         for (int i = Garrison.count(rival, Garrison.LEGIONNAIRE); i < DEFENSEURS; i++)
@@ -1029,6 +1032,7 @@ public final class Rivale
             }
             fr.kodistan.interregne.garrison.GarrisonStats.pretAuCombat(level.getServer(), rival, garde);
         }
+        rival.getCitizenManager().getCitizens().forEach(habitant -> habitant.setSaturation(com.minecolonies.api.util.constant.CitizenConstants.FULL_SATURATION));
     }
 
     /** Unit vector from the rival towards the player's town. */

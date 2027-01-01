@@ -375,14 +375,20 @@ public final class ReleveBataille
         {
             return;
         }
-        if (b.breche != null ? !cibles.contains(b.breche) : troupes.stream().anyMatch(t -> DefenseVille.dedans(mur.points(), t.getX(), t.getZ())))
+        if (b.breche != null ? !cibles.contains(b.breche) : troupes.stream().anyMatch(t -> entre(mur, b.defenseure, t.getX(), t.getZ())))
         {
             dire(level, b, "brèche", b.breche == null ? "mur franchi" : "mur ouvert en " + b.breche.toShortString());
         }
-        if (!troupes.isEmpty() && b.dits.contains("brèche") && DefenseVille.dedans(mur.points(), milieu.x, milieu.z))
+        if (!troupes.isEmpty() && b.dits.contains("brèche") && entre(mur, b.defenseure, milieu.x, milieu.z))
         {
             dire(level, b, "entrée", "le gros des troupes est dans la ville, " + gardes.size() + " gardes debout");
         }
+    }
+
+    /** Past the wall: inside it, or on the town hall's side of one that does not close. */
+    private static boolean entre(final WallRegistry.Wall mur, final IColony ville, final double x, final double z)
+    {
+        return mur.closed() ? DefenseVille.dedans(mur.points(), x, z) : !DefenseVille.coupe(mur.points(), x, z, ville.getCenter().getX(), ville.getCenter().getZ());
     }
 
     private static void dire(final ServerLevel level, final Bataille b, final String moment, final String quoi)

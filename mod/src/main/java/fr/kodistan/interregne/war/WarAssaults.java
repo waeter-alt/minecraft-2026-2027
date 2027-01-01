@@ -1750,7 +1750,11 @@ public final class WarAssaults
             return false;
         }
         final WallRegistry.Wall mur = WallRegistry.get(((ServerLevel) troop.level()).getServer()).of(assault.defender);
-        if (mur == null || !DefenseVille.dedans(mur.points(), foe.getX(), foe.getZ()) || DefenseVille.dedans(mur.points(), troop.getX(), troop.getZ()))
+        // An open trace has no inside: what counts is whether it stands between the two
+        final boolean separes = mur != null && (mur.closed()
+          ? DefenseVille.dedans(mur.points(), foe.getX(), foe.getZ()) && !DefenseVille.dedans(mur.points(), troop.getX(), troop.getZ())
+          : DefenseVille.coupe(mur.points(), troop.getX(), troop.getZ(), foe.getX(), foe.getZ()));
+        if (!separes)
         {
             return false;
         }
