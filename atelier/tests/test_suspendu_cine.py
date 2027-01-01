@@ -97,19 +97,15 @@ class TestFonctions(unittest.TestCase):
         self.assertIn("matches 25 run function atelier:suspendu_s1_coffre", self.f["suspendu_cine_coffre"])           # le coffre apparait en pleine scene
         self.assertIn(f"matches {cine.LEVER} run function atelier:suspendu_pm1_lever", self.f["suspendu_cine_portem1"])   # la porte du sous-sol 1 (sans cle) garde sa scene
 
-    def test_la_dalle_glisse_au_lieu_de_disparaitre_par_rangs(self):
+    def test_la_dalle_monte_avec_la_porte_3d(self):
+        """La dalle qui monte est maintenant l'animation de l'entite donjon:porte_donjon (plus de blocs affiches qui glissent)."""
         for n in "123":
             lever, glisse, fin = (self.f[f"suspendu_p{n}_{x}"] for x in ("lever", "glisse", "fin"))
-            blocs = self.infos["dalles"][n]
-            self.assertGreater(len(blocs), 40, n)
-            self.assertEqual(lever.count("summon minecraft:block_display"), len(blocs), n)                         # un bloc affiche par bloc de la dalle
-            self.assertIn(f"tag=porte{n}_dalle", glisse)
-            self.assertIn(f"interpolation_duration:{dj.DUREE_GLISSE}", glisse)                                    # un seul mouvement, interpole par le client
-            self.assertIn(f"translation:[0.001f,{dj.HAUTEUR_GLISSE + 0.001:.3f}f,0.001f]", glisse)
-            self.assertIn(f"schedule function atelier:suspendu_p{n}_glisse 2t", lever)                              # on laisse un tick au client pour afficher l'etat de depart
-            self.assertIn(f"kill @e[type=minecraft:block_display,tag=porte{n}_dalle]", fin)
-            self.assertIn(f"kill @e[type=minecraft:block_display,tag=porte{n}_dalle]", self.f["suspendu_reset"])    # et la remise a zero les retire
-            self.assertFalse(any(nom.startswith(f"suspendu_p{n}_rang") for nom in self.f), n)                      # plus de rangs qui disparaissent un par un
+            self.assertIn(f"schedule function atelier:suspendu_p{n}_glisse 2t", lever)
+            self.assertIn(f"schedule function atelier:suspendu_p{n}_fin", glisse)
+            for texte in (lever, glisse, fin, self.f["suspendu_reset"]):
+                self.assertNotIn("block_display", texte)
+            self.assertFalse(any(nom.startswith(f"suspendu_p{n}_rang") for nom in self.f), n)
 
     def test_les_joueurs_sont_toujours_rendus(self):
         self.assertIn("execute unless score #t cine matches 1.. as @a[tag=cine] run function atelier:suspendu_cine_retour_joueur", self.f["suspendu_tick"])        # rattrapage
@@ -124,7 +120,7 @@ class TestFonctions(unittest.TestCase):
         for n in "123":
             t = self.f[f"suspendu_ouvrir_p{n}"]
             self.assertIn(f"function atelier:suspendu_p{n}_lever", t)                                                # la dalle se leve tout de suite
-            self.assertIn("clear @s minecraft:tripwire_hook", t)                                                      # la cle est consommee
+            self.assertIn("clear @s donjon:cle_", t)                                                      # la cle est consommee
             self.assertFalse([l for l in t.splitlines() if not l.startswith("#") and "cine" in l], n)                # aucune commande de cinematique
             self.assertNotIn(f"suspendu_cine_porte{n}", self.f)
             self.assertNotIn(f"suspendu_cine_debut_porte{n}", self.f)
@@ -189,10 +185,10 @@ class TestFonctions(unittest.TestCase):
     def test_la_cle_jaune_n_est_posee_qu_a_la_reussite_de_l_enigme(self):
         for nom, texte in self.f.items():
             for ligne in texte.splitlines():
-                if "minecraft:chest" in ligne and "Clé jaune" in ligne:
+                if "minecraft:chest" in ligne and "donjon:cle_jaune" in ligne:
                     self.assertEqual(nom, "suspendu_mus_fin", nom)                                     # le coffre qui contient la cle jaune n'est cree que par la reussite
         fin = self.f["suspendu_mus_fin"]
-        self.assertTrue(any("minecraft:chest" in l and "Clé jaune" in l for l in fin.splitlines()))
+        self.assertTrue(any("minecraft:chest" in l and "donjon:cle_jaune" in l for l in fin.splitlines()))
         self.assertIn("#mok suspendu 0", self.f["suspendu_reset"])
 
     def test_la_melodie_allume_les_lampes_dans_l_ordre_avec_la_bonne_note(self):
@@ -260,7 +256,7 @@ class TestFonctions(unittest.TestCase):
         coffre = self.f["suspendu_s1_coffre"].splitlines()
         i = next(k for k, l in enumerate(coffre) if "minecraft:chest" in l)
         self.assertTrue(coffre[i - 1].endswith("minecraft:air"))                                                    # on repart d'une case vide
-        self.assertIn("tripwire_hook", coffre[i])                                                                   # avec la cle dedans
+        self.assertIn("donjon:cle_", coffre[i])                                                                   # avec la cle dedans
 
 
 # les particules de Minecraft 1.21.1 (fichiers assets/minecraft/particles/*.json du jeu, NeoForge 21.1.216) : un nom faux fait rejeter TOUTE la fonction au chargement
@@ -283,6 +279,33 @@ class TestParticulesValides(unittest.TestCase):
                 vus.add(m.group(1))
                 self.assertIn(m.group(1), PARTICULES_1_21_1, nom)
         self.assertIn("campfire_cosy_smoke", vus)
+
+
+class TestPortes3D(unittest.TestCase):
+    """Demande de Luca (2026-11-18) : des portes en vrai modele 3D qui montent (entite donjon:porte_donjon du mod grappin 3.7.0+)."""
+
+    @classmethod
+    def setUpClass(cls):
+        TestFonctions.setUpClass()
+        cls.f = TestFonctions.f
+
+    def test_une_porte_par_arche_a_la_remise_a_zero(self):
+        reset = self.f["suspendu_reset"]
+        for nom, couleur in (("1", 0), ("2", 1), ("3", 2), ("m1", 0)):
+            self.assertIn(f"kill @e[type=donjon:porte_donjon,tag=porte{nom}]", reset)
+            lignes = [l for l in reset.splitlines() if l.startswith("summon donjon:porte_donjon") and f'"porte{nom}"' in l]
+            self.assertEqual(1, len(lignes), nom)
+            self.assertIn(f"Couleur:{couleur}", lignes[0])
+            self.assertIn("Hauteur:8.0f", lignes[0])
+        self.assertIn("Largeur:12.0f", [l for l in reset.splitlines() if '"porte3"' in l and l.startswith("summon")][0])
+        self.assertIn("Rotation:[0.0f", [l for l in reset.splitlines() if '"porte3"' in l and l.startswith("summon")][0])
+
+    def test_l_ouverture_retire_les_barrieres_et_ouvre_la_porte(self):
+        for nom in ("1", "2", "3", "m1"):
+            lever = self.f[f"suspendu_p{nom}_lever"]
+            self.assertIn("replace minecraft:barrier", lever)
+            self.assertIn(f"execute as @e[type=donjon:porte_donjon,tag=porte{nom}] run data merge entity @s {{Ouverte:1b}}", lever)
+            self.assertNotIn("block_display", lever)
 
 
 if __name__ == "__main__":

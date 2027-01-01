@@ -110,34 +110,37 @@ def meme(a, b):
     return True
 
 
+def en_place(vu, voulu):
+    casse = voulu[0] == "donjon:planche_station" and vu[0] in ("minecraft:water", "minecraft:air")       # un barrage brise par la cape en jouant
+    return casse or meme(vu, voulu)
+
+
+def nouvelles_retouches(bloc, pose, gardees, dyn, cases):
+    """{case: bloc vu} : ce qui n'est ni la pose de ce monde, ni une retouche deja gardee. Un monde pose avant ces retouches a encore les blocs
+    d'avant : ils sont a leur place, les garder effacerait les retouches (253 sur 411, a l'essai du 30/12 sur une sauvegarde du 11/12)."""
+    trouve = {}
+    for p in cases:
+        vu = None if p in dyn else bloc(p)
+        if vu is None or en_place(vu, pose.get(p, (attendu_terrain(p[1]), ()))) or (p in gardees and en_place(vu, gardees[p])):
+            continue
+        trouve[p] = vu
+    return trouve
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--monde", default=str(ds.SAVES / ds.NOM_MONDE))
     ap.add_argument("--fusionner", action="store_true")
     args = ap.parse_args()
     monde = Monde(args.monde)
-    attendu, dp = pose_du_monde(args.monde)
-    if not attendu:
+    pose, dp = pose_du_monde(args.monde)
+    if not pose:
         sys.exit("Le datapack du monde n'a pas de fonctions de pose : impossible de savoir ce qui y a ete pose.")
     gardees = charger()
-    attendu.update(gardees)                                                 # une retouche deja gardee n'est pas une nouvelle difference
-    dyn = cases_dynamiques(dp)
     o = ds.ORIGINE
-    nouvelles, manque = {}, 0
-    for x in range(ds.SX):
-        for z in range(ds.SZ):
-            for y in range(0, ds.SY):                                     # au-dessus du gabarit : des debris, jamais des retouches
-                p = (x, y, z)
-                if p in dyn:
-                    continue
-                vu = monde.bloc(x + o[0], y + o[1], z + o[2])
-                if vu is None:
-                    manque += 1
-                    break
-                voulu = attendu.get(p, (attendu_terrain(y), ()))
-                casse = voulu[0] == "donjon:planche_station" and vu[0] in ("minecraft:water", "minecraft:air")       # un barrage brise par la cape en jouant
-                if not meme(vu, voulu) and not casse:
-                    nouvelles[p] = vu
+    cases = ((x, y, z) for x in range(ds.SX) for z in range(ds.SZ) for y in range(ds.SY))                 # au-dessus du gabarit : des debris, jamais des retouches
+    nouvelles = nouvelles_retouches(lambda p: monde.bloc(p[0] + o[0], p[1] + o[1], p[2] + o[2]), pose, gardees, cases_dynamiques(dp), cases)
+    manque = sum(monde.bloc(x + o[0], o[1], z + o[2]) is None for x in range(ds.SX) for z in range(ds.SZ))
     refusees = lire_refusees()                                               # ce que Luca a dit ne pas vouloir : jamais garde
     for p in [p for p in nouvelles if p in refusees]:
         print(f"REFUSEE : {p} ({refusees[p]}) differe dans le monde : non gardee.")
