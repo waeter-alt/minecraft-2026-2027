@@ -60,7 +60,7 @@ import java.util.regex.Pattern;
  * tokens is {@code kind[:where[:detail]]}, with a unit after {@code |}. {@code where} is the index of an impact in the
  * spell's file; {@code m}, or {@code m.<index>}, aims at what level 2 lends for that spell. The kinds:
  * <ul>
- * <li>{@code d:0}, {@code h:0}: damage and healing, without critical; per second for a held spell, fully charged for a
+ * <li>{@code d:0}, {@code h:0}: damage and healing, without critical; per second for a held spell (haste included), fully charged for a
  * charged one. {@code d:0:tir}: one shot of a held spell. {@code d:coup}: a blow of the weapon. {@code d:fleche}: an
  * arrow. {@code d:invoc}, {@code h:invoc}: what a summoned creature does.</li>
  * <li>{@code temps:0}, {@code temps:nuage}, {@code temps:reserve}: seconds. {@code cumuls:0}, {@code cumuls:reserve},
@@ -285,7 +285,7 @@ public final class ArenaBuildFiches
                     case "invoc" -> invocation(holder);
                     default -> {
                         final Touche touche = touche(holder, base, ou);
-                        yield points(touche, joueur) * (detail.equals("tir") ? SpellParameters.channelValueMultiplier(touche.sort().value()) : 1);
+                        yield points(touche, joueur) * canalise(touche, detail.equals("tir"));
                     }
                 };
                 case "temps" -> switch (ou)
@@ -387,6 +387,24 @@ public final class ArenaBuildFiches
             final double puissance = SpellExecution.Power.clamped(
               new SpellPower.Result(brute.school(), brute.baseValue() * (1 + bonus), brute.criticalChance(), brute.criticalDamage()), action).nonCriticalValue();
             return puissance * (action.damage != null ? action.damage.spell_power_coefficient : action.heal.spell_power_coefficient);
+        }
+
+        /**
+         * What a held spell makes of the points of an impact, for one shot or for a second. Haste shortens the channel but
+         * leaves each shot its strength, so more of them fit in a second; it also strengthens each shot that heals.
+         */
+        private double canalise(final Touche touche, final boolean parTir)
+        {
+            final Spell sort = touche.sort().value();
+            // What a spell keeps in store is spent after the channel, blow by blow
+            if (!SpellParameters.isChanneled(sort) || sort.deliver.type == Spell.Delivery.Type.STASH_EFFECT)
+            {
+                return 1;
+            }
+            final double soin = touche.impact().action.type == Spell.Impact.Action.Type.HEAL
+              ? SpellPower.getHaste(joueur, touche.impact().school != null ? touche.impact().school : sort.school) : 1;
+            final double tir = SpellParameters.channelValueMultiplier(sort) * soin;
+            return parTir ? tir : tir * SpellParameters.channelTicks(joueur, touche.sort()) / SpellParameters.getCastDuration(joueur, sort);
         }
 
         private double temps(final Touche touche)

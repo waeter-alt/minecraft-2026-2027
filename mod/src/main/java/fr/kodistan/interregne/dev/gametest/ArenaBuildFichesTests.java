@@ -119,6 +119,14 @@ public final class ArenaBuildFichesTests
         attendre(helper, fautes, "arcane_artillerie", "arcane_tier_1_passive_1", "chance|%", 20, 30);
         // A bolt of a held spell is not its damage per second
         attendre(helper, fautes, "pretre_chatiment", "penance", "d:0:tir", 14 * 0.55 * 0.5, 17.6 * 0.55 * 0.5);
+        // Per second: the haste of the robes fits more shots in a second, and strengthens those that heal
+        attendre(helper, fautes, "arcane_mobile", "arcane_beam", "d:0", 14 * 1.08, 17.6 * 1.12);
+        attendre(helper, fautes, "arcane_artillerie", "arcane_missile", "d:0", 11.2 * 1.08, 14.08 * 1.12);
+        attendre(helper, fautes, "pretre_chatiment", "holy_beam", "d:1", 11.2 * 1.12, 15.488 * 1.16);
+        attendre(helper, fautes, "pretre_chatiment", "holy_beam", "h:0", 5.6 * 1.12 * 1.12, 7.744 * 1.16 * 1.16);
+        // No haste in those robes; blessings are spent by blows, not by the second
+        attendre(helper, fautes, "feu_brasier", "fire_breath", "d:0", 12.6, 15.84);
+        attendre(helper, fautes, "paladin_justicier", "blessed_strikes", "h:m.0", 1.72, 1.72);
         helper.assertTrue(fautes.isEmpty(), String.join("\n", fautes));
         helper.succeed();
     }
