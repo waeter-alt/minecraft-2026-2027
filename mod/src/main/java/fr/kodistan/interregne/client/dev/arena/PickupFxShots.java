@@ -87,10 +87,11 @@ public final class PickupFxShots
         }
         mc.gui.clear();
         ClientArena.demo(new ArenaEnterPayload("feu", "Les Forges", "fermee"), new ArenaStatePayload(4, 37, List.of(), 0, 0, "archere"), 60_000);
-        shooting = new ArenaGimmickPayload("feu", "", ArenaGimmickPayload.REST, 0, 0, List.of(), ArenaGimmickPayload.Bounty.NONE, -1, 0,
+        shooting = new ArenaGimmickPayload("feu", "", ArenaGimmickPayload.REST, 0, 0, List.of(), ArenaGimmickPayload.Bounty.NONE, false,
           new CompoundTag());
         GimmickHudLayer.demo(shooting);
-        // The vanilla bars the orbs fly to only show out of creative, and read better half empty
+        // The vanilla health bar the orbs fly to only shows out of creative, and reads better half empty; the food level is
+        // there to prove that its bar does not show
         if (before == null)
         {
             before = mc.gameMode.getPlayerMode();

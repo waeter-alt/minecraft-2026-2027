@@ -114,7 +114,7 @@ public class PortalBlock extends Block
             final PortalDefs.Def def = PortalDefs.byIndex(state.getValue(PORTAIL));
             if (def != null)
             {
-                PortalService.walkedIn(player, def, pos);
+                PortalService.touched(player, def, pos);
             }
         }
     }

@@ -147,7 +147,7 @@ public final class UiScenarios
     /**
      * {@code catalogue}: as the real town hall has it. {@code catalogue:<n>} pretends the town hall is at level n, and
      * {@code catalogue:<n>:<category>} opens that category (fundamentals, food, wood_stone, mines, services, army, walls,
-     * knowledge, grounds, decoration). {@code catalogue:locks} is levels 1, 2 and 5 on the first category. {@code catalogue:plafond}
+     * knowledge, grounds, decoration). A third part picks the style ({@code catalogue:5:decoration:Pagoda}), a fourth scrolls that many rows. {@code catalogue:locks} is levels 1, 2 and 5 on the first category. {@code catalogue:plafond}
      * is the Mine à couronnes' card under, at and past its town hall cap.
      */
     private static void catalogue(final List<Target> targets, final String arg)
@@ -196,9 +196,18 @@ public final class UiScenarios
         final String category = parts.length > 1 ? parts[1] : "fundamentals";
         final fr.kodistan.interregne.client.catalogue.CatalogueIndex.Need need = java.util.Arrays.stream(fr.kodistan.interregne.client.catalogue.CatalogueIndex.Need.values())
           .filter(n -> n.name().equalsIgnoreCase(category)).findFirst().orElseThrow(() -> new IllegalArgumentException("unknown catalogue category " + category));
-        targets.add(new Target("catalogue-niv" + level + "-" + category, 60, () -> {
+        final String style = parts.length > 2 ? parts[2] : "";
+        final int rows = parts.length > 3 ? Integer.parseInt(parts[3]) : 0;
+        final String name = "catalogue-niv" + level + "-" + category + (style.isEmpty() ? "" : "-" + style.replace(' ', '_')) + (rows == 0 ? "" : "-r" + rows);
+        targets.add(new Target(name, 60, () -> {
             DevOverrides.townHallLevel = level;
+            com.ldtteam.structurize.storage.StructurePacks.getPackMetas().stream().filter(pack -> pack.getName().equals(style)).findFirst()
+              .ifPresent(com.ldtteam.structurize.storage.StructurePacks::switchSelectedPack);
             CatalogueScreen.openForUiShot(Minecraft.getInstance().player.blockPosition(), need);
+            for (int row = 0; row < rows && Minecraft.getInstance().screen instanceof CatalogueScreen screen; row++)
+            {
+                screen.mouseScrolled(0, 0, 0, -1);
+            }
         }));
     }
 
@@ -606,12 +615,6 @@ public final class UiScenarios
                     targets.add(new Target("respawn-healed", 10, () -> fr.kodistan.interregne.client.war.AssaultDeathScreen.openDemo(1200, 10_000, "ton hôtel de ville", colony.getTownHall().getPosition())));
                     targets.add(new Target("respawn-gold", 4, () -> fr.kodistan.interregne.client.war.AssaultDeathScreen.openDemo(0, 8_000, "l'hôtel de ville de Valombre", colony.getTownHall().getPosition())));
                     targets.add(new Target("respawn-ready", 40, () -> fr.kodistan.interregne.client.war.AssaultDeathScreen.openDemo(0, 8_000, "l'hôtel de ville de Valombre", colony.getTownHall().getPosition())));
-                }
-                case "arene-respawn" -> {
-                    // Killed by a player, the farthest spawn preselected; then a death nobody gets credit for, the long-named killer case
-                    targets.add(new Target("arene-respawn", 20, () -> fr.kodistan.interregne.client.arena.ArenaRespawnScreen.openDemo("Duncan", 2, 2600)));
-                    targets.add(new Target("arene-respawn-chute", 20, () -> fr.kodistan.interregne.client.arena.ArenaRespawnScreen.openDemo("", 0, 3600)));
-                    targets.add(new Target("arene-respawn-nom-long", 20, () -> fr.kodistan.interregne.client.arena.ArenaRespawnScreen.openDemo("Chevalier_de_Brumeval", 3, 1900)));
                 }
                 case "war" -> {
                     // Settled long enough for the title pop and every figure's count-up to finish

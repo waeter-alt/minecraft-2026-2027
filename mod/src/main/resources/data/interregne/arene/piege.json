@@ -2,7 +2,7 @@
   "active": true,
   "nom": "Le Piège",
   "dimension": "interregne:arene_piege",
-  "version": 2,
+  "version": 3,
   "type": "fermee",
   "boite": {
     "de": [-56, 64, -56],

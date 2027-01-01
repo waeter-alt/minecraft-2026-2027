@@ -61,12 +61,6 @@ public final class ClientMembres
         return etat;
     }
 
-    /** Time left before this player may found or join a town again, 0 = free. */
-    public static long attente()
-    {
-        return reste(etat.attenteResteMs(), etatRecuA);
-    }
-
     /** True once the server sent the members' state for this world. */
     public static boolean connu()
     {

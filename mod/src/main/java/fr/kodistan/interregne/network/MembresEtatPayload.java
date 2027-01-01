@@ -21,11 +21,10 @@ import java.util.UUID;
  * @param preavis          the member being sent away (notice running), null if none
  * @param preavisResteMs   time left on that notice; it waits for peace when the town is at war
  * @param guerre           the town is on one side of a declared war: no leaving, no sending away
- * @param attenteResteMs   time left before this player may found or join a town again (0 = free)
  * @param abandonActif     the last member may leave by abandoning the town (lot 4); false in this lot
  */
 public record MembresEtatPayload(int villeId, String villeNom, List<Membre> membres, List<Sortie> sorties, @Nullable UUID preavis,
-                                 long preavisResteMs, boolean guerre, long attenteResteMs, boolean abandonActif, int places) implements CustomPacketPayload
+                                 long preavisResteMs, boolean guerre, boolean abandonActif, int places) implements CustomPacketPayload
 {
     public record Membre(UUID uuid, String nom, boolean enLigne, String texValeur, String texSignature)
     {
@@ -35,7 +34,7 @@ public record MembresEtatPayload(int villeId, String villeNom, List<Membre> memb
     {
     }
 
-    public static final MembresEtatPayload AUCUNE = new MembresEtatPayload(-1, "", List.of(), List.of(), null, 0, false, 0, false, 0);
+    public static final MembresEtatPayload AUCUNE = new MembresEtatPayload(-1, "", List.of(), List.of(), null, 0, false, false, 0);
 
     public static final Type<MembresEtatPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "membres_etat"));
 
@@ -64,7 +63,6 @@ public record MembresEtatPayload(int villeId, String villeNom, List<Membre> memb
           MembresCodec.writeUuid(buf, p.preavis());
           buf.writeVarLong(p.preavisResteMs());
           buf.writeBoolean(p.guerre());
-          buf.writeVarLong(p.attenteResteMs());
           buf.writeBoolean(p.abandonActif());
           buf.writeVarInt(p.places());
       },
@@ -86,7 +84,7 @@ public record MembresEtatPayload(int villeId, String villeNom, List<Membre> memb
                 buf.readUtf(MembresCodec.TEXTURES), buf.readUtf(MembresCodec.TEXTURES)));
           }
           return new MembresEtatPayload(id, nom, List.copyOf(membres), List.copyOf(sorties), MembresCodec.readUuid(buf), buf.readVarLong(),
-            buf.readBoolean(), buf.readVarLong(), buf.readBoolean(), buf.readVarInt());
+            buf.readBoolean(), buf.readBoolean(), buf.readVarInt());
       });
 
     public MembresEtatPayload

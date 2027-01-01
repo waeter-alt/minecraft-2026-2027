@@ -156,7 +156,7 @@ public final class GaugeShots
           player.position(), 0.6F, -1, player.getGameProfile().getName(), false, unpaid));
         EventBannerHud.freeze(true);
         GimmickHudLayer.demo(new ArenaGimmickPayload("feu", event, event.isEmpty() ? ArenaGimmickPayload.REST : ArenaGimmickPayload.ACTIVE,
-          event.isEmpty() ? 0 : 260, event.isEmpty() ? 0 : 400, objectives, bounty, -1, 0, extra));
+          event.isEmpty() ? 0 : 260, event.isEmpty() ? 0 : 400, objectives, bounty, false, extra));
     }
 
     private static void announce(final String self, final long shownAgo)

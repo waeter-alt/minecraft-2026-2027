@@ -114,7 +114,7 @@ final class AdminVillesPage extends AdminPage
             }
             final String who = m.uuid().toString();
             s.confirm(g, mx, my, x + width - bw, y, "membre-" + who, "Retirer", "Confirmer", Ui.ButtonStyle.DANGER, !alone,
-              alone ? "Seul membre : la ville serait abandonnée." : "Quitte la ville tout de suite, sans préavis ni attente de 24 h.",
+              alone ? "Seul membre : la ville serait abandonnée." : "Quitte la ville tout de suite, sans préavis.",
               () -> ClientAdmin.act(AdminAction.JOUEUR_RETIRER, who, "", 0));
             y += AdminScreen.BH + 2;
         }

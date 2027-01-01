@@ -26,7 +26,7 @@ import sys
 from collections import defaultdict
 
 from arene_pvp_commun import (ANCRAGE, ANGLE_VERS_CENTRE, BLOCS_COMMANDE, CAPTURES, DEHORS, EXPORTS, GRIMPABLES, TREMPLIN, Origine,
-                              Structure, balcon, court, est_passable, est_support, habiller_zone, palette_balcon, parcours,
+                              Structure, balcon, court, est_passable, est_support, facing_vers, habiller_zone, palette_balcon, parcours,
                               ecrire_positions, pose_dedans, theme_zone, zone_json)
 
 ARENE = "jungle"
@@ -79,10 +79,10 @@ COUVERTURE_EXIGEE = 0.92                       # ce que verif_ancrages.py exige 
 
 PALETTE = palette_balcon(sol="jungle_planks", mur="jungle_wood", toit="moss_block", vitre="glass", comptoir="stripped_jungle_wood")
 # Habillage (arene_pvp_commun.habiller_zone) : nid de bois, plafond de froglight ocre, montants de rondins ecorces, comptoir
-# de bois de jungle, azalee en pot, balise sur socle d'emeraude
+# de bois de jungle, azalee en pot
 THEME = theme_zone(lumiere=("minecraft:ochre_froglight", {"axis": "y"}), montant=("minecraft:stripped_jungle_log", {"axis": "y"}),
                    comptoir=("minecraft:stripped_jungle_wood", {"axis": "y"}), comptoir_dalle="minecraft:jungle_slab", bois="jungle",
-                   socle_balise="minecraft:emerald_block", deco=("minecraft:potted_flowering_azalea_bush", {}))
+                   deco=("minecraft:potted_flowering_azalea_bush", {}))
 
 
 def w(p):
@@ -349,7 +349,7 @@ def choisir_tremplins(s, sols, zones, interdits):
             print(f"  tremplin {dep} -> {arr} : aucun arc libre trouve, saute")
             continue
         pad, land, apex, (sol, pts) = trouve
-        s.poser(pad, TREMPLIN)
+        s.poser(pad, TREMPLIN, {"facing": facing_vers(pad, land)})
         pris += [pad, land]
         tremplins.append({"de": dep, "vers": arr, "pos": pad, "atterrissage": land, "apogee": apex, "ticks": sol[3]})
         print(f"  tremplin {dep} -> {arr} : {w(pad)} -> {w(land)}, apogee {apex}, {sol[3]:.1f} ticks, {math.dist(pad, land):.1f} blocs")

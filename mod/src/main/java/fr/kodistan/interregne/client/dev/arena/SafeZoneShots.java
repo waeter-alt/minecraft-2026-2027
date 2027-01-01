@@ -13,8 +13,7 @@ import net.minecraft.nbt.CompoundTag;
 import java.util.List;
 
 /**
- * UiShot captures of the safe zones ({@code arene-zone-sure}): the bar above the hotbar with the PvP HUD around it,
- * at 12 s of 20 ({@code arene-zone-sure}), then in its last 2 seconds, red ({@code arene-zone-sure-fin}).
+ * UiShot capture of the safe zones ({@code arene-zone-sure}): « Zone sûre » above the hotbar with the PvP HUD around it.
  */
 public final class SafeZoneShots
 {
@@ -29,12 +28,11 @@ public final class SafeZoneShots
         {
             return false;
         }
-        targets.add(new UiScenarios.Target("arene-zone-sure", 0, () -> zone(12 * 20)));
-        targets.add(new UiScenarios.Target("arene-zone-sure-fin", 0, () -> zone(2 * 20)));
+        targets.add(new UiScenarios.Target("arene-zone-sure", 0, SafeZoneShots::zone));
         return true;
     }
 
-    private static void zone(final int ticksLeft)
+    private static void zone()
     {
         final Minecraft mc = Minecraft.getInstance();
         mc.setScreen(null);
@@ -44,6 +42,6 @@ public final class SafeZoneShots
           List.of(), 0, 0, "archere"), 60_000);
         Announcer.demo(null, 0, List.of());
         GimmickHudLayer.demo(new ArenaGimmickPayload("portes", "", ArenaGimmickPayload.REST, 0, 0, List.of(), ArenaGimmickPayload.Bounty.NONE,
-          ticksLeft, 20 * 20, new CompoundTag()));
+          true, new CompoundTag()));
     }
 }

@@ -1,10 +1,9 @@
 package fr.kodistan.interregne.arena;
 
-import fr.kodistan.interregne.Config;
+import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.gimmick.ArenaEvents;
 import fr.kodistan.interregne.cite.eglise.EgliseBlocks;
 import fr.kodistan.interregne.network.ArenaGimmickPayload;
-import fr.kodistan.interregne.network.ArenaKitsPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -58,7 +57,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * The safe zones of the open arena (mod/docs/arenes-gameplay.md, 3): the four spawn balconies, where nobody takes nor
- * deals damage, nobody shoots, and nobody stays.
+ * deals damage and nobody shoots; one stays as long as one likes.
  * <ul>
  *   <li>One gets in only by appearing there (the entry and each respawn, {@link ArenaSessions#addAppearHook}): the
  *   player is then {@linkplain #allowed allowed} in that zone until they leave it. Anybody else in a zone (grapple,
@@ -69,8 +68,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  *   before its shooter died and came back on a balcony still hurts. The void goes through.</li>
  *   <li>No shooting: a projectile or an effect cloud thrown from a zone is taken away as it comes, one that comes into
  *   a zone from outside vanishes, using an item that is not food is refused, and so is a blow.</li>
- *   <li>{@code safeZoneSeconds} after appearing, the zone's pad throws the player out ({@link ArenaLaunch}); the kit
- *   menu open delays it once by {@code safeZoneMenuExtraSeconds}. The spawn protection starts when they leave.</li>
+ *   <li>Nobody is thrown out of their own zone (A8): the player leaves by the pad when they want to. The spawn protection
+ *   starts then.</li>
  *   <li>The counter changes kits for an allowed player in their zone ({@link ArenaLoadout#setCounterRule}); in an arena
  *   without safe zones, the rule of the lots 1 to 4 stays (just after appearing).</li>
  * </ul>
@@ -79,34 +78,13 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public final class ArenaSafeZones
 {
     public static final SoundEvent REPEL_SOUND = ArenaSounds.of("arene.zone.repousse");
-    public static final SoundEvent EJECT_SOUND = ArenaSounds.of("arene.zone.ejection");
-    public static final SoundEvent TICK_SOUND = ArenaSounds.of("arene.zone.tictac");
-    /** An ejected player still in their zone after this long (a client that did not follow) is thrown again. */
-    private static final int LEAVING_TICKS = 40;
     /** The same message is not said again before this. */
     private static final int MESSAGE_TICKS = 60;
     /** How hard an intruder is pushed off the balcony, towards the arena. */
     private static final double REPEL_PUSH = 0.55;
 
-    /** A player allowed in a zone: where, since when, until when. */
-    private static final class Stay
-    {
-        final String side;
-        final int since;
-        int deadline;
-        boolean extended;
-        /** Tick of the throw-out, -1 before it. */
-        int ejectedAt = -1;
-
-        Stay(final String side, final int since, final int deadline)
-        {
-            this.side = side;
-            this.since = since;
-            this.deadline = deadline;
-        }
-    }
-
-    private static final Map<UUID, Stay> ALLOWED = new ConcurrentHashMap<>();
+    /** The players allowed in a zone, and the side of it. */
+    private static final Map<UUID, String> ALLOWED = new ConcurrentHashMap<>();
     private static final Map<UUID, Integer> LAST_MESSAGE = new ConcurrentHashMap<>();
     /** Harmful effects a gimmick casts on the whole arena on purpose: a safe zone does not shelter from them. */
     private static final Set<Holder<MobEffect>> WHOLE_ARENA_EFFECTS = ConcurrentHashMap.newKeySet();
@@ -189,31 +167,20 @@ public final class ArenaSafeZones
     /** Allowed and standing in that zone: no damage given nor taken, the counter open. */
     public static boolean sheltered(final ServerPlayer player)
     {
-        final Stay stay = ALLOWED.get(player.getUUID());
-        if (stay == null)
+        final String side = ALLOWED.get(player.getUUID());
+        if (side == null)
         {
             return false;
         }
         final ArenaLayout.SafeZone zone = zoneOf(player);
-        return zone != null && zone.side().equals(stay.side);
-    }
-
-    /** Ticks before the player is thrown out of their zone, -1 when not sheltered in one. */
-    public static int ticksLeft(final ServerPlayer player)
-    {
-        final Stay stay = ALLOWED.get(player.getUUID());
-        if (stay == null || !sheltered(player))
-        {
-            return -1;
-        }
-        return Math.max(0, stay.deadline - player.server.getTickCount());
+        return zone != null && zone.side().equals(side);
     }
 
     /** The player allowed in this zone from now on, as if they had appeared there (appearing, the dev command). */
     public static void allow(final ServerPlayer player, final ArenaLayout.SafeZone zone)
     {
-        final int now = player.server.getTickCount();
-        ALLOWED.put(player.getUUID(), new Stay(zone.side(), now, now + Config.ARENA_SAFE_ZONE_SECONDS.get() * 20));
+        ALLOWED.put(player.getUUID(), zone.side());
+        journal("allow", player, zone);
         ArenaEvents.push(player);
     }
 
@@ -227,11 +194,17 @@ public final class ArenaSafeZones
     {
         ALLOWED.remove(player.getUUID());
         final ArenaLayout.SafeZone zone = zoneOf(player);
-        // Nobody throws a hidden admin out: no countdown for him
         if (zone != null && !ArenaIncognito.is(player))
         {
             allow(player, zone);
         }
+    }
+
+    /** One line per event of a room (a few per life): without it, a player thrown out of their room left no trace (A1). */
+    private static void journal(final String what, final ServerPlayer player, @Nullable final ArenaLayout.SafeZone zone)
+    {
+        InterregneMod.LOGGER.info("Arène, salle de départ : {} {} salle={} position={} changeDeDimension={} tick={}", what, player.getGameProfile().getName(),
+          zone == null ? "aucune" : zone.side(), player.position(), player.isChangingDimension(), player.server.getTickCount());
     }
 
     private static void forget(final ServerPlayer player)
@@ -256,12 +229,7 @@ public final class ArenaSafeZones
 
     private static void fillState(final ServerPlayer player, final ArenaGimmickPayload.Builder builder)
     {
-        final Stay stay = ALLOWED.get(player.getUUID());
-        if (stay != null && sheltered(player))
-        {
-            builder.safeZoneTicks = Math.max(0, stay.deadline - player.server.getTickCount());
-            builder.safeZoneTotal = Math.max(1, stay.deadline - stay.since);
-        }
+        builder.inSafeZone = sheltered(player);
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -290,14 +258,13 @@ public final class ArenaSafeZones
                 }
                 continue;
             }
-            final Stay stay = ALLOWED.get(player.getUUID());
-            if (stay != null && zone != null && zone.side().equals(stay.side))
+            final String side = ALLOWED.get(player.getUUID());
+            if (zone != null && zone.side().equals(side))
             {
                 returnPortalCheck(player, zone, now);
-                stayIn(player, zone, stay, now);
                 continue;
             }
-            if (stay != null)
+            if (side != null)
             {
                 left(player);
             }
@@ -545,61 +512,10 @@ public final class ArenaSafeZones
         }
     }
 
-    /** Sheltered in their zone: the countdown, its ticking, the throw-out. */
-    private static void stayIn(final ServerPlayer player, final ArenaLayout.SafeZone zone, final Stay stay, final int now)
-    {
-        if (stay.ejectedAt >= 0)
-        {
-            if (now - stay.ejectedAt >= LEAVING_TICKS)
-            {
-                eject(player, zone, stay, now);
-            }
-            return;
-        }
-        if (now >= stay.deadline)
-        {
-            if (!stay.extended && counterOpen(player))
-            {
-                stay.extended = true;
-                stay.deadline = now + Config.ARENA_SAFE_ZONE_MENU_EXTRA_SECONDS.get() * 20;
-                ArenaEvents.push(player);
-                return;
-            }
-            eject(player, zone, stay, now);
-            return;
-        }
-        final int left = stay.deadline - now;
-        if (left <= 60 && left % 20 == 0)
-        {
-            player.playNotifySound(TICK_SOUND, SoundSource.MASTER, 1, left == 20 ? 1.4F : 1.0F);
-        }
-    }
-
-    /** Whether the kit menu is open at the counter (its window is running). */
-    private static boolean counterOpen(final ServerPlayer player)
-    {
-        try
-        {
-            return ArenaLoadout.payload(player, ArenaKitsPayload.Context.VENDOR).windowTicks() > 0;
-        }
-        catch (final RuntimeException e)
-        {
-            return false;
-        }
-    }
-
-    /** Thrown out by the zone's pad, as if they had stepped on it. */
-    private static void eject(final ServerPlayer player, final ArenaLayout.SafeZone zone, final Stay stay, final int now)
-    {
-        stay.ejectedAt = now;
-        player.closeContainer();
-        player.playNotifySound(EJECT_SOUND, SoundSource.MASTER, 1, 1);
-        ArenaLaunch.launchFrom(player, new ArenaLaunch.Pad(zone.pad(), zone.type(), zone.landing(), zone.apex(), zone), -1);
-    }
-
     /** Out of their zone: no longer allowed, protected from now, and no fall damage down to the arena. */
     private static void left(final ServerPlayer player)
     {
+        journal("left", player, zoneOf(player));
         ALLOWED.remove(player.getUUID());
         ArenaDeath.startProtection(player);
         ArenaLaunch.cushion(player);
@@ -610,6 +526,7 @@ public final class ArenaSafeZones
     private static void repel(final ServerLevel level, final ArenaDefinition arena, final ServerPlayer player, final ArenaLayout.SafeZone zone,
       final int now)
     {
+        journal("repel", player, zone);
         final Vec3 from = player.position();
         final Vec3 out = Vec3.atBottomCenterOf(zone.exit());
         final Vec3 centre = arena.box().getCenter().getCenter();

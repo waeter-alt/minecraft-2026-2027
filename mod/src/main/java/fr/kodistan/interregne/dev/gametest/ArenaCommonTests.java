@@ -335,7 +335,7 @@ public final class ArenaCommonTests
             killer.getFoodData().setSaturation(0);
             ArenaLifeShards.tick(shard);
             helper.assertTrue(killer.getHealth() == 10, "vie après le cœur d'un mort : " + killer.getHealth() + " au lieu de 10");
-            helper.assertTrue(killer.getFoodData().getFoodLevel() == 20, "faim après le cœur d'un mort : " + killer.getFoodData().getFoodLevel());
+            helper.assertTrue(killer.getFoodData().getFoodLevel() == 8, "faim changée par le cœur d'un mort : " + killer.getFoodData().getFoodLevel());
             helper.assertTrue(shard.isRemoved(), "le cœur reste après avoir été pris");
 
             killer.setHealth(killer.getMaxHealth());

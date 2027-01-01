@@ -8,7 +8,7 @@
 |---|---|
 | Flash | les bords de l'écran à la couleur de la famille, 0,3 s, sous tout le HUD ; le centre reste net |
 | Icône et nom | une plaque sous le viseur (30 pixels GUI, jamais à moins de 16 du viseur), qui jaillit avec 8 traits puis s'efface en 1 s ; elle s'écarte des autres éléments du HUD |
-| Orbes (cœurs seulement) | douze orbes partent de l'endroit du cœur, six vers la barre de vie, six vers la barre de faim (0,75 s de vol), puis les deux barres grossissent de 22 % pendant 8 ticks |
+| Orbes (cœurs seulement) | douze orbes partent de l'endroit du cœur, tous vers la barre de vie (0,75 s de vol), qui grossit alors de 22 % pendant 8 ticks |
 
 Un cœur pris à ses pieds en première personne est sous la vue : les orbes partent alors du bas de l'écran (62 % de la hauteur), sinon le vol ne se verrait pas.
 

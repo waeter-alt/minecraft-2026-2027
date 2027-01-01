@@ -1,6 +1,8 @@
 package fr.kodistan.interregne.arena;
 
 import fr.kodistan.interregne.arena.giant.ArenaGiantParts;
+import fr.kodistan.interregne.network.ArenaAccueilPayload;
+import fr.kodistan.interregne.network.ArenaAccueilVuPayload;
 import fr.kodistan.interregne.network.ArenaActivityPayload;
 import fr.kodistan.interregne.network.ArenaBatHitPayload;
 import fr.kodistan.interregne.network.ArenaCampsPayload;
@@ -54,6 +56,8 @@ public final class ArenaNetwork
         Net.toClient(r, ArenaGiantPayload.TYPE, ArenaGiantPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.giant.GiantClientParts.onGiant(p));
         Net.toClient(r, ArenaStunPayload.TYPE, ArenaStunPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.giant.StunClient.onStun(p));
         Net.toClient(r, ArenaGiantDevPayload.TYPE, ArenaGiantDevPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.giant.GiantPuppet.onDev(p));
+        Net.toClient(r, ArenaAccueilPayload.TYPE, ArenaAccueilPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.accueil.Accueil.onDemande(p));
+        r.playToServer(ArenaAccueilVuPayload.TYPE, ArenaAccueilVuPayload.STREAM_CODEC, ArenaAccueil::onVu);
         r.playToServer(ArenaGiantInputPayload.TYPE, ArenaGiantInputPayload.STREAM_CODEC, ArenaGiantParts::onInput);
         r.playToServer(ArenaSpawnChoicePayload.TYPE, ArenaSpawnChoicePayload.STREAM_CODEC, ArenaDeath::onChoice);
         r.playToServer(ArenaStillDeadPayload.TYPE, ArenaStillDeadPayload.STREAM_CODEC, ArenaDeath::onStillDead);

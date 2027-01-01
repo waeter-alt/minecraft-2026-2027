@@ -241,7 +241,7 @@ public final class AdminTests
             case ARENE_EVENEMENT -> act(action, "frenesie", "ACTIVE", 0);
             case GUERRE_FIN, GUERRE_DECLARER, GUERRE_OUVRIR, ASSAUT_LANCER, ASSAUT_FINIR, ALLIANCE_POSER, ALLIANCE_ROMPRE ->
               act(action, id, Integer.toString(other.getID()), 0);
-            case JOUEUR_FAIRE_VENIR, JOUEUR_KIT, JOUEUR_RETIRER, JOUEUR_ATTENTE -> act(action, someone.toString(), "", 0);
+            case JOUEUR_FAIRE_VENIR, JOUEUR_KIT, JOUEUR_RETIRER -> act(action, someone.toString(), "", 0);
             case JOUEUR_AJOUTER -> act(action, id, someone.toString(), 0);
             case ANNONCE -> act(action, "Titre", "Texte", 0);
             case MODE -> act(action, "", "", 1);
@@ -620,7 +620,7 @@ public final class AdminTests
         expect(helper, run(op, act(AdminAction.VITESSE, "", "", 1)), AdminAction.VITESSE, done);
         helper.assertTrue(server.tickRateManager().tickrate() == 20F, "vitesse normale pas revenue");
 
-        // One player: brought over, his kit, into the town and out, his wait lifted
+        // One player: brought over, his kit, into the town and out
         final ServerPlayer recrue = player(helper, "admin_recrue", new BlockPos(6, 2, 6));
         try
         {
@@ -639,11 +639,6 @@ public final class AdminTests
             helper.assertFalse(Membership.isMember(town, recrue.getUUID()), "le joueur est resté dans la ville");
             helper.assertTrue(Membership.isMember(town, op.getUUID()), "le propriétaire a quitté la ville avec lui");
             helper.assertFalse(run(op, act(AdminAction.JOUEUR_RETIRER, op.getUUID().toString(), "", 0)).ok(), "dernier membre retiré : ville abandonnée");
-            final fr.kodistan.interregne.politics.membres.MembresData membres = fr.kodistan.interregne.politics.membres.MembresData.get(server);
-            membres.attendre(recrue.getUUID(), fr.kodistan.interregne.politics.membres.Membres.now() + fr.kodistan.interregne.politics.membres.Regles.ATTENTE);
-            expect(helper, run(op, act(AdminAction.JOUEUR_ATTENTE, who, "", 0)), AdminAction.JOUEUR_ATTENTE, done);
-            helper.assertTrue(membres.attenteFin(recrue.getUUID()) <= fr.kodistan.interregne.politics.membres.Membres.now(), "attente non levée");
-            helper.assertFalse(run(op, act(AdminAction.JOUEUR_ATTENTE, who, "", 0)).ok(), "attente levée deux fois");
         }
         finally
         {

@@ -21,8 +21,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * What the town members need to remember across restarts: pending invitations, notices of sending away, waiting times
- * after leaving, notices for offline players and the towns that already invited someone. Every deadline is a real
+ * What the town members need to remember across restarts: pending invitations, notices of sending away,
+ * notices for offline players and the towns that already invited someone. Every deadline is a real
  * time in milliseconds; {@link #glisser} moves them all while the admin pause runs.
  * <p>
  * Every method here is plain bookkeeping that takes {@code now}: the rules stay in {@link Regles}, the world in
@@ -67,7 +67,6 @@ public final class MembresData extends SavedData
 
     private final Map<Integer, Invitation> invitations = new LinkedHashMap<>();
     private final Map<Integer, Preavis> preavis = new HashMap<>();
-    private final Map<UUID, Long> attentes = new HashMap<>();
     /** Player places added (or taken away, negative) by the admins, per town id. */
     private final Map<Integer, Integer> bonusPlaces = new HashMap<>();
     private final Map<UUID, List<MembresAvisPayload>> avis = new HashMap<>();
@@ -272,39 +271,6 @@ public final class MembresData extends SavedData
         return Regles.places(bonus);
     }
 
-    // ---- waiting after leaving ----
-
-    /** End of this player's waiting time, 0 if none. */
-    public long attenteFin(final UUID joueur)
-    {
-        return attentes.getOrDefault(joueur, 0L);
-    }
-
-    public void attendre(final UUID joueur, final long fin)
-    {
-        attentes.put(joueur, fin);
-        setDirty();
-    }
-
-    /** Ends this player's waiting at once (admin). True if there was one. */
-    public boolean leverAttente(final UUID joueur)
-    {
-        if (attentes.remove(joueur) == null)
-        {
-            return false;
-        }
-        setDirty();
-        return true;
-    }
-
-    public void purgerAttentes(final long now)
-    {
-        if (attentes.values().removeIf(fin -> fin <= now))
-        {
-            setDirty();
-        }
-    }
-
     // ---- notices for offline players ----
 
     public void garderAvis(final UUID joueur, final MembresAvisPayload payload)
@@ -335,7 +301,6 @@ public final class MembresData extends SavedData
         }
         invitations.values().forEach(i -> i.expireA += dt);
         preavis.replaceAll((v, p) -> new Preavis(p.cible(), p.cibleNom(), p.par(), p.parNom(), p.fin() + dt));
-        attentes.replaceAll((j, fin) -> fin + dt);
         setDirty();
     }
 
@@ -374,14 +339,6 @@ public final class MembresData extends SavedData
             pre.add(t);
         });
         tag.put("preavis", pre);
-        final ListTag att = new ListTag();
-        attentes.forEach((joueur, fin) -> {
-            final CompoundTag t = new CompoundTag();
-            t.putUUID("joueur", joueur);
-            t.putLong("fin", fin);
-            att.add(t);
-        });
-        tag.put("attentes", att);
         final ListTag av = new ListTag();
         avis.forEach((joueur, list) -> list.forEach(a -> {
             final CompoundTag t = new CompoundTag();
@@ -429,11 +386,6 @@ public final class MembresData extends SavedData
         {
             final CompoundTag t = (CompoundTag) e;
             d.preavis.put(t.getInt("ville"), new Preavis(t.getUUID("cible"), t.getString("cibleNom"), t.getUUID("par"), t.getString("parNom"), t.getLong("fin")));
-        }
-        for (final Tag e : tag.getList("attentes", Tag.TAG_COMPOUND))
-        {
-            final CompoundTag t = (CompoundTag) e;
-            d.attentes.put(t.getUUID("joueur"), t.getLong("fin"));
         }
         for (final Tag e : tag.getList("avis", Tag.TAG_COMPOUND))
         {
