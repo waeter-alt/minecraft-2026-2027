@@ -153,6 +153,11 @@ public final class Announcer
         {
             return airdrop(ArenaEventPayload.FROM_GROUND.equals(event.victimName()));
         }
+        if (event.kind() == ArenaEventPayload.Kind.MINUIT)
+        {
+            return new Announcement("interregne.arena.match.announce.midnight", null, net.minecraft.network.chat.Component
+              .translatable("interregne.arena.match.announce.midnight.under", event.secondsToMidnight()).getString(), null, true);
+        }
         if (!event.hasKiller())
         {
             return null;
@@ -174,7 +179,7 @@ public final class Announcer
             }
             case AIRDROP -> airdrop(ArenaEventPayload.FROM_GROUND.equals(event.victimName()));
             // Lots 5 to 8: their banners are drawn by their HUD parts until the announcer gets their clips
-            case TRAP_KILL, OBJECTIVE, BOUNTY, EVENT -> null;
+            case TRAP_KILL, OBJECTIVE, BOUNTY, EVENT, MINUIT -> null;
         };
     }
 
@@ -213,7 +218,7 @@ public final class Announcer
         {
             case KILL -> event.multiKill() >= 2 ? Crowd.BIG : Crowd.KILL;
             case SHUTDOWN -> Crowd.BIG;
-            case TRAP_KILL, FIRST_BLOOD, AIRDROP, OBJECTIVE, BOUNTY, EVENT -> Crowd.NONE;
+            case TRAP_KILL, FIRST_BLOOD, AIRDROP, OBJECTIVE, BOUNTY, EVENT, MINUIT -> Crowd.NONE;
         };
     }
 

@@ -234,7 +234,7 @@ public final class PiegeGimmick implements ArenaGimmick
     public List<ArenaEventClock.Spec> events()
     {
         return List.of(ArenaEventClock.Spec.around(SURGE, Config.ARENA_PIEGE_SURGE_PERIOD.get(), Config.ARENA_EVENT_JITTER.get(),
-          Config.ARENA_EVENT_WARNING_SECONDS.get(), Config.ARENA_PIEGE_SURGE_DURATION.get()));
+          Config.ARENA_EVENT_NOTICE_SECONDS.get(), Config.ARENA_PIEGE_SURGE_DURATION.get()));
     }
 
     @Override

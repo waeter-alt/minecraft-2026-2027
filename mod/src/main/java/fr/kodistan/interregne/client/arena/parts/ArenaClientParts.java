@@ -51,5 +51,8 @@ public final class ArenaClientParts
         StunClient.register(modBus);
         GiantInput.register(modBus);
         GiantHotbarLayer.register(modBus);
+        // The lent builds and the match screen (docs/oneshot/arenes-combat-conception.md)
+        BuildClientParts.register(modBus);
+        MatchClientParts.register(modBus);
     }
 }

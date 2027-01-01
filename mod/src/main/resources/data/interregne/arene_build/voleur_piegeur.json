@@ -1,0 +1,12 @@
+{
+  "classe": "voleur",
+  "rang": 1,
+  "sorts": ["rpg_series:fan_of_knives", "rogues:shock_powder", "rogues:bear_trap", "rogues:mutilate"],
+  "ameliorations": {
+    "rogues:shock_powder": ["skill_tree_rpgs:rogue_tier_2_spell_1_modifier_1", "skill_tree_rpgs:rogue_tier_2_spell_1_modifier_1_bonus"],
+    "rogues:bear_trap": ["skill_tree_rpgs:rogue_tier_3_spell_2_modifier_2"],
+    "rogues:mutilate": ["skill_tree_rpgs:rogue_tier_4_spell_2_modifier_2"]
+  },
+  "bonus": ["skill_tree_rpgs:rogue_tier_1_passive_1", "skill_tree_rpgs:rogue_tier_3_passive_2"],
+  "bonus_ajoute": "skill_tree_rpgs:rogue_tier_1_passive_2"
+}

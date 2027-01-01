@@ -100,7 +100,7 @@ public final class ArenaKitScreen extends ParchmentScreen
         return (int) Math.max(0, state.leaveTicks() - (Util.getMillis() - receivedAt) / 50);
     }
 
-    // Literal, like the refusal shown in its tooltip (ArenaKitsPayload.leaveLocked), which the server sends in the chat too
+    // Literal, like the refusal shown in its tooltip (ArenaLeavePayload.leaveLocked), which the server sends in the chat too
     private static final String LEAVE = "Quitter l'arène";
     private static final String LEAVE_HINT = "Rends ton kit d'arène : ton inventaire t'est rendu et tu retournes d'où tu es venu.";
 
@@ -232,7 +232,7 @@ public final class ArenaKitScreen extends ParchmentScreen
             if (over)
             {
                 final String hint = locked == 0 ? LEAVE_HINT
-                  : ArenaKitsPayload.leaveLocked((locked + 19) / 20);
+                  : ArenaLeavePayload.leaveLocked((locked + 19) / 20);
                 leaveHint = () -> graphics.renderTooltip(font, font.split(Component.literal(hint), 200), mouseX, mouseY);
             }
         }

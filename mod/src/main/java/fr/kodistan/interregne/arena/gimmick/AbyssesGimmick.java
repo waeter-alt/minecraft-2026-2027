@@ -252,7 +252,7 @@ public final class AbyssesGimmick implements ArenaGimmick
     public List<ArenaEventClock.Spec> events()
     {
         return List.of(ArenaEventClock.Spec.around(MAELSTROM, Config.ARENA_ABYSSES_VORTEX_PERIOD.get(), Config.ARENA_EVENT_JITTER.get(),
-          Config.ARENA_EVENT_WARNING_SECONDS.get(), Config.ARENA_ABYSSES_VORTEX_DURATION.get()));
+          Config.ARENA_EVENT_NOTICE_SECONDS.get(), Config.ARENA_ABYSSES_VORTEX_DURATION.get()));
     }
 
     @Override

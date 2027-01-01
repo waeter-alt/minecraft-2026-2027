@@ -1,10 +1,14 @@
 package fr.kodistan.interregne.arena;
 
+import fr.kodistan.interregne.arena.build.ArenaBuildActions;
 import fr.kodistan.interregne.arena.giant.ArenaGiantParts;
 import fr.kodistan.interregne.network.ArenaAccueilPayload;
 import fr.kodistan.interregne.network.ArenaAccueilVuPayload;
 import fr.kodistan.interregne.network.ArenaActivityPayload;
 import fr.kodistan.interregne.network.ArenaBatHitPayload;
+import fr.kodistan.interregne.network.ArenaBuildActionPayload;
+import fr.kodistan.interregne.network.ArenaBuildStatePayload;
+import fr.kodistan.interregne.network.ArenaBuildsPayload;
 import fr.kodistan.interregne.network.ArenaCampsPayload;
 import fr.kodistan.interregne.network.ArenaCrateOpenedPayload;
 import fr.kodistan.interregne.network.ArenaDeathPayload;
@@ -44,6 +48,9 @@ public final class ArenaNetwork
           p -> fr.kodistan.interregne.client.arena.ClientArena.onIncognito(p.hidden()));
         Net.toClient(r, ArenaStatePayload.TYPE, ArenaStatePayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.ClientArena.onState(p));
         Net.toClient(r, ArenaKitsPayload.TYPE, ArenaKitsPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.parts.KitClientParts.onKits(p));
+        Net.toClient(r, ArenaBuildsPayload.TYPE, ArenaBuildsPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.parts.BuildClientParts.onBuilds(p));
+        Net.toClient(r, ArenaBuildStatePayload.TYPE, ArenaBuildStatePayload.STREAM_CODEC,
+          p -> fr.kodistan.interregne.client.arena.parts.BuildClientParts.onState(p));
         Net.toClient(r, ArenaBatHitPayload.TYPE, ArenaBatHitPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.parts.BatClientParts.onBatHit(p));
         Net.toClient(r, ArenaCrateOpenedPayload.TYPE, ArenaCrateOpenedPayload.STREAM_CODEC,
           p -> fr.kodistan.interregne.client.arena.parts.AirdropClientParts.onOpened(p));
@@ -63,6 +70,7 @@ public final class ArenaNetwork
         r.playToServer(ArenaStillDeadPayload.TYPE, ArenaStillDeadPayload.STREAM_CODEC, ArenaDeath::onStillDead);
         r.playToServer(ArenaActivityPayload.TYPE, ArenaActivityPayload.STREAM_CODEC, ArenaScoring::onClientActivity);
         r.playToServer(ArenaKitChoicePayload.TYPE, ArenaKitChoicePayload.STREAM_CODEC, ArenaKitParts::onChoice);
+        r.playToServer(ArenaBuildActionPayload.TYPE, ArenaBuildActionPayload.STREAM_CODEC, ArenaBuildActions::onAction);
         r.playToServer(ArenaLeavePayload.TYPE, ArenaLeavePayload.STREAM_CODEC, ArenaKitParts::onLeave);
     }
 

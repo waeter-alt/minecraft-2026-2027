@@ -5,7 +5,6 @@ import fr.kodistan.interregne.arena.ArenaCamps;
 import fr.kodistan.interregne.network.ArenaDeathPayload;
 import fr.kodistan.interregne.network.ArenaEnterPayload;
 import fr.kodistan.interregne.network.ArenaEventPayload;
-import fr.kodistan.interregne.network.ArenaKitsPayload;
 import fr.kodistan.interregne.network.ArenaStatePayload;
 import fr.kodistan.interregne.network.ArenaStillDeadPayload;
 import net.minecraft.Util;
@@ -197,9 +196,7 @@ public final class ClientArena
         {
             dead = null;
             ArenaDeathCamera.stop();
-            // The kit menu too: it goes back to the respawn screen when closed, which nothing would close any more
-            if (minecraft.screen instanceof ArenaRespawnScreen
-                  || minecraft.screen instanceof ArenaKitScreen kits && kits.context() == ArenaKitsPayload.Context.RESPAWN)
+            if (minecraft.screen instanceof ArenaRespawnScreen)
             {
                 minecraft.setScreen(null);
             }

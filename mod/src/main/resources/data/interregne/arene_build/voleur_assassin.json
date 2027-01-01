@@ -1,0 +1,12 @@
+{
+  "classe": "voleur",
+  "rang": 0,
+  "sorts": ["rpg_series:fan_of_knives", "rogues:slice_and_dice", "rogues:shadow_step", "rogues:vanish"],
+  "ameliorations": {
+    "rogues:slice_and_dice": ["skill_tree_rpgs:rogue_tier_2_spell_2_modifier_1"],
+    "rogues:shadow_step": ["skill_tree_rpgs:rogue_tier_3_spell_1_modifier_2"],
+    "rogues:vanish": ["skill_tree_rpgs:rogue_tier_4_spell_1_modifier_1"]
+  },
+  "bonus": ["skill_tree_rpgs:rogue_tier_2_passive_2", "skill_tree_rpgs:rogue_tier_3_passive_1"],
+  "bonus_ajoute": "skill_tree_rpgs:rogue_tier_2_passive_1"
+}

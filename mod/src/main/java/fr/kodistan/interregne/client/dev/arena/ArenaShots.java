@@ -28,7 +28,7 @@ public final class ArenaShots
     }
 
     /**
-     * @param spec the whole spec, lower case ({@code arene-hud}, {@code arene-guichet}…)
+     * @param spec the whole spec, lower case ({@code arene-hud}, {@code arene-prime}…)
      * @return whether a feature knew the spec and added its targets
      */
     public static boolean add(final List<UiScenarios.Target> targets, final String spec)
@@ -74,6 +74,8 @@ public final class ArenaShots
         BatClientParts.demoHomeRun(false);
         BatClientParts.demoCharge(Double.NaN);
         GiantShots.reset();
+        BuildShots.reset();
+        MatchShots.reset();
         ReapparitionShots.reset();
         GimmickHudLayer.demo(new ArenaGimmickPayload("", "", ArenaGimmickPayload.REST, 0, 0, List.of(), ArenaGimmickPayload.Bounty.NONE, false,
           new CompoundTag()));
@@ -82,7 +84,8 @@ public final class ArenaShots
     private static boolean addOwn(final List<UiScenarios.Target> targets, final String spec)
     {
         return HudShots.add(targets, spec)
-          || KitShots.add(targets, spec)
+          || BuildShots.add(targets, spec)
+          || MatchShots.add(targets, spec)
           || PortalShots.add(targets, spec)
           || PickupShots.add(targets, spec)
           || BatShots.add(targets, spec)

@@ -6,9 +6,6 @@ import fr.kodistan.interregne.arena.gimmick.ArenaEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
-import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
-import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -36,6 +33,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import fr.kodistan.interregne.network.ArenaEventPayload;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Which arena is open right now. Every second the rotation is asked which arena should be; when it changes, the
@@ -446,7 +445,7 @@ public final class ArenaRuntime
 
     /**
      * A minute before midnight, the players inside learn that the arena changes and that they will be sent back where
-     * they came from (no game is kept on past midnight): a title on screen, and the same in the chat.
+     * they came from (no game is kept on past midnight): announced on screen, and in the chat.
      */
     private static void warnBeforeMidnight(final MinecraftServer server, final LocalDate today)
     {
@@ -469,15 +468,12 @@ public final class ArenaRuntime
             return;
         }
         final ArenaDefinition next = tomorrow == null ? null : Arenas.get(tomorrow);
-        final Component title = Component.literal("L'arène change à minuit").withStyle(ChatFormatting.GOLD);
-        final Component subtitle = Component.literal("Dans " + Math.max(1, left) + " s, tu seras ramené là d'où tu es venu.");
-        final Component chat = Component.literal("Minuit dans " + Math.max(1, left) + " s : l'arène change"
+        final int seconds = (int) Math.max(1, left);
+        final Component chat = Component.literal("Minuit dans " + seconds + " s : l'arène change"
           + (next == null ? "" : " (demain : " + next.name() + ")") + ", tu seras ramené là d'où tu es venu.").withStyle(ChatFormatting.GOLD);
         for (final ServerPlayer player : players)
         {
-            player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 100, 20));
-            player.connection.send(new ClientboundSetSubtitleTextPacket(subtitle));
-            player.connection.send(new ClientboundSetTitleTextPacket(title));
+            PacketDistributor.sendToPlayer(player, ArenaEventPayload.midnight(seconds));
             player.sendSystemMessage(chat);
         }
         InterregneMod.LOGGER.info("Arène {} : fin de journée annoncée à {} joueur(s)", open, players.size());
@@ -550,12 +546,6 @@ public final class ArenaRuntime
         InterregneMod.LOGGER.info("Arène fermée : {}", open);
         final String closing = open;
         open = null;
-        // Pause, midnight or an admin's change: the kits bought are refunded to whoever is inside.
-        // TODO Duncan à confirmer : remboursement du kit au changement d'arène de minuit.
-        for (final ServerPlayer player : ArenaSessions.playersIn(server, closing))
-        {
-            ArenaSessions.safely(player, "remboursement des kits", () -> ArenaLoadout.refundKits(player));
-        }
         ArenaSessions.closeArena(server, closing);
         ArenaScoring.newOpening();
         onClosed(server, closing);

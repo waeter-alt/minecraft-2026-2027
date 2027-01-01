@@ -1,0 +1,12 @@
+{
+  "classe": "givre",
+  "rang": 1,
+  "sorts": ["wizards:frostbolt", "wizards:frost_spikes", "wizards:frost_lance", "wizards:frost_elemental"],
+  "ameliorations": {
+    "wizards:frost_spikes": ["skill_tree_rpgs:frost_tier_2_spell_2_modifier_1"],
+    "wizards:frost_lance": ["skill_tree_rpgs:frost_tier_3_spell_2_modifier_2"],
+    "wizards:frost_elemental": ["skill_tree_rpgs:frost_tier_4_spell_2_modifier_1"]
+  },
+  "bonus": ["skill_tree_rpgs:frost_tier_1_passive_1", "skill_tree_rpgs:frost_tier_2_passive_2"],
+  "bonus_ajoute": "skill_tree_rpgs:frost_tier_3_passive_1"
+}

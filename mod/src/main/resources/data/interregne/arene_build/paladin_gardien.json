@@ -1,0 +1,12 @@
+{
+  "classe": "paladin",
+  "rang": 0,
+  "sorts": ["rpg_series:flurry", "paladins:flash_heal", "paladins:divine_protection", "paladins:battle_banner"],
+  "ameliorations": {
+    "paladins:flash_heal": ["skill_tree_rpgs:paladin_tier_2_spell_1_modifier_1"],
+    "paladins:divine_protection": ["skill_tree_rpgs:paladin_tier_3_spell_1_modifier_2"],
+    "paladins:battle_banner": ["skill_tree_rpgs:paladin_tier_4_spell_1_modifier_2"]
+  },
+  "bonus": ["skill_tree_rpgs:paladin_tier_2_passive_2", "skill_tree_rpgs:paladin_tier_3_passive_1"],
+  "bonus_ajoute": "skill_tree_rpgs:paladin_tier_2_passive_1"
+}

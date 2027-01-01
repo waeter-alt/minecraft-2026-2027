@@ -65,12 +65,6 @@ public record ArenaKitsPayload(List<Kit> kits, List<String> owned, String curren
       ByteBufCodecs.VAR_LONG.decode(buf), Context.values()[Math.floorMod(ByteBufCodecs.VAR_INT.decode(buf), Context.values().length)],
       ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf)));
 
-    /** Why « Quitter l'arène » is refused for {@code seconds} more after a hit: the server's answer and the menu's tooltip. */
-    public static String leaveLocked(final int seconds)
-    {
-        return "Tu viens d'être frappé : pas de fuite en plein combat (encore " + seconds + " s).";
-    }
-
     public ArenaKitsPayload
     {
         kits = List.copyOf(kits);

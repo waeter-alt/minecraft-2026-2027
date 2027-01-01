@@ -9,7 +9,7 @@ import fr.kodistan.interregne.admin.tablette.Tablette;
 import fr.kodistan.interregne.cite.jeux.ArcheryGame;
 import fr.kodistan.interregne.colony.ColonyColors;
 import fr.kodistan.interregne.network.ArenaEnterPayload;
-import fr.kodistan.interregne.network.ArenaKitsPayload;
+import fr.kodistan.interregne.network.ArenaLeavePayload;
 import fr.kodistan.interregne.war.WarAssaults;
 import fr.kodistan.interregne.war.WarMarches;
 import net.minecraft.ChatFormatting;
@@ -627,7 +627,7 @@ public final class ArenaSessions
         }
         if (recentlyHit(player))
         {
-            return ArenaKitsPayload.leaveLocked((combatLockTicks(player) + 19) / 20);
+            return ArenaLeavePayload.leaveLocked((combatLockTicks(player) + 19) / 20);
         }
         return exit(player, true) ? null : "Ta sortie est suspendue : ton inventaire est à l'abri, nouvel essai automatique dans quelques secondes.";
     }
@@ -1012,7 +1012,7 @@ public final class ArenaSessions
      * For the event listeners: an exception out of a login, logout, stop or tick would kick the player at each login,
      * leave a ghost in the PlayerList, or stop the server; the game and the stash stay for the next try.
      */
-    static void safely(final ServerPlayer player, final String what, final Runnable action)
+    public static void safely(final ServerPlayer player, final String what, final Runnable action)
     {
         try
         {

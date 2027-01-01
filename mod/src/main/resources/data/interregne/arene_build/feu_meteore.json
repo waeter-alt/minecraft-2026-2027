@@ -1,0 +1,12 @@
+{
+  "classe": "feu",
+  "rang": 0,
+  "sorts": ["wizards:fire_blast", "wizards:fire_slash", "wizards:fire_meteor", "wizards:fire_hydra"],
+  "ameliorations": {
+    "wizards:fire_slash": ["skill_tree_rpgs:fire_tier_2_spell_2_modifier_2"],
+    "wizards:fire_meteor": ["skill_tree_rpgs:fire_tier_3_spell_1_modifier_1"],
+    "wizards:fire_hydra": ["skill_tree_rpgs:fire_tier_4_spell_2_modifier_1"]
+  },
+  "bonus": ["skill_tree_rpgs:fire_tier_1_passive_2", "skill_tree_rpgs:fire_tier_1_passive_1"],
+  "bonus_ajoute": "skill_tree_rpgs:fire_tier_2_passive_2"
+}
