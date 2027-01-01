@@ -604,9 +604,14 @@ public final class DefenseTests
             helper.assertTrue(WarAssaults.enRangs(s.d) && DefenseVille.phase(s.d.getID()) == DefenseVille.Phase.RASSEMBLEMENT, "l'attente est finie trop tôt");
             WarAssaults.troopsOf(s.d).forEach(t -> helper.assertTrue(t.position().distanceTo(rangs.get(t.getId())) < 2, "une troupe a quitté son rang"));
             helper.assertTrue(chrono[0] - WarAssaults.secondsLeft(s.d) <= 1, "le chronomètre a tourné pendant l'attente");
-            helper.assertTrue(s.tousArrives(6), "les gardes ne sont pas rassemblés ; " + s.etat());
-        }).quand("les troupes parties", 200, () -> WarAssaults.troopsOf(s.d).stream().anyMatch(t -> t.position().distanceTo(rangs.get(t.getId())) > 5),
-          () -> helper.assertTrue(DefenseVille.phase(s.d.getID()) == DefenseVille.Phase.TENIR, s.etat())).lancer();
+            // Here a tick is shorter than in the game and paths are found in real time: the last steps may be missing
+            final Map<Integer, BlockPos> places = new HashMap<>();
+            WarAssaults.guardsOf(s.d).stream().filter(g -> DefenseVille.ordre(g) != null).forEach(g -> places.put(g.getId(), DefenseVille.ordre(g).place()));
+            helper.assertTrue(places.size() == 6 && WarAssaults.guardsOf(s.d).stream().allMatch(g -> g.blockPosition().distSqr(places.get(g.getId())) <= 5 * 5),
+              "les gardes ne sont pas rassemblés ; " + s.etat());
+        }).quand("les troupes parties", 200, () -> WarAssaults.troopsOf(s.d).stream().anyMatch(t -> t.position().distanceTo(rangs.get(t.getId())) > 5), () -> {
+        }).quand("les gardes tiennent", 25, () -> DefenseVille.phase(s.d.getID()) == DefenseVille.Phase.TENIR, () -> {
+        }).lancer();
     }
 
     /** A war on the road: the guards gather a minute before the troops are there, and these do not wait. */

@@ -11,8 +11,6 @@ import com.minecolonies.api.entity.ai.combat.CombatAIStates;
 import com.minecolonies.api.entity.ai.statemachine.tickratestatemachine.TickRateStateMachine;
 import com.minecolonies.api.entity.mobs.RaiderMobUtils;
 import com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding;
-import com.minecolonies.core.colony.buildings.AbstractBuildingGuards;
-import com.minecolonies.core.colony.buildings.modules.settings.GuardTaskSetting;
 import com.minecolonies.core.entity.ai.workers.guard.KnightCombatAI;
 import com.minecolonies.core.entity.ai.workers.guard.RangerCombatAI;
 import com.minecolonies.core.entity.citizen.EntityCitizen;
@@ -24,6 +22,7 @@ import fr.kodistan.interregne.politics.Alliances;
 import fr.kodistan.interregne.politics.AllyAid;
 import fr.kodistan.interregne.politics.Wars;
 import fr.kodistan.interregne.war.AssaultTroop;
+import fr.kodistan.interregne.war.DefenseVille;
 import fr.kodistan.interregne.war.EntArcher;
 import fr.kodistan.interregne.war.EntLegionnaire;
 import fr.kodistan.interregne.war.Force;
@@ -404,12 +403,16 @@ public final class ForceTests
                 {
                     troupe.setHealth(troupe.getMaxHealth());
                 }
-                if (tick < reprise[0])
+                if (tick <= reprise[0])
                 {
                     // A citizen fights even without AI: he charged while the troop did, and has to get his breath back
                     // Out of reach of a charge meanwhile, or it would start and wear off on the spot
-                    t.poser(garde, new BlockPos(LOIN - 14, 2, 36));
-                    t.poser(troupe, new BlockPos(LOIN - 14, 2, 24));
+                    // Around the post the town gave him: he runs after nobody further than his leash
+                    final DefenseVille.Poste poste = DefenseVille.ordre(garde);
+                    helper.assertTrue(poste != null, "la ville attaquée n'a pas donné de poste au garde");
+                    final BlockPos ici = poste.place().subtract(helper.absolutePos(BlockPos.ZERO));
+                    t.poser(garde, ici);
+                    t.poser(troupe, ici.offset(0, 0, tick == reprise[0] ? -7 : -12));
                     troupe.setDeltaMovement(Vec3.ZERO);
                     return;
                 }
@@ -430,9 +433,6 @@ public final class ForceTests
                     troupe.setNoAi(true);
                     troupe.setDeltaMovement(Vec3.ZERO);
                     garde.setDeltaMovement(Vec3.ZERO);
-                    final AbstractBuildingGuards tour = (AbstractBuildingGuards) garde.getCitizenData().getWorkBuilding();
-                    tour.setGuardPos(helper.absolutePos(new BlockPos(LOIN - 14, 2, 36)));
-                    tour.getSetting(AbstractBuildingGuards.GUARD_TASK).set(GuardTaskSetting.GUARD);
                     reprise[0] = tick + 205;
                     troupe.setHealth(troupe.getMaxHealth());
                     garde.setNoAi(false);

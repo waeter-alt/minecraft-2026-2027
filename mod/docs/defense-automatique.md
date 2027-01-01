@@ -1,0 +1,44 @@
+# Défense automatique d'une ville attaquée
+
+Une ville attaquée place ses gardes elle-même. Aucun réglage, aucune touche, rien n'est sauvegardé.
+
+| Phase | Ce que font les gardes | Passe à la suivante quand |
+|---|---|---|
+| `RASSEMBLEMENT` | derrière la porte ou le mur visé : légionnaires à 4 et 6 blocs de l'axe du mur, archères à 10 et 12. Sans muraille : à mi-chemin de l'étendard et de l'hôtel de ville, dans la ville | les troupes partent à l'assaut |
+| `TENIR` | mêmes postes ; un légionnaire poursuit à 8 blocs de son poste au plus et ne sort jamais tant que le mur tient | le dernier bloc de la brèche est tombé |
+| `BRECHE` | les légionnaires bouchent le trou (laisse de 12 blocs), les archères tirent de l'arrière | la ligne cède |
+| `REPLI` | tous autour de l'hôtel de ville (laisse de 16 blocs) ; sans retour | l'assaut finit |
+
+La ligne cède quand l'une de ces conditions tient 5 s : assaillants à plus de 12 blocs à l'intérieur ≥ max(3, le quart des envoyés), au moins 20 s après la brèche ; ou moins d'un tiers des légionnaires du rassemblement debout (des archères, s'il n'y avait aucun légionnaire).
+
+**Quand elle commence** : 60 s avant l'arrivée des troupes dans une guerre ; dès que le terrain de la rivale du tuto est chargé, après « Attaquer » ; à l'apparition des troupes quand rien ne les annonce (attaque de la rivale, « Faire arriver », `/war assaut-de`) : elles restent alors 15 s en rangs, chronomètre arrêté. Les contingents des alliées arrivent au même moment. `WarAssaults.launch`, le lancement immédiat des tests, ne fait pas attendre les troupes.
+
+## Le code
+
+- `war/DefenseVille` : tout. Une instance par ville attaquée, créée par `WarMarches` (marche) ou `WarAssaults.lancer` (sinon), fermée par `WarAssaults.end`, par le retour d'une marche, ou par elle-même si plus rien ne la justifie.
+- Un poste n'est donné que sur un sol où l'on tient debout et que l'on atteint à pied depuis l'hôtel de ville. Ce terrain est lu 400 cases par tick au plus.
+- Les marches demandées aux gardes passent par une file : 4 par tick, toutes villes confondues. Les poursuites en combat restent celles de MineColonies.
+- Un garde immobile 10 s hors de son poste, sans combat, en reçoit un autre ; 4 s plus tard, il y est posé si aucun joueur ne le voit.
+- Journal du serveur : lignes `[défense]`.
+
+## Les deux mixins, et comment les retirer
+
+L'IA des gardes est celle de MineColonies. Deux mixins lui font respecter un poste, et posent une seule question : `DefenseVille.ordre(garde)`. Sans poste, la réponse est `null` et ils rendent la main à la première ligne.
+
+| Classe (`mixin/defense/`) | Cible | Ce qu'elle change, pour un garde à un poste |
+|---|---|---|
+| `GardeEnDefenseMixin` | `AbstractEntityAIGuard` | ni ronde, ni fuite, ni repas ; une cible hors de la laisse est refusée |
+| `CibleEnDefenseMixin` | `RangerCombatAI` | l'archère ne s'approche pas et ne recule pas |
+
+Pour les retirer (montée de MineColonies, doute sur un bug de garde) :
+
+1. supprimer le dossier `src/main/java/fr/kodistan/interregne/mixin/defense/` ;
+2. supprimer `src/main/resources/interregne.defense.mixins.json` ;
+3. supprimer le bloc `[[mixins]]` de `interregne.defense.mixins.json` dans `src/main/templates/META-INF/neoforge.mods.toml`.
+
+Le mod compile et tourne sans eux : les gardes marchent encore vers leur poste, mais leur IA les en détourne aussitôt (ronde, poursuite). Les GameTests de `DefenseTests` échouent alors, c'est voulu. Pour supprimer toute la défense, retirer aussi les appels à `DefenseVille` dans `WarMarches` et `WarAssaults`, et rendre `AllyAid.onAssault` à `WarAssaults.lancer`.
+
+## Preuves
+
+- GameTests `DefenseTests` : phases sur une ville murée, sans muraille, mur posé à la main par un joueur, fin au chronomètre, ville abandonnée, arrêt du serveur, garde mort, garde déchargé puis rechargé, gardes d'une ville en paix pendant une guerre ailleurs, 64 gardes (coût en ms, 4 marches par tick).
+- `tools/guerre_simple.sh` : la bataille entière ; `DEROULE=tools/guerre_simple/redemarrage.txt` : vrai arrêt du serveur en plein assaut. Voir [outils-de-test.md](outils-de-test.md), §4 quinquies.

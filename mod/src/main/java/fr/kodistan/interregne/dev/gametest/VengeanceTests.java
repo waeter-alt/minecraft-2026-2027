@@ -182,15 +182,11 @@ public final class VengeanceTests
             }
         }
         final long duree = t - assaut[0];
-        // The rival's own wall, drawn by the game: its guards stand behind it when the troops set off
-        if (duree > 5 && duree % 20 == 0 && WarAssaults.enRangs(rival))
+        // The rival's own wall, drawn by the game: its guards come from 90 blocks away and stand behind it before it falls
+        if (duree == 420)
         {
-            InterregneMod.LOGGER.info("Venge-toi : {} gardes en place sur {} à {} s", DefenseVille.postes(rival.getID()).stream().filter(DefenseVille.Poste::arrive).count(),
-              DefenseVille.postes(rival.getID()).size(), duree / 20);
-        }
-        if (duree == 320)
-        {
-            helper.assertTrue(DefenseVille.postes(rival.getID()).size() == gardes.size(), DefenseVille.postes(rival.getID()).size() + " postes pour " + gardes.size() + " gardes");
+            helper.assertTrue(DefenseVille.postes(rival.getID()).stream().filter(DefenseVille.Poste::arrive).count() == Rivale.DEFENSEURS, "la rivale a "
+              + DefenseVille.postes(rival.getID()).stream().filter(DefenseVille.Poste::arrive).count() + " gardes derrière son mur");
         }
         if (gardes.isEmpty())
         {

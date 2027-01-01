@@ -16,8 +16,9 @@ ok-rcon ^Terrain $TERRAIN :: terrain $TERRAIN avant l'attaque
 calme 60 sans_bataille
 marque
 heure LANCE
-rcon war banc attaque $A $D $LEG $ARC
+rcon war banc attaque $A $D $LEG $ARC 90
 ok-rcon ^Troupes en marche :: troupes envoyées
+attends 90 \[défense\] .* RASSEMBLEMENT :: les gardes se rassemblent
 attends 150 \[bataille\] début .*heure=(?P<DEBUT>\d+) :: bataille commencée
 attends 780 \[bataille\] fin .*heure=(?P<FIN>\d+) :: bataille finie d'elle-même
 attends 10 \[bataille\] résumé :: relevé des positions écrit

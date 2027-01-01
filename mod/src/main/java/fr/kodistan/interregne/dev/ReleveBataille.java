@@ -13,14 +13,13 @@ import com.minecolonies.api.colony.workorders.WorkOrderType;
 import com.minecolonies.api.entity.citizen.AbstractEntityCitizen;
 import com.minecolonies.api.eventbus.events.colony.ColonyCreatedModEvent;
 import com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding;
-import com.minecolonies.core.colony.buildings.AbstractBuildingGuards;
-import com.minecolonies.core.colony.buildings.modules.settings.GuardTaskSetting;
 import com.minecolonies.core.colony.workorders.WorkOrderBuilding;
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.ConstructionManager;
 import fr.kodistan.interregne.colony.InstantBuilder;
@@ -33,8 +32,8 @@ import fr.kodistan.interregne.tutorial.Rivale;
 import fr.kodistan.interregne.tutorial.RivaleData;
 import fr.kodistan.interregne.tutorial.Tutorial;
 import fr.kodistan.interregne.walls.WallRegistry;
-import fr.kodistan.interregne.walls.WallTrace;
 import fr.kodistan.interregne.war.AssaultTroop;
+import fr.kodistan.interregne.war.DefenseVille;
 import fr.kodistan.interregne.war.WarAssaults;
 import fr.kodistan.interregne.war.WarMarches;
 import net.minecraft.commands.CommandSourceStack;
@@ -101,7 +100,7 @@ public final class ReleveBataille
     /** Un coup donné, reçu ou tiré, une cible qui s'effrite : il agit encore tant de ticks. */
     private static final int ACTIF = 100;
     private static final int PRES_DE_LA_CIBLE = 24;
-    private static final int PRES_DU_POSTE = 6;
+    private static final int PRES_DU_POSTE = 3;
 
     private static final String STYLE = "Nordic Spruce";
 
@@ -190,12 +189,14 @@ public final class ReleveBataille
             .executes(ctx -> terrain(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "ville")))))
           .then(Commands.literal("attaque").then(Commands.argument("attaquante", IntegerArgumentType.integer(1)).then(Commands.argument("defenseure", IntegerArgumentType.integer(1))
             .then(Commands.argument("legionnaires", IntegerArgumentType.integer(0, 12)).then(Commands.argument("archeres", IntegerArgumentType.integer(0, 12))
-              .executes(ctx -> attaque(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "attaquante"), IntegerArgumentType.getInteger(ctx, "defenseure"),
-                IntegerArgumentType.getInteger(ctx, "legionnaires"), IntegerArgumentType.getInteger(ctx, "archeres"))))))))
+              .executes(ctx -> attaque(ctx, 0))
+              .then(Commands.argument("secondes", IntegerArgumentType.integer(0, 600)).executes(ctx -> attaque(ctx, IntegerArgumentType.getInteger(ctx, "secondes")))))))))
           .then(Commands.literal("garnison").then(Commands.argument("ville", IntegerArgumentType.integer(1))
             .then(Commands.argument("legionnaires", IntegerArgumentType.integer(0, 40)).then(Commands.argument("archeres", IntegerArgumentType.integer(0, 40))
               .then(Commands.argument("niveau", IntegerArgumentType.integer(1, 5)).executes(ctx -> garnison(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "ville"),
                 IntegerArgumentType.getInteger(ctx, "legionnaires"), IntegerArgumentType.getInteger(ctx, "archeres"), IntegerArgumentType.getInteger(ctx, "niveau"))))))))
+          .then(Commands.literal("gardes").then(Commands.argument("ville", IntegerArgumentType.integer(1))
+            .executes(ctx -> gardes(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "ville")))))
           .then(Commands.literal("cadre").then(Commands.argument("joueur", EntityArgument.player()).then(Commands.argument("moment", StringArgumentType.word())
             .executes(ctx -> cadre(ctx.getSource(), EntityArgument.getPlayer(ctx, "joueur"), StringArgumentType.getString(ctx, "moment"))))));
         event.getDispatcher().register(Commands.literal("war").requires(source -> source.hasPermission(2))
@@ -297,9 +298,8 @@ public final class ReleveBataille
         {
             final GarrisonRoster.Guard fiche = GarrisonRoster.get(level.getServer()).of(defenseure, g.getCitizenData());
             final String type = Garrison.kindOf(g.getCitizenData()) == Garrison.ARCHERE ? "garde_archere" : "garde_legionnaire";
-            final boolean poste = g.getCitizenData().getWorkBuilding() instanceof final AbstractBuildingGuards tour
-              && tour.getSetting(AbstractBuildingGuards.GUARD_TASK).getValue().equals(GuardTaskSetting.GUARD) && tour.getGuardPos() != null
-              && g.blockPosition().distSqr(tour.getGuardPos()) <= PRES_DU_POSTE * PRES_DU_POSTE;
+            final DefenseVille.Poste ordre = DefenseVille.ordre(g);
+            final boolean poste = ordre != null && g.blockPosition().distSqr(ordre.place()) <= PRES_DU_POSTE * PRES_DU_POSTE;
             noter(b, now, g, "défense", type, fiche == null ? 0 : fiche.level(), poste ? "poste" : null, milieu, cibles);
         }
         b.restants = troupes.size();
@@ -365,19 +365,22 @@ public final class ReleveBataille
             b.contact = level.getGameTime();
             dire(level, b, "contact", "premier coup échangé");
         }
+        if (DefenseVille.phase(b.defenseure.getID()) == DefenseVille.Phase.REPLI)
+        {
+            dire(level, b, "repli", gardes.size() + " gardes debout se replient sur l'hôtel de ville");
+        }
         final WallRegistry.Wall mur = WallRegistry.get(level.getServer()).of(b.defenseure);
         if (mur == null)
         {
             return;
         }
-        if (b.breche != null ? !cibles.contains(b.breche) : troupes.stream().anyMatch(t -> dedans(mur.points(), t.getX(), t.getZ())))
+        if (b.breche != null ? !cibles.contains(b.breche) : troupes.stream().anyMatch(t -> DefenseVille.dedans(mur.points(), t.getX(), t.getZ())))
         {
             dire(level, b, "brèche", b.breche == null ? "mur franchi" : "mur ouvert en " + b.breche.toShortString());
         }
-        // Tant que la défense n'a pas de phase de repli à elle, le moment où le gros de l'attaque est passé
-        if (!troupes.isEmpty() && b.dits.contains("brèche") && dedans(mur.points(), milieu.x, milieu.z))
+        if (!troupes.isEmpty() && b.dits.contains("brèche") && DefenseVille.dedans(mur.points(), milieu.x, milieu.z))
         {
-            dire(level, b, "repli", "le gros des troupes est dans la ville, " + gardes.size() + " gardes debout");
+            dire(level, b, "entrée", "le gros des troupes est dans la ville, " + gardes.size() + " gardes debout");
         }
     }
 
@@ -443,21 +446,6 @@ public final class ReleveBataille
     private static double plat(final Vec3 a, final Vec3 b)
     {
         return Math.hypot(a.x - b.x, a.z - b.z);
-    }
-
-    private static boolean dedans(final List<WallTrace.Point> mur, final double x, final double z)
-    {
-        boolean dedans = false;
-        for (int i = 0, j = mur.size() - 1; i < mur.size(); j = i++)
-        {
-            final WallTrace.Point a = mur.get(i);
-            final WallTrace.Point b = mur.get(j);
-            if (a.z() > z != b.z() > z && x < (double) (b.x() - a.x()) * (z - a.z()) / (b.z() - a.z()) + a.x())
-            {
-                dedans = !dedans;
-            }
-        }
-        return dedans;
     }
 
     @SubscribeEvent
@@ -831,8 +819,14 @@ public final class ReleveBataille
      * L'attaque par le chemin du jeu : une marche qui arrive, son terrain chargé peu à peu, son départ cherché par tranches.
      * {@code /war assaut-de} passe par le même chemin, mais ouvre la guerre elle-même et sans troupes de garnison. Ici, la guerre doit être ouverte.
      */
-    private static int attaque(final CommandSourceStack source, final int a, final int d, final int legionnaires, final int archeres)
+    /** Les troupes sont devant la ville dans {@code secondes} ; zéro : dès que le terrain est prêt. */
+    private static int attaque(final CommandContext<CommandSourceStack> ctx, final int secondes)
     {
+        final CommandSourceStack source = ctx.getSource();
+        final int a = IntegerArgumentType.getInteger(ctx, "attaquante");
+        final int d = IntegerArgumentType.getInteger(ctx, "defenseure");
+        final int legionnaires = IntegerArgumentType.getInteger(ctx, "legionnaires");
+        final int archeres = IntegerArgumentType.getInteger(ctx, "archeres");
         final ServerLevel level = source.getServer().overworld();
         final IColony attaquante = IColonyManager.getInstance().getColonyByWorld(a, level);
         final IColony defenseure = IColonyManager.getInstance().getColonyByWorld(d, level);
@@ -841,7 +835,7 @@ public final class ReleveBataille
             source.sendFailure(Component.literal("Deux villes différentes, par leur numéro."));
             return 0;
         }
-        WarMarches.lancerEssai(attaquante, defenseure, java.util.Collections.nCopies(legionnaires, 1), java.util.Collections.nCopies(archeres, 1));
+        WarMarches.lancerEssai(attaquante, defenseure, java.util.Collections.nCopies(legionnaires, 1), java.util.Collections.nCopies(archeres, 1), 20L * secondes);
         source.sendSystemMessage(Component.literal("Troupes en marche : " + legionnaires + " légionnaires et " + archeres + " archères."));
         return 1;
     }
@@ -888,17 +882,42 @@ public final class ReleveBataille
         return 1;
     }
 
+    /** Où la ville avait ses gardes au dernier {@code /war banc gardes}. */
+    private static final Map<Integer, Vec3> VUS = new HashMap<>();
+
+    /** Ce que font les gardes de cette ville : leurs postes, et combien ont marché depuis la dernière fois qu'on l'a demandé. */
+    private static int gardes(final CommandSourceStack source, final int id)
+    {
+        final IColony ville = IColonyManager.getInstance().getColonyByWorld(id, source.getServer().overworld());
+        if (ville == null)
+        {
+            source.sendFailure(Component.literal("Ville inconnue."));
+            return 0;
+        }
+        final List<AbstractEntityCitizen> gardes = WarAssaults.guardsOf(ville);
+        int marche = 0;
+        for (final AbstractEntityCitizen g : gardes)
+        {
+            final Vec3 avant = VUS.put(g.getCivilianID(), g.position());
+            marche += avant != null && avant.distanceTo(g.position()) > 3 ? 1 : 0;
+        }
+        final DefenseVille.Phase phase = DefenseVille.phase(id);
+        source.sendSystemMessage(Component.literal("Gardes : " + gardes.size() + ", " + gardes.stream().filter(g -> DefenseVille.ordre(g) != null).count() + " à un poste, "
+          + marche + " ont marché, défense " + (phase == null ? "aucune" : phase) + ", assaut " + (WarAssaults.hasAssault(ville) ? "en cours" : "aucun")));
+        return 1;
+    }
+
     /** Met ce joueur en spectateur là où le moment se voit. */
     private static int cadre(final CommandSourceStack source, final ServerPlayer joueur, final String moment)
     {
         final ServerLevel level = source.getServer().overworld();
-        final IColony[] paire = WarAssaults.running().stream().findFirst().orElse(null);
-        if (paire == null)
+        final IColony ville = WarAssaults.running().stream().map(paire -> paire[1]).findFirst().orElseGet(() -> IColonyManager.getInstance().getAllColonies().stream()
+          .filter(c -> DefenseVille.phase(c.getID()) != null).findFirst().orElse(null));
+        if (ville == null)
         {
             source.sendFailure(Component.literal("Aucune bataille en cours."));
             return 0;
         }
-        final IColony ville = paire[1];
         final Vec3 centre = Vec3.atCenterOf(ville.getCenter());
         final List<AssaultTroop> troupes = WarAssaults.troopsOf(ville);
         final List<AbstractEntityCitizen> gardes = WarAssaults.guardsOf(ville);
@@ -907,13 +926,13 @@ public final class ReleveBataille
         final Vec3 vise = switch (moment)
         {
             case "breche" -> trou == null ? mediane(troupes) : Vec3.atCenterOf(trou);
-            case "repli" -> gardes.isEmpty() ? centre : mediane(gardes);
+            case "repli", "defense" -> gardes.isEmpty() ? centre : mediane(gardes);
             default -> troupes.isEmpty() ? Vec3.atCenterOf(ralliement) : mediane(troupes);
         };
         // Du côté des assaillants, la ville au fond
-        final Vec3 dehors = Vec3.atCenterOf(ralliement).subtract(centre).multiply(1, 0, 1).normalize();
+        final Vec3 dehors = (ralliement == null ? vise : Vec3.atCenterOf(ralliement)).subtract(centre).multiply(1, 0, 1).normalize();
         final double recul = moment.equals("breche") ? 26 : 20;
-        final Vec3 oeil = vise.add(dehors.scale(recul)).add(0, moment.equals("repli") ? 20 : 12, 0);
+        final Vec3 oeil = vise.add(dehors.scale(recul)).add(0, moment.equals("repli") || moment.equals("defense") ? 20 : 12, 0);
         final int sol = level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(oeil.x), (int) Math.floor(oeil.z));
         final double y = Math.max(oeil.y, sol + 4);
         joueur.setGameMode(GameType.SPECTATOR);

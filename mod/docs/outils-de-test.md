@@ -435,7 +435,7 @@ ONESHOT_TIMEOUT=5400 bash ~/.claude/skills/oneshot/heavy.sh "guerre images" -- b
 ONESHOT_TIMEOUT=7200 bash ~/.claude/skills/oneshot/heavy.sh "guerre à deux" -- bash tools/guerre_simple/clients.sh jeu
 ```
 
-`jeu_a_deux.txt` joue Duncan (ville 1) et Luca (ville 2). `INTERACTIF=1` garde la séance ouverte après le déroulé : elle lit `run/guerre-simple/jeu_a_deux/suite.txt` jusqu'à une ligne `fin` ; `DEROULE=<fichier>` joue un autre déroulé.
+`jeu_a_deux.txt` joue Duncan (ville 1) et Luca (ville 2). `INTERACTIF=1` garde la séance ouverte après le déroulé : elle lit `run/guerre-simple/jeu_a_deux/suite.txt` jusqu'à une ligne `fin` ; `DEROULE=<fichier>` joue un autre déroulé. `DEROULE=tools/guerre_simple/redemarrage.txt` avec `reduit` arrête le serveur en plein assaut et vérifie que les gardes reprennent leurs rondes (environ 8 min).
 
 Par défaut 12 légionnaires et 8 archères de niveau 1 contre 8 légionnaires et 6 archères : `LEG`, `ARC`, `GARDES_LEG`, `GARDES_ARC`, `NIVEAU` changent cela. Avant la mesure, le banc relâche le terrain des deux villes et vérifie que celle visée n'est plus chargée : la bataille paie donc ce que le jeu paie pour charger son champ de bataille, et échoue s'il se charge mal. `TERRAIN=gardé` le tient chargé d'avance, comme si des joueurs y étaient : ses ticks ne disent rien du chargement. Le contrat de Minecraft (`run/server/eula.txt`) doit déjà être accepté : le script ne le fait pas. Un client demande 6 Go libres, deux en demandent 9.
 
@@ -461,17 +461,18 @@ Les mêmes outils à la main, sur n'importe quel monde de test (commandes de dev
 /war banc charger true            # garde les deux villes et la campagne entre elles chargées, même sans joueur
 /war banc garnison 2 8 6 1        # 8 légionnaires et 6 archères de niveau 1 dans la ville 2
 /war banc terrain 2                # dit si le terrain de la ville 2 est gardé ou froid (rien de chargé)
-/war banc attaque 1 2 12 8         # 12 légionnaires et 8 archères attaquent par le chemin du jeu (marche, terrain, départ) ; guerre ouverte
-/war banc cadre Duncan breche     # ce joueur en spectateur devant : rassemblement, breche ou repli
+/war banc attaque 1 2 12 8 90      # 12 légionnaires et 8 archères attaquent par le chemin du jeu (marche, terrain, départ), là dans 90 s ; sans durée, tout de suite
+/war banc gardes 2                 # gardes de la ville 2 : à un poste, en marche depuis la dernière demande
+/war banc cadre Duncan breche     # ce joueur en spectateur devant : defense (les gardes), rassemblement (les troupes), breche ou repli
 ```
 
 - **Table des forces** : de vrais duels en boîte fermée, au-dessus de la ville, 60 s par niveau, les deux camps soignés à chaque tick. « Coup » est le dégât avant l'armure, « perdu/coup » la vie vraiment ôtée, « cadence » les ticks entre deux coups (ou deux flèches), « écart » la dispersion des flèches dans l'unité de `AbstractArrow.shoot`. Les dernières lignes opposent des troupes de niveau 5 au contingent d'une alliée, dans une ville aux écoles de niveau 1.
-- **Immobile** : resté dans 2 blocs sans coup donné ni reçu, sans bâtiment entamé à portée, et, pour un garde, hors de son poste fixe. Le relevé ne juge pas : un garde de caserne sans ordre y figure aussi.
+- **Immobile** : resté dans 2 blocs sans coup donné ni reçu, sans bâtiment entamé à portée, et, pour un garde, à plus de 3 blocs du poste donné par la défense.
 - **Front** : le milieu des troupes en vie ou la cible du moment, le plus proche des deux.
 - **Ticks** : lire les deux mesures. La durée d'un tick ne contient pas ce que le serveur fait entre deux ticks (commande, paquets reçus, fin de chargement d'un terrain) ; l'écart entre deux fins de tick le contient, et vaut 50 ms quand tout va bien. Il contient aussi l'attente d'une machine chargée : comparer à la ligne « sans_bataille » du même passage. Sur terrain froid, cette ligne est celle d'un serveur sans ville éveillée.
 - **Ticks et clients** : juger le mode réduit. Avec des clients, chaque image déplace une caméra, et les terrains qu'elle charge comptent dans la bataille.
 - **Issue** : elle change d'un passage à l'autre, et peut-être aussi selon qu'un joueur est là ou non (MineColonies endort en partie une ville sans joueur). Un seul passage ne dit pas qui gagne.
-- **« repli »** est pour l'instant le moment où le gros des troupes passe le mur.
+- **« repli »** est la phase de repli de la défense ([defense-automatique.md](defense-automatique.md)) ; « entrée », le moment où le gros des troupes passe le mur. Une défense qui tient jusqu'au bout n'a pas de repli.
 
 ---
 
