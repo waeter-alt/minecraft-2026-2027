@@ -24,6 +24,7 @@ import fr.kodistan.interregne.arena.ArenaStash;
 import fr.kodistan.interregne.arena.ArenaStashState;
 import fr.kodistan.interregne.arena.ArenaState;
 import fr.kodistan.interregne.arena.Arenas;
+import fr.kodistan.interregne.arena.build.ArenaBuildItems;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -49,6 +50,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -285,6 +287,36 @@ public final class ArenaSessionTests
     // ---------------------------------------------------------------------------------------------------------------
     // Entry and exit
 
+    /** A marked copy, which does not wear out: never the original. */
+    private static boolean copied(final ItemStack stack, final net.minecraft.world.item.Item item)
+    {
+        return stack.is(item) && ArenaBuildItems.PERSO.equals(ArenaBuildItems.marque(stack)) && !stack.isDamageableItem();
+    }
+
+    /**
+     * On them in the arena: marked copies of what they wore and of the tool of their hotbar, the base kit's weapons since
+     * they had none, and not one of their own stacks.
+     */
+    private static void onlyCopies(final GameTestHelper helper, final ServerPlayer player, final Set<net.minecraft.world.item.Item> owned)
+    {
+        helper.assertTrue(count(player, Items.GOLD_INGOT) == 0 && count(player, Items.OAK_LOG) == 0, "l'inventaire de survie est resté sur lui");
+        final Inventory inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++)
+        {
+            final ItemStack stack = inventory.getItem(slot);
+            helper.assertFalse(owned.contains(stack.getItem()) && !ArenaBuildItems.pret(stack), "un objet à lui est resté, case " + slot + " : " + stack);
+        }
+        helper.assertTrue(copied(player.getItemBySlot(EquipmentSlot.HEAD), Items.IRON_HELMET) && copied(player.getItemBySlot(EquipmentSlot.FEET), Items.DIAMOND_BOOTS)
+          && player.getItemBySlot(EquipmentSlot.CHEST).isEmpty() && player.getItemBySlot(EquipmentSlot.LEGS).isEmpty(), "armure pas copiée : " + inventory.armor);
+        helper.assertTrue(copied(player.getItemBySlot(EquipmentSlot.OFFHAND), Items.SHIELD), "bouclier pas copié : " + player.getItemBySlot(EquipmentSlot.OFFHAND));
+        final ItemStack ring = ArenaAccessories.get(player, "ring");
+        helper.assertTrue(ring.is(Items.EMERALD) && ArenaBuildItems.PERSO.equals(ArenaBuildItems.marque(ring)), "bague pas copiée : " + ring);
+        helper.assertTrue(count(player, Items.DIAMOND_PICKAXE) == 1 && inventory.items.stream().anyMatch(stack -> copied(stack, Items.DIAMOND_PICKAXE)
+          && stack.getHoverName().getString().equals("Pioche de famille")), "pioche pas copiée : " + inventory.items);
+        helper.assertTrue(copied(inventory.getItem(0), Items.IRON_SWORD) && copied(inventory.getItem(1), Items.BOW),
+          "pas les armes du kit de base : " + inventory.items.subList(0, 9));
+    }
+
     @GameTest(template = "empty", batch = BATCH)
     public static void everythingComesBackAsItWas(final GameTestHelper helper)
     {
@@ -292,15 +324,19 @@ public final class ArenaSessionTests
         final ServerPlayer player = player(helper);
         kit(helper, player);
         final Snapshot before = Snapshot.of(player);
+        final Set<net.minecraft.world.item.Item> owned = new java.util.HashSet<>();
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++)
+        {
+            owned.add(player.getInventory().getItem(slot).getItem());
+        }
+        owned.remove(Items.AIR);
         final ResourceKeyPos departure = ResourceKeyPos.of(player);
 
         enter(helper, player);
         helper.assertTrue(ArenaSessions.inGame(player), "pas de numéro de partie");
         helper.assertTrue(player.gameMode.getGameModeForPlayer() == GameType.ADVENTURE, "pas en Aventure");
-        helper.assertTrue(count(player, Items.GOLD_INGOT) == 0 && player.getItemBySlot(EquipmentSlot.OFFHAND).isEmpty(), "l'inventaire de survie est resté sur lui");
-        helper.assertTrue(ArenaAccessories.get(player, "ring").isEmpty(), "l'accessoire est resté sur lui");
+        onlyCopies(helper, player, owned);
         helper.assertTrue(player.getActiveEffects().isEmpty() && player.experienceLevel == 0, "effets ou XP restés sur lui");
-        helper.assertTrue(player.getInventory().getItem(0).is(Items.IRON_SWORD), "pas de kit de base");
         helper.assertTrue(Files.exists(ArenaStash.file(player.server, player.getUUID())), "pas de sauvegarde sur le disque");
         helper.assertTrue(stage(player) == ArenaStashState.Stage.VALIDEE, "sauvegarde pas validée");
 

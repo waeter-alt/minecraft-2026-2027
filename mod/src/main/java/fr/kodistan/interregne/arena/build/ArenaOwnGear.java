@@ -76,6 +76,12 @@ public final class ArenaOwnGear
             return armure.isEmpty() && barre.values().stream().noneMatch(ArenaOwnGear::combat);
         }
 
+        /** Nothing to fight with in either hand. */
+        boolean desarme()
+        {
+            return !combat(gauche) && barre.values().stream().noneMatch(ArenaOwnGear::combat);
+        }
+
         /** The first weapon of the hotbar, else what is there. */
         ItemStack main()
         {
@@ -100,9 +106,11 @@ public final class ArenaOwnGear
     /**
      * Gives the copies to a player without a build.
      *
+     * @param armer gives the base kit's weapons; called when none is copied, before the hotbar, so that they come to hand
+     *   and the tools go beside them
      * @return false when there is neither weapon nor armour to copy: the caller gives the base kit instead
      */
-    public static boolean give(final ServerPlayer player)
+    public static boolean give(final ServerPlayer player, final Runnable armer)
     {
         clear(player);
         final Prets prets = lire(player);
@@ -114,6 +122,10 @@ public final class ArenaOwnGear
         if (!prets.gauche().isEmpty())
         {
             porter(player, EquipmentSlot.OFFHAND, copie(prets.gauche()));
+        }
+        if (prets.desarme())
+        {
+            armer.run();
         }
         final Set<Integer> reserves = reserves(player);
         final Inventory inventory = player.getInventory();
@@ -175,6 +187,13 @@ public final class ArenaOwnGear
         piles.add(prets.main().copy());
         piles.add(prets.gauche().copy());
         return piles;
+    }
+
+    /** Whether the copies come with the base kit's weapons, for want of one of the player's own. */
+    public static boolean desarme(final ServerPlayer player)
+    {
+        final Prets prets = lire(player);
+        return prets != null && prets.desarme();
     }
 
     private static void porter(final ServerPlayer player, final EquipmentSlot slot, final ItemStack stack)
@@ -374,7 +393,7 @@ public final class ArenaOwnGear
      * Something to fight with. Neither a pickaxe, a shovel or a hoe, nor the wooden and stone weapons: every player gets
      * those at their first login (StarterKit), and who has nothing better fights with the base kit.
      */
-    private static boolean combat(final ItemStack stack)
+    public static boolean combat(final ItemStack stack)
     {
         if (stack.getItem() instanceof DiggerItem && !(stack.getItem() instanceof AxeItem)
               || stack.getItem() instanceof TieredItem outil && (outil.getTier() == Tiers.WOOD || outil.getTier() == Tiers.STONE)

@@ -194,14 +194,17 @@ public final class ArenaLoadout
         ArenaBuildLoan.apply(player, build, niveau);
     }
 
-    /** « Mon équipement »: the copies, or the base kit for who came in with neither weapon nor armour. */
+    /**
+     * « Mon équipement »: the copies, with the base kit's weapons for who came in without one, or the whole base kit for
+     * who had neither weapon nor armour.
+     */
     private static void deshabiller(final ServerPlayer player)
     {
         ArenaBuildLoan.clear(player);
         boolean rendu = false;
         try
         {
-            rendu = ArenaOwnGear.give(player);
+            rendu = ArenaOwnGear.give(player, () -> placeBase(player, ArenaOwnGear::combat));
         }
         catch (final RuntimeException e)
         {
@@ -210,17 +213,17 @@ public final class ArenaLoadout
         }
         if (!rendu)
         {
-            placeBase(player);
+            placeBase(player, stack -> true);
         }
     }
 
-    private static void placeBase(final ServerPlayer player)
+    private static void placeBase(final ServerPlayer player, final Predicate<ItemStack> donnes)
     {
         final Inventory inventory = player.getInventory();
         for (final ArenaKit.Entry entry : ArenaKits.base().items())
         {
             final ItemStack stack = baseStack(player, entry);
-            if (stack.isEmpty())
+            if (stack.isEmpty() || !donnes.test(stack))
             {
                 continue;
             }
@@ -594,6 +597,11 @@ public final class ArenaLoadout
         final List<ItemStack> propres = ArenaOwnGear.apercu(player);
         if (!propres.isEmpty())
         {
+            if (ArenaOwnGear.desarme(player))
+            {
+                ArenaKits.base().items().stream().filter(entry -> entry.slot().where() == ArenaKit.Where.HOTBAR).map(entry -> baseStack(player, entry))
+                  .filter(ArenaOwnGear::combat).findFirst().ifPresent(arme -> propres.set(4, arme));
+            }
             return propres;
         }
         final ItemStack[] piles = new ItemStack[6];

@@ -3,6 +3,7 @@ package fr.kodistan.interregne.dev.gametest;
 import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.JsonOps;
+import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaAccessories;
 import fr.kodistan.interregne.arena.ArenaCamps;
@@ -10,6 +11,7 @@ import fr.kodistan.interregne.arena.ArenaCurios;
 import fr.kodistan.interregne.arena.ArenaLoadout;
 import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.arena.ArenaStash;
+import fr.kodistan.interregne.arena.ArenaStashState;
 import fr.kodistan.interregne.arena.ArenaWorldGuard;
 import fr.kodistan.interregne.arena.build.ArenaBuild;
 import fr.kodistan.interregne.arena.build.ArenaBuildItems;
@@ -32,8 +34,11 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -44,6 +49,8 @@ import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.LevelResource;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandlerModifiable;
@@ -322,6 +329,283 @@ public final class ArenaOwnGearTests
         helper.succeed();
     }
 
+    /** Nothing lent is left on the player but what is marked for this. */
+    private static void onlyLent(final GameTestHelper helper, final ServerPlayer player, final String marque, final String when)
+    {
+        final Inventory inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++)
+        {
+            final String vue = ArenaBuildItems.marque(inventory.getItem(i));
+            helper.assertTrue(vue.isEmpty() || vue.equals(marque), when + " : " + inventory.getItem(i) + " prêté pour « " + vue + " » au lieu de « " + marque + " »");
+        }
+    }
+
+    /**
+     * From one build to another, a death under the second, then « Reprendre mon équipement » far from the counter and right
+     * after a hit: each time only what goes with the new outfit, and everything back at the exit.
+     */
+    @GameTest(template = "empty", batch = BATCH, timeoutTicks = 800)
+    public static void changingBuildsGivesEverythingBack(final GameTestHelper helper)
+    {
+        final ServerPlayer player = ArenaSessionTests.player(helper);
+        final int fuites = ArenaOwnGear.fuites();
+        final ArenaBuild premier = owned(player);
+        final ArenaBuild second = ArenaBuildTests.build(ClasseRpg.ARCHER, 0);
+        ArenaBuildsData.get(player.server).setNiveau(player.getUUID(), second.id(), 1);
+        final Zombie zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(2, 2, 2));
+        survival(helper, player);
+        final Affaires avant = Affaires.de(player);
+        ArenaBuildTests.steps(helper, player, ArenaBuildTests.GAP, () -> {
+            enter(helper, player);
+            ArenaBuildTests.ok(player, Action.EQUIPER, premier);
+            onlyLent(helper, player, premier.id(), "premier build");
+        }, () -> {
+            ArenaBuildTests.ok(player, Action.EQUIPER, second);
+            helper.assertTrue(ArenaBuildTests.wears(player, second, 1), "second build pas porté");
+            onlyLent(helper, player, second.id(), "second build");
+            ArenaBuildTests.kill(helper, player);
+        });
+        // Past the 3 s after joining and the respawn protection, when the hit lands
+        final int apparu = ArenaBuildTests.GAP + ArenaBuildTests.respawnTicks();
+        ArenaBuildTests.steps(helper, player, apparu + Config.ARENA_SPAWN_PROTECTION_TICKS.get() + 20L, ArenaBuildTests.GAP, () -> {
+            helper.assertTrue(ArenaBuildTests.wears(player, second, 1), "second build pas redonné à la réapparition");
+            onlyLent(helper, player, second.id(), "réapparition");
+            player.teleportTo(player.getX() / 2, player.getY(), player.getZ() / 2);
+            player.invulnerableTime = 0;
+            helper.assertTrue(player.hurt(player.damageSources().mobAttack(zombie), 1), "le coup n'a pas porté");
+            zombie.discard();
+            ArenaBuildTests.ok(player, Action.RETIRER, null);
+            wearsOwn(helper, player, "retrait en combat");
+            onlyLent(helper, player, ArenaBuildItems.PERSO, "retrait en combat");
+            helper.assertTrue(ArenaSessions.exit(player, true), "sortie refusée");
+            avant.same(helper, player, "sortie");
+            helper.assertTrue(ArenaOwnGear.fuites() == fuites, "objets prêtés trouvés hors de l'arène");
+            ArenaSessionTests.leave(player);
+            helper.succeed();
+        });
+    }
+
+    /** The last build equipped is put on at the entry itself: what the player came with is set aside all the same. */
+    @GameTest(template = "empty", batch = BATCH)
+    public static void enteringWithTheLastBuildGivesEverythingBack(final GameTestHelper helper)
+    {
+        final ServerPlayer player = ArenaSessionTests.player(helper);
+        final ArenaBuild build = owned(player);
+        ArenaBuildsData.get(player.server).setPorte(player.getUUID(), build.id());
+        survival(helper, player);
+        final Affaires avant = Affaires.de(player);
+        enter(helper, player);
+        helper.assertTrue(ArenaBuildTests.wears(player, build, 1), "dernier build pas porté à l'entrée");
+        onlyLent(helper, player, build.id(), "entrée");
+        helper.assertTrue(ArenaSessions.exit(player, true), "sortie refusée");
+        avant.same(helper, player, "sortie");
+        ArenaSessionTests.leave(player);
+        helper.succeed();
+    }
+
+    /** The ways out that do not wait for the respawn: the exit, a /tp to another dimension, a logout, each while dead too. */
+    private enum Sortie
+    {
+        SORTIE, TELEPORTATION, DECONNEXION
+    }
+
+    @GameTest(template = "empty", batch = BATCH, timeoutTicks = 200)
+    public static void everyWayOutGivesEverythingBackDeadOrAlive(final GameTestHelper helper)
+    {
+        final int fuites = ArenaOwnGear.fuites();
+        for (final Sortie sortie : Sortie.values())
+        {
+            for (final boolean withBuild : new boolean[] {false, true})
+            {
+                for (final boolean mort : new boolean[] {false, true})
+                {
+                    final String cas = sortie + (withBuild ? ", avec un build" : ", mon équipement") + (mort ? ", mort" : ", vivant");
+                    final GameProfile profile = ArenaSessionTests.profile();
+                    ServerPlayer player = joined(helper, profile);
+                    final Affaires avant = inGame(helper, player, withBuild, mort);
+                    switch (sortie)
+                    {
+                        case SORTIE -> helper.assertTrue(ArenaSessions.exit(player, true), cas + " : sortie refusée");
+                        case TELEPORTATION -> player.teleportTo(helper.getLevel(), 0, 200, 0, 0, 0);
+                        case DECONNEXION ->
+                        {
+                            ArenaSessionTests.leave(player);
+                            player = ArenaSessionTests.join(helper, profile);
+                        }
+                    }
+                    settled(helper, player, avant, cas);
+                }
+            }
+        }
+        helper.assertTrue(ArenaOwnGear.fuites() == fuites, "objets prêtés trouvés hors de l'arène");
+        helper.succeed();
+    }
+
+    /** In the arena with a full survival inventory, returned as it was before. */
+    private static Affaires inGame(final GameTestHelper helper, final ServerPlayer player, final boolean withBuild, final boolean mort)
+    {
+        final ArenaBuild build = owned(player);
+        survival(helper, player);
+        final Affaires avant = Affaires.de(player);
+        enter(helper, player);
+        if (withBuild)
+        {
+            ArenaBuildTests.ok(player, Action.EQUIPER, build);
+        }
+        if (mort)
+        {
+            ArenaBuildTests.kill(helper, player);
+        }
+        return avant;
+    }
+
+    /** Out of the arena, everything back once, no stash left; the player logs out. */
+    private static void settled(final GameTestHelper helper, final ServerPlayer player, final Affaires avant, final String cas)
+    {
+        helper.assertFalse(ArenaSessions.inGame(player), cas + " : encore en partie");
+        avant.same(helper, player, cas);
+        helper.assertTrue(ArenaBuildLoan.worn(player) == null, cas + " : build encore prêté");
+        helper.assertFalse(Files.exists(ArenaStash.file(player.server, player.getUUID())), cas + " : sauvegarde restée");
+        ArenaSessionTests.leave(player);
+    }
+
+    @GameTest(template = "empty", batch = BATCH)
+    public static void aRealDeathGivesEverythingBack(final GameTestHelper helper)
+    {
+        realDeath(helper, false);
+    }
+
+    @GameTest(template = "empty", batch = BATCH)
+    public static void aRealDeathWithABuildOnGivesEverythingBack(final GameTestHelper helper)
+    {
+        realDeath(helper, true);
+    }
+
+    /** A death that gets around the cancelling: the corpse keeps nothing, drops nothing, the respawn gives everything back. */
+    private static void realDeath(final GameTestHelper helper, final boolean withBuild)
+    {
+        final int fuites = ArenaOwnGear.fuites();
+        final ServerPlayer player = ArenaSessionTests.player(helper);
+        final Affaires avant = inGame(helper, player, withBuild, false);
+        ArenaSessions.letDie(player.getUUID());
+        player.hurt(player.damageSources().fellOutOfWorld(), 1000);
+        helper.assertTrue(player.isDeadOrDying(), "la mort n'a pas eu lieu");
+        final ServerPlayer respawned = player.server.getPlayerList().respawn(player, false, Entity.RemovalReason.KILLED);
+        // What the respawn button does once respawn() returns
+        respawned.connection.player = respawned;
+        helper.runAfterDelay(2, () -> {
+            settled(helper, respawned, avant, "vraie mort");
+            helper.assertTrue(ArenaOwnGear.fuites() == fuites, "objets prêtés trouvés hors de l'arène");
+            helper.succeed();
+        });
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // The server restarts (a batch of its own: the stop takes every player out, the startup reads every stash)
+
+    private static final String BATCH_REDEMARRAGE = "arene_mon_equipement_redemarrage";
+
+    /** A clean stop: the exit is done before the players are saved and disconnected. */
+    @GameTest(template = "empty", batch = BATCH_REDEMARRAGE, timeoutTicks = 200)
+    public static void aServerStopGivesEverythingBack(final GameTestHelper helper)
+    {
+        for (final boolean withBuild : new boolean[] {false, true})
+        {
+            for (final boolean mort : new boolean[] {false, true})
+            {
+                final GameProfile profile = ArenaSessionTests.profile();
+                final ServerPlayer player = joined(helper, profile);
+                final Affaires avant = inGame(helper, player, withBuild, mort);
+                ArenaSessions.onServerStopping(new ServerStoppingEvent(player.server));
+                ArenaSessionTests.leave(player);
+                ArenaSessions.settleOffline(player.server);
+                settled(helper, ArenaSessionTests.join(helper, profile), avant, "arrêt" + (withBuild ? ", avec un build" : "") + (mort ? ", mort" : ""));
+            }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * The server killed at each moment when the player's file and the stash can disagree. Both files are put back as they
+     * were on disk at that moment, then the startup and the login settle them: everything back, once.
+     */
+    private enum Coupure
+    {
+        /** The stash written, the player's file still the one from before the entry. */
+        ENTREE_AVANT_FICHIER(ArenaStashState.Stage.EN_ATTENTE, false),
+        ENTREE_APRES_FICHIER(ArenaStashState.Stage.EN_ATTENTE, true),
+        EN_JEU(ArenaStashState.Stage.VALIDEE, true),
+        SORTIE_AVANT_FICHIER(ArenaStashState.Stage.RENDUE, true),
+        /** Everything given back and saved, the stash not deleted yet. */
+        SORTIE_APRES_FICHIER(ArenaStashState.Stage.RENDUE, false);
+
+        private final ArenaStashState.Stage etape;
+        private final boolean fichierEnJeu;
+
+        Coupure(final ArenaStashState.Stage etape, final boolean fichierEnJeu)
+        {
+            this.etape = etape;
+            this.fichierEnJeu = fichierEnJeu;
+        }
+    }
+
+    @GameTest(template = "empty", batch = BATCH_REDEMARRAGE, timeoutTicks = 200)
+    public static void aCrashGivesEverythingBack(final GameTestHelper helper)
+    {
+        final int fuites = ArenaOwnGear.fuites();
+        for (final Coupure coupure : Coupure.values())
+        {
+            for (final boolean withBuild : new boolean[] {false, true})
+            {
+                final String cas = "coupure " + coupure + (withBuild ? ", avec un build" : "");
+                final GameProfile profile = ArenaSessionTests.profile();
+                final ServerPlayer player = joined(helper, profile);
+                final Affaires avant = inGame(helper, player, withBuild, false);
+                final Path fichier = player.server.getWorldPath(LevelResource.PLAYER_DATA_DIR).resolve(profile.getId() + ".dat");
+                // As an autosave in the middle of the game
+                player.server.getPlayerList().saveAll();
+                final byte[] enJeu = bytes(fichier);
+                final CompoundTag sauvegarde = stash(player);
+                ArenaSessionTests.leave(player);
+
+                ArenaStash.setStage(sauvegarde, coupure.etape);
+                try
+                {
+                    ArenaStash.write(player.server, profile.getId(), sauvegarde);
+                }
+                catch (final IOException e)
+                {
+                    throw new GameTestAssertException("fichier de sauvegarde : " + e);
+                }
+                if (coupure.fichierEnJeu)
+                {
+                    swap(fichier, enJeu);
+                }
+                ArenaSessions.settleOffline(player.server);
+                settled(helper, ArenaSessionTests.join(helper, profile), avant, cas);
+            }
+        }
+        helper.assertTrue(ArenaOwnGear.fuites() == fuites, "objets prêtés trouvés à la connexion");
+        helper.succeed();
+    }
+
+    private static CompoundTag stash(final ServerPlayer player)
+    {
+        try
+        {
+            final CompoundTag sauvegarde = ArenaStash.read(player.server, player.getUUID());
+            if (sauvegarde == null)
+            {
+                throw new GameTestAssertException("pas de sauvegarde en jeu");
+            }
+            return sauvegarde;
+        }
+        catch (final IOException e)
+        {
+            throw new GameTestAssertException("fichier de sauvegarde : " + e);
+        }
+    }
+
     // ---------------------------------------------------------------------------------------------------------------
     // What is never copied
 
@@ -451,6 +735,99 @@ public final class ArenaOwnGearTests
               item + " : pas de kit de base, barre " + player.getInventory().items.subList(0, 9));
             helper.assertTrue(ArenaSessions.exit(player, true), "sortie refusée");
             avant.same(helper, player, "sortie");
+            ArenaSessionTests.leave(player);
+        }
+        helper.succeed();
+    }
+
+    /** Armour without a weapon, and what else the hotbar holds; the base kit's sword and bow come to hand, once. */
+    private static void armourOnly(final ServerPlayer player)
+    {
+        player.getInventory().clearContent();
+        player.setItemSlot(EquipmentSlot.HEAD, enchanted(player, Items.DIAMOND_HELMET, 42));
+        player.setItemSlot(EquipmentSlot.CHEST, enchanted(player, Items.NETHERITE_CHESTPLATE, 8));
+    }
+
+    private static void armedByTheBaseKit(final GameTestHelper helper, final ServerPlayer player, final String when)
+    {
+        final Inventory inventory = player.getInventory();
+        helper.assertTrue(lent(player.getItemBySlot(EquipmentSlot.HEAD), Items.DIAMOND_HELMET) && lent(player.getItemBySlot(EquipmentSlot.CHEST), Items.NETHERITE_CHESTPLATE)
+          && player.getItemBySlot(EquipmentSlot.LEGS).isEmpty() && player.getItemBySlot(EquipmentSlot.FEET).isEmpty(), when + " : armure " + inventory.armor);
+        helper.assertTrue(lent(inventory.getItem(0), Items.IRON_SWORD) && lent(inventory.getItem(1), Items.BOW) && count(player, Items.IRON_SWORD) == 1
+          && count(player, Items.BOW) == 1, when + " : armes du kit de base, " + inventory.items);
+    }
+
+    /** Armour but no weapon: the copies, and the base kit's weapons with them, at the entry, after a death and after a build. */
+    @GameTest(template = "empty", batch = BATCH, timeoutTicks = 500)
+    public static void armourWithoutWeaponGetsTheBaseWeapons(final GameTestHelper helper)
+    {
+        final ServerPlayer player = ArenaSessionTests.player(helper);
+        final int fuites = ArenaOwnGear.fuites();
+        final ArenaBuild build = owned(player);
+        armourOnly(player);
+        player.getInventory().setItem(0, enchanted(player, Items.DIAMOND_PICKAXE, 9));
+        final Affaires avant = Affaires.de(player);
+        ArenaBuildTests.steps(helper, player, 0, ArenaBuildTests.respawnTicks(), () -> {
+            enter(helper, player);
+            armedByTheBaseKit(helper, player, "entrée");
+            helper.assertTrue(count(player, Items.DIAMOND_PICKAXE) == 1, "pioche perdue");
+            ArenaBuildTests.kill(helper, player);
+        }, () -> {
+            armedByTheBaseKit(helper, player, "réapparition");
+            ArenaLoadout.openCounterForDev(player);
+            final List<ItemStack> perso = ArenaBuildTests.ok(player, Action.EQUIPER, build).perso();
+            helper.assertTrue(perso.size() == 6 && perso.get(0).is(Items.DIAMOND_HELMET) && perso.get(4).is(Items.IRON_SWORD),
+              "pièces de « Mon équipement » pour l'écran : " + perso);
+            onlyLent(helper, player, build.id(), "build");
+        }, () -> {
+            ArenaBuildTests.ok(player, Action.RETIRER, null);
+            armedByTheBaseKit(helper, player, "retrait");
+            helper.assertTrue(count(player, Items.DIAMOND_PICKAXE) == 1, "pioche perdue ou doublée au retrait");
+            helper.assertTrue(ArenaSessions.exit(player, true), "sortie refusée");
+            avant.same(helper, player, "sortie");
+            helper.assertTrue(ArenaOwnGear.fuites() == fuites, "objets prêtés trouvés hors de l'arène");
+            ArenaSessionTests.leave(player);
+            helper.succeed();
+        });
+    }
+
+    /** What does not count as a weapon (nothing, the stone sword of the first login, a hotbar full of tools), and a bow in the off hand, which does. */
+    @GameTest(template = "empty", batch = BATCH)
+    public static void theBaseWeaponsComeOnlyForWantOfOne(final GameTestHelper helper)
+    {
+        for (final String cas : List.of("rien", "épée en pierre", "barre pleine d'outils", "arc en main gauche"))
+        {
+            final ServerPlayer player = ArenaSessionTests.player(helper);
+            armourOnly(player);
+            switch (cas)
+            {
+                case "épée en pierre" -> player.getInventory().setItem(0, new ItemStack(Items.STONE_SWORD));
+                case "barre pleine d'outils" ->
+                {
+                    for (int i = 0; i < Inventory.getSelectionSize(); i++)
+                    {
+                        player.getInventory().setItem(i, new ItemStack(Items.IRON_PICKAXE));
+                    }
+                }
+                case "arc en main gauche" -> player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.BOW));
+                default ->
+                {
+                }
+            }
+            final Affaires avant = Affaires.de(player);
+            enter(helper, player);
+            if (cas.equals("arc en main gauche"))
+            {
+                helper.assertTrue(lent(player.getItemBySlot(EquipmentSlot.OFFHAND), Items.BOW) && count(player, Items.BOW) == 1 && count(player, Items.IRON_SWORD) == 0,
+                  cas + " : armes du kit de base données en trop, " + player.getInventory().items);
+            }
+            else
+            {
+                armedByTheBaseKit(helper, player, cas);
+                helper.assertTrue(count(player, Items.IRON_PICKAXE) == (cas.startsWith("barre") ? Inventory.getSelectionSize() : 0), cas + " : outils perdus");
+            }
+            helper.assertTrue(ArenaSessions.exit(player, true), "sortie refusée");
+            avant.same(helper, player, cas);
             ArenaSessionTests.leave(player);
         }
         helper.succeed();
