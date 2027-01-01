@@ -482,8 +482,8 @@ public final class ArcheryGame
         judge(level, shooter, clock);
         if (clock % 10 == 0)
         {
-            say(shooter, Component.literal("Temps " + (duree() - clock + 19) / 20 + " s   Score " + score + (streak > 1 ? "   Série x" + streak : "")
-                                             + "   (Maj maintenue : abandonner)"), true);
+            say(shooter, Component.literal("Temps " + (duree() - clock + 19) / 20 + " s   Score " + score + (streak > 1 ? "   Série x" + streak : "") + "   (")
+                             .append(Component.keybind("key.sneak")).append(" maintenue : abandonner)"), true);
         }
     }
 

@@ -1,0 +1,90 @@
+# Bonus de roulade de l'arbre : bash tools/pilote_essai.sh SandboxV2 tools/essais_touches/bonus.txt <images>
+wait 40
+tuto off
+say /time set noon
+say /gamerule doMobSpawning false
+say /gamerule naturalRegeneration false
+say /gamemode creative
+say /forceload add 2976 2976 3024 3024
+wait 100
+say /fill 2976 199 2976 3024 199 3024 minecraft:smooth_stone
+wait 20
+say /tp @s 3000 200 3000 180 0
+wait 40
+say /clear @s
+say /item replace entity @s hotbar.0 with wizards:wand_netherite_fire
+say /gamemode survival
+say /effect clear @s
+wait 20
+slot 0
+log === temoin : roulade sans aucun bonus
+tape 342
+wait 10
+say /data get entity @s active_effects
+say /execute if entity @e[type=!player,distance=..12] run say ENTITE PROCHE
+wait 100
+log === Dephasage
+say /puffish_skills skills unlock @s skill_tree_rpgs:class_skills pzwf17ukf1m73ag5
+wait 10
+tape 342
+wait 4
+say /data get entity @s active_effects
+shot b1-dephasage
+say /damage @s 4 minecraft:generic
+wait 5
+sorts
+wait 100
+say /puffish_skills skills lock @s skill_tree_rpgs:class_skills pzwf17ukf1m73ag5
+log === Piege de flammes
+say /puffish_skills skills unlock @s skill_tree_rpgs:class_skills x3ouzc8temz30cin
+say /tp @s 3000 200 3000 180 0
+wait 30
+tape 342
+wait 12
+say /execute as @e[type=!player,distance=..12] run data get entity @s id
+look 0 30
+wait 3
+shot b2-piege-de-flammes
+say /summon minecraft:husk 3000 200 3000 {NoAI:1b,Tags:["c"],PersistenceRequired:1b,Health:200f,attributes:[{id:"minecraft:generic.max_health",base:200}]}
+wait 60
+say /data get entity @e[tag=c,limit=1] Health
+wait 60
+say /puffish_skills skills lock @s skill_tree_rpgs:class_skills x3ouzc8temz30cin
+say /kill @e[tag=c]
+log === Second souffle (une chance sur deux, six roulades)
+say /puffish_skills skills unlock @s skill_tree_rpgs:class_skills 1int91be6gixqqnq
+say /tp @s 3000 200 3000 180 0
+say /damage @s 14 minecraft:generic
+wait 20
+sorts
+tape 342
+wait 5
+sorts
+wait 110
+tape 342
+wait 5
+sorts
+wait 110
+tape 342
+wait 5
+sorts
+wait 110
+tape 342
+wait 5
+sorts
+wait 110
+tape 342
+wait 5
+sorts
+wait 110
+tape 342
+wait 5
+sorts
+log === Pas de cote (voleur)
+say /puffish_skills skills unlock @s skill_tree_rpgs:class_skills l4jeass9apeapcno
+wait 110
+tape 342
+wait 5
+say /data get entity @s active_effects
+shot b4-pas-de-cote
+quit

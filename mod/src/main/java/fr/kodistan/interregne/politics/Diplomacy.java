@@ -692,31 +692,34 @@ public final class Diplomacy
      */
     private static void tell(final MinecraftServer server, final IColony colony, final IColony other, final int status)
     {
-        final String toOther;
+        final Component toOther;
         final String toMe;
         switch (status)
         {
             case Alliances.SENT ->
             {
-                toOther = colony.getName() + " te propose une alliance. Réponds-lui depuis la Diplomatie (touche G par défaut).";
+                // The key as the reader has set it: his client writes it
+                toOther = Component.literal(colony.getName() + " te propose une alliance. Réponds-lui depuis la Diplomatie (touche ")
+                            .append(Component.keybind("key.interregne.diplomatie")).append(").");
                 toMe = null;
             }
             case Alliances.ALLIED ->
             {
-                toOther = "Alliance conclue entre " + colony.getName() + " et " + other.getName() + ".";
-                toMe = toOther;
+                toMe = "Alliance conclue entre " + colony.getName() + " et " + other.getName() + ".";
+                toOther = Component.literal(toMe);
             }
             case Alliances.WAR_OUT_NOTICE, Alliances.WAR_OUT ->
             {
                 final int minutes = (int) Math.ceil(Config.WAR_NOTICE_SECONDS.get() / 60.0);
-                toOther = "§c" + colony.getName() + " te déclare la guerre§r : assauts possibles dans " + minutes + " min. Capituler : Diplomatie (touche G par défaut).";
+                toOther = Component.literal("§c" + colony.getName() + " te déclare la guerre§r : assauts possibles dans " + minutes + " min. Capituler : Diplomatie (touche ")
+                            .append(Component.keybind("key.interregne.diplomatie")).append(").");
                 // The tutorial's rival is assaulted at once
                 toMe = "Guerre déclarée à " + other.getName()
                          + (fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, colony.getID(), other.getID()) ? "." : " : assauts possibles dans " + minutes + " min.");
             }
             default ->
             {
-                toOther = "Plus aucun lien diplomatique avec " + colony.getName() + ".";
+                toOther = Component.literal("Plus aucun lien diplomatique avec " + colony.getName() + ".");
                 toMe = null;
             }
         }
@@ -729,11 +732,16 @@ public final class Diplomacy
 
     public static void notifyMembers(final MinecraftServer server, final IColony colony, final String text)
     {
+        notifyMembers(server, colony, Component.literal(text));
+    }
+
+    private static void notifyMembers(final MinecraftServer server, final IColony colony, final Component text)
+    {
         for (final ServerPlayer member : server.getPlayerList().getPlayers())
         {
             if (colony.getPermissions().isColonyMember(member))
             {
-                member.sendSystemMessage(Component.literal(text));
+                member.sendSystemMessage(text);
             }
         }
     }

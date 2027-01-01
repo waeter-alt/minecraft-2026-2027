@@ -1,0 +1,216 @@
+# Épée et bouclier : A E R F ne bougent jamais, le clic droit bloque, le sort de l'arme passe sur la molette.
+# bash tools/pilote_essai.sh SandboxV2 tools/essais_touches/epee.txt <images>   (A=81 E=69 R=82 F=70, places QWERTY)
+wait 40
+tuto off
+say /gamerule doMobSpawning false
+say /gamemode creative
+say /tp @s 200 101 200 180 0
+wait 60
+say /fill 180 100 140 220 100 210 minecraft:stone
+say /fill 180 101 140 220 108 210 minecraft:air
+say /tp @s 200 101 200 180 0
+wait 20
+sol
+say /clear @s
+say /item replace entity @s hotbar.0 with minecraft:netherite_sword[spell_engine:spell_container={access:"MAGIC",pool:"interregne:liaison/paladin",max_spell_count:5,extra_tier_binding:1,spell_ids:["rpg_series:swift_strikes","paladins:flash_heal","paladins:divine_protection","paladins:judgement","paladins:battle_banner"]}]
+say /item replace entity @s hotbar.1 with minecraft:bow
+say /item replace entity @s hotbar.2 with minecraft:stone 16
+say /item replace entity @s hotbar.8 with minecraft:arrow 16
+say /gamemode survival
+say /summon minecraft:husk 200 101 196 {NoAI:1b,PersistenceRequired:1b,Tags:["c"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
+slot 0
+wait 20
+log === sans bouclier
+sorts
+shot h1-sans-bouclier
+log === sans bouclier, clic droit
+clicdroit on
+wait 8
+sorts
+wait 25
+sorts
+clicdroit off
+wait 10
+sorts
+wait 60
+log === sans bouclier : A, E, R, F
+enfonce 81
+wait 6
+sorts
+wait 30
+relache 81
+wait 15
+sorts
+enfonce 69
+wait 6
+sorts
+wait 30
+relache 69
+wait 15
+sorts
+enfonce 70
+wait 6
+sorts
+wait 30
+relache 70
+wait 15
+sorts
+enfonce 82
+wait 6
+sorts
+wait 30
+relache 82
+wait 15
+sorts
+wait 40
+say /item replace entity @s weapon.offhand with minecraft:shield
+wait 15
+log === avec bouclier
+sorts
+shot h2-avec-bouclier
+log === avec bouclier, clic droit
+clicdroit on
+wait 8
+sorts
+wait 25
+sorts
+clicdroit off
+wait 10
+sorts
+wait 60
+log === avec bouclier, molette sur un bloc absent
+molette on
+wait 8
+sorts
+wait 25
+sorts
+molette off
+wait 10
+sorts
+wait 60
+wait 500
+log === avec bouclier : A, E, R, F
+enfonce 81
+wait 6
+sorts
+wait 30
+relache 81
+wait 15
+sorts
+enfonce 69
+wait 6
+sorts
+wait 30
+relache 69
+wait 15
+sorts
+enfonce 70
+wait 6
+sorts
+wait 30
+relache 70
+wait 15
+sorts
+enfonce 82
+wait 6
+sorts
+wait 30
+relache 82
+wait 15
+sorts
+wait 40
+log === bouclier retiré puis remis pendant qu'on tient E
+wait 600
+enfonce 69
+wait 3
+say /item replace entity @s weapon.offhand with minecraft:air
+wait 5
+sorts
+say /item replace entity @s weapon.offhand with minecraft:shield
+wait 5
+sorts
+relache 69
+wait 20
+log === molette en survie sur un bloc de pierre, la pierre en case 3 : l'épée reste en main
+look 180 70
+wait 10
+molette on
+wait 8
+sorts
+molette off
+wait 60
+look 180 0
+log === nourriture dans l'autre main
+say /item replace entity @s weapon.offhand with minecraft:golden_apple 8
+wait 15
+sorts
+log === pomme dorée, clic droit
+clicdroit on
+wait 10
+sorts
+wait 25
+sorts
+clicdroit off
+wait 10
+sorts
+wait 60
+log === pomme dorée, molette
+molette on
+wait 8
+sorts
+wait 25
+sorts
+molette off
+wait 10
+sorts
+wait 60
+log === arc en main, bouclier dans l'autre
+slot 1
+wait 10
+sorts
+shot h3-arc
+clicdroit on
+wait 15
+sorts
+clicdroit off
+wait 10
+tape 81
+tape 69
+tape 82
+tape 70
+sorts
+log === chiffres : l'objet, jamais un sort
+tape 49
+sorts
+tape 51
+sorts
+tape 49
+log === cases vides et verrouillées : rien ne part, l'objet reste
+say /item replace entity @s hotbar.0 with minecraft:iron_sword
+say /item replace entity @s weapon.offhand with minecraft:air
+wait 15
+sorts
+tape 81
+sorts
+tape 69
+sorts
+tape 82
+sorts
+tape 70
+sorts
+shot h4-epee-de-fer
+clicdroit on
+wait 6
+sorts
+clicdroit off
+log === créatif : la molette choisit toujours le bloc visé
+say /gamemode creative
+say /item replace entity @s weapon.offhand with minecraft:shield
+look 180 70
+wait 40
+molette on
+wait 5
+molette off
+wait 5
+sorts
+quit

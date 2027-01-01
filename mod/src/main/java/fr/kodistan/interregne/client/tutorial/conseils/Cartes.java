@@ -58,7 +58,10 @@ public final class Cartes
     /** The key of the kingdom map, absent when the player left it none. */
     public static final String TOUCHE_CARTE = "toucheCarte";
     /** The end card's line while the player has no class yet (fact {@code classe} « non »): the K key, nothing opens by itself. */
-    public static final String CLASSE = "Choisis ta classe : touche K.";
+    public static final String CLASSE = "Choisis ta classe";
+    /** Facts: the skill tree's key and the diplomacy's, as the player's keyboard writes them; absent when they have none. */
+    public static final String TOUCHE_ARBRE = "toucheArbre";
+    public static final String TOUCHE_DIPLOMATIE = "toucheDiplomatie";
     /** The actions done from a catalogue category, and that category (label, {@code CatalogueIndex.Need} name). */
     public static final java.util.Map<String, Categorie> CATEGORIE_ACTION = java.util.Map.of(
       Parcours.CHEMIN, new Categorie("Aménagements", "GROUNDS"),
@@ -75,7 +78,7 @@ public final class Cartes
     /** One more idea, until the trade with the Empire has been tried. */
     public static final String COMMERCE = "Relais : vends à l'Empire.";
     /** One more idea, when there is a town to ally with (fact {@link #AUTRE_VILLE}); the tutorial's rival is none. */
-    public static final String ALLIES = "Trouve des alliés : touche G.";
+    public static final String ALLIES = "Trouve des alliés";
     public static final String AUTRE_VILLE = "autreVille";
     public static final String FIN_NOTE = "D'autres idées : hôtel de ville › Tutoriel.";
     // --- The war act (tuto n°2): the rival town, as the server says it (network.RivaleSyncPayload) ---
@@ -265,7 +268,7 @@ public final class Cartes
             }
             if (ctx.oui(AUTRE_VILLE))
             {
-                idees.add(idees.size() - 1, new Consigne.Pas(ALLIES, Consigne.Etat.IDEE));
+                idees.add(idees.size() - 1, new Consigne.Pas(avecTouche(ALLIES, ctx.fait(TOUCHE_DIPLOMATIE, null)), Consigne.Etat.IDEE));
             }
             if (!Parcours.fait(Parcours.byId(Parcours.VENTE_OBJET), etat) && !etat.actions().contains(Parcours.ROUTE_IMPOSSIBLE))
             {
@@ -273,7 +276,7 @@ public final class Cartes
             }
             if ("non".equals(ctx.fait("classe", null)))
             {
-                idees.add(new Consigne.Pas(CLASSE, Consigne.Etat.IDEE));
+                idees.add(new Consigne.Pas(avecTouche(CLASSE, ctx.fait(TOUCHE_ARBRE, null)), Consigne.Etat.IDEE));
             }
             return new Consigne(ET_MAINTENANT, null, null, null, null, idees, null, null, FIN_NOTE, "", 0, 0, false, false);
         }
@@ -662,11 +665,17 @@ public final class Cartes
         };
     }
 
+    /** « Siffle-le : touche P. », or « Siffle-le. » for a player who left the action without a key. */
+    public static String avecTouche(final String texte, final String touche)
+    {
+        return texte + (touche == null || touche.isEmpty() ? "." : " : touche " + touche + ".");
+    }
+
     private static Consigne chevalConsigne(final Contexte ctx, final Function<String, Consigne.Icone> icone)
     {
         final int etape = Math.max(1, Math.min(3, ctx.nombre(CHEVAL)));
         final String[] textes = {"Parle au marchand", "Choisis ton cheval", "Monte en selle"};
-        final String[] raisons = {CHEVAL_RAISON, null, "Siffle-le : touche " + ctx.fait("sifflet", "P") + "."};
+        final String[] raisons = {CHEVAL_RAISON, null, avecTouche("Siffle-le", ctx.fait("sifflet", null))};
         final String[] relances = {null, "Reparle au marchand de chevaux.", "Clic droit sur ton cheval."};
         final Consigne.Cible vers = etape < 3 ? new Consigne.Cible("Marchand de chevaux", ctx.nombre("distanceCible")) : null;
         return new Consigne(textes[etape - 1], raisons[etape - 1], relances[etape - 1], icone.apply("selle"), new Consigne.Compteur(etape, 3), List.of(), vers, null,

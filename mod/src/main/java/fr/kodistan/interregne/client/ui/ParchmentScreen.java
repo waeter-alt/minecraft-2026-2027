@@ -332,6 +332,12 @@ public abstract class ParchmentScreen extends Screen
         return false;
     }
 
+    /** The screen reads typed letters by itself, without a text field: the inventory key is then one of them. */
+    public boolean saisit()
+    {
+        return false;
+    }
+
     /**
      * A vertical rule at this x, between header and bottom edge.
      */

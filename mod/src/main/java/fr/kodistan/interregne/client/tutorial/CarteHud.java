@@ -8,6 +8,7 @@ import fr.kodistan.interregne.client.CrateRows;
 import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
 import fr.kodistan.interregne.client.hud.InterregneHud;
 import fr.kodistan.interregne.client.hut.ColonyHubScreen;
+import fr.kodistan.interregne.client.touches.Touches;
 import fr.kodistan.interregne.client.tutorial.conseils.Cartes;
 import fr.kodistan.interregne.client.tutorial.consigne.Changement;
 import fr.kodistan.interregne.client.tutorial.consigne.Consigne;
@@ -561,6 +562,8 @@ public final class CarteHud
         {
             plus.put(Cartes.TOUCHE_INTENDANCE, DiplomacyKey.MAPPING.getTranslatedKeyMessage().getString().toUpperCase(java.util.Locale.ROOT));
         }
+        plus.put(Cartes.TOUCHE_DIPLOMATIE, Touches.nom(DiplomacyKey.MAPPING));
+        plus.put(Cartes.TOUCHE_ARBRE, Touches.nom("key.puffish_skills.open"));
         if (MapKey.touche() != null)
         {
             plus.put(Cartes.TOUCHE_CARTE, MapKey.touche());

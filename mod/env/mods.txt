@@ -13,6 +13,7 @@ both arsenal-rpg-series
 both better-combat
 both bundle-api
 both cloth-config
+both combat-roll
 both critical-strike
 both curios
 both forgified-fabric-api
@@ -38,6 +39,8 @@ gametest ranged-weapon-api
 # Liaison sur les armes de mêlée et port en Curios (LiaisonMeleeTests) : vraies dagues, haches, claymores, et Curios
 gametest rogues-and-warriors
 gametest paladins-and-priests
+# Épée longue unique : aucune épée du pack ne reste sans classe (LiaisonMeleeTests)
+gametest arsenal-rpg-series
 # Écran des classes (ClassesTests) : l'arc composite du kit de l'archer
 gametest archers
 gametest curios
