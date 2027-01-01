@@ -13,6 +13,7 @@ import fr.kodistan.interregne.garrison.GarrisonStats;
 import fr.kodistan.interregne.politics.AllyAid;
 import fr.kodistan.interregne.politics.Wars;
 import fr.kodistan.interregne.war.AssaultTroop;
+import fr.kodistan.interregne.war.DefenseVille;
 import fr.kodistan.interregne.war.WarAssaults;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -356,6 +357,8 @@ public final class MesureTroupes
         {
             throw new IllegalStateException("assaut refusé : " + refus);
         }
+        // Le poste que la ville lui donnerait est hors de la boîte : il n'y frapperait personne
+        DefenseVille.fermer(m.ville.getID());
         final List<AssaultTroop> troupes = WarAssaults.troopsOf(m.ville);
         if (troupes.size() != 1)
         {

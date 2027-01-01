@@ -232,7 +232,7 @@ public final class ZoneDeBataille
             {
                 zone.level.getChunkSource().addRegionTicket(TICKET, zone.aDemander.poll(), PORTEE, zone.cle);
             }
-            if (WarAssaults.assaulting(attaquante, defenseure))
+            if (WarAssaults.assaulting(attaquante, defenseure) || DefenseVille.active(defenseure))
             {
                 // A level without players stops its entities after 15 s, whatever its tickets say
                 zone.level.resetEmptyTime();

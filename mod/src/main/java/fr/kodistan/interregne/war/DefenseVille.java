@@ -271,7 +271,7 @@ public final class DefenseVille
     }
 
     /** Whatever ended it: the guards go back to their own business. */
-    static void fermer(final int ville)
+    public static void fermer(final int ville)
     {
         final DefenseVille defense = PAR_VILLE.remove(ville);
         if (defense != null)

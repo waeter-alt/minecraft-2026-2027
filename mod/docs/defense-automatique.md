@@ -11,15 +11,17 @@ Une ville attaquée place ses gardes elle-même. Aucun réglage, aucune touche, 
 
 La ligne cède quand l'une de ces conditions tient 5 s : assaillants à plus de 12 blocs à l'intérieur ≥ max(3, le quart des envoyés), au moins 20 s après la brèche ; ou moins d'un tiers des légionnaires du rassemblement debout (des archères, s'il n'y avait aucun légionnaire).
 
-**Quand elle commence** : 60 s avant l'arrivée des troupes dans une guerre ; dès que le terrain de la rivale du tuto est chargé, après « Attaquer » ; à l'apparition des troupes quand rien ne les annonce (attaque de la rivale, « Faire arriver », `/war assaut-de`) : elles restent alors 15 s en rangs, chronomètre arrêté. Les contingents des alliées arrivent au même moment. `WarAssaults.launch`, le lancement immédiat des tests, ne fait pas attendre les troupes.
+**Quand elle commence** : 60 s avant l'arrivée des troupes dans une guerre ; dès que le terrain de la rivale du tuto est chargé, après « Attaquer » (ils y attendent le joueur sans limite de temps, sans manger : ils sont nourris quand l'assaut part) ; à l'apparition des troupes quand rien ne les annonce (attaque de la rivale, « Faire arriver », `/war assaut-de`) : elles restent alors 15 s en rangs, chronomètre arrêté. Les contingents des alliées arrivent au même moment. `WarAssaults.launch`, le lancement immédiat des tests, ne fait pas attendre les troupes.
 
 ## Le code
 
 - `war/DefenseVille` : tout. Une instance par ville attaquée, créée par `WarMarches` (marche) ou `WarAssaults.lancer` (sinon), fermée par `WarAssaults.end`, par le retour d'une marche, ou par elle-même si plus rien ne la justifie.
 - Un poste n'est donné que sur un sol où l'on tient debout et que l'on atteint à pied depuis l'hôtel de ville. Ce terrain est lu 400 cases par tick au plus.
 - Les marches demandées aux gardes passent par une file : 4 par tick, toutes villes confondues. Les poursuites en combat restent celles de MineColonies.
-- Un garde immobile 10 s hors de son poste, sans combat, en reçoit un autre ; 4 s plus tard, il y est posé si aucun joueur ne le voit.
-- En face, les troupes ne poursuivent personne derrière un mur debout (`WarAssaults.derriereLeMur`) : elles le percent. Une archère tire encore par-dessus quand elle voit sa cible.
+- Un garde qui n'arrive pas à son poste en essaie un autre, un seul. Immobile sans combat depuis 10 à 15 s, il y est posé si aucun joueur ne le voit ; depuis 20 à 24 s, il y est posé même sous les yeux d'un joueur : un défenseur se tient souvent à côté de lui. Une cible hors d'atteinte est laissée 10 s ; la troisième ne retarde plus la remise en place.
+- Un monde sans aucun joueur arrête ses créatures au bout de 15 s : `ZoneDeBataille` le tient éveillé dès le rassemblement, sinon les gardes ne bougent qu'à l'arrivée des troupes.
+- Plus de gardes que de places : ils se serrent, aucun ne reste sans poste.
+- En face, les troupes ne poursuivent personne derrière un mur debout (`WarAssaults.derriereLeMur`) : elles le percent. Devant une muraille ouverte, qui n'a pas d'intérieur, le mur compte s'il coupe la ligne droite entre la troupe et sa cible. Une archère tire encore par-dessus quand elle voit sa cible.
 - Journal du serveur : lignes `[défense]`.
 
 ## Les deux mixins, et comment les retirer
@@ -35,11 +37,13 @@ Pour les retirer (montée de MineColonies, doute sur un bug de garde) :
 
 1. supprimer le dossier `src/main/java/fr/kodistan/interregne/mixin/defense/` ;
 2. supprimer `src/main/resources/interregne.defense.mixins.json` ;
-3. supprimer le bloc `[[mixins]]` de `interregne.defense.mixins.json` dans `src/main/templates/META-INF/neoforge.mods.toml`.
+3. supprimer le bloc `[[mixins]]` de `${mod_id}.defense.mixins.json` dans `src/main/templates/META-INF/neoforge.mods.toml`.
 
-Le mod compile et tourne sans eux : les gardes marchent encore vers leur poste, mais leur IA les en détourne aussitôt (ronde, poursuite). Deux GameTests échouent alors, essai fait le 2027-01-01 : `rassemblementBrecheRepliPatrouille` et `lesRenfortsSeulsBattentLesGardes`. Pour supprimer toute la défense, retirer aussi les appels à `DefenseVille` dans `WarMarches` et `WarAssaults`, et rendre `AllyAid.onAssault` à `WarAssaults.lancer`.
+Le mod compile et tourne sans eux : les gardes marchent encore vers leur poste, mais leur IA les en détourne aussitôt (ronde, poursuite). Essai fait le 2027-01-01 sur la suite entière (1034 GameTests, un passage) : six essais de `DefenseTests` échouent alors, `horsAssautLeGardeEstCeluiDeMinecolonies`, `soixanteGardesSansGel`, `lesTroupesAttendentEnRangs`, `sansMurailleEtMurPoseALaMain`, `rassemblementBrecheRepliPatrouille` et `gardesCoincesRemisALeurPoste`. Deux autres ont échoué ce jour-là, `unSoldatTueNeLaisseRien` et `lesBonusNAtteignentQueLesEnnemis` : rejoués seuls, ils passent trois fois sur trois sans les mixins comme avec, ils échouent parfois au hasard. `lesRenfortsSeulsBattentLesGardes` échoue certaines fois seulement. Pour supprimer toute la défense, retirer aussi les appels à `DefenseVille` dans `WarMarches` et `WarAssaults`, et rendre `AllyAid.onAssault` à `WarAssaults.lancer`.
 
 ## Preuves
 
-- GameTests `DefenseTests` : phases sur une ville murée, sans muraille, mur posé à la main par un joueur, fin au chronomètre, ville abandonnée, arrêt du serveur, garde mort, garde déchargé puis rechargé, gardes d'une ville en paix pendant une guerre ailleurs, 64 gardes (coût en ms, 4 marches par tick).
+- GameTests `DefenseTests` : phases sur une ville murée, sans muraille, mur posé à la main par un joueur, fin au chronomètre, ville abandonnée, arrêt du serveur, garde mort, garde déchargé puis rechargé, renforts d'une alliée (un poste chacun, puis retour si la marche est annulée), gardes coincés dans un trou, plus de gardes que de places, muraille fermée et muraille ouverte sous les flèches.
+- `horsAssautLeGardeEstCeluiDeMinecolonies` : une ville en paix pendant une guerre ailleurs. Chaque règle que les deux mixins changent y est demandée à un garde sans poste (ronde, poste fixe, laisse, repas, fuite, soin, archère qui s'approche et qui recule) ; chacune, forcée exprès, fait échouer le test.
+- `soixanteGardesSansGel` : 64 gardes contre 24 troupes. Les chemins sont comptés sur les gardes, quel que soit celui qui les demande : 4 par tick au plus au rassemblement, 32 au combat (17 à 21 relevés). La défense n'a droit qu'à un tick de plus de 25 ms, et à aucun de plus de 50 ms (pire relevé : 3 à 10 ms).
 - `tools/guerre_simple.sh` : la bataille entière ; `DEROULE=tools/guerre_simple/redemarrage.txt` : vrai arrêt du serveur en plein assaut. Voir [outils-de-test.md](outils-de-test.md), §4 quinquies.
