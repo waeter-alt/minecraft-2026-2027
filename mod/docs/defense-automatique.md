@@ -37,7 +37,7 @@ Pour les retirer (montée de MineColonies, doute sur un bug de garde) :
 2. supprimer `src/main/resources/interregne.defense.mixins.json` ;
 3. supprimer le bloc `[[mixins]]` de `interregne.defense.mixins.json` dans `src/main/templates/META-INF/neoforge.mods.toml`.
 
-Le mod compile et tourne sans eux : les gardes marchent encore vers leur poste, mais leur IA les en détourne aussitôt (ronde, poursuite). Les GameTests de `DefenseTests` échouent alors, c'est voulu. Pour supprimer toute la défense, retirer aussi les appels à `DefenseVille` dans `WarMarches` et `WarAssaults`, et rendre `AllyAid.onAssault` à `WarAssaults.lancer`.
+Le mod compile et tourne sans eux : les gardes marchent encore vers leur poste, mais leur IA les en détourne aussitôt (ronde, poursuite). Deux GameTests échouent alors, essai fait le 2027-01-01 : `rassemblementBrecheRepliPatrouille` et `lesRenfortsSeulsBattentLesGardes`. Pour supprimer toute la défense, retirer aussi les appels à `DefenseVille` dans `WarMarches` et `WarAssaults`, et rendre `AllyAid.onAssault` à `WarAssaults.lancer`.
 
 ## Preuves
 
