@@ -26,9 +26,12 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -60,6 +63,16 @@ public final class ArenaRuntime
      */
     @Nullable
     private static String failed;
+    /**
+     * The arena that just closed, while its players go home, one per tick, and its chunks load for what the features take
+     * away from it: all at once, they held the server up (124 ms for ten players). Nothing opens before that is done.
+     */
+    @Nullable
+    private static String closing;
+    /** Who is still to be sent home from it. */
+    private static final Deque<UUID> LEAVING = new ArrayDeque<>();
+    @Nullable
+    private static ArenaImporter.Hold closingChunks;
     private static boolean started;
     /** Imports started by the server itself at startup: none in the GameTest server. */
     private static int startupImports;
@@ -278,6 +291,9 @@ public final class ArenaRuntime
     {
         open = null;
         opening = null;
+        closing = null;
+        closingChunks = null;
+        LEAVING.clear();
         failed = null;
         startupImports = 0;
         started = true;
@@ -313,6 +329,7 @@ public final class ArenaRuntime
             // Nothing of the features' state (pedestals, timers) lives on into the next start, in solo especially
             onClosed(event.getServer(), open);
         }
+        finishClosing(event.getServer());
         open = null;
         opening = null;
         ArenaImporter.stopAll();
@@ -325,7 +342,15 @@ public final class ArenaRuntime
         {
             return;
         }
-        ArenaImporter.tick();
+        if (closing != null)
+        {
+            tickClosing(event.getServer());
+            if (closing == null && opening != null && !ArenaImporter.busy(opening))
+            {
+                place(event.getServer(), opening);
+            }
+        }
+        ArenaImporter.tick(event.getServer());
         if (event.getServer().getTickCount() % 20 == 0)
         {
             update(event.getServer(), false);
@@ -395,8 +420,6 @@ public final class ArenaRuntime
             {
                 opening = null;
             }
-            // Opened here rather than through update(): this runs inside the importer's tick, where starting an
-            // import again would modify the jobs being iterated
             if (result.success() && reopens(arena.id(), stillOpening, failed))
             {
                 failed = null;
@@ -509,19 +532,29 @@ public final class ArenaRuntime
         {
             return;
         }
+        if (startup)
+        {
+            startupImports += ArenaImporter.autoImport() ? 1 : 0;
+        }
+        opening = target;
+        if (closing == null)
+        {
+            place(server, target);
+        }
+    }
+
+    /** Places the arena {@link #opening}, then opens it. */
+    private static void place(final MinecraftServer server, final String target)
+    {
         final ArenaDefinition arena = Arenas.get(target);
         if (!ArenaImporter.autoImport())
         {
+            opening = null;
             open = target;
             InterregneMod.LOGGER.info("Arène ouverte : {} (pose automatique coupée)", arena.name());
             onOpened(server, target);
             return;
         }
-        if (startup)
-        {
-            startupImports++;
-        }
-        opening = target;
         ArenaImporter.start(server, arena, result -> {
             if (target.equals(opening))
             {
@@ -542,12 +575,77 @@ public final class ArenaRuntime
 
     private static void close(final MinecraftServer server)
     {
-        // Everyone inside goes home at once (at midnight they were told a minute before, warnBeforeMidnight)
+        // Everyone inside goes home (at midnight they were told a minute before, warnBeforeMidnight)
         InterregneMod.LOGGER.info("Arène fermée : {}", open);
-        final String closing = open;
+        finishClosing(server);
+        closing = open;
+        ArenaImporter.mark(closing, "fermeture", true);
         open = null;
-        ArenaSessions.closeArena(server, closing);
+        ArenaSessions.playersIn(server, closing).forEach(player -> LEAVING.add(player.getUUID()));
+        sendNextOut(server);
+        final ArenaDefinition arena = Arenas.get(closing);
+        final ServerLevel level = arena == null ? null : ArenaImporter.level(server, arena);
+        if (level != null)
+        {
+            closingChunks = new ArenaImporter.Hold(arena, level);
+        }
+        // Without the automatic placing an arena opens in the very tick it is asked for: the closing before it cannot wait
+        if (!ArenaImporter.autoImport() || LEAVING.isEmpty() && (level == null || server.getPlayerCount() == 0 || closingChunks.complete()))
+        {
+            finishClosing(server);
+            return;
+        }
+        if (closingChunks != null)
+        {
+            closingChunks.asleep();
+        }
+    }
+
+    private static void tickClosing(final MinecraftServer server)
+    {
+        sendNextOut(server);
+        if (LEAVING.isEmpty() && (closingChunks == null || closingChunks.ready()))
+        {
+            finishClosing(server);
+        }
+    }
+
+    /** One player. Whoever left by himself meanwhile, or cannot go yet (dead, stash unreadable), goes the usual way. */
+    private static void sendNextOut(final MinecraftServer server)
+    {
+        final UUID next = LEAVING.poll();
+        final ServerPlayer player = next == null ? null : server.getPlayerList().getPlayer(next);
+        if (player != null && closing.equals(ArenaSessions.arenaOf(player)))
+        {
+            ArenaSessions.sendHome(player);
+        }
+    }
+
+    /** Whether this arena has closed but what the features put in it is still there. */
+    static boolean closing(final String arena)
+    {
+        return arena.equals(closing);
+    }
+
+    private static void finishClosing(final MinecraftServer server)
+    {
+        if (closing == null)
+        {
+            return;
+        }
+        while (!LEAVING.isEmpty())
+        {
+            sendNextOut(server);
+        }
+        final String closed = closing;
+        closing = null;
         ArenaScoring.newOpening();
-        onClosed(server, closing);
+        onClosed(server, closed);
+        if (closingChunks != null)
+        {
+            closingChunks.release();
+            closingChunks = null;
+        }
+        ArenaImporter.mark(closed, "fermeture", false);
     }
 }

@@ -1,11 +1,13 @@
 package fr.kodistan.interregne.dev.gametest;
 
+import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaDefinition;
 import fr.kodistan.interregne.arena.ArenaImporter;
 import fr.kodistan.interregne.arena.ArenaLayouts;
 import fr.kodistan.interregne.arena.ArenaRotation;
 import fr.kodistan.interregne.arena.ArenaRuntime;
+import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.arena.ArenaState;
 import fr.kodistan.interregne.arena.ArenaVerifier;
 import fr.kodistan.interregne.arena.Arenas;
@@ -15,11 +17,16 @@ import net.minecraft.gametest.framework.AfterBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.player.Player;
@@ -31,15 +38,39 @@ import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.ticks.LevelChunkTicks;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
+import io.netty.channel.embedded.EmbeddedChannel;
+import org.jetbrains.annotations.Nullable;
+
+import java.io.BufferedWriter;
 import java.io.IOException;
+import java.io.OutputStreamWriter;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Deque;
 import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import java.util.function.BooleanSupplier;
+import java.util.zip.GZIPOutputStream;
 
 /**
  * Placing the arenas in their dimensions (mod/docs/mode-pvp.md, 3.3): the blocks land, barriers and server-wide
@@ -337,5 +368,242 @@ public final class ArenaImportTests
             }
         }
         return count;
+    }
+
+    /**
+     * The measuring run of a dedicated server (tools/arene_pose_ticks.sh, environment variable INTERREGNE_POSE = its output
+     * folder): opens the seven arenas twice, a player in the overworld, then changes arena with players inside, and stops
+     * the server. ReleveTicks writes how long each tick took; the phases are in the log ({@link ArenaImporter#mark}).
+     * The players are on the server's list with nobody behind them: no client takes the processor from the server.
+     */
+    @EventBusSubscriber(modid = InterregneMod.MODID)
+    public static final class Measure
+    {
+        @Nullable
+        private static final String OUT = System.getenv("INTERREGNE_POSE");
+        private static final List<String> ARENAS = List.of("croissant", "feu", "jungle", "piege", "abysses", "tenebres", "portes");
+        private static final TicketType<ChunkPos> AWAKE = TicketType.create("interregne_mesure_pose", Comparator.comparingLong(ChunkPos::toLong));
+        private static final int AFTER_TICKS = 200;
+        private static final int AWAKE_MIN_TICKS = 60;
+        private static final int AWAKE_MAX_TICKS = 900;
+
+        /** Each one is asked every tick whether it is over. */
+        private static final Deque<BooleanSupplier> STEPS = new ArrayDeque<>();
+        private static final List<ServerPlayer> PLAYERS = new ArrayList<>();
+        private static int ticks;
+
+        private Measure()
+        {
+        }
+
+        @SubscribeEvent
+        public static void onStart(final ServerAboutToStartEvent event)
+        {
+            if (OUT == null)
+            {
+                return;
+            }
+            // The arena of the day would be placed at startup, before anyone measures
+            System.setProperty(AUTO_IMPORT, "false");
+            final MinecraftServer server = event.getServer();
+            idle(100);
+            act(() -> {
+                ArenaState.get(server).setForcing(ArenaRotation.Forcing.CLOSED);
+                ArenaRuntime.apply(server);
+                System.setProperty(AUTO_IMPORT, "true");
+                join(server, "temoin");
+            });
+            idle(200);
+            during("repos", "repos", AFTER_TICKS);
+            for (int pass = 1; pass <= 2; pass++)
+            {
+                for (final String id : ARENAS)
+                {
+                    change(server, id, "passage" + pass);
+                    // Lived in between two placings, as in play: what the first one leaves behind shows in the second
+                    awake(server, id, "vie", pass == 1 ? id + ".1" : id);
+                }
+            }
+            // Pairs of heavy arenas, one then ten players inside
+            for (final int count : new int[] {1, 10})
+            {
+                act(() -> {
+                    while (PLAYERS.size() <= count)
+                    {
+                        join(server, "joueur" + PLAYERS.size());
+                    }
+                });
+                idle(100);
+                for (final String id : List.of("abysses", "feu"))
+                {
+                    act(() -> PLAYERS.stream().skip(1).forEach(player -> {
+                        final String refusal = ArenaSessions.enter(player);
+                        if (refusal != null)
+                        {
+                            InterregneMod.LOGGER.error("[pose] {} n'entre pas : {}", player.getGameProfile().getName(), refusal);
+                        }
+                    }));
+                    idle(100);
+                    change(server, id, "dedans" + count);
+                }
+            }
+            act(() -> {
+                InterregneMod.LOGGER.info("[pose] {} - mesure fin", System.currentTimeMillis());
+                server.halt(false);
+            });
+        }
+
+        @SubscribeEvent
+        public static void onTick(final ServerTickEvent.Post event)
+        {
+            if (OUT == null || STEPS.isEmpty())
+            {
+                return;
+            }
+            for (final ServerPlayer player : PLAYERS)
+            {
+                if (player.connection.getConnection().channel() instanceof final EmbeddedChannel channel)
+                {
+                    channel.runPendingTasks();
+                    channel.outboundMessages().clear();
+                }
+                player.connection.chunkSender.onChunkBatchReceivedByClient(20);
+            }
+            if (STEPS.peek().getAsBoolean())
+            {
+                STEPS.poll();
+                ticks = 0;
+            }
+            else
+            {
+                ticks++;
+            }
+        }
+
+        private static void join(final MinecraftServer server, final String name)
+        {
+            final GameProfile profile = new GameProfile(UUID.randomUUID(), name);
+            final CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
+            final ServerPlayer player = new ServerPlayer(server, server.overworld(), profile, cookie.clientInformation());
+            final Connection connection = new Connection(PacketFlow.SERVERBOUND);
+            new EmbeddedChannel(connection);
+            NetworkRegistry.configureMockConnection(connection);
+            server.getPlayerList().placeNewPlayer(connection, player, cookie);
+            PLAYERS.add(player);
+        }
+
+        private static void act(final Runnable action)
+        {
+            STEPS.add(() -> {
+                action.run();
+                return true;
+            });
+        }
+
+        private static void idle(final int count)
+        {
+            STEPS.add(() -> ticks >= count);
+        }
+
+        private static void during(final String arena, final String phase, final int count)
+        {
+            act(() -> ArenaImporter.mark(arena, phase, true));
+            idle(count);
+            act(() -> ArenaImporter.mark(arena, phase, false));
+        }
+
+        private static void change(final MinecraftServer server, final String id, final String situation)
+        {
+            act(() -> {
+                ArenaImporter.mark(id, situation, true);
+                ArenaState.get(server).setForcing(ArenaRotation.Forcing.open(id));
+                ArenaRuntime.apply(server);
+            });
+            STEPS.add(() -> id.equals(ArenaRuntime.open()));
+            during(id, "apres", AFTER_TICKS);
+            act(() -> ArenaImporter.mark(id, situation, false));
+        }
+
+        /** The arena lives, as when a player is in it, until what the placing woke up is over; then each of its blocks is written. */
+        private static void awake(final MinecraftServer server, final String id, final String phase, final String file)
+        {
+            act(() -> {
+                final ServerLevel arena = ArenaImporter.level(server, Arenas.get(id));
+                InterregneMod.LOGGER.info("[pose] {} {} : {} chunks encore chargés", id, phase, chunks(id).stream()
+                  .filter(chunk -> arena.getChunkSource().getChunkNow(chunk.x, chunk.z) != null).count());
+                ArenaImporter.mark(id, phase, true);
+                chunks(id).forEach(chunk -> ArenaImporter.level(server, Arenas.get(id)).getChunkSource().addRegionTicket(AWAKE, chunk, 2, chunk));
+            });
+            STEPS.add(() -> {
+                final ServerLevel level = ArenaImporter.level(server, Arenas.get(id));
+                level.resetEmptyTime();
+                return ticks >= AWAKE_MAX_TICKS || ticks >= AWAKE_MIN_TICKS && chunks(id).stream().allMatch(chunk -> quiet(level, chunk));
+            });
+            act(() -> {
+                ArenaImporter.mark(id, phase, false);
+                final ServerLevel level = ArenaImporter.level(server, Arenas.get(id));
+                InterregneMod.LOGGER.info("[pose] {} bouge encore : {}", id, moving(level, id));
+                write(level, Arenas.get(id).box(), Path.of(OUT, file + ".txt.gz"));
+                chunks(id).forEach(chunk -> level.getChunkSource().removeRegionTicket(AWAKE, chunk, 2, chunk));
+            });
+            idle(100);
+        }
+
+        private static List<ChunkPos> chunks(final String id)
+        {
+            final BoundingBox box = Arenas.get(id).box();
+            return ChunkPos.rangeClosed(new ChunkPos(box.minX() >> 4, box.minZ() >> 4), new ChunkPos(box.maxX() >> 4, box.maxZ() >> 4)).toList();
+        }
+
+        private static boolean quiet(final ServerLevel level, final ChunkPos pos)
+        {
+            final LevelChunk chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
+            return chunk != null && level.areEntitiesLoaded(pos.toLong()) && chunk.getFluidTicks() instanceof final LevelChunkTicks<?> fluids && fluids.count() == 0
+              && chunk.getBlockTicks() instanceof final LevelChunkTicks<?> blocks && blocks.count() == 0;
+        }
+
+        /** What is still scheduled in the arena, by kind. */
+        private static java.util.Map<String, Integer> moving(final ServerLevel level, final String id)
+        {
+            final java.util.Map<String, Integer> kinds = new java.util.TreeMap<>();
+            for (final ChunkPos pos : chunks(id))
+            {
+                final LevelChunk chunk = level.getChunk(pos.x, pos.z);
+                if (chunk.getFluidTicks() instanceof final LevelChunkTicks<?> fluids)
+                {
+                    fluids.getAll().forEach(tick -> kinds.merge(level.getFluidState(tick.pos()).getType() + " " + level.getFluidState(tick.pos()).isSource(), 1, Integer::sum));
+                }
+                if (chunk.getBlockTicks() instanceof final LevelChunkTicks<?> blocks)
+                {
+                    blocks.getAll().forEach(tick -> kinds.merge(level.getBlockState(tick.pos()).getBlock().toString(), 1, Integer::sum));
+                }
+            }
+            return kinds;
+        }
+
+        private static void write(final ServerLevel level, final BoundingBox box, final Path file)
+        {
+            try (BufferedWriter out = new BufferedWriter(new OutputStreamWriter(new GZIPOutputStream(Files.newOutputStream(file)), StandardCharsets.UTF_8)))
+            {
+                for (final BlockPos pos : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()))
+                {
+                    final BlockState state = level.getBlockState(pos);
+                    if (!state.isAir())
+                    {
+                        final BlockEntity entity = level.getBlockEntity(pos);
+                        out.write(pos.getX() + " " + pos.getY() + " " + pos.getZ() + "\t" + state
+                          + (entity == null ? "" : "\t" + entity.saveWithFullMetadata(level.registryAccess())) + "\n");
+                    }
+                }
+                for (final Entity entity : entities(level, box))
+                {
+                    out.write(String.format(Locale.ROOT, "entite\t%s %.2f %.2f %.2f%n", entity.getType().toShortString(), entity.getX(), entity.getY(), entity.getZ()));
+                }
+            }
+            catch (final IOException e)
+            {
+                throw new UncheckedIOException(e);
+            }
+        }
     }
 }

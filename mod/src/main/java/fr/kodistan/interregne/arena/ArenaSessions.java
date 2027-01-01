@@ -86,6 +86,7 @@ public final class ArenaSessions
     private static final Map<UUID, String> ARENAS = new ConcurrentHashMap<>();
     /** Server tick of the last hit each player took. */
     private static final Map<UUID, Integer> LAST_HIT = new ConcurrentHashMap<>();
+    public static final String PREPARING = "Arène en préparation : elle ouvre dans un instant.";
     public static final String FALLING = "Pas en pleine chute : pose-toi d'abord.";
 
     /** In the air and already falling for real (a jump is not a fall; elytra and creative flight are not either). */
@@ -313,13 +314,17 @@ public final class ArenaSessions
     {
         final String open = ArenaRuntime.open();
         final ArenaDefinition arena = open == null ? null : Arenas.get(open);
+        if (arena != null && ArenaImporter.busy(arena.id()))
+        {
+            return PREPARING;
+        }
         if (arena != null && ArenaImporter.level(server, arena) != null && !arena.spawns().isEmpty())
         {
             return null;
         }
         return switch (ArenaRuntime.status())
         {
-            case PREPARING -> "Arène en préparation : elle ouvre dans un instant.";
+            case PREPARING -> PREPARING;
             case FAILED -> "L'arène du jour n'a pas pu être installée : préviens un intendant.";
             default -> ArenaState.get(server).forcing().mode() == ArenaRotation.Mode.CLOSED ? "L'arène est fermée par un intendant."
               : "Aucune arène n'est ouverte en ce moment.";
@@ -376,6 +381,10 @@ public final class ArenaSessions
         if (!Admin.isAdmin(player))
         {
             return Admin.REFUS;
+        }
+        if (ArenaImporter.busy(arena.id()))
+        {
+            return PREPARING;
         }
         // Left in an arena without a game (an old visit as spectator): from there, the exit would lead nowhere
         rescue(player);
@@ -804,6 +813,7 @@ public final class ArenaSessions
      */
     private static boolean giveBack(final ServerPlayer player, @Nullable final CompoundTag stash, final boolean home)
     {
+        final long start = System.nanoTime();
         final MinecraftServer server = player.server;
         if (stash == null)
         {
@@ -850,7 +860,7 @@ public final class ArenaSessions
         {
             goHome(player, ArenaStash.departure(stash));
         }
-        InterregneMod.LOGGER.info("Arène : {} sort, inventaire rendu", player.getGameProfile().getName());
+        InterregneMod.LOGGER.info("Arène : {} sort, inventaire rendu ({} ms)", player.getGameProfile().getName(), (System.nanoTime() - start) / 1_000_000);
         return true;
     }
 
@@ -996,15 +1006,32 @@ public final class ArenaSessions
         return true;
     }
 
-    /** Everyone in this arena goes home: the arena closes. */
+    /** Everyone in this arena goes home at once; a closing sends them one per tick ({@link ArenaRuntime}). */
     public static void closeArena(final MinecraftServer server, final String arena)
     {
-        for (final ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers()))
+        playersIn(server, arena).forEach(ArenaSessions::sendHome);
+    }
+
+    /** The arena closes: this player goes home. */
+    static void sendHome(final ServerPlayer player)
+    {
+        safely(player, "sortie à la fermeture de l'arène", () -> exit(player, true));
+    }
+
+    /**
+     * The arena is about to be placed again: nobody stays in it, hidden admins and visitors without a game included. They
+     * would fall through blocks taken away, and wake its water up before the end.
+     */
+    static void sendEveryoneOut(final ServerLevel level, final String arena)
+    {
+        // An arena that is closing sends its players home itself, one per tick; its placing waits for the last one
+        if (!ArenaRuntime.closing(arena))
         {
-            if (arena.equals(ARENAS.get(player.getUUID())))
-            {
-                safely(player, "sortie à la fermeture de l'arène", () -> exit(player, true));
-            }
+            closeArena(level.getServer(), arena);
+        }
+        for (final ServerPlayer player : List.copyOf(level.players()))
+        {
+            safely(player, "sortie avant la pose de l'arène", () -> rescue(player));
         }
     }
 
