@@ -2258,12 +2258,17 @@ public final class ArenaBuildEssaisTests
             });
             faire(() -> {
                 final String quoi = "flèches de l'est qui passent sur douze, dôme à " + dire(bord) + " bloc du bord d'un cube de 16";
+                final boolean dedans = entre(cible, attaquant.getX(), 1);
+                placer();
+                final String marche = "un ennemi venu de l'est entre à pied, dôme à " + dire(bord) + " bloc du bord d'un cube de 16";
                 if (bord < 2)
                 {
+                    d.constat(marche, dedans ? "oui" : "non");
                     d.constat(quoi, passees[0] + " (dôme encore là : " + nombre("paladins:barrier") + ")");
                 }
                 else
                 {
+                    d.vrai("arrêté : " + marche, !dedans, dedans ? "entre" : "arrêté");
                     d.egal(quoi, 0, passees[0]);
                 }
                 libre = false;
@@ -2279,14 +2284,21 @@ public final class ArenaBuildEssaisTests
         /** Walks straight at the caster from nine blocks away: does it get within two? */
         private boolean entre(final ServerPlayer qui)
         {
-            qui.absMoveTo(centre.x + 9, centre.y + 0.01, centre.z, 90, 0);
-            for (int i = 0; i < 80; i++)
-            {
-                qui.move(MoverType.SELF, new Vec3(-0.1, 0, 0));
-            }
-            final boolean dedans = qui.getX() - centre.x < 2;
+            // From the side where the cube of sixteen goes on the furthest: see domeA
+            final double dansCube = centre.x - 16 * Math.floor(centre.x / 16);
+            final boolean dedans = entre(qui, centre.x, dansCube < 8 ? 1 : -1);
             placer();
             return dedans;
+        }
+
+        private boolean entre(final ServerPlayer qui, final double dome, final int cote)
+        {
+            qui.absMoveTo(dome + cote * 9, centre.y + 0.01, centre.z, 90, 0);
+            for (int i = 0; i < 80; i++)
+            {
+                qui.move(MoverType.SELF, new Vec3(-0.1 * cote, 0, 0));
+            }
+            return Math.abs(qui.getX() - dome) < 2;
         }
 
         // -----------------------------------------------------------------------------------------------------------

@@ -355,6 +355,15 @@ public final class ArenaBuildDamageTests
             NeoForge.EVENT_BUS.unregister(blessure);
             NeoForge.EVENT_BUS.unregister(soin);
             NeoForge.EVENT_BUS.unregister(tick);
+            // Nothing left above the ground: a town founded nearby levels what it finds there
+            final BlockPos pied = BlockPos.containing(centre).below();
+            for (final BlockPos pos : BlockPos.betweenClosed(pied.offset(-34, 0, -34), pied.offset(34, 12, 34)))
+            {
+                if (!level.getBlockState(pos).isAir())
+                {
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+                }
+            }
             animer(false);
             level.getGameRules().getRule(GameRules.RULE_NATURAL_REGENERATION).set(true, server);
             for (final ServerPlayer joueur : List.of(attaquant, cible, porteur))
