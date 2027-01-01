@@ -574,6 +574,84 @@ public final class ArenaBuildLoanTests
         });
     }
 
+    /**
+     * Under « Mon équipement » no build is worn, and the player casts their own spells: what they left must go at the
+     * counter too, or they would leave with it on top of the build.
+     */
+    @GameTest(template = "empty", batch = "arene_builds_pret_perso", timeoutTicks = 200)
+    public static void takingABuildLeavesNothingOfTheOwnEquipment(final GameTestHelper helper)
+    {
+        final ServerPlayer player = player(helper);
+        for (final BlockPos pos : BlockPos.betweenClosed(player.blockPosition().offset(-5, -1, -5), player.blockPosition().offset(5, -1, 5)))
+        {
+            player.level().setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+        }
+        final List<String> empty = around(player);
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 600, 1));
+        player.addEffect(new MobEffectInstance(effect("rogues:shatter"), 600, 0));
+        helper.assertTrue(ArenaBuildLoan.worn(player) == null, "préparation : un build est déjà porté");
+        final List<String> first = List.of("paladins:battle_banner", "archers:spirit_wolf");
+        ownSpells(helper, player, first);
+        cast(helper, player, "wizards:frost_shield");
+        helper.assertTrue(player.hasEffect(effect("wizards:frost_shield")), "bouclier de givre pas posé");
+        helper.runAfterDelay(6, () -> {
+            standing(helper, player, empty, first);
+            final SpellCaster.Player caster = (SpellCaster.Player) player;
+            caster.getInteractor().setProcess(new SpellCast.Process(player, spell(player, "wizards:arcane_evocation"), player.getMainHandItem().getItem(), 1, 100,
+              player.level().getGameTime()));
+            helper.assertTrue(caster.isCastingSpell(), "préparation : pas d'incantation");
+            ArenaBuildLoan.apply(player, build("paladin_gardien"), 1);
+            helper.assertFalse(caster.isCastingSpell(), "l'incantation de son équipement continue dans le build");
+            helper.assertFalse(player.hasEffect(effect("wizards:frost_shield")), "le bouclier de givre suit le joueur dans le build");
+            gone(helper, player, empty, "en prenant un build");
+            isolated(helper, player, "après « Mon équipement »");
+            ArenaBuildLoan.clear(player);
+
+            // And when the equipment itself is taken back, at the exit. Other spells: the cooldowns are kept
+            final List<String> second = List.of("rogues:bear_trap", "paladins:barrier");
+            ownSpells(helper, player, second);
+            helper.runAfterDelay(6, () -> {
+                standing(helper, player, empty, second);
+                ArenaBuildLoan.clear(player);
+                gone(helper, player, empty, "au retrait de son équipement");
+                leave(player);
+                helper.succeed();
+            });
+        });
+    }
+
+    /** The last three come from no build: only the player's own skill tree or weapons give them. */
+    private static final List<String> OWN_EFFECTS = List.of("paladins:battle_banner", "skill_tree_rpgs:frost_shield_speed",
+      "skill_tree_rpgs:recklessness", "arsenal:unyielding");
+
+    /** The player knows these spells by themselves, as their own skill tree would teach them, and casts them. */
+    private static void ownSpells(final GameTestHelper helper, final ServerPlayer player, final List<String> spells)
+    {
+        final List<String> known = new ArrayList<>(spells);
+        known.add("wizards:frost_shield");
+        owner(player).serverSideSpellContainers().put("essai", new SpellContainer(SpellContainer.ContentType.NONE, "", "", 0, known));
+        SpellContainerSource.setDirtyServerSide(player);
+        player.doTick();
+        spells.forEach(id -> cast(helper, player, id));
+        OWN_EFFECTS.forEach(id -> player.addEffect(new MobEffectInstance(effect(id), 600, 0)));
+    }
+
+    private static void standing(final GameTestHelper helper, final ServerPlayer player, final List<String> empty, final List<String> expected)
+    {
+        final List<String> placed = new ArrayList<>(around(player));
+        empty.forEach(placed::remove);
+        helper.assertTrue(placed.containsAll(expected), "préparation : pas tout posé, seulement " + placed);
+        OWN_EFFECTS.forEach(id -> helper.assertTrue(player.hasEffect(effect(id)), "préparation : " + id + " absent"));
+    }
+
+    private static void gone(final GameTestHelper helper, final ServerPlayer player, final List<String> empty, final String when)
+    {
+        helper.assertTrue(around(player).equals(empty), "restent " + when + " : " + around(player));
+        OWN_EFFECTS.forEach(id -> helper.assertFalse(player.hasEffect(effect(id)), id + " reste " + when));
+        helper.assertTrue(player.hasEffect(MobEffects.DAMAGE_RESISTANCE), "bonus de l'arène retiré " + when);
+        helper.assertTrue(player.hasEffect(effect("rogues:shatter")), "soigné " + when);
+    }
+
     @GameTest(template = "empty", batch = BATCH)
     public static void aChangeStopsTheCastInProgress(final GameTestHelper helper)
     {

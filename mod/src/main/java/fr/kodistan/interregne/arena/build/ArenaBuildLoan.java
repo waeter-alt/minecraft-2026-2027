@@ -40,10 +40,7 @@ import net.spell_engine.internals.target.SpellTarget;
 import org.jetbrains.annotations.Nullable;
 
 import java.lang.reflect.Method;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -76,7 +73,7 @@ public final class ArenaBuildLoan
     {
     }
 
-    /** Takes back the build worn, if any, with all it left behind, and lends this one. */
+    /** Takes back the build worn, if any, with all the player's spells left behind, and lends this one. */
     public static void apply(final ServerPlayer player, final ArenaBuild build, final int niveau)
     {
         retirer(player);
@@ -87,8 +84,9 @@ public final class ArenaBuildLoan
     }
 
     /**
-     * Takes back everything lent for a build and gives the skill tree back; harmless without one. A copy of the player's
-     * own equipment stays, and so do the spells' cooldowns: a change of build must not recharge them.
+     * Takes back everything lent for a build and gives the skill tree back; without one, only what the player's own spells
+     * left standing goes. A copy of their own equipment stays, and so do the spells' cooldowns: a change of build must not
+     * recharge them.
      */
     public static void clear(final ServerPlayer player)
     {
@@ -154,7 +152,12 @@ public final class ArenaBuildLoan
         PORTES.clear();
     }
 
-    /** @return whether a build was worn */
+    /**
+     * What the spells left goes even without a build: under « Mon équipement » the player casts their own, and would
+     * otherwise leave with them on top of the build they take.
+     *
+     * @return whether a build was worn
+     */
     private static boolean retirer(final ServerPlayer player)
     {
         final boolean porte = PORTES.remove(player.getUUID()) != null;
@@ -162,7 +165,7 @@ public final class ArenaBuildLoan
         {
             player.inventoryMenu.broadcastChanges();
         }
-        if (porte && RpgCompat.spellEngine())
+        if (RpgCompat.spellEngine())
         {
             Sorts.retirer(player);
         }
@@ -189,7 +192,8 @@ public final class ArenaBuildLoan
     /** Names Spell Engine types: only loaded when the mod is there. */
     private static final class Sorts
     {
-        private static List<ArenaBuild> lus = List.of();
+        @Nullable
+        private static Registry<Spell> lus;
         private static Set<Holder<MobEffect>> effets = Set.of();
 
         /** The passives and modifiers of the build, alone in the table: the skill tree's go. */
@@ -208,7 +212,7 @@ public final class ArenaBuildLoan
             }
         }
 
-        /** The bonuses go, with the cast in progress, the effects, the summons and the traps of the build. */
+        /** The bonuses go, with the cast in progress, the effects, the summons and the traps of the player's spells. */
         static void retirer(final ServerPlayer player)
         {
             if (((SpellContainerSource.Owner) player).serverSideSpellContainers().remove(CLE) != null)
@@ -260,57 +264,45 @@ public final class ArenaBuildLoan
         }
 
         /**
-         * The effects the spells of the builds can give their own caster, read in the spells themselves. Two kinds stay on
-         * the player: the harmful ones (an enemy put them there, a change of build is no cure) and the game's own, which
-         * the arena gives too.
+         * The effects a spell can give its own caster, read in the spells themselves: all of them, since the player's own
+         * weapons and skill tree know some that no build lends. Two kinds stay on the player: the harmful ones (an enemy
+         * put them there, a change of build is no cure) and the game's own, which the arena gives too.
          */
         private static Set<Holder<MobEffect>> effets(final ServerPlayer player)
         {
-            final List<ArenaBuild> builds = ArenaBuilds.all();
-            if (lus != builds)
+            final Registry<Spell> registre = SpellRegistry.from(player.level());
+            if (lus != registre)
             {
-                final Registry<Spell> registre = SpellRegistry.from(player.level());
                 final Set<Holder<MobEffect>> trouves = new LinkedHashSet<>();
-                final Set<String> vus = new HashSet<>();
-                final Deque<String> aLire = new ArrayDeque<>();
-                builds.forEach(build -> aLire.addAll(build.identifiants()));
-                while (!aLire.isEmpty())
+                for (final Spell sort : registre)
                 {
-                    final String id = aLire.pop();
-                    final Spell sort = vus.add(id) ? registre.get(ResourceLocation.parse(id)) : null;
-                    if (sort == null)
-                    {
-                        continue;
-                    }
                     if (sort.deliver != null && sort.deliver.stash_effect != null)
                     {
                         ajouter(trouves, sort.deliver.stash_effect.id);
                     }
-                    impacts(sort.impacts, trouves, aLire);
-                    sort.modifiers.forEach(modificateur -> impacts(modificateur.impacts, trouves, aLire));
+                    impacts(sort.impacts, trouves);
+                    if (sort.modifiers != null)
+                    {
+                        sort.modifiers.forEach(modificateur -> impacts(modificateur.impacts, trouves));
+                    }
                 }
                 effets = trouves;
-                lus = builds;
+                lus = registre;
             }
             return effets;
         }
 
-        private static void impacts(final List<Spell.Impact> impacts, final Set<Holder<MobEffect>> trouves, final Deque<String> aLire)
+        private static void impacts(@Nullable final List<Spell.Impact> impacts, final Set<Holder<MobEffect>> trouves)
         {
+            if (impacts == null)
+            {
+                return;
+            }
             for (final Spell.Impact impact : impacts)
             {
-                if (impact.action == null)
-                {
-                    continue;
-                }
-                if (impact.action.status_effect != null)
+                if (impact.action != null && impact.action.status_effect != null)
                 {
                     ajouter(trouves, impact.action.status_effect.effect_id);
-                }
-                if (impact.action.summon != null)
-                {
-                    impact.action.summon.behaviour.actions.stream().filter(action -> action.spell_cast != null)
-                      .forEach(action -> aLire.add(action.spell_cast.spell_id));
                 }
             }
         }
