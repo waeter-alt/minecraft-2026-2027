@@ -8,6 +8,7 @@ import fr.kodistan.interregne.cite.eglise.PortalConfig;
 import fr.kodistan.interregne.cite.eglise.PortalDefs;
 import fr.kodistan.interregne.cite.eglise.PortalService;
 import fr.kodistan.interregne.cite.eglise.PortalStatePayload;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -19,6 +20,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.scores.ScoreHolder;
+import net.minecraft.world.scores.Scoreboard;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -28,7 +31,7 @@ import java.util.Map;
  * Luca's dungeons from the portal hall: through the dungeon's portal into its own dimension, at Luca's arrival point;
  * back by the portal at its entrance, in front of the hall's portal, with the respawn point from before (the dungeon's
  * checkpoints move it into the dungeon); the hall's portal does not take you straight back in. A death does not lead out of
- * the dungeon. A dungeon not posed yet is « en préparation » and takes no one.
+ * the dungeon. A dungeon not posed yet, or posed in another version than the mod's, is « en préparation » and takes no one.
  */
 @GameTestHolder(InterregneMod.MODID)
 @PrefixGameTestTemplate(false)
@@ -207,6 +210,32 @@ public final class DonjonPortailTests
     {
         helper.assertTrue(player.level().dimension() == instance.dimension() && player.position().distanceTo(at) < 0.01,
           instance.id() + ", " + when + " : réapparu dans " + player.level().dimension().location() + " en " + player.position() + " au lieu de " + at);
+    }
+
+    /** A mod that brings another version of a dungeon: the one of the world is to pose again, and is so once this version's pose has run. */
+    @GameTest(template = "empty", batch = BATCH)
+    public static void uneAutreVersionDuDonjonEstAReposer(final GameTestHelper helper)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        for (final DonjonInstances.Instance instance : DonjonInstances.all())
+        {
+            // As when the server starts, in a world whose pose left what they all did before there were versions
+            final CommandSourceStack source = server.createCommandSourceStack().withLevel(server.getLevel(instance.dimension())).withSuppressedOutput();
+            server.getFunctions().getTag(instance.tag("charger")).forEach(function -> server.getFunctions().execute(function, source));
+            final Scoreboard board = server.getScoreboard();
+            board.getOrCreatePlayerScore(ScoreHolder.forNameOnly(instance.holder()), board.getObjective(DonjonInstances.OBJECTIVE)).set(1);
+            try
+            {
+                helper.assertFalse(DonjonInstances.posed(server, instance), instance.id() + " : la version d'avant passe pour celle du mod");
+                DonjonInstances.markPosed(server, instance, true);
+                helper.assertTrue(DonjonInstances.posed(server, instance), instance.id() + " : la version du mod ne passe pas pour posée");
+            }
+            finally
+            {
+                DonjonInstances.markPosed(server, instance, false);
+            }
+        }
+        helper.succeed();
     }
 
     @GameTest(template = "empty", batch = BATCH)

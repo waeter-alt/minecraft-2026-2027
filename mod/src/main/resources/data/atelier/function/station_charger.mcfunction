@@ -98,3 +98,6 @@ execute in interregne:donjon_2 run bossbar set atelier:station_chrono name ""
 execute in interregne:donjon_2 run function atelier:station_a3_sortir_lits
 execute in interregne:donjon_2 run function atelier:station_coffres_convertir
 execute in interregne:donjon_2 run scoreboard objectives add butin dummy
+# [interregne] La version que le mod apporte
+execute in interregne:donjon_2 run scoreboard objectives add interregne_donjons dummy
+execute in interregne:donjon_2 run scoreboard players set #donjon_2_version interregne_donjons 1874844316
