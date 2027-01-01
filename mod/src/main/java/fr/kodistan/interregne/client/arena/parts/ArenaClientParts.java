@@ -1,6 +1,9 @@
 package fr.kodistan.interregne.client.arena.parts;
 
+import fr.kodistan.interregne.arena.ArenaKitParts;
+import fr.kodistan.interregne.client.arena.EtiquetteGuichet;
 import fr.kodistan.interregne.client.arena.GimmickHudLayer;
+import fr.kodistan.interregne.client.arena.VendorRenderer;
 import fr.kodistan.interregne.client.arena.gimmick.AbyssesClientParts;
 import fr.kodistan.interregne.client.arena.gimmick.CroissantClientParts;
 import fr.kodistan.interregne.client.arena.gimmick.FeuClientParts;
@@ -13,6 +16,7 @@ import fr.kodistan.interregne.client.arena.giant.GiantHotbarLayer;
 import fr.kodistan.interregne.client.arena.giant.GiantInput;
 import fr.kodistan.interregne.client.arena.giant.StunClient;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 
 /**
  * Client side of {@code arena.ArenaRegistries}: each feature's renderers and client listeners, one class per feature.
@@ -26,7 +30,8 @@ public final class ArenaClientParts
 
     public static void register(final IEventBus modBus)
     {
-        KitClientParts.register(modBus);
+        modBus.addListener(EntityRenderersEvent.RegisterRenderers.class,
+          event -> event.registerEntityRenderer(ArenaKitParts.VENDOR.get(), VendorRenderer::new));
         PickupClientParts.register(modBus);
         BatClientParts.register(modBus);
         ReinforcementClientParts.register(modBus);
@@ -54,5 +59,7 @@ public final class ArenaClientParts
         // The lent builds and the match screen (docs/oneshot/arenes-combat-conception.md)
         BuildClientParts.register(modBus);
         MatchClientParts.register(modBus);
+        // Last: it keeps out of the markers
+        GimmickHudLayer.add(new EtiquetteGuichet());
     }
 }

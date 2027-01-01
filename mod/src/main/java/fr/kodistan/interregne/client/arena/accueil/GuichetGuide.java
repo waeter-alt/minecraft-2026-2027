@@ -10,8 +10,8 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
 import fr.kodistan.interregne.InterregneMod;
-import fr.kodistan.interregne.client.arena.ArenaKitScreen;
 import fr.kodistan.interregne.client.arena.ClientArena;
+import fr.kodistan.interregne.client.arena.builds.EcranBuilds;
 import fr.kodistan.interregne.client.arena.cine.CameraArene;
 import fr.kodistan.interregne.client.rpg.barre.BarreSorts;
 import fr.kodistan.interregne.client.tutorial.Dessin;
@@ -41,17 +41,17 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * After the welcome: the tutorial's arrow over the clerk of the player's own room and one bubble that says how he works,
- * until his counter is opened or the room left. Asks nothing of the tutorial: a player who skipped it sees this too.
+ * After the welcome: the tutorial's arrow over the clerk of the player's own room and one bubble that says which kits can
+ * be had, until his counter is opened or the room left. « Changer de kit » over him ({@code EtiquetteGuichet}) says the rest. Asks nothing of the tutorial: a player who skipped it sees this too.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 final class GuichetGuide
 {
-    static final String GESTE = " sur le guichetier pour changer de kit.";
-    static final String PRIX = "Celui de base est gratuit, les autres coûtent de l'Influence à ta ville.";
+    static final String TEXTE = "Les kits de ta classe sont à toi, les autres se débloquent avec l'Influence de ta ville.";
 
     private static final float TAILLE = 0.3F;
-    private static final double AU_DESSUS = 2.65;
+    /** Over his label. */
+    private static final double AU_DESSUS = 3.05;
     private static final int LARGEUR = 158;
     /** The bubble keeps to this much of the screen's side: the middle is for the way out, the crosshair and the bars. */
     private static final double COLONNE = 0.33;
@@ -90,7 +90,7 @@ final class GuichetGuide
         }
         final Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.level != monde || !ClientArena.inArena() || ClientArena.isDead()
-              || minecraft.screen instanceof ArenaKitScreen || !salle.salle.contains(minecraft.player.position()))
+              || minecraft.screen instanceof EcranBuilds || !salle.salle.contains(minecraft.player.position()))
         {
             InterregneMod.LOGGER.info("Accueil : flèche du guichetier retirée (arène {}, mort {}, écran {}, position {}, salle {})", ClientArena.inArena(),
               ClientArena.isDead(), minecraft.screen, minecraft.player == null ? null : minecraft.player.position(), salle.salle.box());
@@ -171,13 +171,11 @@ final class GuichetGuide
 
         final Font font = minecraft.font;
         final boolean souris = minecraft.options.keyUse.getKey().equals(InputConstants.Type.MOUSE.getOrCreate(InputConstants.MOUSE_BUTTON_RIGHT));
-        final String geste = (souris ? "Clic droit" : minecraft.options.keyUse.getTranslatedKeyMessage().getString()) + GESTE;
         final int largeur = Math.min(LARGEUR, (int) (w * COLONNE) - BORD);
-        final int retrait = Dessin.SOURIS_W + 5;
-        final List<FormattedCharSequence> haut = font.split(Component.literal(Dessin.insecables(geste)), largeur - 2 * MARGE - (souris ? retrait : 0));
-        final List<FormattedCharSequence> bas = font.split(Component.literal(Dessin.insecables(PRIX)), largeur - 2 * MARGE);
-        final int hautH = Math.max(haut.size() * LIGNE, souris ? Dessin.SOURIS_H : 0);
-        final int hauteur = MARGE + hautH + 4 + bas.size() * LIGNE + MARGE - 2;
+        final int retrait = souris ? Dessin.SOURIS_W + 5 : 0;
+        final List<FormattedCharSequence> lignes = font.split(Component.literal(Dessin.insecables(TEXTE)), largeur - 2 * MARGE - retrait);
+        final int dedans = Math.max(lignes.size() * LIGNE, souris ? Dessin.SOURIS_H : 0);
+        final int hauteur = MARGE + dedans + MARGE - 2;
         final int x = aDroite ? w - largeur - BORD : BORD;
         final int y = hauteur(x, largeur, hauteur, h);
         final float entree = Dessin.doux(Math.min(1, (Util.getMillis() - depuis) / 180F));
@@ -188,26 +186,16 @@ final class GuichetGuide
         final long now = Util.getMillis();
         if (souris)
         {
-            Dessin.souris(g, x + MARGE, y + MARGE - 1, Dessin.Bouton.DROIT, 0.5F + 0.5F * (float) Math.sin(now / 200.0));
+            // The gesture, without a word
+            Dessin.souris(g, x + MARGE, y + MARGE - 1 + (dedans - Dessin.SOURIS_H) / 2, Dessin.Bouton.DROIT, 0.5F + 0.5F * (float) Math.sin(now / 200.0));
         }
-        int ligne = y + MARGE + (hautH - haut.size() * LIGNE) / 2;
-        for (final FormattedCharSequence texte : haut)
+        int ligne = y + MARGE + (dedans - lignes.size() * LIGNE) / 2;
+        for (final FormattedCharSequence texte : lignes)
         {
-            g.drawString(font, texte, x + MARGE + (souris ? retrait : 0), ligne, Palette.INK, false);
-            ligne += LIGNE;
-        }
-        ligne = y + MARGE + hautH + 4;
-        for (final FormattedCharSequence texte : bas)
-        {
-            g.drawString(font, texte, x + MARGE, ligne, Palette.MUTED, false);
+            g.drawString(font, texte, x + MARGE + retrait, ligne, Palette.INK, false);
             ligne += LIGNE;
         }
         g.pose().popPose();
-        if (!visible)
-        {
-            final float rebond = 3 * (float) Math.sin(now / 160.0);
-            Dessin.fleche(g, ou > 0.5 ? w - 18 + rebond : 18 - rebond, h / 2F, 16, ou > 0.5 ? 0 : (float) Math.PI, Dessin.GOLD, Dessin.GOLD_EDGE);
-        }
     }
 
     /** Half way up, or over the spell bar when the player has moved it to that side. */

@@ -66,7 +66,9 @@ Décisions de Duncan, chantier `arenes-arrivee`. **Elles remplacent ce que disen
 | **Faim** | Supprimée en arène : barre cachée, jamais de perte, rien à manger (les baies de la Jungle ne se cueillent pas). La faim d'avant est rendue à la sortie. Code : `arena/ArenaFaim`, `client/arena/FaimCachee`. |
 | **Soin naturel** | Un demi-cœur par seconde après 8 s sans prendre ni donner de coup. Tout dégât reçu compte (chute, feu, lave, poison) ; un coup donné compte aussi par un projectile, un sort ou un soldat à soi. |
 | **Cœurs** | Ils ne donnent plus ni faim ni saturation ; leurs orbes filent toutes vers la barre de vie. |
-| **Réapparition** | 5 s (`reapparitionSeconds`), sans choix du kit : il se change au guichet de la salle. |
+| **Réapparition** | 5 s (`reapparitionSeconds`), avec le build qu'on portait. |
+| **Guichet** | Le guichetier de sa salle ouvre les seize builds, tant qu'on est dans la salle et près de lui : on en équipe autant qu'on veut, sans délai. Les deux builds de sa classe sont donnés, les autres se débloquent une fois pour toutes avec l'Influence de la ville. « Reprendre mon équipement » marche partout dans l'arène, depuis l'inventaire. Règles : `docs/mode-pvp.md`, §4. |
+| **« Changer de kit »** | Dessiné sur le HUD au-dessus du guichetier (`client/arena/EtiquetteGuichet`), dans sa salle et à moins de 12 blocs : l'étal ne le grise plus, le bord de l'écran ne le coupe plus, une flèche dit de quel côté se tourner. |
 | **Repères des salles** | Un drapeau à la couleur de la salle remplace la balise du toit (Ténèbres : bannière sous le balcon ; Abysses : drapeau et bannière sous la salle). |
 
 ## L'écran de match (2027-01-01) : règles changées
@@ -229,7 +231,7 @@ Chaque fonctionnalité inscrit ses sous-commandes dans `ArenaCommands.DEV` depui
 - **On y reste le temps qu'on veut** : aucune éjection (décision de Duncan du 2026-12-31 ; avant, le tremplin éjectait au bout du délai).
 - **Personne n'y monte depuis l'arène** : on n'entre dans une zone **qu'en y apparaissant** (première entrée dans l'arène comprise). Un joueur qui y pénètre autrement (grappin, Rage, batte, tremplin mal visé, allié compris) est **expulsé par téléportation** au point `sortie` de la zone (juste dehors, devant l'ouverture, au-dessus du vide ou de la glissière), puis reçoit une petite poussée vers l'arène ; particules de champ de force, son « bzzt », message une fois. La téléportation ne bute pas contre les murs d'un balcon fermé, contrairement à une vitesse imposée, et elle se vérifie en GameTest. Un intrus n'est **pas** protégé (seuls les joueurs `allowed` le sont). Un crochet de grappin ou un projectile venu de dehors qui entre dans la zone disparaît.
 - **Protection d'apparition** : les 3 s de protection (lot 1) partent **à la sortie de la zone**, plus à l'apparition. On atterrit protégé, et la protection saute toujours au premier coup donné.
-- **Changement de kit au guichet** : permis **tant qu'on est dans la zone en joueur `allowed`** (remplace la fenêtre de 15 s après la protection, devenue inutile puisque la zone protège), délai de 30 s entre deux changements gardé, munitions toujours converties et plafonnées. Techniquement : Fondations remplace dans `ArenaLoadout.counterRefusal` le test `justAppeared` par un prédicat **`ArenaLoadout.setCounterRule`** (défaut : `justAppeared`, le comportement actuel) ; la tâche zones sûres y inscrit « `allowed` et dans la zone » depuis ses parts. Elle n'édite donc ni `ArenaLoadout` ni `ArenaKitParts`.
+- **Changement de kit au guichet** : permis **tant qu'on est dans la zone en joueur `allowed`**, sans délai entre deux changements. `ArenaLoadout.setCounterRule` porte la règle (défaut : `justAppeared`, pour une arène sans zone sûre) ; les zones sûres y inscrivent « `allowed` et dans la zone » depuis leurs parts.
 
 ### 3.2 Comment
 
@@ -588,7 +590,7 @@ Règle : deux tâches sans lien de dépendance ne touchent **jamais** le même f
 | T10 | Ténèbres | idem | mêmes familles pour `tenebres` + objet Flamme + `dimension_type/arene_nuit.json` |
 | T11 | Piège | idem | mêmes familles pour `piege` |
 | T12 | Abysses | idem | mêmes familles pour `abysses` |
-| T13 | Modèles Blockbench | T2, T4, T5, T6 à T12 | `art/arene/*`, `art/guichetier/*`, modèles et textures aux chemins déjà posés (lots 1 à 4 et provisoires des tâches), `VendorRenderer`, `KitClientParts` (inscription du rendu GeckoLib du guichetier), `AirdropClientParts` (rendu du coffre), `PedestalRenderer`, `ModelShots` |
+| T13 | Modèles Blockbench | T2, T4, T5, T6 à T12 | `art/arene/*`, `art/guichetier/*`, modèles et textures aux chemins déjà posés (lots 1 à 4 et provisoires des tâches), `VendorRenderer`, `ArenaClientParts` (inscription du rendu GeckoLib du guichetier), `AirdropClientParts` (rendu du coffre), `PedestalRenderer`, `ModelShots` |
 | T15 | Vérification finale, passation, rapport | toutes | clés de secours rangées dans `lang/*.json`, `mod/docs/mode-pvp.md` (renvoi), `mod/docs/passation-arenes-pvp.md`, `mod/docs/arenes-gameplay.md` (« Livré »), rapport ; build, JUnit, GameTests ×3, UiShot complet, `checkEnv`, requêtes RouteShot/UiShot en attente supprimées |
 
 Vagues : {T0} → {T1} → {T2, T3, T4, T5, T14} → {T6 … T12} (code en parallèle, tâches lourdes en file par le verrou) → {T13} → {T15}. T13 est la seule tâche qui utilise Blockbench (une seule instance) ; elle part après les arènes parce qu'elle remplace les modèles provisoires qu'elles posent.

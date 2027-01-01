@@ -1,270 +1,40 @@
-# Sorts des kits d'arène à arme à deux mains, objets exacts des fichiers arene_kit (à deux mains, Better Combat vide la main gauche).
-# bash tools/pilote_essai.sh SandboxV2 tools/essais_touches/kits_arene.txt <images>
+# Sorts des builds prêtés à arme à deux mains, pris au vrai guichet (Better Combat vide la main gauche), dans l'arène du Feu.
+# bash tools/pilote_essai.sh SandboxV2 tools/essais_touches/kits_arene.txt <images>   (A=81 E=69 R=82 F=70, places QWERTY)
 wait 40
 tuto off
 say /gamerule doMobSpawning false
 say /gamerule sendCommandFeedback false
-say /gamemode creative
-say /tp @s 200 101 200 180 0
-wait 60
-say /fill 180 100 140 220 100 210 minecraft:stone
-say /fill 180 101 140 220 108 210 minecraft:air
-say /tp @s 200 101 200 180 0
-sol
 say /gamemode survival
+say /arene ouvrir feu
+wait 400
+say /arene rejoindre
+waitscreen 300 AccueilScreen
+key 256
+wait 40
+say /arene dev builds debloquer
+log === feu_meteore
+say /tp @s 18.5 87 0.5 -90 0
 say /effect give @s minecraft:resistance infinite 4 true
-log === mage_feu
-say /clear @s
-slot 0
-say /item replace entity @s hotbar.0 with wizards:staff_fire
-say /item replace entity @s armor.head with wizards:fire_robe_head
-say /item replace entity @s armor.chest with wizards:fire_robe_chest[spell_engine:spell_container={"pool": "wizards:spell_book/fire", "spell_ids": ["wizards:fire_breath", "wizards:fire_slash", "wizards:fire_meteor", "wizards:fire_storm", "wizards:fire_wall", "wizards:fire_hydra"]}]
-say /item replace entity @s armor.legs with wizards:fire_robe_legs
-say /item replace entity @s armor.feet with wizards:fire_robe_feet
-wait 100
-sorts
-shot ka-mage_feu
-say /kill @e[tag=h]
-say /tp @s 200 101 200 180 0
-say /summon minecraft:husk 200 101 195 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
+say /arene dev guichet
+waitscreen 60 EcranBuilds
 wait 10
-enfonce 81
-wait 4
-sorts
-wait 36
-relache 81
-wait 8
-sorts
-say /kill @e[tag=h]
-say /tp @s 200 101 200 180 0
-say /summon minecraft:husk 200 101 195 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
+click Feu
 wait 10
-enfonce 69
-wait 4
-sorts
-wait 36
-relache 69
-wait 8
-sorts
-say /kill @e[tag=h]
-say /tp @s 200 101 200 180 0
-say /summon minecraft:husk 200 101 195 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
+click Météore
 wait 10
-enfonce 82
-wait 4
-sorts
-wait 36
-relache 82
-wait 8
-sorts
-say /kill @e[tag=h]
-say /tp @s 200 101 200 180 0
-say /summon minecraft:husk 200 101 195 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
-wait 10
-enfonce 70
-wait 4
-sorts
-wait 36
-relache 70
-wait 8
-sorts
-say /kill @e[tag=h]
-say /tp @s 200 101 200 180 0
-say /summon minecraft:husk 200 101 195 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
-wait 10
-enfonce 162
-wait 4
-sorts
-wait 36
-relache 162
-wait 8
-sorts
-say /kill @e[tag=h]
-say /tp @s 200 101 200 180 0
-say /summon minecraft:husk 200 101 195 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
-wait 10
-enfonce 78
-wait 4
-sorts
-wait 36
-relache 78
-wait 8
-sorts
-log === mage_givre
-say /clear @s
-slot 0
-say /item replace entity @s hotbar.0 with wizards:staff_frost
-say /item replace entity @s armor.head with wizards:frost_robe_head
-say /item replace entity @s armor.chest with wizards:frost_robe_chest[spell_engine:spell_container={"pool": "wizards:spell_book/frost", "spell_ids": ["wizards:frost_nova", "wizards:frost_spikes", "wizards:frost_shield", "wizards:frost_lance", "wizards:frost_blizzard", "wizards:frost_elemental"]}]
-say /item replace entity @s armor.legs with wizards:frost_robe_legs
-say /item replace entity @s armor.feet with wizards:frost_robe_feet
-wait 100
-sorts
-shot ka-mage_givre
-say /kill @e[tag=h]
-say /tp @s 200 101 200 180 0
-say /summon minecraft:husk 200 101 195 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
-wait 10
-enfonce 81
-wait 4
-sorts
-wait 36
-relache 81
-wait 8
-sorts
-say /kill @e[tag=h]
-say /tp @s 200 101 200 180 0
-say /summon minecraft:husk 200 101 195 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
-wait 10
-enfonce 69
-wait 4
-sorts
-wait 36
-relache 69
-wait 8
-sorts
-say /kill @e[tag=h]
-say /tp @s 200 101 200 180 0
-say /summon minecraft:husk 200 101 195 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
-wait 10
-enfonce 82
-wait 4
-sorts
-wait 36
-relache 82
-wait 8
-sorts
-say /kill @e[tag=h]
-say /tp @s 200 101 200 180 0
-say /summon minecraft:husk 200 101 195 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
-wait 10
-enfonce 70
-wait 4
-sorts
-wait 36
-relache 70
-wait 8
-sorts
-say /kill @e[tag=h]
-say /tp @s 200 101 200 180 0
-say /summon minecraft:husk 200 101 195 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
-wait 10
-enfonce 162
-wait 4
-sorts
-wait 36
-relache 162
-wait 8
-sorts
-say /kill @e[tag=h]
-say /tp @s 200 101 200 180 0
-say /summon minecraft:husk 200 101 195 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
-wait 10
-enfonce 78
-wait 4
-sorts
-wait 36
-relache 78
-wait 8
-sorts
-log === guerrier
-say /clear @s
-slot 0
-say /item replace entity @s hotbar.0 with rogues:iron_double_axe
-say /item replace entity @s armor.head with rogues:warrior_armor_head
-say /item replace entity @s armor.chest with rogues:warrior_armor_chest[spell_engine:spell_container={"pool": "rogues:spell_book/warrior", "spell_ids": ["rogues:throw", "rogues:throw_net", "rogues:charge", "rogues:shout", "rogues:last_stand", "rogues:mortal_strike"]}]
-say /item replace entity @s armor.legs with rogues:warrior_armor_legs
-say /item replace entity @s armor.feet with rogues:warrior_armor_feet
-wait 100
-sorts
-shot ka-guerrier
-say /kill @e[tag=h]
-say /tp @s 200 101 200 180 0
-say /summon minecraft:husk 200 101 195 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
-wait 10
-enfonce 81
-wait 4
-sorts
-wait 36
-relache 81
-wait 8
-sorts
-say /kill @e[tag=h]
-say /tp @s 200 101 200 180 0
-say /summon minecraft:husk 200 101 195 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
-wait 10
-enfonce 69
-wait 4
-sorts
-wait 36
-relache 69
-wait 8
-sorts
-say /kill @e[tag=h]
-say /tp @s 200 101 200 180 0
-say /summon minecraft:husk 200 101 195 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
-wait 10
-enfonce 82
-wait 4
-sorts
-wait 36
-relache 82
-wait 8
-sorts
-say /kill @e[tag=h]
-say /tp @s 200 101 200 180 0
-say /summon minecraft:husk 200 101 195 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
-wait 10
-enfonce 70
-wait 4
-sorts
-wait 36
-relache 70
-wait 8
-sorts
-say /kill @e[tag=h]
-say /tp @s 200 101 200 180 0
-say /summon minecraft:husk 200 101 195 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
-wait 10
-enfonce 162
-wait 4
-sorts
-wait 36
-relache 162
-wait 8
-sorts
-say /kill @e[tag=h]
-say /tp @s 200 101 200 180 0
-say /summon minecraft:husk 200 101 195 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
-wait 10
-enfonce 78
-wait 4
-sorts
-wait 36
-relache 78
-wait 8
-sorts
-log === archere
-say /clear @s
-slot 0
-say /item replace entity @s hotbar.0 with archers:composite_longbow
-say /item replace entity @s hotbar.1 with minecraft:iron_sword
-say /item replace entity @s armor.head with archers:archer_armor_head
-say /item replace entity @s armor.chest with archers:archer_armor_chest[spell_engine:spell_container={"pool": "archers:spell_book/archer", "spell_ids": ["archers:power_shot", "archers:entangling_roots", "archers:barrage", "archers:rain_of_arrows", "archers:magic_arrow", "archers:spirit_wolf"]}]
-say /item replace entity @s armor.legs with archers:archer_armor_legs
-say /item replace entity @s armor.feet with archers:archer_armor_feet
-wait 100
-sorts
-shot ka-archere
-slot 1
+shot ka-fiche-feu_meteore
+click Équiper
 wait 20
-sorts
-shot ka-archere-epee
+key 256
+key 256
+key 256
 slot 0
-wait 20
+wait 40
+sorts
+shot ka-feu_meteore
 say /kill @e[tag=h]
-say /tp @s 200 101 200 180 0
-say /summon minecraft:husk 200 101 195 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
+say /tp @s 18.5 87 0.5 -90 0
+say /summon minecraft:husk 23.5 87 0.5 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
 wait 10
 enfonce 81
 wait 4
@@ -274,8 +44,8 @@ relache 81
 wait 8
 sorts
 say /kill @e[tag=h]
-say /tp @s 200 101 200 180 0
-say /summon minecraft:husk 200 101 195 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
+say /tp @s 18.5 87 0.5 -90 0
+say /summon minecraft:husk 23.5 87 0.5 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
 wait 10
 enfonce 69
 wait 4
@@ -285,8 +55,8 @@ relache 69
 wait 8
 sorts
 say /kill @e[tag=h]
-say /tp @s 200 101 200 180 0
-say /summon minecraft:husk 200 101 195 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
+say /tp @s 18.5 87 0.5 -90 0
+say /summon minecraft:husk 23.5 87 0.5 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
 wait 10
 enfonce 82
 wait 4
@@ -296,8 +66,8 @@ relache 82
 wait 8
 sorts
 say /kill @e[tag=h]
-say /tp @s 200 101 200 180 0
-say /summon minecraft:husk 200 101 195 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
+say /tp @s 18.5 87 0.5 -90 0
+say /summon minecraft:husk 23.5 87 0.5 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
 wait 10
 enfonce 70
 wait 4
@@ -306,26 +76,185 @@ wait 36
 relache 70
 wait 8
 sorts
-say /kill @e[tag=h]
-say /tp @s 200 101 200 180 0
-say /summon minecraft:husk 200 101 195 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
+log === givre_controle
+say /tp @s 18.5 87 0.5 -90 0
+say /effect give @s minecraft:resistance infinite 4 true
+say /arene dev guichet
+waitscreen 60 EcranBuilds
 wait 10
-enfonce 162
+click Givre
+wait 10
+click Contrôle
+wait 10
+shot ka-fiche-givre_controle
+click Équiper
+wait 20
+key 256
+key 256
+key 256
+slot 0
+wait 40
+sorts
+shot ka-givre_controle
+say /kill @e[tag=h]
+say /tp @s 18.5 87 0.5 -90 0
+say /summon minecraft:husk 23.5 87 0.5 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
+wait 10
+enfonce 81
 wait 4
 sorts
 wait 36
-relache 162
+relache 81
 wait 8
 sorts
 say /kill @e[tag=h]
-say /tp @s 200 101 200 180 0
-say /summon minecraft:husk 200 101 195 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
+say /tp @s 18.5 87 0.5 -90 0
+say /summon minecraft:husk 23.5 87 0.5 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
 wait 10
-enfonce 78
+enfonce 69
 wait 4
 sorts
 wait 36
-relache 78
+relache 69
+wait 8
+sorts
+say /kill @e[tag=h]
+say /tp @s 18.5 87 0.5 -90 0
+say /summon minecraft:husk 23.5 87 0.5 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
+wait 10
+enfonce 82
+wait 4
+sorts
+wait 36
+relache 82
+wait 8
+sorts
+say /kill @e[tag=h]
+say /tp @s 18.5 87 0.5 -90 0
+say /summon minecraft:husk 23.5 87 0.5 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
+wait 10
+enfonce 70
+wait 4
+sorts
+wait 36
+relache 70
+wait 8
+sorts
+log === guerrier_berserker
+say /tp @s 18.5 87 0.5 -90 0
+say /effect give @s minecraft:resistance infinite 4 true
+say /arene dev guichet
+waitscreen 60 EcranBuilds
+wait 10
+click Guerrier
+wait 10
+click Berserker
+wait 10
+shot ka-fiche-guerrier_berserker
+click Équiper
+wait 20
+key 256
+key 256
+key 256
+slot 0
+wait 40
+sorts
+shot ka-guerrier_berserker
+say /kill @e[tag=h]
+say /tp @s 18.5 87 0.5 -90 0
+say /summon minecraft:husk 23.5 87 0.5 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
+wait 10
+enfonce 81
+wait 4
+sorts
+wait 36
+relache 81
+wait 8
+sorts
+say /kill @e[tag=h]
+say /tp @s 18.5 87 0.5 -90 0
+say /summon minecraft:husk 23.5 87 0.5 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
+wait 10
+enfonce 69
+wait 4
+sorts
+wait 36
+relache 69
+wait 8
+sorts
+say /kill @e[tag=h]
+say /tp @s 18.5 87 0.5 -90 0
+say /summon minecraft:husk 23.5 87 0.5 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
+wait 10
+enfonce 82
+wait 4
+sorts
+wait 36
+relache 82
+wait 8
+sorts
+say /kill @e[tag=h]
+say /tp @s 18.5 87 0.5 -90 0
+say /summon minecraft:husk 23.5 87 0.5 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
+wait 10
+enfonce 70
+wait 4
+sorts
+wait 36
+relache 70
+wait 8
+sorts
+log === archer_precision
+say /tp @s 18.5 87 0.5 -90 0
+say /effect give @s minecraft:resistance infinite 4 true
+say /arene dev guichet
+waitscreen 60 EcranBuilds
+wait 10
+click Archer
+wait 10
+click Précision
+wait 10
+shot ka-fiche-archer_precision
+click Équiper
+wait 20
+key 256
+key 256
+key 256
+slot 0
+wait 40
+sorts
+shot ka-archer_precision
+say /kill @e[tag=h]
+say /tp @s 18.5 87 0.5 -90 0
+say /summon minecraft:husk 23.5 87 0.5 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
+wait 10
+enfonce 81
+wait 4
+sorts
+wait 36
+relache 81
+wait 8
+sorts
+say /kill @e[tag=h]
+say /tp @s 18.5 87 0.5 -90 0
+say /summon minecraft:husk 23.5 87 0.5 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
+wait 10
+enfonce 69
+wait 4
+sorts
+wait 36
+relache 69
+wait 8
+sorts
+say /kill @e[tag=h]
+say /tp @s 18.5 87 0.5 -90 0
+say /summon minecraft:husk 23.5 87 0.5 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
+wait 10
+enfonce 82
+wait 4
+sorts
+wait 36
+relache 82
 wait 8
 sorts
 quit

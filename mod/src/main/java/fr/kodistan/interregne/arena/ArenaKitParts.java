@@ -4,7 +4,6 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.build.ArenaBuildActions;
 import fr.kodistan.interregne.arena.build.ArenaOwnGear;
 import fr.kodistan.interregne.arena.entity.ArenaVendor;
-import fr.kodistan.interregne.network.ArenaKitChoicePayload;
 import fr.kodistan.interregne.network.ArenaLeavePayload;
 import net.minecraft.ChatFormatting;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -157,10 +156,5 @@ public final class ArenaKitParts
                 }
             });
         }
-    }
-
-    /** The old kit menu, which nothing opens any more: does nothing, until its packets are removed. */
-    public static void onChoice(final ArenaKitChoicePayload payload, final IPayloadContext context)
-    {
     }
 }

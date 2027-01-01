@@ -816,10 +816,6 @@ public final class Config
       .comment("Influence for an arena objective that does not say")
       .defineInRange("influenceObjectiveDefault", 5, 0, 1000);
 
-    public static final ModConfigSpec.IntValue ARENA_KIT_SWAP_COOLDOWN_SECONDS = BUILDER
-      .comment("Shortest time between two kit changes at the counter")
-      .defineInRange("kitSwapCooldownSeconds", 30, 0, 600);
-
     public static final ModConfigSpec.IntValue ARENA_BUILD_UNLOCK_PRICE = BUILDER
       .comment("Influence to unlock an arena build, paid once by the player's town")
       .defineInRange("buildUnlockPrice", 50, 0, 100000);
