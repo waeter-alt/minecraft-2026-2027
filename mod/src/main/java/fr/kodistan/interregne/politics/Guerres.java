@@ -367,10 +367,12 @@ public final class Guerres
         {
             Pillages.get(server).accorder(a, d, server.overworld().getGameTime() + war.revanche());
         }
-        Diplomacy.notifyMembers(server, attaquante, "La guerre contre " + defenseure.getName() + " est annulée. " + raison
-          + (war.influence() > 0 ? " " + war.influence() + " d'Influence rendus à ta ville."
-                : war.revanche() > 0 ? " Tu peux encore l'attaquer sans Influence pendant " + duree(war.revanche()) + "." : ""));
-        Diplomacy.notifyMembers(server, defenseure, "La guerre contre " + attaquante.getName() + " est annulée. " + raison);
+        final String nouvelle = "La guerre contre " + defenseure.getName() + " est annulée. " + raison
+          + (war.influence() > 0 ? " " + war.influence() + " d'Influence rendus à ta ville." : "");
+        Diplomacy.prevenir(server, attaquante, nouvelle
+          + (war.influence() <= 0 && war.revanche() > 0 ? " Tu peux encore l'attaquer sans Influence pendant " + duree(war.revanche()) + "." : ""), nouvelle);
+        final String chezElle = "La guerre contre " + attaquante.getName() + " est annulée. " + raison;
+        Diplomacy.prevenir(server, defenseure, chezElle, chezElle);
         Rivale.onVengeanceManquee(server, attaquante, defenseure);
         Alliances.broadcast(server, attaquante, defenseure);
         return true;
@@ -415,7 +417,7 @@ public final class Guerres
     @SubscribeEvent
     public static void onServerStarted(final ServerStartedEvent event)
     {
-        annulerTout(event.getServer(), "Le serveur a redémarré.");
+        annulerTout(event.getServer(), event.getServer().isDedicatedServer() ? "Le serveur a redémarré." : "La partie a été relancée.");
     }
 
     /** A war with neither march nor battle would last for ever: nothing else ends it. */

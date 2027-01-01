@@ -77,6 +77,13 @@ public record WarRecapPayload(boolean victory, int outcome, String winner, Strin
       buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarLong(), buf.readVarInt(), buf.readVarLong(), buf.readVarLong(),
       buf.readVarLong(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt()));
 
+    /** The same, read later: what is left of the shield now. */
+    public WarRecapPayload abri(final long ticks)
+    {
+        return new WarRecapPayload(victory, outcome, winner, loser, winnerFlag, loserFlag, durationTicks, sent, lost, destroyed, loot, fallen, tribute, influence, ticks,
+          aidReceived, aidFallen, caisses);
+    }
+
     /** A war that ended with a winner and a loser (shield, Influence, gold or red tiles). */
     public boolean decisive()
     {

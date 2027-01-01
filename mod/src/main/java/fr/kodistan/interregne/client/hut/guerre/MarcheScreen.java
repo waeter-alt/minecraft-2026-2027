@@ -173,7 +173,7 @@ public final class MarcheScreen extends EcranGuerre
             });
             return;
         }
-        final Component perte = gras(rivale ? "Tu ne perds rien, et tu pourras l'attaquer de nouveau."
+        final Component perte = gras(rivale ? "Tes couronnes et ta ville restent intactes, et tu pourras l'attaquer de nouveau."
           : "Tu perds la guerre" + (guerre.tributSiPerdu() > 0 ? " et " + Wallet.couronnes(guerre.tributSiPerdu(), null) : "") + ".");
         centre(graphics, perte, cx, y - 4 - 10 * font.split(perte, w - 16).size(), w - 16, rivale ? Palette.INK : Palette.RED);
         bouton(graphics, mouseX, mouseY, cx - bw - 3, y, bw, Ui.BUTTON_H, "Confirmer", Ui.ButtonStyle.DANGER, true, () -> {

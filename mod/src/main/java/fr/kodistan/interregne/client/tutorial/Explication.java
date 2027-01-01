@@ -159,11 +159,14 @@ public enum Explication
      * What « Pille la ville ennemie ! » says under each of its three drawings.
      *
      * @param depot the rival has a Dépôt to destroy; without one its crates come with the victory
+     * @param couronnes what an earlier attack has left to take, and {@code caisses}
      */
-    static List<List<String>> gains(final boolean depot)
+    static List<List<String>> gains(final boolean depot, final int couronnes, final int caisses)
     {
         final List<String> victoire = List.of("Gagne la guerre", "pour en recevoir.");
-        return List.of(List.of("Chaque bâtiment", "détruit en rapporte."), depot ? List.of("Détruis son dépôt", "pour les prendre.") : victoire, victoire);
+        final List<String> prises = List.of("Tu les as", "déjà prises.");
+        return List.of(couronnes > 0 ? List.of("Chaque bâtiment", "détruit en rapporte.") : prises,
+          caisses <= 0 ? prises : depot ? List.of("Détruis son dépôt", "pour les prendre.") : victoire, victoire);
     }
 
     /** « de Grisemont », « d'Aubrac ». */

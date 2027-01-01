@@ -677,7 +677,8 @@ public final class ExplicationScreen extends Screen
         g.pose().popPose();
 
         final String[] noms = {"Couronnes", "Caisses", "Influence"};
-        final List<List<String>> gains = Explication.gains(fr.kodistan.interregne.network.RivaleSyncPayload.lastReceived.depot());
+        final var rivale = fr.kodistan.interregne.network.RivaleSyncPayload.lastReceived;
+        final List<List<String>> gains = Explication.gains(rivale.depot(), rivale.couronnes(), rivale.caisses());
         for (int i = 0; i < noms.length; i++)
         {
             // One after the other, a little too large before they settle

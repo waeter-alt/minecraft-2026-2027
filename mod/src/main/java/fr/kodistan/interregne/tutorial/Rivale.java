@@ -259,7 +259,18 @@ public final class Rivale
             data.changer();
             return;
         }
-        // Defence won: the war ends without a shield on anyone, the player's turn
+        repousse(server, attacker, defender);
+    }
+
+    /** Its assault on the player's town is repelled: their war ends without a shield on anyone, the player's turn. */
+    public static void repousse(final MinecraftServer server, final IColony attacker, final IColony defender)
+    {
+        final RivaleData data = RivaleData.get(server);
+        final RivaleData.Entree e = data.entreeSiPresente(defender.getID());
+        if (e == null || e.rivale != attacker.getID() || e.phase != RivaleData.DEFENSE)
+        {
+            return;
+        }
         Wars.get(server).end(attacker.getID(), defender.getID());
         if (aDesRuines(server.overworld(), defender))
         {
@@ -268,6 +279,7 @@ public final class Rivale
         e.phase = RivaleData.VENGEANCE;
         data.changer();
         Tutorial.onGuerre(defender, null, Parcours.REPOUSSE);
+        fr.kodistan.interregne.politics.Diplomacy.absents(server, defender, "L'assaut de " + e.nom + " sur ta ville est repoussé.");
         envoyer(server, defender, e);
     }
 
@@ -297,6 +309,8 @@ public final class Rivale
             data.changer();
             // Whatever the way here (an admin's war), a rival gone attacks no more: its assault counts as repelled
             Tutorial.onGuerre(winner, null, Parcours.REPOUSSE);
+            // Its troops called back from the road have just taken this one off
+            Tutorial.onGuerre(winner, null, Parcours.ATTAQUE);
             Tutorial.onGuerre(winner, null, Parcours.CONQUETE);
             Butin.bilan(server, winner, prise);
             envoyer(server, winner, prise);
@@ -457,8 +471,9 @@ public final class Rivale
                         return;
                     }
                 }
-                // It is built while its messenger and its first troops keep the player busy at home
-                e.phase = RivaleData.DEFENSE;
+                // It is built while its messenger and its first troops keep the player busy at home. Rebuilt after its assault
+                // was repelled, it is the player's turn still
+                e.phase = Tutorial.entry(server, ville).actions().contains(Parcours.REPOUSSE) ? RivaleData.VENGEANCE : RivaleData.DEFENSE;
                 e.pret = false;
                 e.prochain = now + MESSAGER_TICKS;
                 data.changer();
@@ -508,10 +523,12 @@ public final class Rivale
                 relever(server, ville, e);
                 if (colonie(level, e.rivale) == null)
                 {
-                    relacher(level, e);
-                    e.rivale = -1;
-                    e.phase = RivaleData.DETRUITE;
+                    // Deleted by hand: rebuilt, to be attacked again. What was already taken from it stays counted
+                    supprimer(level, e);
+                    e.phase = RivaleData.A_BATIR;
+                    e.prochain = 0;
                     data.changer();
+                    Tutorial.aRefaire(ville, List.of(Parcours.ATTAQUE));
                 }
             }
             case RivaleData.DETRUITE ->
@@ -966,6 +983,13 @@ public final class Rivale
     static boolean aSonDepot(final IColony rival)
     {
         return rival.getBuildingManager().getBuildings().values().stream().anyMatch(fr.kodistan.interregne.region.BuildingDepotRegional.class::isInstance);
+    }
+
+    /** Whether that Dépôt still stands. */
+    private static boolean depotDebout(final ServerLevel level, final IColony rival)
+    {
+        return rival.getBuildingManager().getBuildings().values().stream()
+                 .anyMatch(b -> b instanceof fr.kodistan.interregne.region.BuildingDepotRegional && !WarAssaults.isRuined(level, b.getPosition()));
     }
 
     /** Makes the town's ground flat at the height of its town hall, over several seconds; true once done. */
@@ -1427,7 +1451,10 @@ public final class Rivale
             default -> RivaleSyncPayload.EN_ROUTE;
         };
         final IColony rival = e.batie ? colonie(level, e.rivale) : null;
-        return new RivaleSyncPayload(e.nom, e.centre.asLong(), phase, e.messager == null ? 0L : e.messagerPos.asLong(), rival == null || aSonDepot(rival));
+        // Beaten, its page is read again for what a war brings in: as before the first blow
+        final boolean vaincue = e.phase == RivaleData.DETRUITE;
+        return new RivaleSyncPayload(e.nom, e.centre.asLong(), phase, e.messager == null ? 0L : e.messagerPos.asLong(), rival == null || vaincue || depotDebout(level, rival),
+          vaincue ? Butin.COURONNES : Butin.COURONNES - e.couronnesPrises, vaincue ? Butin.CAISSES : Butin.CAISSES - e.caissesPrises);
     }
 
     private static void envoyer(final MinecraftServer server, final IColony ville, final RivaleData.Entree e)

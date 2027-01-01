@@ -67,6 +67,13 @@ public final class ButinTests
         helper.assertTrue(apres.depuis(avant).equals("+" + couronnes + " couronnes, +" + caisses + " caisses, +" + influence + " Influence"), quand + " : " + apres.depuis(avant));
     }
 
+    /** What the windows say is still to take. */
+    private static void reste(final GameTestHelper helper, final Monde m, final RivaleData.Entree e, final boolean depot, final int couronnes, final int caisses, final String quand)
+    {
+        final var vu = Rivale.etat(m.level(), m.ville(), e);
+        helper.assertTrue(vu.depot() == depot && vu.couronnes() == couronnes && vu.caisses() == caisses, quand + ", il reste : " + vu);
+    }
+
     private static void depot(final Monde m)
     {
         final BlockPos pos = m.level().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, m.ville().getCenter().offset(-20, 0, -20));
@@ -143,6 +150,11 @@ public final class ButinTests
             helper.assertTrue(WarAssaults.hasAssault(rival), "l'assaut ne part pas");
             tomber(helper, rival, BuildingDepotRegional.class);
             gagne(helper, avant[0], Soldes.de(m), Butin.PAR_BATIMENT, Butin.CAISSES, 0, "le dépôt détruit");
+            reste(helper, m, e, false, Butin.COURONNES - Butin.PAR_BATIMENT, 0, "le dépôt détruit");
+            // Fallen without room for its crates: they no longer wait in it
+            e.caissesPrises = 0;
+            reste(helper, m, e, false, Butin.COURONNES - Butin.PAR_BATIMENT, Butin.CAISSES, "le dépôt détruit, ses caisses sans place");
+            e.caissesPrises = Butin.CAISSES;
             helper.assertTrue(RegionData.get(m.server()).comptoir(m.ville()).spoils[0] == 0, "des caisses que la ville produit déjà");
             final String refus = Diplomacy.apply(m.joueur(), m.ville(), rival, DiplomacyActionPayload.SE_RENDRE);
             helper.assertTrue(refus == null && !fait(m, Parcours.ATTAQUE), "l'échec ne redemande pas l'attaque : " + refus);

@@ -41,6 +41,8 @@ public final class WarRecapScreen extends ParchmentScreen
     private final WarRecapPayload recap;
     private final List<Tile> tiles = new ArrayList<>();
     private long openedAt = -1;
+    /** Those that came while this one was open: each opens once the one before is closed. */
+    private final List<WarRecapPayload> suivants = new ArrayList<>();
 
     /** Neutral, good for the reader, bad for the reader. */
     private enum Tone { NEUTRAL, GOOD, BAD, INFLUENCE }
@@ -103,7 +105,25 @@ public final class WarRecapScreen extends ParchmentScreen
 
     public static void open(final WarRecapPayload recap)
     {
+        if (Minecraft.getInstance().screen instanceof WarRecapScreen ouvert)
+        {
+            ouvert.suivants.add(recap);
+            return;
+        }
         Minecraft.getInstance().setScreen(new WarRecapScreen(recap));
+    }
+
+    @Override
+    public void onClose()
+    {
+        if (suivants.isEmpty())
+        {
+            super.onClose();
+            return;
+        }
+        final WarRecapScreen suivant = new WarRecapScreen(suivants.removeFirst());
+        suivant.suivants.addAll(suivants);
+        Minecraft.getInstance().setScreen(suivant);
     }
 
     private static Runnable3 item(final ItemLike item)

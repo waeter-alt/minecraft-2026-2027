@@ -144,7 +144,7 @@ public final class ColonyGone
             final IColony survivor = others.apply(other);
             if (survivor != null)
             {
-                Diplomacy.notifyMembers(server, survivor, warEnd);
+                Diplomacy.prevenir(server, survivor, warEnd, warEnd);
             }
         }
         for (final int other : touched)

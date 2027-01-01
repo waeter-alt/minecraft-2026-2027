@@ -85,8 +85,11 @@ class ExplicationTest
         assertFalse(butin.retenue(Parcours.byId(Parcours.VENGEANCE), 1001));
         assertEquals(List.of("Pille la ville ennemie !"), butin.annonce(null, ""));
         assertEquals(List.of(List.of("Chaque bâtiment", "détruit en rapporte."), List.of("Détruis son dépôt", "pour les prendre."), List.of("Gagne la guerre", "pour en recevoir.")),
-          Explication.gains(true));
-        assertEquals(List.of("Gagne la guerre", "pour en recevoir."), Explication.gains(false).get(1), "pas de dépôt à détruire");
+          Explication.gains(true, 300, 6));
+        assertEquals(List.of("Gagne la guerre", "pour en recevoir."), Explication.gains(false, 300, 6).get(1), "pas de dépôt à détruire");
+        assertEquals(List.of(List.of("Chaque bâtiment", "détruit en rapporte."), List.of("Tu les as", "déjà prises."), List.of("Gagne la guerre", "pour en recevoir.")),
+          Explication.gains(false, 240, 0), "ses caisses déjà prises");
+        assertEquals(List.of("Tu les as", "déjà prises."), Explication.gains(false, 0, 0).get(0), "ses couronnes déjà prises");
     }
 
     @Test

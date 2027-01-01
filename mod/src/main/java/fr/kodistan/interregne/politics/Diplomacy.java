@@ -291,10 +291,22 @@ public final class Diplomacy
         }
         Guerres.rappeler(server, attacker, d);
         Guerres.oublierReapparitions(server, a, d);
-        final boolean attaque = issue == Issue.VICTOIRE_ATTAQUANT;
-        settle(server, attacker, defender, attaque ? WarRecapPayload.CONQUETE : WarRecapPayload.REDDITION_ATTAQUANTE,
-          (attaque ? "§c" + attacker.getName() + " l'emporte§r sur " + defender.getName() : "§a" + defender.getName() + " l'emporte§r sur " + attacker.getName())
-            + " : la guerre est close par l'Intendance.", 0, true);
+        final String close = " : la guerre est close par l'Intendance.";
+        if (issue == Issue.VICTOIRE_ATTAQUANT)
+        {
+            // All that a taken town hall gives: without it, the tutorial's rival would stand, to be beaten and paid for again
+            victory(server, attacker, defender, "§c" + attacker.getName() + " l'emporte§r sur " + defender.getName() + close);
+        }
+        else if (fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, d, a))
+        {
+            // As when its assault is repelled: otherwise it would attack again
+            notifyMembers(server, defender, "§a" + defender.getName() + " l'emporte§r sur " + attacker.getName() + close);
+            fr.kodistan.interregne.tutorial.Rivale.repousse(server, attacker, defender);
+        }
+        else
+        {
+            settle(server, attacker, defender, WarRecapPayload.REDDITION_ATTAQUANTE, "§a" + defender.getName() + " l'emporte§r sur " + attacker.getName() + close, 0, true);
+        }
         return null;
     }
 
@@ -303,8 +315,13 @@ public final class Diplomacy
      */
     public static void victory(final MinecraftServer server, final IColony winner, final IColony loser)
     {
+        victory(server, winner, loser, loser.getName() + " est tombée : " + winner.getName() + " a pris son hôtel de ville.");
+    }
+
+    private static void victory(final MinecraftServer server, final IColony winner, final IColony loser, final String news)
+    {
         fr.kodistan.interregne.tutorial.Butin.solder(server, winner, loser);
-        settle(server, winner, loser, WarRecapPayload.CONQUETE, loser.getName() + " est tombée : " + winner.getName() + " a pris son hôtel de ville.", 0, true);
+        settle(server, winner, loser, WarRecapPayload.CONQUETE, news, 0, true);
         fr.kodistan.interregne.tutorial.Rivale.onVictoire(server, winner, loser);
     }
 
@@ -357,7 +374,7 @@ public final class Diplomacy
         if (rivaleGagne)
         {
             notifyMembers(server, loser, loser == defender ? "Tes bâtiments se relèvent sans frais. Reparle au messager pour réessayer."
-                                           : "Tu n'as rien perdu : attaque-la de nouveau quand tu veux.");
+                                           : "Tes couronnes et ta ville sont intactes : attaque-la de nouveau quand tu veux.");
         }
         else if (protege)
         {
@@ -374,9 +391,16 @@ public final class Diplomacy
           rivaleGagne ? WarRecapPayload.TUTO : protege ? shieldTicks : 0L, aid);
     }
 
+    /** Every member of this town, here or not; nobody for the tutorial's rival, whose owner is a stand-in. */
+    private static java.util.Set<java.util.UUID> membres(final MinecraftServer server, final IColony colony)
+    {
+        return fr.kodistan.interregne.tutorial.Rivale.estRivale(server, colony.getID()) ? java.util.Set.of()
+                 : colony.getPermissions().getPlayers().keySet().stream().filter(id -> Membership.isMember(colony, id)).collect(java.util.stream.Collectors.toSet());
+    }
+
     /**
      * Opens the recap screen for both colonies' online members (victory side for the winner's, defeat side for the
-     * loser's; for a break, "winner" is the colony that broke).
+     * loser's; for a break, "winner" is the colony that broke). Those who are away read a war's when they come back.
      */
     private static void sendRecap(final MinecraftServer server, final IColony winner, final IColony loser, final int outcome, final long[] tally,
                                   final long duration, final long tribute, final long influence, final long shieldTicks, final int[] aid)
@@ -402,6 +426,21 @@ public final class Diplomacy
             {
                 PacketDistributor.sendToPlayer(player, recap);
             }
+        }
+        if (outcome == WarRecapPayload.BREAK)
+        {
+            return;
+        }
+        final java.util.Set<java.util.UUID> gagnants = membres(server, winner);
+        final java.util.Set<java.util.UUID> absents = new java.util.HashSet<>(gagnants);
+        absents.addAll(membres(server, loser));
+        absents.removeIf(id -> server.getPlayerList().getPlayer(id) != null);
+        for (final java.util.UUID absent : absents)
+        {
+            final WarRecapPayload recap = new WarRecapPayload(gagnants.contains(absent), outcome, winner.getName(), loser.getName(), winnerFlag, loserFlag, duration,
+              (int) tally[Wars.SENT], (int) tally[Wars.LOST], (int) tally[Wars.DESTROYED], tally[Wars.LOOT],
+              (int) tally[Wars.FALLEN], tribute, influence, shieldTicks, aid[0], aid[1], (int) tally[Wars.CRATES]);
+            fr.kodistan.interregne.tutorial.Effondrement.bilanAuRetour(server, absent, recap, shieldTicks > 0 ? loser.getID() : WarRules.PERSONNE);
         }
     }
 
@@ -442,6 +481,29 @@ public final class Diplomacy
     public static void notifyMembers(final MinecraftServer server, final IColony colony, final String text)
     {
         notifyMembers(server, colony, Component.literal(text));
+    }
+
+    /**
+     * {@link #notifyMembers} for news nobody may miss: the members who are away read {@code absent} when they come back.
+     *
+     * @param absent a sentence beginning with an article, true whenever it is read (no time left in it)
+     */
+    public static void prevenir(final MinecraftServer server, final IColony colony, final String text, final String absent)
+    {
+        notifyMembers(server, colony, text);
+        absents(server, colony, absent);
+    }
+
+    /** {@link #prevenir} for the members who are away only: those here have seen it. */
+    public static void absents(final MinecraftServer server, final IColony colony, final String absent)
+    {
+        for (final java.util.UUID id : membres(server, colony))
+        {
+            if (server.getPlayerList().getPlayer(id) == null)
+            {
+                Absents.get(server).garder(id, absent);
+            }
+        }
     }
 
     private static void notifyMembers(final MinecraftServer server, final IColony colony, final Component text)
