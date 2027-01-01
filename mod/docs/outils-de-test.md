@@ -431,7 +431,7 @@ Une route enregistrée à la main par un test, sans chantier, n'a pas de mémoir
 bash ~/.claude/skills/oneshot/heavy.sh "guerre réduit" -- bash tools/guerre_simple.sh reduit
 # un ou deux clients cachés : en plus, les images du rassemblement, de la brèche et du repli
 ONESHOT_TIMEOUT=5400 bash ~/.claude/skills/oneshot/heavy.sh "guerre images" -- bash tools/guerre_simple/clients.sh 2
-# deux joueurs par les vrais écrans, environ 35 min : attaquer, se rendre, s'allier, piller, se venger, se battre
+# deux joueurs par les vrais écrans, environ 20 min : attaquer, se rendre, s'allier, piller, se venger, se battre
 ONESHOT_TIMEOUT=7200 bash ~/.claude/skills/oneshot/heavy.sh "guerre à deux" -- bash tools/guerre_simple/clients.sh jeu
 ```
 
