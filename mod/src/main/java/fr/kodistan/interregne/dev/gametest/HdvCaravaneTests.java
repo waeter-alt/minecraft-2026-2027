@@ -217,7 +217,7 @@ public final class HdvCaravaneTests
         }
         final Contract contract = contracts.dispatchHotelVentes(NEXT_COLONY.incrementAndGet(), List.of(new ItemStack(Items.GHAST_TEAR, 70)), road(helper, 20));
         final BlockPos at = helper.absolutePos(new BlockPos(3, 1, 3));
-        contracts.plunder(level, contract, at, id -> null);
+        contracts.plunder(level, contract, at, id -> null, null);
         final int tears = level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(4)).stream().filter(item -> item.getItem().is(Items.GHAST_TEAR))
                             .mapToInt(item -> item.getItem().getCount()).sum();
         if (contracts.byId(contract.id) != null || tears != 70)

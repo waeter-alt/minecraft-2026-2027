@@ -12,6 +12,7 @@ import fr.kodistan.interregne.colony.Immigration;
 import fr.kodistan.interregne.colony.Intendance;
 import fr.kodistan.interregne.commerce.Contracts;
 import fr.kodistan.interregne.commerce.ImperialRoutes;
+import fr.kodistan.interregne.commerce.Pillages;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.garrison.Garrison;
 import fr.kodistan.interregne.garrison.GarrisonRoster;
@@ -89,12 +90,12 @@ public final class ColonyGone
         endRelations(server, colony, colonies, "La ville " + name + " a disparu : la guerre prend fin.");
         RouteRegistry.get(server).forgetColony(colony);
         forgetOwnData(server, colony, founding);
-        InterregneMod.LOGGER.info("[colonie supprimée] #{} ({}) : guerres, assauts, aides, alliances, contrats, routes, Influence, trésor, région, murailles, "
+        InterregneMod.LOGGER.info("[colonie supprimée] #{} ({}) : guerres, assauts, aides, alliances, contrats, pillages, routes, Influence, trésor, région, murailles, "
                                     + "dîme, garnison, cartes et couleur effacés", colony, name);
     }
 
     /**
-     * Ends everything that ties this colony to the others (assaults, wars, lent guards, alliances, contracts) and forgets
+     * Ends everything that ties this colony to the others (assaults, wars, lent guards, alliances, contracts, plunders) and forgets
      * its Influence, with no winner and no loot; the opponents are told {@code warEnd} and every touched colony's
      * alliances are sent again. Shared by a deletion and an abandoned town (politics/membres/Abandon), which keeps its
      * roads, treasury, region, walls and the rest.
@@ -135,6 +136,7 @@ public final class ColonyGone
 
         touched.addAll(Alliances.get(server).removeColony(colony));
         Contracts.get(server).cancelOf(server, colony, others);
+        Pillages.get(server).forget(colony);
         Influence.forget(server, colony);
 
         for (final int other : opponents)
@@ -243,6 +245,7 @@ public final class ColonyGone
         ids.addAll(Wars.get(server).colonyIds());
         ids.addAll(AllyAid.get(server).colonyIds());
         ids.addAll(Contracts.get(server).colonyIds());
+        ids.addAll(Pillages.get(server).colonyIds());
         ids.addAll(RouteRegistry.get(server).colonyIds());
         ids.addAll(Influence.colonyIds(server));
         ids.addAll(ImperialRoutes.get(server).colonyIds());

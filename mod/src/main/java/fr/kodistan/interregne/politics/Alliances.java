@@ -247,7 +247,7 @@ public final class Alliances extends SavedData
               war == null || war.etat() == Wars.Etat.BATAILLE ? 0 : war.arrivee() == Wars.SANS_ARRIVEE ? DiplomacySyncPayload.ATTEND_LE_JOUEUR : secondes(war.arrivee() - now),
               war != null && war.attacker() == me,
               war == null ? 0 : war.etat() == Wars.Etat.MARCHE ? WarMarches.effectif(war.attacker(), war.defender()) : WarAssaults.troopsOf(war.defender() == you ? other : colony).size(),
-              0, WarRules.tributSiPerdu(server, colony, other), prix.influence(), prix.route(), road, roadIndex >= 0 ? routes.level(roadIndex) : 1, roadWhy,
+              war == null ? secondes(prix.revanche()) : 0, WarRules.tributSiPerdu(server, colony, other), prix.influence(), prix.route(), road, roadIndex >= 0 ? routes.level(roadIndex) : 1, roadWhy,
               aid.reserve(me, you), aid.reserve(you, me), aid.isEngaged(me, you) ? aid.alive(me, you) : -1, aid.isEngaged(you, me) ? aid.alive(you, me) : -1));
         }
         return new DiplomacySyncPayload(colony.getID(), Garrison.available(server, colony, Garrison.LEGIONNAIRE), Garrison.available(server, colony, Garrison.ARCHERE),

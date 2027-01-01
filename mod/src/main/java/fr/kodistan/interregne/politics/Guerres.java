@@ -5,6 +5,7 @@ import com.minecolonies.api.colony.IColonyManager;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.admin.Pause;
+import fr.kodistan.interregne.commerce.Pillages;
 import fr.kodistan.interregne.pvp.SafeZones;
 import fr.kodistan.interregne.economy.PaiementVille;
 import fr.kodistan.interregne.economy.RegionalTreasury;
@@ -153,7 +154,7 @@ public final class Guerres
         {
             return impaye;
         }
-        partir(server, ville, cible, legionnaires, archeres, prix.influence(), prix.route() > 0 ? route[0] : null);
+        partir(server, ville, cible, legionnaires, archeres, prix.influence(), prix.revanche(), prix.route() > 0 ? route[0] : null);
         if (tuto)
         {
             Rivale.onDeclaration(server, ville, cible, player);
@@ -178,7 +179,7 @@ public final class Guerres
         {
             return attaquante.getName() + " n'a aucun soldat dans sa garnison.";
         }
-        partir(server, attaquante, cible, legionnaires, archeres, 0, null);
+        partir(server, attaquante, cible, legionnaires, archeres, 0, 0, null);
         if (tuto)
         {
             Rivale.onDeclaration(server, attaquante, cible, null);
@@ -217,12 +218,20 @@ public final class Guerres
         return cible.getBuildingManager().getBuildings().isEmpty() ? cible.getName() + " n'a aucun bâtiment." : null;
     }
 
-    /** Everything is checked and paid: the soldiers leave, the war is on. */
+    /**
+     * Everything is checked and paid: the soldiers leave, the war is on.
+     *
+     * @param revanche ticks left on the revenge right this attack uses up, 0 when it uses none
+     */
     private static void partir(final MinecraftServer server, final IColony attaquante, final IColony cible, final int legionnaires, final int archeres,
-      final long influence, @Nullable final PaiementVille route)
+      final long influence, final long revanche, @Nullable final PaiementVille route)
     {
         final int a = attaquante.getID();
         final int d = cible.getID();
+        if (revanche > 0)
+        {
+            Pillages.get(server).consommer(a, d);
+        }
         final boolean alliees = Alliances.get(server).areAllied(a, d);
         final boolean tuto = Rivale.estRivaleDe(server, a, d);
         final boolean tracer = PrixAttaque.routeManque(server, a, d);
@@ -235,7 +244,7 @@ public final class Guerres
         final List<Integer> legion = Garrison.depart(server, attaquante, Garrison.LEGIONNAIRE, legionnaires);
         final List<Integer> arcs = Garrison.depart(server, attaquante, Garrison.ARCHERE, archeres);
         // The tutorial's assault waits for the player: fought without him, he would win a war he never saw
-        Wars.get(server).ouvrir(a, d, now, tuto ? Wars.SANS_ARRIVEE : now + marche(), influence, 0);
+        Wars.get(server).ouvrir(a, d, now, tuto ? Wars.SANS_ARRIVEE : now + marche(), influence, revanche);
         WarMarches.partir(a, d, legion, arcs);
         if (tracer)
         {
@@ -324,8 +333,8 @@ public final class Guerres
     }
 
     /**
-     * The war never was: no winner, shield nor tribute, the Influence really paid is given back (and the revenge right, once
-     * {@code War.revanche} is filled), the troops go home and the ground is let go. A road already paid stays.
+     * The war never was: no winner, shield nor tribute, the Influence really paid is given back, or the revenge right with the
+     * time it had left, the troops go home and the ground is let go. A road already paid stays.
      *
      * @param raison a whole sentence, told to both towns
      * @return whether there was such a war
@@ -341,7 +350,7 @@ public final class Guerres
         {
             return false;
         }
-        InterregneMod.LOGGER.info("[war] guerre de {} contre {} annulée : {} (Influence rendue : {})", a, d, raison, war.influence());
+        InterregneMod.LOGGER.info("[war] guerre de {} contre {} annulée : {} (Influence rendue : {}, revanche rendue : {} ticks)", a, d, raison, war.influence(), war.revanche());
         if (attaquante != null)
         {
             if (war.influence() > 0)
@@ -356,8 +365,13 @@ public final class Guerres
         {
             return true;
         }
+        if (war.revanche() > 0)
+        {
+            Pillages.get(server).accorder(a, d, server.overworld().getGameTime() + war.revanche());
+        }
         Diplomacy.notifyMembers(server, attaquante, "La guerre contre " + defenseure.getName() + " est annulée. " + raison
-          + (war.influence() > 0 ? " " + war.influence() + " d'Influence rendus à ta ville." : ""));
+          + (war.influence() > 0 ? " " + war.influence() + " d'Influence rendus à ta ville."
+                : war.revanche() > 0 ? " Tu peux encore l'attaquer sans Influence pendant " + duree(war.revanche()) + "." : ""));
         Diplomacy.notifyMembers(server, defenseure, "La guerre contre " + attaquante.getName() + " est annulée. " + raison);
         Rivale.onVengeanceManquee(server, attaquante, defenseure);
         Alliances.broadcast(server, attaquante, defenseure);

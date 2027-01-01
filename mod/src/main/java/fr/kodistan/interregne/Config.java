@@ -258,6 +258,10 @@ public final class Config
       .comment("Influence a town pays to attack another one (refused if it cannot), given back if the war is called off without a winner")
       .defineInRange("warDeclarationCost", 20L, 0L, Long.MAX_VALUE);
 
+    public static final ModConfigSpec.IntValue CARAVAN_REVENGE_SECONDS = BUILDER
+      .comment("Seconds a town whose caravan was plundered may attack the plunderer's town once without paying the Influence (a missing war road is still paid)")
+      .defineInRange("caravanRevengeSeconds", 3600, 0, 604800);
+
     public static final ModConfigSpec.IntValue CARAVAN_BLOCKS_PER_SECOND = BUILDER
       .comment("How fast a trade caravan walks its road, in blocks per second")
       .defineInRange("caravanBlocksPerSecond", 3, 1, 40);

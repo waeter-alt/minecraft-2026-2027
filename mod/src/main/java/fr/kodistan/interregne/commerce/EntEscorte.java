@@ -28,8 +28,9 @@ import net.minecraft.world.level.Level;
 
 /**
  * A soldier hired with a caravan's escort: a swordsman or an archer, in MineColonies' guard look, who walks beside the
- * caravan (the contract places him, see {@link Contracts}) and, as soon as a player at war with the seller's or the
- * buyer's colony comes near or strikes, drops formation and fights with ordinary goals until the threat is gone.
+ * caravan (the contract places him, see {@link Contracts}) and, as soon as a player strikes the caravan, or one at war with
+ * the seller's or the buyer's town comes near, drops formation and fights with ordinary goals until the threat is gone.
+ * Anybody else walks by in peace, even if he may plunder.
  * <p>
  * Not one of the war raiders ({@code EntLegionnaire}, {@code EntArcher}): those are bound to a colony and a raid event
  * (their constructor chain discards them without one, and their hit handling reads the event), and they are hostile to
@@ -42,6 +43,9 @@ public class EntEscorte extends PathfinderMob implements RangedAttackMob
 
     /** Health by tier (index 0 is tier 1): a tier 1 escort of three is a fair fight for one player in iron. */
     private static final double[] HEALTH = {20, 24, 30, 36, 44};
+
+    /** An enemy further than this got away: kept as a target, he would hold the caravan still for as long as he stays around. */
+    private static final double LACHE = 32;
 
     /** The colonies this caravan belongs to, to know who is at war with it. */
     private int seller;
@@ -184,12 +188,23 @@ public class EntEscorte extends PathfinderMob implements RangedAttackMob
     }
 
     /**
-     * A player is a threat when he is at war with a colony of this caravan, and can be hurt.
+     * A player is a threat on sight when he is at war with a colony of this caravan, may strike it, and can be hurt. The
+     * others only once they strike ({@link Contracts#onDamage}, {@link HurtByTargetGoal}).
      */
     private boolean wantsToFight(final LivingEntity who)
     {
         return who instanceof Player player && !player.isCreative() && !player.isSpectator() && level() instanceof ServerLevel server
-                 && Contracts.hostile(server, player, seller, buyer);
+                 && Pillages.enGuerre(server.getServer(), player, seller, buyer) && Pillages.refus(server.getServer(), player, seller, buyer) == null;
+    }
+
+    @Override
+    protected void customServerAiStep()
+    {
+        super.customServerAiStep();
+        if (getTarget() != null && distanceToSqr(getTarget()) > LACHE * LACHE)
+        {
+            setTarget(null);
+        }
     }
 
     /**
