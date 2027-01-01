@@ -63,7 +63,7 @@ Code : `war/PointDeDepart`, seule fonction qui choisit où commence un assaut. L
 
 - **Où** : là où la route de guerre arrive à `siegeBannerDistance` (40) blocs de la bordure du défenseur, à 11 blocs sur le côté (distance à la ville, pas le long de la route : elle longe parfois la bordure avant d'entrer). Sans route : sur la droite attaquant → défenseur. Ville contre elle-même (`/war assault`) : au nord.
 - **Conditions** : sol sec, plat (1 bloc de pente au plus), hors de toute colonie, et un chemin **à pied et au sec** jusqu'au pied du mur visé, ou jusqu'au bord de la ville sans mur (montée de 1, descente de 3, ni eau, ni lave, ni clôture).
-- **Balayage** : plus près, plus loin, de l'autre côté de la route, puis autour de la ville. Rien ne convient : le moins mauvais endroit vu, avec un `WARN` au journal. Jamais de hasard.
+- **Balayage** : plus près, plus loin, de l'autre côté de la route, puis autour de la ville. La lecture est plafonnée **par côté** (`COTE_MAX`, 50 000 cases), jamais pour l'ensemble : un grand terrain sans accès devant la ville n'empêche pas d'essayer les autres côtés. Rien ne convient : le moins mauvais endroit vu, avec un `WARN` au journal. Jamais de hasard.
 - **Rangs** : troupes à 12 blocs de l'étendard au plus, tournées vers la ville, légionnaires devant.
 - **Journal** : `[war] départ de <attaquant> vers <défenseur> : étendard x y z, <n> troupes à <d> blocs au plus, route=<oui|non|rivale|imposé>` (« imposé » : point donné par un test).
 - Le calcul est étalé (`BUDGET` cases par tick) et ne lit que du terrain déjà chargé.

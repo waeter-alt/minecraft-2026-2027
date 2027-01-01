@@ -76,13 +76,18 @@ public final class PointDeDepartTests
 
     private static void bataille(final GameTestHelper helper, final String tag, final boolean route, final java.util.function.Consumer<BancRoutes> relief, final Verif verif)
     {
-        final BancRoutes banc = new BancRoutes(helper, 400, 160, 6);
+        bataille(helper, tag, route, new BancRoutes(helper, 400, 160, 6), MILIEU, relief, verif);
+    }
+
+    private static void bataille(final GameTestHelper helper, final String tag, final boolean route, final BancRoutes banc, final int milieu,
+      final java.util.function.Consumer<BancRoutes> relief, final Verif verif)
+    {
         final IColony[] v = new IColony[2];
         final int[] etape = {0};
         banc.etape(() -> {
             relief.accept(banc);
-            v[0] = banc.ville("Départ " + tag, A, MILIEU, 1);
-            v[1] = banc.ville("Visée " + tag, D, MILIEU, 5);
+            v[0] = banc.ville("Départ " + tag, A, milieu, 1);
+            v[1] = banc.ville("Visée " + tag, D, milieu, 5);
             banc.muraille(v[1], MUR);
         });
         helper.onEachTick(() -> {
@@ -156,7 +161,10 @@ public final class PointDeDepartTests
             helper.assertTrue(legion > archeres + 1, "les légionnaires ne sont pas devant");
             helper.assertTrue(troupes.stream().map(AssaultTroop::blockPosition).distinct().count() == troupes.size(), "deux troupes à la même place");
             // A town against itself has no direction: north, and never a crash
-            helper.assertTrue(PointDeDepart.immediat(banc.level, d, d, 3, 1, null) != null, "pas de départ contre soi-même");
+            final PointDeDepart.Depart soi = PointDeDepart.immediat(banc.level, d, d, 3, 1, null);
+            helper.assertTrue(soi != null, "pas de départ contre soi-même");
+            // The country stops short to the north: dry ground down there, and no way up. The west is the good side
+            helper.assertTrue(soi.etendard().getY() == d.getCenter().getY(), "départ contre soi-même sans chemin vers la ville : " + soi.etendard().toShortString());
         });
     }
 
@@ -200,6 +208,19 @@ public final class PointDeDepartTests
     {
         bataille(helper, "rivière", false, banc -> eau(banc, 232, 236, 0, 159), (banc, a, d, etendard) ->
           helper.assertTrue(x(banc, etendard) > 236, "la rivière sépare l'étendard du mur : " + etendard.subtract(banc.at(0, 0, 0)).toShortString()));
+    }
+
+    /** Wide open ground on the attacker's side, but water all round the town except behind it: they start behind it. */
+    @GameTest(template = "empty", batch = "depart_autre_cote", timeoutTicks = TICKS)
+    public static void unSeulCotePraticableEstTrouve(final GameTestHelper helper)
+    {
+        final int fin = 2 * D - BORD;
+        bataille(helper, "autre côté", false, new BancRoutes(helper, 560, 240, 6), 120, banc -> {
+            eau(banc, 200, BORD - 1, 0, 239);
+            eau(banc, BORD, fin, 0, 31);
+            eau(banc, BORD, fin, 208, 239);
+        }, (banc, a, d, etendard) -> helper.assertTrue(x(banc, etendard) >= fin - 16 && etendard.getY() == d.getCenter().getY(),
+          "étendard sans chemin vers la ville : " + etendard.subtract(banc.at(0, 0, 0)).toShortString()));
     }
 
     /** Called back on the road, out of time, all fallen, or its town gone: the ground is given back each time. */

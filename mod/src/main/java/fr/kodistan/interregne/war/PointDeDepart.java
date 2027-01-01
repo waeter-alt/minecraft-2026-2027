@@ -51,9 +51,12 @@ public final class PointDeDepart
     private static final int LARGE = 12;
     /** Places tried around the same point, when a river or a cliff runs through it. */
     private static final int REPRISES = 4;
-    /** Cells of one walk to the town, then of the whole search: past that, the least bad place has to do. */
+    /**
+     * Cells of one walk to the town, then of all those of one side of the town. The cap is per side: a vast country without a
+     * way in, on the attacker's side, must not use up the search before the other sides are tried.
+     */
     private static final int MARCHE_MAX = 40_000;
-    private static final int TOTAL_MAX = 200_000;
+    private static final int COTE_MAX = 50_000;
 
     /**
      * @param etendard the banner's feet
@@ -187,6 +190,8 @@ public final class PointDeDepart
 
         /** Cells from which this aim cannot be walked to: another place among them is no better. */
         private final LongSet mortes = new LongOpenHashSet();
+        /** Cells of the walks given up half-way on this side of the town: not walked twice, but forgotten on the next side. */
+        private final LongSet abandonnees = new LongOpenHashSet();
         @Nullable private BlockPos vise;
         @Nullable private PriorityQueue<Case> file;
         private final LongSet vues = new LongOpenHashSet();
@@ -194,7 +199,11 @@ public final class PointDeDepart
         /** Further tries left around {@link #courant}. */
         private int reprises;
         private BlockPos candidat;
+        /** The walk ran into {@link #abandonnees}: its end proves nothing. */
+        private boolean douteuse;
         private long lues;
+        /** {@link #lues} when this side of the town was begun. */
+        private long debutCote;
 
         @Nullable private BlockPos trouve;
         private boolean parRoute;
@@ -278,9 +287,25 @@ public final class PointDeDepart
             if (essai % RECULS.length == 0)
             {
                 bord = bord(a);
+                debutCote = lues;
+                abandonnees.clear();
             }
             final double loin = bord + Config.SIEGE_BANNER_DISTANCE.get() + RECULS[essai++ % RECULS.length];
             return new Centre(ville.getX() + (int) Math.round(Math.cos(a) * loin), ville.getZ() + (int) Math.round(Math.sin(a) * loin), false);
+        }
+
+        /** Enough was read on this side: on to the next one. */
+        private void changerDeCote()
+        {
+            reprises = 0;
+            if (!centres.isEmpty())
+            {
+                centres.clear();
+            }
+            else
+            {
+                essai = (essai + RECULS.length - 1) / RECULS.length * RECULS.length;
+            }
         }
 
         /** How far the town's land goes this way. Unloaded land is taken as its first radius. */
@@ -309,6 +334,10 @@ public final class PointDeDepart
                     marcher();
                     continue;
                 }
+                if (lues - debutCote > COTE_MAX)
+                {
+                    changerDeCote();
+                }
                 if (reprises > 0)
                 {
                     reprises--;
@@ -317,10 +346,6 @@ public final class PointDeDepart
                 {
                     courant = suivant();
                     reprises = REPRISES;
-                }
-                if (lues > TOTAL_MAX)
-                {
-                    courant = null;
                 }
                 if (courant == null)
                 {
@@ -337,9 +362,11 @@ public final class PointDeDepart
                 if (mur == null ? vise != null : !mur.equals(vise))
                 {
                     mortes.clear();
+                    abandonnees.clear();
                     vise = mur;
                 }
                 vues.clear();
+                douteuse = false;
                 file = new PriorityQueue<>(Comparator.comparingDouble(Case::reste));
                 vues.add(cle(candidat));
                 file.add(new Case(candidat, 0));
@@ -351,16 +378,9 @@ public final class PointDeDepart
         private void marcher()
         {
             final Case ici = file.poll();
-            if (ici == null || vues.size() > MARCHE_MAX)
+            if (ici == null || vues.size() > MARCHE_MAX || lues - debutCote > COTE_MAX)
             {
-                if (ici == null)
-                {
-                    mortes.addAll(vues);
-                }
-                else
-                {
-                    reprises = 0;
-                }
+                (ici == null && !douteuse ? mortes : abandonnees).addAll(vues);
                 file = null;
                 retenir(candidat);
                 return;
@@ -369,7 +389,16 @@ public final class PointDeDepart
             for (final Direction cote : Direction.Plane.HORIZONTAL)
             {
                 final BlockPos la = pas(level, ici.pos(), cote);
-                if (la == null || !vues.add(cle(la)))
+                if (la == null || mortes.contains(cle(la)))
+                {
+                    continue;
+                }
+                if (abandonnees.contains(cle(la)))
+                {
+                    douteuse = true;
+                    continue;
+                }
+                if (!vues.add(cle(la)))
                 {
                     continue;
                 }
@@ -431,7 +460,7 @@ public final class PointDeDepart
                         }
                         lues += 3;
                         final BlockPos pos = plante(cx + dx, cz + dz);
-                        if (pos != null && mortes.contains(cle(pos)))
+                        if (pos != null && (mortes.contains(cle(pos)) || abandonnees.contains(cle(pos))))
                         {
                             retenir(pos);
                         }
