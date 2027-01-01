@@ -16,7 +16,9 @@
     "BarreSortsTouchesMixin",
     "BarreSortsRenduMixin",
     "BarreSortsDessin",
-    "BarreSortsNomsMixin"
+    "BarreSortsNomsMixin",
+    "MessagesSortsArenaMixin",
+    "NomsSortsArenaMixin"
   ],
   "injectors": {
     "defaultRequire": 1

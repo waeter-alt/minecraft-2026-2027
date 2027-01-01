@@ -267,9 +267,15 @@ public final class SuiviMatch
         return Annonce.de(Annonce.Sorte.PRIME_MOI, IconesMatch.COURONNE, OR, Component.translatable("interregne.arena.bounty.you"), texte("bounty.under"));
     }
 
-    /** The captures come as events; what is carried, moved or back at its base shows on the panel and the marker. */
+    /** The captures come as events; what is carried or back at its base shows on the panel and the marker. */
     private static void objectif(final String cle, final String id, final long now, final boolean preavis)
     {
+        if (cle.equals("moved"))
+        {
+            FILE.offrir(Annonce.de(Annonce.Sorte.OBJECTIF, id, OR, texte("moved", Component.translatable("interregne.arena.objective." + id)), null), now,
+              preavis);
+            return;
+        }
         final String texte = CLE + (cle.equals("dropped") ? "dropped." + id : cle.equals("opened") && id.equals("porte_doree") ? "door_open" : "");
         if (I18n.exists(texte))
         {

@@ -69,7 +69,7 @@ public final class Objectifs
             final CompoundTag compte = dedans.getCompound(objectif.id());
             final EtatObjectif etat = EtatObjectif.de(new EtatObjectif.Situation(objectif.type(), row.waiting(), objectif.contested(),
               !objectif.holderName().isEmpty(), ObjectiveHud.ownSide(objectif), dans, su ? compte.getInt(MatchKeys.CAMPS) : -1,
-              compte.getBoolean(MatchKeys.MOI), ObjectiveHud.mine(row)));
+              compte.getBoolean(MatchKeys.MOI), ObjectiveHud.mine(row), row.menace()));
             vus.add(new Vu(row, etat, dans, row.waiting() ? row.opensIn() : row.holdLeft()));
         }
         return vus;

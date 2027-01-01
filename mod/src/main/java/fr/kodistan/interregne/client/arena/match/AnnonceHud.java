@@ -24,6 +24,7 @@ public final class AnnonceHud implements HudPart
     private static final int VISEUR = 14;
     private static final float ZOOM_MS = 180;
     private static final float FONDU_MS = 400;
+    private static final int HALO_TICKS = 60;
 
     @Override
     public Anchor anchor()
@@ -165,17 +166,34 @@ public final class AnnonceHud implements HudPart
             return;
         }
         final Annonce annonce = SuiviMatch.courante();
-        if (SuiviMatch.preavis())
+        if (state.eventRunning())
         {
-            Toile.bords(graphics, 0xFF6A10, 0.45F + 0.3F * Mth.sin(System.currentTimeMillis() % 100_000 / 143F), 0.3F);
-        }
-        else if (state.eventRunning())
-        {
-            Toile.bords(graphics, 0xFF6A10, 0.3F, 0.3F);
+            if (state.inSafeZone())
+            {
+                return;
+            }
+            final int reste = GimmickHudLayer.ticksLeft(state.ticksLeft());
+            final float force = SuiviMatch.preavis() ? 0.45F + 0.3F * Mth.sin(System.currentTimeMillis() % 100_000 / 143F)
+              : 0.3F * halo(state.phaseTicks() - reste, reste);
+            if (force > 0)
+            {
+                Toile.bords(graphics, 0xFF6A10, force, 0.3F);
+            }
         }
         else if (annonce != null && annonce.sorte() == Annonce.Sorte.PRIME_MOI)
         {
             Toile.bords(graphics, SuiviMatch.OR, 0.22F, 0.3F);
         }
+    }
+
+    /**
+     * How much an event tints the edges, 0..1: it starts, it ends, and in between the player fights without a veil.
+     *
+     * @param ecoule ticks since it started
+     * @param reste  ticks before it ends
+     */
+    static float halo(final int ecoule, final int reste)
+    {
+        return Math.clamp(Math.max(HALO_TICKS - ecoule, reste > 0 && reste <= HALO_TICKS ? HALO_TICKS : 0) / 10F, 0F, 1F);
     }
 }

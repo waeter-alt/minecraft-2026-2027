@@ -353,6 +353,23 @@ public final class ArenaSessionTests
         helper.succeed();
     }
 
+    /** Lent equipment unlocks no recipe during the match; the same advancement is earned as usual once out. */
+    @GameTest(template = "empty", batch = BATCH)
+    public static void noRecipeIsLearntInTheArena(final GameTestHelper helper)
+    {
+        open(helper);
+        final ServerPlayer player = player(helper);
+        final net.minecraft.advancements.AdvancementHolder recette = player.server.getAdvancements().getAllAdvancements().stream()
+          .filter(a -> !a.value().rewards().recipes().isEmpty() && !player.getAdvancements().getOrStartProgress(a).isDone()).findFirst().orElseThrow();
+        final String critere = recette.value().criteria().keySet().iterator().next();
+        enter(helper, player);
+        helper.assertFalse(player.getAdvancements().award(recette, critere), "recette apprise en arène : " + recette.id());
+        helper.assertTrue(ArenaSessions.exit(player, true), "sortie refusée");
+        helper.assertTrue(player.getAdvancements().award(recette, critere), "recette refusée hors de l'arène : " + recette.id());
+        leave(player);
+        helper.succeed();
+    }
+
     @GameTest(template = "empty", batch = BATCH)
     public static void aCreativePlayerEntersAndGetsCreativeBack(final GameTestHelper helper)
     {

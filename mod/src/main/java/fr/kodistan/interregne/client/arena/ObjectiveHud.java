@@ -34,8 +34,12 @@ public final class ObjectiveHud
         return guiScale > 2 ? (float) (SCREEN_SIZE / guiScale) : 1F;
     }
 
-    /** One objective row as drawn: what the payload says, plus its details (countdowns, carrier). */
-    public record Row(ArenaGimmickPayload.Objective objective, int opensIn, int holdLeft, UUID carrier, double radius, double height)
+    /**
+     * One objective row as drawn: what the payload says, plus its details (countdowns, carrier).
+     *
+     * @param menace the event running, or about to, makes its place deadly
+     */
+    public record Row(ArenaGimmickPayload.Objective objective, int opensIn, int holdLeft, UUID carrier, double radius, double height, boolean menace)
     {
         public boolean waiting()
         {
@@ -62,7 +66,7 @@ public final class ObjectiveHud
             rows.add(new Row(state.objectives().get(i), detail.contains("attente") ? GimmickHudLayer.ticksLeft(detail.getInt("attente")) : 0,
               detail.contains("reste") ? GimmickHudLayer.ticksLeft(detail.getInt("reste")) : 0,
               detail.hasUUID("porteur") ? detail.getUUID("porteur") : ArenaEventPayload.NOBODY, detail.contains("rayon") ? detail.getFloat("rayon") : -1,
-              detail.contains("hauteur") ? detail.getFloat("hauteur") : HILL_HEIGHT));
+              detail.contains("hauteur") ? detail.getFloat("hauteur") : HILL_HEIGHT, detail.getBoolean(ArenaObjectives.MENACE)));
         }
         return rows;
     }

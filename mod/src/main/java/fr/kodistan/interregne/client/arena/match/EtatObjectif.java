@@ -15,6 +15,8 @@ public enum EtatObjectif
     ATTENTE(ZoneStyle.State.WAITING, false),
     /** The Flame does not exist before the first blackout. */
     PREMIERE_PANNE(ZoneStyle.State.WAITING, false),
+    /** The event running, or about to, kills whoever stands there: nothing sends anyone to it. */
+    MENACE(ZoneStyle.State.WAITING, false),
     LIBRE(ZoneStyle.State.FREE, false),
     PORTE_OUVERTE(ZoneStyle.State.FREE, false),
     PRENDS(ZoneStyle.State.MINE, true),
@@ -70,9 +72,10 @@ public enum EtatObjectif
      * @param camps      how many sides stand in it, -1 when the server did not say
      * @param campDedans this player's side is one of them
      * @param porteurMoi this player carries it
+     * @param menace     the event running, or about to, makes its place deadly
      */
     public record Situation(String type, boolean attente, boolean conteste, boolean tenu, boolean aMoi, boolean dedans, int camps,
-                            boolean campDedans, boolean porteurMoi)
+                            boolean campDedans, boolean porteurMoi, boolean menace)
     {
     }
 
@@ -81,6 +84,10 @@ public enum EtatObjectif
         if (s.attente())
         {
             return ATTENTE;
+        }
+        if (s.menace())
+        {
+            return MENACE;
         }
         if (ArenaObjectives.DOOR.equals(s.type()))
         {
@@ -111,6 +118,7 @@ public enum EtatObjectif
         return switch (this)
         {
             case ATTENTE, PREMIERE_PANNE -> texte("next");
+            case MENACE -> texte("menace." + id);
             case LIBRE -> texte("take", nom(id));
             case PORTE_OUVERTE -> texte("door");
             case PRENDS, REPRENDS -> texte("stay");
@@ -135,6 +143,7 @@ public enum EtatObjectif
         {
             case ATTENTE -> texte("in", secondes);
             case PREMIERE_PANNE -> secondes > 0 ? texte("in", secondes) : texte("first_blackout");
+            case MENACE -> texte("menace." + id + ".under");
             case LIBRE -> sansGain ? Component.translatable("interregne.arena.objective.no_gain") : effet(id);
             case PORTE_OUVERTE -> texte("closes", secondes);
             case PRENDS -> texte("taking", nom(id));

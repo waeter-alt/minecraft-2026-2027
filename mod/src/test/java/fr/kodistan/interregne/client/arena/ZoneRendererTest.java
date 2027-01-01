@@ -65,9 +65,9 @@ class ZoneRendererTest
       final boolean campDedans)
     {
         final ObjectiveHud.Row rang = new ObjectiveHud.Row(new ArenaGimmickPayload.Objective("forge", ArenaObjectives.ZONE, Vec3.ZERO, 0.5F, -1, "x",
-          conteste, false), attente, 0, ArenaEventPayload.NOBODY, 4, 4);
+          conteste, false), attente, 0, ArenaEventPayload.NOBODY, 4, 4, false);
         final EtatObjectif etat = EtatObjectif.de(new EtatObjectif.Situation(ArenaObjectives.ZONE, attente > 0, conteste, true, aMoi, dedans, camps,
-          campDedans, false));
+          campDedans, false, false));
         return ZoneRenderer.zone(new Objectifs.Vu(rang, etat, dedans, attente));
     }
 }

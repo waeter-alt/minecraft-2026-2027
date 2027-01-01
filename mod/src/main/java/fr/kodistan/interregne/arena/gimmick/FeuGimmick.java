@@ -1128,6 +1128,16 @@ public final class FeuGimmick implements ArenaGimmick
         return level.isLoaded(pos) && level.getFluidState(pos).is(FluidTags.LAVA);
     }
 
+    /** The flooded box, until the lava has started to fall back. */
+    @Override
+    public boolean menaces(final ArenaLayout layout, final ArenaEventClock.Status status, final BlockPos pos)
+    {
+        final BoundingBox box = floodBox(layout);
+        final Rise now = rise;
+        return status.running() && ERUPTION.equals(status.event()) && box != null && box.isInside(pos)
+          && pos.getY() <= Config.ARENA_FEU_FLOOD_TOP.get() && (now == null || now.elapsed * 2 < now.duration);
+    }
+
     // ---------------------------------------------------------------------------------------------------------------
     // The chimneys' mouths, for the client's smoke
 

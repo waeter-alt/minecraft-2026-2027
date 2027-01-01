@@ -331,7 +331,7 @@ public final class CroissantGimmick implements ArenaGimmick
         if (ticks % 20 == 0)
         {
             player.displayClientMessage(Component.translatableWithFallback(ticks >= FREEZE_TICKS ? "interregne.arena.glace.frozen"
-              : "interregne.arena.glace.cold", ticks >= FREEZE_TICKS ? "Tu gèles ! Vite, un brasero" : "Froid ! Rejoins un brasero")
+              : "interregne.arena.glace.cold", ticks >= FREEZE_TICKS ? "Tu gèles ! Un brasero te réchauffe" : "Froid ! Un brasero te réchauffe")
               .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), true);
         }
     }

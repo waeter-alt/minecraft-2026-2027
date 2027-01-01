@@ -121,11 +121,14 @@ public final class ArenaKillCredit
         {
             ArenaBuildLoan.onKill(by);
         }
-        // Until the kill feed of the PvP HUD (T5): one line in the chat of everyone in this arena
+        // The fighters read it in the feed of their HUD; who only watches has no such HUD
         final Component message = Component.literal(line).withStyle(ChatFormatting.GRAY);
         for (final ServerPlayer player : level.players())
         {
-            player.sendSystemMessage(message);
+            if (!ArenaCamps.hasSession(player))
+            {
+                player.sendSystemMessage(message);
+            }
         }
         return kill;
     }

@@ -206,7 +206,7 @@ class AnnoncesTest
 
     private static EtatObjectif zone(final boolean conteste, final boolean tenu, final boolean aMoi, final boolean dedans, final int camps, final boolean mien)
     {
-        return EtatObjectif.de(new EtatObjectif.Situation("zone", false, conteste, tenu, aMoi, dedans, camps, mien, false));
+        return EtatObjectif.de(new EtatObjectif.Situation("zone", false, conteste, tenu, aMoi, dedans, camps, mien, false, false));
     }
 
     @Test
@@ -251,6 +251,30 @@ class AnnoncesTest
         {
             assertTrue(IconesMatch.existe(id), id);
         }
+    }
+
+    @Test
+    void nobodyIsSentToADeadlyObjective()
+    {
+        for (final boolean dedans : new boolean[] {false, true})
+        {
+            final EtatObjectif etat = EtatObjectif.de(new EtatObjectif.Situation("zone", false, false, false, false, dedans, 0, false, false, true));
+            assertEquals(EtatObjectif.MENACE, etat);
+            assertTrue(etat.gris());
+            assertFalse(etat.barre());
+        }
+        assertEquals(EtatObjectif.ATTENTE, EtatObjectif.de(new EtatObjectif.Situation("zone", true, false, false, false, false, 0, false, false, true)));
+        // With two places open, the panel follows the one that does not kill
+        assertEquals(1, EtatObjectif.suivi(List.of(new EtatObjectif.Candidat(false, EtatObjectif.MENACE.gris(), 2), new EtatObjectif.Candidat(false, false, 60)), 0));
+    }
+
+    @Test
+    void anEventTintsTheEdgesAtItsStartAndEndOnly()
+    {
+        assertEquals(1F, AnnonceHud.halo(0, 1800));
+        assertEquals(0F, AnnonceHud.halo(60, 1740));
+        assertEquals(0F, AnnonceHud.halo(900, 900));
+        assertEquals(1F, AnnonceHud.halo(1740, 60));
     }
 
     @Test

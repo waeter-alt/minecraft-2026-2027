@@ -20,6 +20,7 @@ import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.arena.ArenaSounds;
 import fr.kodistan.interregne.arena.ArenaTargets;
 import fr.kodistan.interregne.arena.Arenas;
+import fr.kodistan.interregne.arena.gimmick.ArenaEventClock;
 import fr.kodistan.interregne.arena.gimmick.ArenaEvents;
 import fr.kodistan.interregne.arena.gimmick.ArenaGimmick;
 import fr.kodistan.interregne.arena.gimmick.Gimmicks;
@@ -116,6 +117,8 @@ public final class ArenaObjectives
     public static final String EXTRA_LIST = "objectifs";
     public static final String EXTRA_ANNOUNCE = "objectif_annonce";
     /** In a detail: ticks before it opens, ticks before it is held or closes, ticks before a dropped relic goes back. */
+    /** Present when the event running, or about to, makes the hill deadly ({@link ArenaGimmick#menaces}). */
+    public static final String MENACE = "menace";
     private static final String WAIT = "attente";
     private static final String LEFT = "reste";
     private static final String ON_GROUND = "sol";
@@ -1138,6 +1141,8 @@ public final class ArenaObjectives
         final ListTag details = new ListTag();
         final int holdTicks = Config.ARENA_CARRIER_HOLD_SECONDS.get() * 20;
         final int captureTicks = captureTicks(state);
+        final ArenaGimmick gimmick = Gimmicks.of(state.layout);
+        final ArenaEventClock.Status status = ArenaEvents.status();
         for (final Live live : state.objectives)
         {
             if (!live.enabled)
@@ -1153,6 +1158,10 @@ public final class ArenaObjectives
                     if (hill.wait > 0)
                     {
                         detail.putInt(WAIT, hill.wait);
+                    }
+                    if (gimmick != null && gimmick.menaces(state.layout, status, zone.def.positions().get(hill.place)))
+                    {
+                        detail.putBoolean(MENACE, true);
                     }
                     detail.putFloat("rayon", (float) zone.def.radius());
                     detail.putFloat("hauteur", (float) zone.def.height());

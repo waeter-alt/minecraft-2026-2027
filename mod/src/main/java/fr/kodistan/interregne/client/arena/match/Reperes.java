@@ -36,6 +36,9 @@ public final class Reperes implements HudPart
     /** A closed door shows only this close to opening. */
     private static final int PORTE_BIENTOT = 200;
 
+    /** A place nobody should go to now: still there for who looks for it, calling nobody. */
+    private static final float ESTOMPE = 0.4F;
+
     private static final Matrix4f VUE = new Matrix4f();
     private static final Matrix4f PROJECTION = new Matrix4f();
     private static Vec3 camera = Vec3.ZERO;
@@ -78,12 +81,12 @@ public final class Reperes implements HudPart
                 continue;
             }
             final Vec3 ou = porteur(state, vu, partiel);
-            repere(graphics, mc.font, objectif.id(), vu.etat().couleur(), ou, null, false);
+            repere(graphics, mc.font, objectif.id(), vu.etat().couleur(), ou, null, false, vu.rang().menace() ? ESTOMPE : 1F);
         }
         for (final Objectifs.Coffre coffre : Objectifs.coffres(state))
         {
             repere(graphics, mc.font, IconesMatch.COFFRE, SuiviMatch.BLEU, new Vec3(coffre.x(), coffre.y() + 1.5, coffre.z()),
-              coffre.ticks() > 0 ? EtatObjectif.texte("clock.seconds", Objectifs.secondes(coffre.ticks())) : null, true);
+              coffre.ticks() > 0 ? EtatObjectif.texte("clock.seconds", Objectifs.secondes(coffre.ticks())) : null, true, 1F);
         }
         return 0;
     }
@@ -130,9 +133,11 @@ public final class Reperes implements HudPart
         return new Vise(droitDerriere ? 0 : vu.x(), droitDerriere ? 1 : -vu.y(), true);
     }
 
-    private static void repere(final GuiGraphics graphics, final Font font, final String icone, final int couleur, final Vec3 point,
-      @Nullable final Component dit, final boolean aDroite)
+    private static void repere(final GuiGraphics graphics, final Font font, final String icone, final int teinte, final Vec3 point,
+      @Nullable final Component dit, final boolean aDroite, final float force)
     {
+        final int couleur = Toile.alpha(teinte, force);
+        final int blanc = Toile.alpha(Toile.BLANC, force);
         final int width = graphics.guiWidth();
         final int height = graphics.guiHeight();
         final float u = Toile.unite();
@@ -155,11 +160,11 @@ public final class Reperes implements HudPart
             }
             if (aDroite)
             {
-                Toile.texte(graphics, font, texte, 42, -7, 2, Toile.BLANC);
+                Toile.texte(graphics, font, texte, 42, -7, 2, blanc);
             }
             else
             {
-                Toile.centre(graphics, font, texte, 0, 50, 2, Toile.BLANC);
+                Toile.centre(graphics, font, texte, 0, 50, 2, blanc);
             }
             Toile.fermer(graphics);
             return;
@@ -186,7 +191,7 @@ public final class Reperes implements HudPart
             graphics.fill(40 + i, -demi, 41 + i, demi, couleur);
         }
         graphics.pose().popPose();
-        Toile.texte(graphics, font, texte, texteAGauche ? -cote : 42, -7, 2, Toile.BLANC);
+        Toile.texte(graphics, font, texte, texteAGauche ? -cote : 42, -7, 2, blanc);
         Toile.fermer(graphics);
     }
 
@@ -195,7 +200,7 @@ public final class Reperes implements HudPart
         graphics.pose().pushPose();
         graphics.pose().mulPose(Axis.ZP.rotationDegrees(45));
         graphics.fill(-26, -26, 26, 26, couleur);
-        graphics.fill(-22, -22, 22, 22, 0xFF0C0907);
+        graphics.fill(-22, -22, 22, 22, Toile.alpha(0xFF0C0907, (couleur >>> 24) / 255F));
         graphics.pose().popPose();
         IconesMatch.dessiner(graphics, icone, -18, -17, 3, couleur);
     }

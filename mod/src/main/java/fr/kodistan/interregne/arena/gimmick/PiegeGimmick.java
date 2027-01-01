@@ -256,6 +256,14 @@ public final class PiegeGimmick implements ArenaGimmick
         }
     }
 
+    /** Over a trapdoor: the Surge opens it by itself. */
+    @Override
+    public boolean menaces(final ArenaLayout layout, final ArenaEventClock.Status status, final BlockPos pos)
+    {
+        return status.running() && SURGE.equals(status.event()) && ArenaTraps.traps(layout).stream()
+          .anyMatch(trap -> trap.type() == ArenaTraps.Type.TRAPPE && trap.floor() != null && trap.floor().isInside(pos.below()));
+    }
+
     /** Whether the Surge runs now. */
     public boolean surging()
     {
