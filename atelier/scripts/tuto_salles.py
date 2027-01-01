@@ -479,6 +479,7 @@ def aile_souffles(g):
     g[(0, 26, -112)] = ANCRAGE
     for x in (-1, 1):
         g[(x, 26, -112)] = LANTERNE                       # sous l'ile, de part et d'autre : on voit l'ancrage depuis la corniche
+        g[(x, 27, -112)] = PIERRE                         # une lanterne ne tient pas a un nuage : elles etaient tombees des la pose (vu le 23/12)
     g[(0, 31, -112)] = MARGELLE
     # 5 blocs de vol sous l'ancrage, et l'ile 9 blocs plus bas que lui : on y arrive meme en ouvrant sa voile tard ; elle reste plus haute
     # que la corniche (d'un bloc) : sans l'ancrage, on n'y monte pas
@@ -555,7 +556,8 @@ def belvedere(g):
 
 
 # ============================================================================== le tout
-def construire():
+def construire(decor=True):
+    """`decor=False` : la geometrie nue, que les tests comparent au donjon decore."""
     parts = {}
     infos = {}
     for nom, f in (("tuto_parvis", lambda g: {**parvis(g), **preau(g)}), ("tuto_racines", aile_racines), ("tuto_station", aile_station),
@@ -599,4 +601,7 @@ def construire():
         ("Le Relais", (-5, 15, -98, 5, 18, -91)),
         ("Le Belvédère", (-16, BELVEDERE + 1, -16, 16, BELVEDERE + 8, 16)),
     ]
+    if decor:
+        import tuto_decor
+        tuto_decor.decorer(parts, infos)
     return parts, infos

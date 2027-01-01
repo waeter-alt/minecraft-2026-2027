@@ -1,0 +1,32 @@
+# R en selle : les ordres du cheval, celui choisi tient à la descente ; R à pied reste un sort : bash tools/pilote_essai.sh SandboxV2 tools/essais_touches/cheval.txt <images>
+wait 40
+tuto off
+say /time set noon
+say /gamemode creative
+say /tp @s 200 101 200 180 0
+wait 60
+say /fill 192 100 192 208 100 208 minecraft:stone
+say /clear @s
+say /item replace entity @s hotbar.0 with wizards:wand_netherite_arcane
+slot 0
+say /gamemode survival
+say /summon minecraft:horse 203 101 200 {Tame:1b,SaddleItem:{id:"minecraft:saddle",count:1},Tags:["m"]}
+wait 20
+say /ride @s mount @e[tag=m,limit=1]
+wait 20
+tape 82
+wait 15
+screen
+shot c1-ordres-du-cheval
+clickat 210 150
+wait 10
+screen
+say /data get entity @e[tag=m,limit=1] NeoForgeData
+say /ride @s dismount
+wait 10
+say /data get entity @e[tag=m,limit=1]
+wait 20
+tape 82 25
+sorts
+say /kill @e[tag=m]
+quit

@@ -15,7 +15,7 @@
 - Le Séraphin d'ailleurs (sans `Perche`) ne change pas : chaque règle nouvelle est conditionnée à `perche != null`.
 - Aucun nouveau réglage ne doit dépendre d'une valeur écrite à la main dans un `.toml` : une clé dont la valeur change de sens est
   renommée, pour que NeoForge écrive le nouveau défaut tout seul.
-- Ne pas committer `souffles_retouches.*` ni les `souffles_*.nbt` modifiés.
+- Commiter `souffles_retouches.*` et les `souffles_*.nbt` dont le contenu change (corrigé le 30/12).
 
 ## Découverte qui change le « comment » (pas le « quoi »)
 

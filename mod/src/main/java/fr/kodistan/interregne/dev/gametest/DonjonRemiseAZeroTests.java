@@ -202,8 +202,8 @@ public final class DonjonRemiseAZeroTests
             final Map<String, PortalConfig.Entry> entries = new LinkedHashMap<>();
             DonjonInstances.all().forEach(i -> entries.put(i.id(), new PortalConfig.Entry("Donjon d'essai " + i.id(), i.arrival())));
             PortalConfig.put(entries);
-            DonjonInstances.markPosed(server, instance, true);
             trial.run("charger");
+            DonjonInstances.markPosed(server, instance, true);
             trial.keep(true);
             // Nobody in it yet: as in the city, where they run every tick, the rules forget the group of the test before
             trial.rules();

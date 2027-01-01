@@ -1074,6 +1074,34 @@ class TestRetouchesRefusees(unittest.TestCase):
         self.assertIn("refusees", capture.main.__code__.co_names + capture.main.__code__.co_varnames)
 
 
+class TestCaptureDesRetouches(unittest.TestCase):
+    """Ce que la capture garde. `pose` : ce que le datapack du monde y a pose ; `gardees` : station_retouches.json."""
+    PIERRE, VERRE, BETON = (("minecraft:" + n, ()) for n in ("stone", "glass", "white_concrete"))
+    CASES = [(x, a1.PLAINE + 5, 0) for x in range(4)]
+
+    def nouvelles(self, monde, pose, gardees, dynamiques=()):
+        return capture.nouvelles_retouches(monde.get, pose, gardees, set(dynamiques), self.CASES)
+
+    def test_un_monde_pose_avant_les_retouches_ne_les_efface_pas(self):
+        a, b, c, d = self.CASES
+        pose = {a: self.PIERRE, b: self.PIERRE, d: self.PIERRE}
+        gardees = {a: self.VERRE, b: self.VERRE, d: self.VERRE}
+        monde = {a: self.PIERRE, b: self.VERRE, c: self.BETON, d: self.BETON}      # a : encore le bloc d'avant ; b : deja retouchee ici ; c, d : nouvelles
+        self.assertEqual(self.nouvelles(monde, pose, gardees), {c: self.BETON, d: self.BETON})
+
+    def test_une_retouche_defaite_a_la_main_est_vue(self):
+        a, b, _, _ = self.CASES
+        pose = {a: self.VERRE, b: self.VERRE}                                       # un monde a jour : ses retouches y ont ete posees
+        self.assertEqual(self.nouvelles({a: self.PIERRE, b: self.VERRE}, pose, dict(pose)), {a: self.PIERRE})
+
+    def test_ce_qui_change_en_jouant_n_est_pas_une_retouche(self):
+        a, b, c, d = self.CASES
+        planche, source, coule = ("donjon:planche_station", ()), ("minecraft:water", (("level", "0"),)), ("minecraft:water", (("level", "3"),))
+        pose = {a: planche, b: self.PIERRE, c: self.PIERRE, d: source}
+        monde = {a: coule, b: coule, c: self.BETON, d: coule}                       # a, b : barrages brises par la cape (b ajoute a la main) ; c : case du datapack
+        self.assertEqual(self.nouvelles(monde, pose, {b: planche}, [c]), {})
+
+
 class TestSceneDuCasier(unittest.TestCase):
     """Luca (11/12) : « rien n'indique que la cape se trouve dans un casier ». La scene du casier part quand la porte du Vestiaire s'ouvre,
     juste apres le 3e volant : celui qui l'a tourne est dans le Hall, il doit la voir ou qu'il soit."""

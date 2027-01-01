@@ -241,8 +241,12 @@ public final class ArbreGuide
         final int gw = g.guiWidth();
         final int w = 6 + tw + 5 + font.width(RAPPEL) + 6;
         final int x = (gw - w) / 2;
-        // Above the held item's name, which the game writes at height - 59 (naif-3, 204: « Baguette de givre » over it)
-        final int y = g.guiHeight() - 84;
+        // Above the held item's name, which the game writes at height - 59 (naif-3, 204: « Baguette de givre » over it), and
+        // above the spell bar
+        final int[] barre = fr.kodistan.interregne.client.rpg.barre.BoiteSorts.lire();
+        final int dessus = barre == null ? g.guiHeight() - 84 : barre[1] - 21;
+        // On a low screen the crosshair is right over the bar: over it then
+        final int y = dessus < g.guiHeight() / 2 + 14 ? g.guiHeight() / 2 - 33 : dessus;
         Dessin.parchemin(g, x, y, x + w, y + 19, false);
         Dessin.touche(g, font, x + 6, y + 3, touche, true);
         g.drawString(font, RAPPEL, x + 6 + tw + 5, y + 6, Palette.INK, false);

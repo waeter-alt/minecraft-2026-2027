@@ -415,23 +415,25 @@ public final class Diplomacy
      */
     private static void tell(final MinecraftServer server, final IColony colony, final IColony other, final Etat etat)
     {
-        final String toOther;
+        final Component toOther;
         final String toMe;
         switch (etat)
         {
             case PROPOSEE ->
             {
-                toOther = colony.getName() + " te propose une alliance. Réponds-lui depuis la Diplomatie (touche G par défaut).";
+                // The key as the reader has set it: his client writes it
+                toOther = Component.literal(colony.getName() + " te propose une alliance. Réponds-lui depuis la Diplomatie (touche ")
+                            .append(Component.keybind("key.interregne.diplomatie")).append(").");
                 toMe = null;
             }
             case ALLIEE ->
             {
-                toOther = "Alliance conclue entre " + colony.getName() + " et " + other.getName() + ".";
-                toMe = toOther;
+                toMe = "Alliance conclue entre " + colony.getName() + " et " + other.getName() + ".";
+                toOther = Component.literal(toMe);
             }
             default ->
             {
-                toOther = "Plus aucun lien diplomatique avec " + colony.getName() + ".";
+                toOther = Component.literal("Plus aucun lien diplomatique avec " + colony.getName() + ".");
                 toMe = null;
             }
         }
@@ -444,11 +446,16 @@ public final class Diplomacy
 
     public static void notifyMembers(final MinecraftServer server, final IColony colony, final String text)
     {
+        notifyMembers(server, colony, Component.literal(text));
+    }
+
+    private static void notifyMembers(final MinecraftServer server, final IColony colony, final Component text)
+    {
         for (final ServerPlayer member : server.getPlayerList().getPlayers())
         {
             if (colony.getPermissions().isColonyMember(member))
             {
-                member.sendSystemMessage(Component.literal(text));
+                member.sendSystemMessage(text);
             }
         }
     }

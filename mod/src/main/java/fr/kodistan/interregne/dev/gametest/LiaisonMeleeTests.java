@@ -4,7 +4,9 @@ import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.rpg.RpgCompat;
+import fr.kodistan.interregne.rpg.liaison.ArmesLiees;
 import fr.kodistan.interregne.rpg.liaison.CoutLiaison;
+import fr.kodistan.interregne.rpg.liaison.PlacesArme;
 import fr.kodistan.interregne.rpg.liaison.SortsPortes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -26,6 +28,8 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
 import net.spell_engine.api.spell.Spell;
+import net.spell_engine.api.spell.SpellDataComponents;
+import net.spell_engine.api.spell.container.SpellChoice;
 import net.spell_engine.api.spell.container.SpellContainer;
 import net.spell_engine.api.spell.container.SpellContainerHelper;
 import net.spell_engine.api.spell.registry.SpellRegistry;
@@ -178,7 +182,11 @@ public final class LiaisonMeleeTests
      */
     private static void classe(final GameTestHelper helper, final String arme, final String vivier)
     {
-        final ItemStack stack = objet(arme);
+        classe(helper, arme, objet(arme), vivier);
+    }
+
+    private static void classe(final GameTestHelper helper, final String arme, final ItemStack stack, final String vivier)
+    {
         final SpellContainer avant = conteneur(stack);
         vrai(avant != null && avant.pool() != null && !avant.pool().isEmpty(), arme + " sans vivier de liaison : " + avant);
         final List<String> competences = List.copyOf(avant.spell_ids());
@@ -239,6 +247,109 @@ public final class LiaisonMeleeTests
             classe(helper, "paladins:iron_claymore", "paladins:spell_book/paladin");
             helper.succeed();
         }
+    }
+
+    /** Plain swords take the paladin's spells; their fixed skill stays, out of the places. */
+    @GameTest(template = "empty")
+    public static void melee_epee(final GameTestHelper helper)
+    {
+        if (pret(helper))
+        {
+            for (final String epee : List.of("minecraft:iron_sword", "minecolonies:iron_scimitar", "minecolonies:chiefsword", "create:cardboard_sword"))
+            {
+                classe(helper, epee, "paladins:spell_book/paladin");
+                // Every cast wears the weapon by one
+                final ItemStack usee = objet(epee);
+                usee.hurtAndBreak(1, helper.getLevel(), null, item -> { });
+                vrai(!usee.isEmpty(), epee + " casse au premier sort");
+                vrai(objet(epee).isEnchantable(), epee + " ne s'enchante plus à la table");
+            }
+            // The unique one has its own spell chosen first, as every unique weapon of its kind
+            final ItemStack longue = objet("arsenal:unique_longsword_sw");
+            final TagKey<Spell> choix = TagKey.create(SpellRegistry.KEY, ResourceLocation.parse(longue.get(SpellDataComponents.SPELL_CHOICE).pool().replace("#", "")));
+            final Holder<Spell> choisi = SpellRegistry.from(helper.getLevel()).getTagOrEmpty(choix).iterator().next();
+            SpellContainerHelper.addSpell(helper.getLevel(), id(choisi), longue);
+            longue.set(SpellDataComponents.SPELL_CHOICE, SpellChoice.EMPTY);
+            classe(helper, "arsenal:unique_longsword_sw", longue, "paladins:spell_book/paladin");
+            helper.succeed();
+        }
+    }
+
+    /** No sword of the pack without a class (spears excepted, they are the archer's), and what the spell bar reads of each kind of weapon. */
+    @GameTest(template = "empty")
+    public static void places_de_la_barre(final GameTestHelper helper)
+    {
+        if (!pret(helper))
+        {
+            return;
+        }
+        final TagKey<Item> lances = TagKey.create(net.minecraft.core.registries.Registries.ITEM, ResourceLocation.parse("rpg_series:weapon_type/spear"));
+        final List<String> oubliees = BuiltInRegistries.ITEM.stream().map(ItemStack::new)
+          .filter(s -> (s.is(net.minecraft.tags.ItemTags.SWORDS) || s.getItem() instanceof net.minecraft.world.item.SwordItem) && !s.is(lances) && PlacesArme.de(s).places() == 0).map(ItemStack::toString).toList();
+        vrai(oubliees.isEmpty(), "épées sans classe : " + oubliees);
+        final Map<String, Integer> places = Map.of("minecraft:iron_sword", 2, "minecraft:netherite_sword", 4, "minecolonies:chiefsword", 3, "rogues:flint_dagger", 1, "wizards:wand_novice", 1,
+          "wizards:staff_wizard", 3, "arsenal:unique_spear_1", 0, "minecraft:bow", 0);
+        for (final Map.Entry<String, Integer> e : places.entrySet())
+        {
+            final PlacesArme lue = PlacesArme.de(objet(e.getKey()));
+            vrai(lue.arme(), e.getKey() + " n'est pas vue comme une arme");
+            attendu(e.getValue(), lue.places(), e.getKey() + " : places");
+        }
+        vrai(PlacesArme.de(objet("wizards:staff_wizard")).choix(), "bâton de sorcier : sort propre à choisir");
+        for (final String outil : List.of("minecraft:iron_axe", "minecraft:iron_pickaxe", "minecraft:stone", "minecraft:shield", "minecraft:bread"))
+        {
+            vrai(!PlacesArme.de(objet(outil)).arme(), outil + " est vu comme une arme");
+        }
+        // A bound spell without a key would leave its place looking empty
+        for (final String vivier : ArmesLiees.viviers())
+        {
+            final TagKey<Spell> cle = TagKey.create(SpellRegistry.KEY, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "liaison/" + vivier));
+            SpellRegistry.from(helper.getLevel()).getTagOrEmpty(cle).forEach(s -> vrai(s.value().type == Spell.Type.ACTIVE, id(s) + " ne se lance pas"));
+        }
+        InterregneMod.LOGGER.info("[places] armes sans place : {}", BuiltInRegistries.ITEM.stream().map(ItemStack::new)
+          .filter(s -> PlacesArme.de(s).arme() && PlacesArme.de(s).places() == 0).map(ItemStack::toString).toList());
+        helper.succeed();
+    }
+
+    /** Weapons whose own spell is chosen in hand: whatever the choice and the spells bound after it, the bar finds back the chosen one. */
+    @GameTest(template = "empty")
+    public static void places_sort_choisi(final GameTestHelper helper)
+    {
+        if (!pret(helper))
+        {
+            return;
+        }
+        int essais = 0;
+        final var registre = SpellRegistry.from(helper.getLevel());
+        for (final ArmesLiees.Arme arme : ArmesLiees.armes().values())
+        {
+            final SpellChoice attente = BuiltInRegistries.ITEM.get(ResourceLocation.parse(arme.id())).components().get(SpellDataComponents.SPELL_CHOICE);
+            if (attente == null || attente.isEmpty())
+            {
+                continue;
+            }
+            for (final Holder<Spell> choisi : registre.getTagOrEmpty(TagKey.create(SpellRegistry.KEY, ResourceLocation.parse(attente.pool().replace("#", "")))))
+            {
+                for (final Holder<Spell> lie : registre.getTagOrEmpty(TagKey.create(SpellRegistry.KEY, arme.tag())))
+                {
+                    if (id(lie).equals(id(choisi)))
+                    {
+                        continue;
+                    }
+                    final ItemStack stack = objet(arme.id());
+                    SpellContainerHelper.addSpell(helper.getLevel(), id(choisi), stack);
+                    stack.set(SpellDataComponents.SPELL_CHOICE, SpellChoice.EMPTY);
+                    SpellContainerHelper.addSpell(helper.getLevel(), id(lie), stack);
+                    final PlacesArme lue = PlacesArme.de(stack);
+                    vrai(lue.natifs().contains(id(choisi).toString()) && !lue.natifs().contains(id(lie).toString()),
+                      arme.id() + " : " + id(choisi) + " choisi, " + id(lie) + " lié, la barre lit " + lue.natifs());
+                    attendu(arme.emplacements(), lue.places(), arme.id() + " : places");
+                    essais++;
+                }
+            }
+        }
+        vrai(essais > 0, "aucune arme à choix essayée");
+        helper.succeed();
     }
 
     /** Slots on top of the fixed skill: flint 1, iron 2, diamond 3, netherite 4. */

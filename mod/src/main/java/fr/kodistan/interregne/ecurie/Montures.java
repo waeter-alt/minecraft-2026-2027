@@ -28,6 +28,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.entity.EntityMountEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -898,6 +899,17 @@ public final class Montures
         final EcurieData.Ecurie ecurie = EcurieData.get(server).trouver(tag.getUUID(PROPRIO));
         final Monture monture = ecurie == null ? null : ecurie.monture(entity.getUUID());
         return monture != null && monture.generation == tag.getInt(GENERATION) ? monture : null;
+    }
+
+    /** Fired after the horse mod's own order at the dismount: the one chosen in the saddle has the last word. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onDescente(final EntityMountEvent event)
+    {
+        if (event.isDismounting() && !event.getLevel().isClientSide() && event.getEntityMounting() instanceof ServerPlayer
+              && event.getEntityBeingMounted() instanceof AbstractHorse horse && disponible())
+        {
+            MontureEntites.rendreOrdre(horse);
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)

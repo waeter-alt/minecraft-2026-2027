@@ -84,6 +84,8 @@ rm -rf run/server/scenario
 [ -n "${SCENARIO:-}" ] && { mkdir -p run/server/scenario; cp "$SCENARIO" run/server/scenario/request.properties; }   # scénario serveur joué avec les clients
 rm -f run/client1/interregne/vue-aerienne.txt run/client2/interregne/vue-aerienne.txt   # vue aérienne : nord en haut au départ
 cp "$EULA_SRC" run/server/eula.txt
+# sorts sans runes, comme chez les joueurs : sinon le serveur garde le réglage d'origine et le Mage ne lance rien
+mkdir -p run/server/config/spell_engine && cp env/config/spell_engine/server.json5 run/server/config/spell_engine/server.json5
 PORT=25751
 RCON_PORT=25752
 RCON_PASS="partie-$RANDOM$RANDOM"

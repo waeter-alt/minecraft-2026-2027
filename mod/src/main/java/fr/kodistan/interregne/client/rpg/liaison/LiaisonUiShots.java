@@ -46,15 +46,17 @@ import java.util.function.Consumer;
  * <li>{@code liaison-vide}: no weapon; {@code liaison-livre}: a vanilla book;</li>
  * <li>{@code liaison-origine}, {@code liaison-origine-vide}: Spell Engine's own screen, with and without a weapon,
  * as the model ours follows;</li>
- * <li>{@code liaison-hotbar}: no screen, the HUD with a netherite wand of 5 spells in hand (Spell Engine's spell
- * bar beside the hotbar).</li>
+ * <li>{@code liaison-hotbar}: no screen, the HUD with a netherite wand of 5 spells in hand; {@code -lance} (no place),
+ * {@code -moitie} (staff, 2 of 3 bound), {@code -epee} (iron sword, nothing bound), {@code -bouclier} (full netherite
+ * sword and a shield), {@code -arc}, {@code -hache} (a tool: its skill alone).</li>
  * </ul>
  * The menu is built on the client with fake offers; nothing is sent to the server.
  */
 public final class LiaisonUiShots
 {
     public static final List<String> CIBLES = List.of("liaison", "liaison-riche", "liaison-pleine", "liaison-conflit", "liaison-choix", "liaison-melee", "liaison-vide",
-      "liaison-livre", "liaison-hotbar", "liaison-origine", "liaison-origine-vide", "liaison-ecoles", "liaison-banque");
+      "liaison-livre", "liaison-hotbar", "liaison-hotbar-lance", "liaison-hotbar-moitie", "liaison-hotbar-epee",
+      "liaison-hotbar-bouclier", "liaison-hotbar-arc", "liaison-hotbar-hache", "liaison-origine", "liaison-origine-vide", "liaison-ecoles", "liaison-banque");
 
     private LiaisonUiShots()
     {
@@ -106,7 +108,13 @@ public final class LiaisonUiShots
                 };
                 case "liaison-vide" -> () -> table(null, 0L, stack -> {});
                 case "liaison-livre" -> () -> table("minecraft:book", 500_000L, stack -> {});
-                case "liaison-hotbar" -> Cibles::hotbar;
+                case "liaison-hotbar" -> () -> hotbar(cible, "wizards:wand_netherite_arcane", 4, false);
+                case "liaison-hotbar-lance" -> () -> hotbar(cible, "archers:iron_spear", 0, false);
+                case "liaison-hotbar-moitie" -> () -> hotbar(cible, "wizards:staff_arcane", 2, false);
+                case "liaison-hotbar-epee" -> () -> hotbar(cible, "minecraft:iron_sword", 0, false);
+                case "liaison-hotbar-bouclier" -> () -> hotbar(cible, "minecraft:netherite_sword", 4, true);
+                case "liaison-hotbar-arc" -> () -> hotbar(cible, "minecraft:bow", 0, false);
+                case "liaison-hotbar-hache" -> () -> hotbar(cible, "minecraft:iron_axe", 0, false);
                 case "liaison-origine" -> () -> origine("wizards:wand_arcane", stack -> bind(stack, 2));
                 case "liaison-ecoles" -> () -> table("wizards:staff_wizard", 500_000L, stack -> stack.remove(net.spell_engine.api.spell.SpellDataComponents.SPELL_CHOICE));
                 case "liaison-origine-vide" -> () -> origine(null, stack -> {});
@@ -248,21 +256,21 @@ public final class LiaisonUiShots
         }
 
         /**
-         * The HUD with a netherite wand holding its own spell and four bound ones, in the selected hotbar slot.
+         * The HUD with this weapon in hand and {@code lies} spells of its pool bound to it, a shield in the other hand or not.
          */
-        private static void hotbar()
+        private static void hotbar(final String cible, final String arme, final int lies, final boolean bouclier)
         {
             final Minecraft mc = Minecraft.getInstance();
             mc.setScreen(null);
-            NiveauUiShots.exigerHudLibre("liaison-hotbar");
-            final ItemStack wand = stack("wizards:wand_netherite_arcane");
-            final List<Holder<Spell>> pool = pool(wand);
-            for (int i = 0; i < pool.size() && i < 4; i++)
+            NiveauUiShots.exigerHudLibre(cible);
+            final ItemStack enMain = stack(arme);
+            final List<Holder<Spell>> pool = pool(enMain);
+            for (int i = 0; i < pool.size() && i < lies; i++)
             {
-                SpellContainerHelper.addSpell(mc.level, key(pool.get(i)), wand);
+                SpellContainerHelper.addSpell(mc.level, key(pool.get(i)), enMain);
             }
-            final int selected = mc.player.getInventory().selected;
-            mc.player.getInventory().setItem(selected, wand);
+            mc.player.getInventory().setItem(mc.player.getInventory().selected, enMain);
+            mc.player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, bouclier ? new ItemStack(Items.SHIELD) : ItemStack.EMPTY);
         }
     }
 }

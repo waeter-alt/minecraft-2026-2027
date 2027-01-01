@@ -1,0 +1,48 @@
+# Roulade à deux joueurs : Luca voit rouler Duncan, le serveur ne ralentit pas. Depuis mod/ :
+#   MONDE=run/client/saves/SandboxV2 bash ~/.claude/skills/oneshot/heavy.sh "roulade runPilote1+2" -- bash tools/partie_finale.sh fichier tools/partie_finale/roulade.txt
+== Deux joueurs face à face
+depart monde
+serveur-start
+client-start 1
+client-start 2
+1: connect localhost:$PORT
+ok connecté :: Duncan rejoint le serveur
+2: connect localhost:$PORT
+ok connecté :: Luca rejoint le serveur
+rcon gamerule doMobSpawning false
+rcon time set noon
+rcon forceload add 2980 2980 3020 3020
+dors 5
+rcon fill 2980 199 2980 3020 199 3020 minecraft:smooth_stone
+rcon gamemode survival @a
+rcon effect give @a minecraft:resistance infinite 4 true
+rcon tp Duncan 3000 200 3000 180 0
+rcon tp Luca 3006 200 2998 90 0
+1: tuto off
+2: tuto off
+1: wait 60
+== Luca voit la roulade
+capture 2 luca-avant
+ensemble tape 342 || wait 3
+2: shot roulade-vue-1
+2: shot roulade-vue-2
+2: wait 2
+2: shot roulade-vue-3
+1: sorts
+ko recharge 80/80 :: la roulade de Duncan est partie
+2: wait 100
+== Liste des joueurs
+1: enfonce 96
+1: wait 5
+capture 1 liste-des-joueurs
+1: relache 96
+== Charge du serveur
+rcon tick query
+note au repos ci-dessus, pendant des roulades à deux ci-dessous
+ensemble tape 342 || tape 342
+1: wait 85
+ensemble tape 342 || tape 342
+1: wait 85
+ensemble tape 342 || tape 342
+1: wait 85
+rcon tick query

@@ -1,0 +1,171 @@
+# Sorts des kits d'arène (grimoire, plastron), changement d'arme, barre d'action au-dessus de la barre de sorts.
+# bash tools/pilote_essai.sh SandboxV2 tools/essais_touches/kits.txt <images>   (A=81 E=69 R=82 F=70 « < »=162 N=78, places QWERTY)
+wait 40
+tuto off
+say /gamerule doMobSpawning false
+say /gamerule sendCommandFeedback false
+say /gamemode creative
+say /tp @s 200 101 200 180 0
+wait 60
+say /fill 180 100 140 220 100 210 minecraft:stone
+say /fill 180 101 140 220 108 210 minecraft:air
+say /tp @s 200 101 200 180 0
+sol
+say /gamemode survival
+say /summon minecraft:husk 200 101 196 {NoAI:1b,PersistenceRequired:1b,attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
+log === kit mage_feu tel quel : son bâton à deux mains cache la main gauche (Better Combat)
+say /clear @s
+slot 0
+say /item replace entity @s hotbar.0 with wizards:staff_fire
+say /item replace entity @s weapon.offhand with spell_engine:spell_book[spell_engine:spell_container={pool:"wizards:spell_book/fire",slot:"offhand",spell_ids:["wizards:fire_breath", "wizards:fire_slash", "wizards:fire_meteor", "wizards:fire_storm", "wizards:fire_wall", "wizards:fire_hydra"]}]
+say /item replace entity @s armor.head with wizards:fire_robe_head
+say /item replace entity @s armor.chest with wizards:fire_robe_chest
+say /item replace entity @s armor.legs with wizards:fire_robe_legs
+say /item replace entity @s armor.feet with wizards:fire_robe_feet
+wait 120
+sorts
+log === grimoire du mage, baguette à une main
+say /clear @s
+slot 0
+say /item replace entity @s hotbar.0 with wizards:wand_fire
+say /item replace entity @s weapon.offhand with spell_engine:spell_book[spell_engine:spell_container={pool:"wizards:spell_book/fire",slot:"offhand",spell_ids:["wizards:fire_breath", "wizards:fire_slash", "wizards:fire_meteor", "wizards:fire_storm", "wizards:fire_wall", "wizards:fire_hydra"]}]
+say /item replace entity @s armor.head with wizards:fire_robe_head
+say /item replace entity @s armor.chest with wizards:fire_robe_chest
+say /item replace entity @s armor.legs with wizards:fire_robe_legs
+say /item replace entity @s armor.feet with wizards:fire_robe_feet
+wait 120
+sorts
+shot k-mage_feu
+enfonce 81
+wait 6
+sorts
+wait 30
+relache 81
+wait 40
+sorts
+enfonce 69
+wait 6
+sorts
+wait 30
+relache 69
+wait 40
+sorts
+enfonce 82
+wait 6
+sorts
+wait 30
+relache 82
+wait 40
+sorts
+enfonce 70
+wait 6
+sorts
+wait 30
+relache 70
+wait 40
+sorts
+enfonce 162
+wait 6
+sorts
+wait 30
+relache 162
+wait 40
+sorts
+enfonce 78
+wait 6
+sorts
+wait 30
+relache 78
+wait 40
+sorts
+wait 20
+log === kit paladin
+say /clear @s
+slot 0
+say /item replace entity @s hotbar.0 with paladins:iron_mace
+say /item replace entity @s weapon.offhand with paladins:iron_kite_shield
+say /item replace entity @s armor.head with paladins:paladin_armor_head
+say /item replace entity @s armor.chest with paladins:paladin_armor_chest[spell_engine:spell_container={pool:"paladins:spell_book/paladin",spell_ids:["paladins:flash_heal", "paladins:blessed_strikes", "paladins:divine_protection", "paladins:judgement", "paladins:battle_banner", "paladins:immolation"]}]
+say /item replace entity @s armor.legs with paladins:paladin_armor_legs
+say /item replace entity @s armor.feet with paladins:paladin_armor_feet
+wait 120
+sorts
+shot k-paladin
+enfonce 81
+wait 6
+sorts
+wait 30
+relache 81
+wait 40
+sorts
+enfonce 69
+wait 6
+sorts
+wait 30
+relache 69
+wait 40
+sorts
+enfonce 82
+wait 6
+sorts
+wait 30
+relache 82
+wait 40
+sorts
+enfonce 70
+wait 6
+sorts
+wait 30
+relache 70
+wait 40
+sorts
+enfonce 162
+wait 6
+sorts
+wait 30
+relache 162
+wait 40
+sorts
+enfonce 78
+wait 6
+sorts
+wait 30
+relache 78
+wait 40
+sorts
+wait 20
+log === changement d'arme : la barre d'un tick à l'autre
+say /clear @s
+say /item replace entity @s hotbar.0 with minecraft:netherite_sword[spell_engine:spell_container={access:"MAGIC",pool:"interregne:liaison/paladin",max_spell_count:5,extra_tier_binding:1,spell_ids:["rpg_series:swift_strikes","paladins:flash_heal","paladins:divine_protection","paladins:judgement","paladins:battle_banner"]}]
+say /item replace entity @s hotbar.1 with wizards:wand_novice
+say /item replace entity @s hotbar.2 with minecraft:stone
+slot 0
+wait 60
+sorts
+slot 1
+shot k-change-1
+wait 1
+shot k-change-2
+wait 5
+shot k-change-3
+sorts
+slot 2
+shot k-change-4
+wait 5
+shot k-change-5
+sorts
+log === barre d'action et nom de l'objet, armure et coeurs d'absorption
+slot 0
+say /item replace entity @s armor.chest with minecraft:diamond_chestplate
+say /effect give @s minecraft:absorption 60 1
+say /title @s actionbar "Temps 0:42 - Score 1200"
+wait 6
+shot k-ligne
+say /effect give @s minecraft:absorption 60 5
+wait 10
+slot 1
+slot 0
+say /title @s actionbar "Temps 0:42 - Score 1200"
+wait 6
+shot k-ligne-2
+quit

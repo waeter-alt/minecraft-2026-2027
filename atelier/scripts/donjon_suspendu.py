@@ -4,12 +4,13 @@ donjon_suspendu.py - le Donjon Suspendu, construit salle par salle (Luca decrit 
 (des sous-sols tailles dans la pierre : le monde est un superflat PROFOND, 90 blocs de pierre sous la terre, que ce script cree lui-meme). Pour l'instant : la salle 1 (rez-de-chaussee).
 Chaque salle est un module (suspendu_salle1.py...) qui renvoie ses blocs ; ce script les ecrit en structures, ecrit les fonctions de datapack (combat, coffre, portes a cle, pose, remise a zero)
 et la pose. Une salle ajoutee plus tard s'ajoute a SALLES, sans toucher aux autres.
-  test-local/venv/Scripts/python.exe atelier/scripts/donjon_suspendu.py [--monde "Donjon Suspendu"] [--zip]
+  test-local/venv/Scripts/python.exe atelier/scripts/donjon_suspendu.py [--monde "Donjon Suspendu"] [--zip] [--saves <dossier des mondes>]
 En jeu : le monde est cree s'il n'existe pas, la pose se fait a la premiere ouverture. Remise a zero : /function atelier:suspendu_reset ; reposer : /scoreboard players set #suspendu atelier 0 puis /reload.
 """
 import argparse
 import json
 import math
+import subprocess
 import sys
 from pathlib import Path
 
@@ -48,8 +49,9 @@ TABLE_BUTIN_TUNNEL = {"type": "minecraft:chest", "pools": [{"rolls": {"type": "m
 
 SALLES = {"salle1": salle1, "ss1": ss1, "ss2": ss2, "ss3": ss3}
 DUREE_GLISSE = 36                                          # ticks que met une dalle de porte a monter
-HAUTEUR_GLISSE = 8.6                                       # de combien elle monte (toute sa hauteur, jusque dans le linteau)
-NOMS_CLES = {"1": "Clé bleu", "2": "Clé jaune", "3": "Clé rouge"}      # la cle de chaque porte porte la couleur de la porte (le nom « Clé bleu » est celui voulu par Luca)
+# Les retouches (suspendu_<nom>.py), dans l'ordre ou elles ont ete faites : chacune modifie le datapack que ce script vient d'ecrire. Une nouvelle s'ajoute a la fin.
+RETOUCHES = ["retours", "monstres_musique", "salle_verte", "portes_sans_cine", "cine_sortie", "barre_rodeur", "cloche_message", "cine_coffre_sans_texte", "cine_coffre_verte", "cine_piliers",
+             "salle_musicale", "cine_gardien", "rodeur_presentation", "points_reapparition", "coffres_racines", "butin", "coffre_par_joueur", "boss_relance", "combats_retour"]
 
 
 def monde(p):
@@ -76,14 +78,11 @@ def tuiles(x0, x1, y0, y1, z0, z1, bloc):
     return cmds
 
 
-def fonctions_porte(f, nom, p, dalles, materiaux, cle_ouverture=None):
-    """Les fonctions d'une porte de pierre : ouvrir (porte a cle : la cle est consommee, la dalle se leve tout de suite ; porte sans cle : cinematique), lever (la dalle devient des blocs affiches), glisser, fin. `p` : {'centre', 'a', 'b'} en coordonnees
-    monde (texte), la zone etant celle ou la dalle se trouve ; `dalles` : [(x, y, z, bloc)] du gabarit ; `materiaux` : (bloc de la dalle, bloc de la spirale, nom de la couleur) ;
+def fonctions_porte(f, nom, p, materiaux, cle_ouverture=None):
+    """Les fonctions d'une porte : ouvrir (porte a cle : la cle est consommee, la dalle se leve tout de suite ; porte sans cle : cinematique), lever (l'entite donjon:porte_donjon joue son ouverture), glisser, fin. `p` : {'centre', 'a', 'b'} en
+    coordonnees monde (texte), la zone etant celle de l'arche ; `materiaux` : (bloc qui bouche l'arche, le meme, nom de la couleur) ;
     `cle_ouverture` : l'objet-cle (texte) ou None si la porte s'ouvre autrement (les monstres vaincus)."""
-    dalle_bloc, spirale_bloc, couleur = materiaux
-    rotation = "left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],scale:[0.998f,0.998f,0.998f]"
-    invoques = [f"summon minecraft:block_display {txt((x, y, z))} {{block_state:{{Name:\"{bloc}\"}},Tags:[\"porte{nom}_dalle\"],transformation:{{{rotation},translation:[0.001f,0.001f,0.001f]}}}}"
-                for (x, y, z, bloc) in dalles]
+    dalle_bloc, _, couleur = materiaux
     zone = f"{p['a']} {p['b']}"
     if cle_ouverture:                                                   # porte a cle : plus de cinematique (demande de Luca), la dalle se leve tout de suite
         f[f"suspendu_ouvrir_p{nom}"] = "\n".join([
@@ -96,18 +95,38 @@ def fonctions_porte(f, nom, p, dalles, materiaux, cle_ouverture=None):
             f"execute if score #libre cine matches 0 run function atelier:suspendu_cine_debut_porte{nom}",
             f"execute unless score #libre cine matches 0 run function atelier:suspendu_p{nom}_lever"]) + "\n"
     f[f"suspendu_p{nom}_lever"] = "\n".join([
-        f"# [claude-build] La dalle de la porte {nom} se leve : elle devient des blocs affiches (meme couleur, meme spirale) ; ils montent au tick suivant.",
-        *invoques, f"fill {zone} minecraft:air replace {dalle_bloc}", f"fill {zone} minecraft:air replace {spirale_bloc}",
+        f"# [claude-build] La porte {nom} se leve : l'entite donjon:porte_donjon joue son ouverture (le sceau s'illumine, la dalle monte), les barrieres invisibles s'en vont.",
+        f"execute as @e[type=donjon:porte_donjon,tag=porte{nom}] run data merge entity @s {{Ouverte:1b}}",
+        f"fill {zone} minecraft:air replace {dalle_bloc}",
         f"playsound minecraft:block.piston.extend master @a {p['centre']} 3 0.4", f"schedule function atelier:suspendu_p{nom}_glisse 2t",
         f"tellraw @a {{\"text\":\"La porte {couleur} se lève.\",\"color\":\"gray\"}}"]) + "\n"
     f[f"suspendu_p{nom}_glisse"] = "\n".join([
-        f"# [claude-build] La dalle de la porte {nom} monte de {HAUTEUR_GLISSE} blocs en {DUREE_GLISSE} ticks (le client interpole : mouvement continu).",
-        f"execute as @e[type=minecraft:block_display,tag=porte{nom}_dalle] run data merge entity @s {{start_interpolation:0,interpolation_duration:{DUREE_GLISSE},"
-        f"transformation:{{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],scale:[0.998f,0.998f,0.998f],translation:[0.001f,{HAUTEUR_GLISSE + 0.001:.3f}f,0.001f]}}}}",
+        f"# [claude-build] La dalle de la porte {nom} monte (animation de l'entite) : le bruit de la pierre qui racle.",
         f"playsound minecraft:block.grindstone.use master @a {p['centre']} 2 0.5", f"schedule function atelier:suspendu_p{nom}_fin {DUREE_GLISSE + 2}t"]) + "\n"
     f[f"suspendu_p{nom}_fin"] = "\n".join([
-        f"# [claude-build] La dalle de la porte {nom} a disparu dans le linteau : les blocs affiches sont retires.",
-        f"kill @e[type=minecraft:block_display,tag=porte{nom}_dalle]", f"playsound minecraft:block.anvil.land master @a {p['centre']} 2 0.5"]) + "\n"
+        f"# [claude-build] La dalle de la porte {nom} a disparu dans le linteau.",
+        f"playsound minecraft:block.anvil.land master @a {p['centre']} 2 0.5"]) + "\n"
+
+
+def portes_3d(infos, infos2, portes):
+    """Pour chaque porte, de quoi (re)poser son entite donjon:porte_donjon fermee : au pied de l'arche, au milieu, tournee dans l'axe
+    du mur (lacet : le modele s'etend le long de son x), a la largeur de l'arche et de la couleur de la porte."""
+    def ligne(nom, cases, y, largeur, lacet, couleur):
+        cx = sum(c[0] for c in cases) / len(cases) + 0.5 + ORIGINE[0]
+        cz = sum(c[1] for c in cases) / len(cases) + 0.5 + ORIGINE[2]
+        return [f"kill @e[type=donjon:porte_donjon,tag=porte{nom}]",
+                f"summon donjon:porte_donjon {cx:.2f} {y + ORIGINE[1]} {cz:.2f} {{Tags:[\"porte{nom}\",\"suspendu_porte\"],Rotation:[{lacet:.1f}f,0f],"
+                f"Couleur:{salle1.INDICE_COULEUR[couleur]},Largeur:{largeur:.1f}f,Hauteur:{float(salle1.HAUT_PORTE):.1f}f}}"]
+    res = {}
+    for nom in portes:
+        _, a, b = salle1.PORTES[nom]
+        lacet = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+        res[nom] = ligne(nom, infos["cases_portes"][nom], Y_SOL + 1, round(infos["reperes"][nom]["largeur"]), lacet, salle1.COULEURS_PORTES[nom][2])
+    cases2 = infos2["cases_porte"]
+    xs, zs = [c[0] for c in cases2], [c[1] for c in cases2]
+    en_x = max(xs) - min(xs) >= max(zs) - min(zs)
+    res["m1"] = ligne("m1", cases2, ss1.YF + 1, (max(xs) - min(xs) if en_x else max(zs) - min(zs)) + 1, 0.0 if en_x else 90.0, salle1.COULEURS_PORTES["1"][2])
+    return res
 
 
 def fonctions(infos, decalages, infos2, infos3=None, infos4=None):
@@ -124,7 +143,7 @@ def fonctions(infos, decalages, infos2, infos3=None, infos4=None):
     porte_m1 = {"centre": txt(milieu(cases2, ss1.YF + 3)), "a": txt((min(c[0] for c in cases2), ss1.YF + 1, min(c[1] for c in cases2))),
                 "b": txt((max(c[0] for c in cases2), ss1.YF + salle1.HAUT_PORTE, max(c[1] for c in cases2)))}
     centre_petite, centre_musicale, centre_boss = txt(infos2["centre_petite"]), txt(infos2["centre_musicale"]), txt(infos2["mini_boss"])
-    cle = lambda n: f"minecraft:tripwire_hook[minecraft:custom_name='\"{NOMS_CLES[n]}\"']"
+    cle = lambda n: f"donjon:cle_{salle1.COULEURS_PORTES[n][2]}"
     f["suspendu_charger"] = ("# [claude-build] A chaque chargement : les objectifs de scores du donjon et des cinematiques, la regle des monstres.\nscoreboard objectives add suspendu dummy\n"
                              "scoreboard objectives add cine dummy\nscoreboard objectives add cine_mode dummy\nexecute unless score #t cine matches 0.. run scoreboard players set #t cine 0\ngamerule doMobSpawning false\n")
     lignes = ["# [claude-build] Chaque tick : les cinematiques, le combat de la salle 1 et les portes a cle.",
@@ -148,7 +167,7 @@ def fonctions(infos, decalages, infos2, infos3=None, infos4=None):
         f"execute positioned {centre} run title @a[distance=..40] subtitle {{\"text\":\"Le coffre apparaîtra ensuite\",\"color\":\"gray\"}}",
         f"execute positioned {centre} run title @a[distance=..40] title {{\"text\":\"Vainquez les 3 zombies\",\"color\":\"red\"}}",
         f"execute positioned {centre} run playsound minecraft:entity.zombie.ambient master @a[distance=..40] ~ ~ ~ 2 0.7"]) + "\n"
-    item = ("{Items:[{Slot:13b,id:\"minecraft:tripwire_hook\",count:1,components:{\"minecraft:custom_name\":'\"" + NOMS_CLES["1"] + "\"',"
+    item = ("{Items:[{Slot:13b,id:\"donjon:cle_bleue\",count:1,components:{"
             "\"minecraft:lore\":['\"Ouvre la porte " + salle1.COULEURS_PORTES["1"][2] + "\"']}}]}")
     f["suspendu_s1_fin"] = "\n".join([
         "# [claude-build] Les trois zombies sont vaincus : une cinematique montre le coffre qui apparait (ou le coffre apparait tout de suite si une autre cinematique est en cours).",
@@ -164,8 +183,8 @@ def fonctions(infos, decalages, infos2, infos3=None, infos4=None):
         f"execute positioned {coffre} run playsound minecraft:block.chest.open master @a[distance=..40] ~ ~ ~ 2 1",
         f"execute positioned {centre} run title @a[distance=..40] title {{\"text\":\"Un coffre est apparu\",\"color\":\"gold\"}}"]) + "\n"
     for nom, p in portes.items():
-        fonctions_porte(f, nom, p, infos["dalles"][nom], (f"minecraft:{salle1.COULEURS_PORTES[nom][0]}", f"minecraft:{salle1.COULEURS_PORTES[nom][1]}", salle1.COULEURS_PORTES[nom][2]), cle(nom))
-    fonctions_porte(f, "m1", porte_m1, infos2["dalles"], (f"minecraft:{salle1.COULEURS_PORTES['1'][0]}", f"minecraft:{salle1.COULEURS_PORTES['1'][1]}", salle1.COULEURS_PORTES["1"][2]), None)
+        fonctions_porte(f, nom, p, salle1.COULEURS_PORTES[nom], cle(nom))
+    fonctions_porte(f, "m1", porte_m1, salle1.COULEURS_PORTES["1"], None)
     # le sous-sol 1 : les deux monstres de la petite salle gardent la porte (elle s'ouvre quand ils sont vaincus) ; deux autres veillent la salle de l'enigme ; deux coffres verts sont remplis
     invoquer = lambda tag, pos: [f"summon minecraft:zombie {txt(pos[0])} {{Tags:[\"{tag}\"],PersistenceRequired:1b}}", f"summon minecraft:skeleton {txt(pos[1])} {{Tags:[\"{tag}\"],PersistenceRequired:1b}}"]
     f["suspendu_ss1_petite_debut"] = "\n".join([
@@ -181,7 +200,7 @@ def fonctions(infos, decalages, infos2, infos3=None, infos4=None):
         "scoreboard players set #s3 suspendu 1", *invoquer("suspendu_ss1b", infos2["monstres_musicale"])]) + "\n"
     coffre_grappin, coffre_cle = txt(infos2["coffre_grappin"]), txt(infos2["coffre_cle"])
     contenu_grappin = "{Items:[{Slot:13b,id:\"donjon:grappin\",count:1}]}"
-    contenu_cle = ("{Items:[{Slot:13b,id:\"minecraft:tripwire_hook\",count:1,components:{\"minecraft:custom_name\":'\"" + NOMS_CLES["2"] + "\"',"
+    contenu_cle = ("{Items:[{Slot:13b,id:\"donjon:cle_jaune\",count:1,components:{"
                    "\"minecraft:lore\":['\"Ouvre la porte " + salle1.COULEURS_PORTES["2"][2] + "\"']}}]}")
     # le mini-boss de la grande salle : le Rodeur des Racines (donjon:rodeur, mod grappin 3.4.0+), qui se reveille quand un joueur s'approche ; le coffre du grappin, sur l'estrade, n'apparait qu'une fois le mini-boss vaincu
     f["suspendu_ss1_boss_debut"] = "\n".join([
@@ -272,20 +291,21 @@ def fonctions(infos, decalages, infos2, infos3=None, infos4=None):
     f["suspendu_tick"] = f["suspendu_tick"] + "\n".join(lignes_tick_enigme) + "\n"
     coffres_verts = [f"setblock {coffre_grappin} minecraft:air",                                           # le coffre du grappin n'existe pas avant la mort du mini-boss
                      f"setblock {coffre_cle} minecraft:air"]                                                              # la cle jaune n'apparait qu'a la reussite de l'enigme du bloc musical
+    entites_portes = portes_3d(infos, infos2, portes)
     reset = ["# [claude-build] Remise a zero du donjon : cinematique arretee, monstres retires, coffres remis, portes refermees, scores a zero, cles retirees.",
              "scoreboard objectives add suspendu dummy", "scoreboard objectives add cine dummy", "scoreboard objectives add cine_mode dummy",
              "execute if score #t cine matches 1.. run function atelier:suspendu_cine_fin", "gamerule doMobSpawning false",
              *[f"scoreboard players set #{v} suspendu 0" for v in ("s1", "s2", "s3", "s4", "p1", "p2", "p3", "pm1")],
              "kill @e[type=minecraft:zombie,tag=suspendu_s1]", "kill @e[tag=suspendu_ss1a]", "kill @e[tag=suspendu_ss1b]", "kill @e[tag=suspendu_ss1m]", f"setblock {coffre} minecraft:air",
              *[f"schedule clear atelier:suspendu_p{n}_{suite}" for n in (*portes, "m1") for suite in ("glisse", "fin")],
-             *[f"kill @e[type=minecraft:block_display,tag=porte{n}_dalle]" for n in (*portes, "m1")],
+             *[ligne for n in (*portes, "m1") for ligne in entites_portes[n]],
              *[f"place template atelier:suspendu_porte{n} {txt(decalages[f'porte{n}'])}" for n in (*portes, "m1")],
              *coffres_verts, *reset_enigme,
              *[f"clear @a {cle(n)}" for n in portes], 'tellraw @a {"text":"Donjon remis à zéro.","color":"gray"}']
     f["suspendu_reset"] = "\n".join(reset) + "\n"
     # la salle -2 : les leviers qui font apparaitre les ancrages, les ennemis par ile, le coffre de la cle 3 (avec sa cinematique, ajoutee plus bas aux autres)
     infos3 = infos3 or ss2.construire()[1]
-    cle_rouge = "{\"minecraft:custom_name\":'\"" + NOMS_CLES["3"] + "\"',\"minecraft:lore\":['\"Ouvre la porte " + salle1.COULEURS_PORTES["3"][2] + "\"']}"
+    cle_rouge = "{\"minecraft:lore\":['\"Ouvre la porte " + salle1.COULEURS_PORTES["3"][2] + "\"']}"
     f_ss2, tick_ss2, reset_ss2, perso_ss2 = suspendu_ss2_fonctions.fonctions(infos3, txt, cle_rouge)
     f.update(f_ss2)
     f["suspendu_tick"] = f["suspendu_tick"] + "\n".join(tick_ss2) + "\n"
@@ -328,9 +348,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--monde", default=NOM_MONDE, help="nom du monde tel qu'il s'affiche en jeu (cree s'il n'existe pas)")
     ap.add_argument("--zip", action="store_true", help="ecrit aussi atelier/mondes/<monde>.zip, un monde pret a copier dans saves/")
+    ap.add_argument("--saves", type=Path, default=SAVES, help="dossier des mondes (par defaut mod/run/client/saves de ce depot ; "
+                    "depuis un worktree, celui du depot principal ou tourne le client de test)")
     args = ap.parse_args()
     options = {"couches": COUCHES, "difficulte": 2, "apparition": (0, HERBE + 1, 6), "mode_jeu": 0}          # normal et survie : il y a des zombies a combattre
-    save = monde_atelier.trouver_ou_creer_monde(args.monde, SAVES, **options)
+    save = monde_atelier.trouver_ou_creer_monde(args.monde, args.saves, **options)
     print(f"[0] monde « {args.monde} » -> dossier {save.name}", flush=True)
     exports = RACINE / "exports"
     dp = monde_atelier.datapack(save)
@@ -338,14 +360,14 @@ def main():
     decalages = {}
     decalages["salle1"] = ecrire_structure(blocs, exports / "suspendu_salle1.nbt")
     for nom in infos["cases_portes"]:                                     # les trois dalles seules (avec leur spirale), pour les refermer a la remise a zero
-        noms_blocs = {"minecraft:" + m for m in salle1.COULEURS_PORTES[nom][:2]}
+        noms_blocs = set(salle1.COULEURS_PORTES[nom][:2])
         dalles = {p: s for p, s in blocs.items() if s[0] in noms_blocs and (p[0], p[2]) in infos["cases_portes"][nom]}
         decalages[f"porte{nom}"] = ecrire_structure(dalles, exports / f"suspendu_porte{nom}.nbt")
     for fichier in ("suspendu_salle1", "suspendu_porte1", "suspendu_porte2", "suspendu_porte3"):
         (dp / "data/atelier/structure" / f"{fichier}.nbt").write_bytes((exports / f"{fichier}.nbt").read_bytes())
     blocs2, infos2 = ss1.construire()
     decalages["ss1"] = ecrire_structure(blocs2, exports / "suspendu_ss1.nbt")
-    noms_m1 = {"minecraft:" + m for m in salle1.COULEURS_PORTES["1"][:2]}
+    noms_m1 = set(salle1.COULEURS_PORTES["1"][:2])
     decalages["portem1"] = ecrire_structure({p: s for p, s in blocs2.items() if s[0] in noms_m1 and (p[0], p[2]) in infos2["cases_porte"]}, exports / "suspendu_portem1.nbt")
     for fichier in ("suspendu_ss1", "suspendu_portem1"):
         (dp / "data/atelier/structure" / f"{fichier}.nbt").write_bytes((exports / f"{fichier}.nbt").read_bytes())
@@ -371,7 +393,7 @@ def main():
     monde_atelier.installer_pose_auto(save, "suspendu_pose", "suspendu")
     cibles = {"_marque": "[claude-build]", "origine": ORIGINE, "taille": [SX, SY, SZ], "sol": Y_SOL, "entree": list(infos["entree"]), "coffre": list(infos["coffre"]),
               "zombies": [list(z) for z in infos["zombies"]], "centre": list(infos["centre"]),
-              "portes": {n: {"cases": sorted(infos["cases_portes"][n]), "y": [Y_SOL + 1, Y_SOL + salle1.HAUT_PORTE], "blocs": ["minecraft:" + m for m in salle1.COULEURS_PORTES[n][:2]]} for n in infos["cases_portes"]},
+              "portes": {n: {"cases": sorted(infos["cases_portes"][n]), "y": [Y_SOL + 1, Y_SOL + salle1.HAUT_PORTE], "blocs": list(salle1.COULEURS_PORTES[n][:2])} for n in infos["cases_portes"]},
               "marches": {n: [list(m) for m in infos["marches"][n]] for n in infos["marches"]}, "sources": [list(s) for s in infos["sources"]],
               "decalages": {k: list(v) for k, v in decalages.items()}}
     (exports / "suspendu_cibles.json").write_text(json.dumps(cibles, ensure_ascii=False), encoding="utf-8")
@@ -397,7 +419,9 @@ def main():
                "retour_rampe": list(infos4["retour_rampe"]), "tunnel": {"trous": infos4["tunnel"]["trous"], "ile": infos4["tunnel"]["ile"], "coffres": [{"nom": c["nom"], "pos": list(c["pos"]), "acces": list(c["acces"])} for c in infos4["tunnel"]["coffres"]], "passages": [{k: list(v) for k, v in q.items()} for q in infos4["tunnel"]["passages"]]}, "rampe_trous": infos4["rampe_trous"], "rampe_theta": infos4["rampe_theta"], "pont": [list(c) for c in infos4["pont"]], "trous": infos4["trous"], "troncons": infos4["troncons"], "corniches": {n: list(c) for n, c in infos4["corniches"].items()},
                "ancrages_boss": [list(a) for a in infos4["ancrages_boss"]], "rampe": infos4["rampe"] | {"rayon": list(infos4["rampe"]["rayon"])}, "balcon": list(infos4["balcon"]), "alcove": list(infos4["alcove"]), "sortie": [list(c) for c in infos4["sortie"]], "decalages": {k: list(v) for k, v in decalages.items()}}
     (exports / "suspendu_ss3_cibles.json").write_text(json.dumps(cibles4, ensure_ascii=False), encoding="utf-8")
-    print(f"Ecrit : {len(blocs)} blocs (salle 1) + {len(blocs2)} (sous-sol 1) + {len(blocs3)} (salle -2) + {len(blocs4)} (salle 3), {len(textes)} fonctions ; entree en {txt(infos['entree'])}")
+    print(f"Ecrit : {len(blocs)} blocs (salle 1) + {len(blocs2)} (sous-sol 1) + {len(blocs3)} (salle -2) + {len(blocs4)} (salle 3), {len(textes)} fonctions ; entree en {txt(infos['entree'])}", flush=True)
+    for retouche in RETOUCHES:
+        subprocess.run([sys.executable, str(Path(__file__).resolve().parent / f"suspendu_{retouche}.py"), str(dp)], check=True)
     if args.zip:
         monde_atelier.zipper_monde(save, args.monde, RACINE / "mondes", **options)
 

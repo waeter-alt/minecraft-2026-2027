@@ -319,6 +319,9 @@ dependencies {
     compileOnly "maven.modrinth:spell-power:RFCD8Aio"
     compileOnly "maven.modrinth:skills:8tfcI2wU" // Modrinth slug « skills »
 
+    // Combat Roll 2.0.6, the pack's version (the roll on Alt): the key written on its icon. Compile-only, same rule.
+    compileOnly "maven.modrinth:combat-roll:FT7t1n1a"
+
     // Icy's Better Horses 2.1.8, the pack's version. Compile-only too: only the ecurie/ compat classes, reached when ModList
     // says the mod is there, may touch its types.
     compileOnly "maven.modrinth:icys-better-horses:hIDmOrOO"

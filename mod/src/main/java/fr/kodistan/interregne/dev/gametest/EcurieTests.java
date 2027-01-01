@@ -20,7 +20,9 @@ import fr.kodistan.interregne.ecurie.PremierCheval;
 import fr.kodistan.interregne.ecurie.Race;
 import fr.kodistan.interregne.ecurie.Style;
 import icy.betterhorses.net.IHorseData;
+import icy.betterhorses.net.IcysBetterHorses;
 import icy.betterhorses.net.inventory.GearSlot;
+import icy.betterhorses.net.registry.BhContent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -177,6 +179,25 @@ public final class EcurieTests
         check(PremierCheval.etape(player) == PremierCheval.RIEN, "étape finie");
         player.stopRiding();
         check(PremierCheval.etape(player) == PremierCheval.RIEN, "et elle ne revient pas");
+        finir(helper, player);
+    }
+
+    /** The wheel opens in the saddle: what is chosen there holds after the dismount; without a choice, the horse mod's own order. */
+    @GameTest(template = "empty_large", batch = BATCH)
+    public static void unOrdreDonneEnSelleTientALaDescente(final GameTestHelper helper)
+    {
+        final ServerPlayer player = joueur(helper, 0);
+        check(Montures.offrirPremier(player), "cadeau donné");
+        final Monture caramel = achete(player, Race.ISLANDAIS, Style.neuf(Race.ISLANDAIS).nom("Caramel"));
+        check(Montures.appeler(player) == null, "appelé");
+        final AbstractHorse corps = corps(player, caramel);
+        check(player.startRiding(corps, true), "en selle");
+        IcysBetterHorses.handleRadialCommand(player, corps.getId(), BhContent.COMMAND_STAY.getKey());
+        player.stopRiding();
+        check(IHorseData.of(corps).bh_getCommand().equals(BhContent.COMMAND_STAY.getKey()), "il reste : " + IHorseData.of(corps).bh_getCommand());
+        check(player.startRiding(corps, true), "de nouveau en selle");
+        player.stopRiding();
+        check(IHorseData.of(corps).bh_getCommand().equals(BhContent.COMMAND_WANDER.getKey()), "sans choix : " + IHorseData.of(corps).bh_getCommand());
         finir(helper, player);
     }
 

@@ -77,31 +77,70 @@ class DonjonsDatapackTest
         assertTrue(wrong.isEmpty(), wrong.size() + " lignes, dont : " + wrong.subList(0, Math.min(5, wrong.size())));
     }
 
+    /**
+     * The last step of a pose leaves in the world the version it laid, the load functions give the one the mod brings: the same number,
+     * or {@link DonjonInstances#posed} would never be true. Not 1, what every pose left before the versions: it would pass for this one.
+     */
     @Test
-    void chaquePoseSeTermineParSaMarque() throws IOException
+    void chaquePoseSeTermineParSaVersion() throws IOException
     {
-        final Path functions = modDir().resolve("src/main/resources/data/atelier/function");
         for (final DonjonInstances.Instance instance : DonjonInstances.all())
         {
-            final String mark = "scoreboard players set " + instance.holder() + " " + DonjonInstances.OBJECTIVE + " 1";
-            final long count;
-            try (Stream<Path> files = Files.list(functions))
-            {
-                count = files.filter(f -> {
-                    try
-                    {
-                        return Files.readString(f).contains(mark);
-                    }
-                    catch (final IOException e)
-                    {
-                        throw new IllegalStateException(e);
-                    }
-                }).count();
-            }
-            assertEquals(1, count, instance.id() + " : la fin de sa pose doit être marquée une fois");
+            final List<String> laid = scores(functions(instance), instance.holder());
+            assertEquals(1, laid.size(), instance.id() + " : la fin de sa pose doit laisser sa version une fois : " + laid);
+            assertEquals(laid, scores(commands(instance, "charger"), instance.holder() + "_version"), instance.id() + " : la version posée n'est pas celle du chargement");
+            assertTrue(Integer.parseInt(laid.get(0)) > 1, instance.id() + " : version " + laid);
             assertTrue(Files.isRegularFile(modDir().resolve("src/main/resources/data/interregne/tags/function/" + instance.id() + "_tick.json")));
             assertTrue(Files.isRegularFile(modDir().resolve("src/main/resources/data/interregne/dimension/" + instance.id() + ".json")));
         }
+    }
+
+    /**
+     * A pose over another version starts as in a new world. Its scores forgotten: the Suspendu's green room, laid by the tick once and
+     * for all, would not come back. Its entities gone, when the pose ends (they are not loaded before): a door would stand twice.
+     */
+    @Test
+    void laPoseRepartCommeDansUnMondeNeuf() throws IOException
+    {
+        for (final DonjonInstances.Instance instance : DonjonInstances.all())
+        {
+            final List<String> start = commands(instance, "chunks");
+            final int forgotten = indexOf(start, "scoreboard players reset * " + prefix(instance));
+            assertTrue(forgotten >= 0, instance.id() + " : la pose garde les scores de celle d'avant");
+            for (final String loaded : tagged(instance, "charger"))
+            {
+                assertTrue(indexOf(start, "function atelier:" + loaded) > forgotten, instance.id() + " : " + loaded + " n'est pas rejouée après l'oubli des scores");
+            }
+            final List<String> end = Files.readAllLines(modDir().resolve("src/main/resources/data/atelier/function/" + prefix(instance) + "_pose_fin.mcfunction"));
+            final int emptied = indexOf(end, "kill @e[distance=0..,type=!player,type=!item]");
+            assertTrue(emptied >= 0 && emptied < indexOf(end, "function atelier:" + prefix(instance) + "_reset"),
+              instance.id() + " : les entités de la version d'avant restent : " + end);
+        }
+    }
+
+    /**
+     * Each door of the Suspendu opens with a key that a chest gives, and takes that one. In 1.0.2, rebuilt from sources of two ages, no
+     * chest gave the green door's key, and nobody could see its room.
+     */
+    @Test
+    void chaquePorteACleSOuvreAvecUneCleDonnee() throws IOException
+    {
+        final DonjonInstances.Instance suspendu = DonjonInstances.all().get(0);
+        final Pattern door = Pattern.compile("items entity @s weapon\\.mainhand (.+?) run function atelier:(suspendu_ouvrir_p\\d)");
+        final List<String> all = functions(suspendu);
+        int doors = 0;
+        for (final String line : commands(suspendu, "tick"))
+        {
+            final Matcher m = door.matcher(line);
+            if (m.find())
+            {
+                doors++;
+                final String key = m.group(1);
+                assertEquals(1, all.stream().filter(l -> l.contains("Items:[{Slot:13b,id:\"" + key + "\"")).count(), m.group(2) + " : aucun coffre, ou plusieurs, pour " + key);
+                assertTrue(indexOf(all, "clear @s " + key + " 1") >= 0, m.group(2) + " : la porte ne prend pas " + key);
+            }
+        }
+        assertEquals(4, doors, "portes à clé");
     }
 
     /** The pose runs at once before the first player comes in: a step that schedules another one would freeze the game later. */
@@ -185,18 +224,63 @@ class DonjonsDatapackTest
         }
     }
 
+    private static String prefix(final DonjonInstances.Instance instance)
+    {
+        return instance.id().equals("donjon_1") ? "suspendu" : "station";
+    }
+
+    /** The values these commands give to a holder of {@link DonjonInstances#OBJECTIVE}. */
+    private static List<String> scores(final List<String> commands, final String holder)
+    {
+        final Pattern set = Pattern.compile(" run scoreboard players set " + Pattern.quote(holder) + " " + DonjonInstances.OBJECTIVE + " (\\d+)$");
+        return commands.stream().map(set::matcher).filter(Matcher::find).map(m -> m.group(1)).toList();
+    }
+
+    private static int indexOf(final List<String> commands, final String command)
+    {
+        for (int i = 0; i < commands.size(); i++)
+        {
+            if (commands.get(i).endsWith(" run " + command))
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** Every command of a dungeon. */
+    private static List<String> functions(final DonjonInstances.Instance instance) throws IOException
+    {
+        final List<String> commands = new ArrayList<>();
+        try (Stream<Path> files = Files.list(modDir().resolve("src/main/resources/data/atelier/function")))
+        {
+            for (final Path file : files.filter(f -> f.getFileName().toString().startsWith(prefix(instance) + "_")).toList())
+            {
+                Files.readAllLines(file).stream().map(String::strip).filter(l -> !l.isEmpty() && !l.startsWith("#")).forEach(commands::add);
+            }
+        }
+        return commands;
+    }
+
+    /** The functions of a dungeon's function tag. */
+    private static List<String> tagged(final DonjonInstances.Instance instance, final String what) throws IOException
+    {
+        final Matcher m = Pattern.compile("atelier:(\\w+)").matcher(
+          Files.readString(modDir().resolve("src/main/resources/data/interregne/tags/function/" + instance.id() + "_" + what + ".json")));
+        final List<String> functions = new ArrayList<>();
+        while (m.find())
+        {
+            functions.add(m.group(1));
+        }
+        return functions;
+    }
+
     /** The commands of a dungeon's function tag, with those of the functions they call at once. */
     private static List<String> commands(final DonjonInstances.Instance instance, final String what) throws IOException
     {
         final Pattern call = Pattern.compile("(?<!schedule )function atelier:(\\w+)");
         final List<String> commands = new ArrayList<>();
-        final List<String> functions = new ArrayList<>();
-        final Matcher tagged = Pattern.compile("atelier:(\\w+)").matcher(
-          Files.readString(modDir().resolve("src/main/resources/data/interregne/tags/function/" + instance.id() + "_" + what + ".json")));
-        while (tagged.find())
-        {
-            functions.add(tagged.group(1));
-        }
+        final List<String> functions = tagged(instance, what);
         for (int i = 0; i < functions.size(); i++)
         {
             for (final String raw : Files.readAllLines(modDir().resolve("src/main/resources/data/atelier/function/" + functions.get(i) + ".mcfunction")))

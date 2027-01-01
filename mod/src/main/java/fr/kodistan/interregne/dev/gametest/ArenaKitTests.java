@@ -378,12 +378,11 @@ public final class ArenaKitTests
     // Class spells
 
     /**
-     * The RPG kits and where each carries its class spells: the off hand or the chestplate, never the Curios spell_book
-     * slot (Curios is in the pack, but the arena stashes and empties every Curios slot: see {@link ArenaCuriosTests}).
+     * The RPG kits: each carries its class spells on the chestplate, never in the Curios spell_book slot (Curios is in the
+     * pack, but the arena stashes and empties every Curios slot: see {@link ArenaCuriosTests}) nor in the off hand (Better
+     * Combat, absent from this server, reads it as empty under a two-handed weapon).
      */
-    private static final Map<String, ArenaKit.Where> SPELL_CARRIERS = Map.of("mage_feu", ArenaKit.Where.OFFHAND, "mage_givre", ArenaKit.Where.OFFHAND,
-      "archere", ArenaKit.Where.OFFHAND, "guerrier", ArenaKit.Where.OFFHAND,
-      "paladin", ArenaKit.Where.CHEST, "voleur", ArenaKit.Where.CHEST);
+    private static final List<String> SPELL_KITS = List.of("mage_feu", "mage_givre", "archere", "guerrier", "paladin", "voleur");
     private static final String CONTAINER = "spell_engine:spell_container";
     private static final String WHIRLWIND = "rpg_series:whirlwind";
 
@@ -437,11 +436,9 @@ public final class ArenaKitTests
 
     /**
      * Each RPG kit carries the six spells of its class book (mod/docs/mode-pvp.md, 4.3). The kits never use the Curios
-     * spell_book slot (the arena empties it): a book only counts in the off hand when its container says
-     * {@code offhand}, and armor always counts. Checked here with a vanilla sword and a spell of Spell Engine itself
-     * (the RPG mods are not on this server): the off-hand book of the kits gives its spell, the same book without
-     * {@code offhand} gives nothing, a chestplate carrying the spells gives them. Then every kit file: one carrier, in
-     * the expected place, six spells, and a book that reads.
+     * spell_book slot (the arena empties it): armor always counts. Checked here with a vanilla sword and a spell of Spell
+     * Engine itself (the RPG mods are not on this server): a bare chestplate gives nothing, one carrying the spell gives
+     * it. Then every kit file: one carrier, the chestplate, six spells, and a pile that reads.
      */
     @GameTest(template = "empty", batch = BATCH)
     public static void theKitsCarryTheirClassSpells(final GameTestHelper helper)
@@ -450,39 +447,25 @@ public final class ArenaKitTests
         try
         {
             player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
-            player.setItemSlot(EquipmentSlot.OFFHAND, stack(player,
-              "{\"id\": \"spell_engine:spell_book\", \"components\": {\"" + CONTAINER + "\": {\"slot\": \"offhand\", \"spell_ids\": [\"" + WHIRLWIND + "\"]}}}"));
-            helper.assertTrue(activeSpells(player).contains(WHIRLWIND), "grimoire en main gauche ignoré : " + activeSpells(player));
-            player.setItemSlot(EquipmentSlot.OFFHAND, stack(player,
-              "{\"id\": \"spell_engine:spell_book\", \"components\": {\"" + CONTAINER + "\": {\"spell_ids\": [\"" + WHIRLWIND + "\"]}}}"));
-            helper.assertFalse(activeSpells(player).contains(WHIRLWIND), "grimoire sans « offhand » compté : la vérification ne prouve rien");
-            player.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+            player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            helper.assertFalse(activeSpells(player).contains(WHIRLWIND), "sort présent sans porteur : la vérification ne prouve rien");
             player.setItemSlot(EquipmentSlot.CHEST, stack(player,
               "{\"id\": \"minecraft:iron_chestplate\", \"components\": {\"" + CONTAINER + "\": {\"spell_ids\": [\"" + WHIRLWIND + "\"]}}}"));
             helper.assertTrue(activeSpells(player).contains(WHIRLWIND), "sorts du plastron ignorés : " + activeSpells(player));
 
-            for (final Map.Entry<String, ArenaKit.Where> expected : SPELL_CARRIERS.entrySet())
+            for (final String id : SPELL_KITS)
             {
-                final String id = expected.getKey();
                 final ArenaKit kit = ArenaKit.parse(id, kitFile(id), item -> true, item -> false);
                 final List<ArenaKit.Entry> carriers = kit.items().stream()
                   .filter(entry -> entry.pile().has("components") && entry.pile().getAsJsonObject("components").has(CONTAINER)).toList();
                 helper.assertTrue(carriers.size() == 1, id + " : " + carriers.size() + " porteurs de sorts au lieu d'un");
                 final ArenaKit.Entry carrier = carriers.getFirst();
-                helper.assertTrue(carrier.slot().where() == expected.getValue(), id + " : sorts en " + carrier.slot().where());
+                helper.assertTrue(carrier.slot().where() == ArenaKit.Where.CHEST, id + " : sorts en " + carrier.slot().where());
                 final JsonObject container = carrier.pile().getAsJsonObject("components").getAsJsonObject(CONTAINER);
                 helper.assertTrue(container.getAsJsonArray("spell_ids").size() == 6, id + " : pas les six sorts du grimoire");
                 final JsonObject pile = carrier.pile().deepCopy();
-                if (expected.getValue() == ArenaKit.Where.OFFHAND)
-                {
-                    helper.assertTrue("spell_engine:spell_book".equals(carrier.item()), id + " : pas un grimoire en main gauche");
-                    helper.assertTrue("offhand".equals(container.get("slot").getAsString()), id + " : grimoire sans « offhand », ignoré en main gauche");
-                }
-                else
-                {
-                    // The RPG armor is not on this server: the container is read on a vanilla chestplate
-                    pile.addProperty("id", "minecraft:iron_chestplate");
-                }
+                // The RPG armor is not on this server: the container is read on a vanilla chestplate
+                pile.addProperty("id", "minecraft:iron_chestplate");
                 helper.assertTrue(hasContainer(stack(player, pile.toString())), id + " : sorts perdus à la lecture de la pile");
             }
         }

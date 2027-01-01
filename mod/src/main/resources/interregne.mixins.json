@@ -17,6 +17,7 @@
     "BlueprintUtilMixin",
     "MontureCabrageMixin",
     "MontureLienMixin",
+    "MontureOrdreMixin",
     "MontureSecondeChanceMixin",
     "MontureSiffletMixin",
     "SeauPoseMixin",
@@ -138,6 +139,7 @@
   },
   "client": [
     "client.ChevalApercuAccessor",
+    "client.MontureMenuMixin",
     "client.KeyMappingAccessor",
     "client.AbstractBlockHutMixin",
     "client.CantFoundColonyMixin",

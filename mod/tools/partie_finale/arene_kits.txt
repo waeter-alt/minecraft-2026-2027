@@ -1,0 +1,228 @@
+# Vraie partie d'arène à deux avec des kits à deux mains : entrée, mort, choix du kit, réapparition, six sorts
+# de chacun sur l'autre, guichet, sortie, sac rendu. Chacun voit sa barre. Depuis mod/ :
+#   MONDE="run/client/saves/Arene Hub" bash ~/.claude/skills/oneshot/heavy.sh "arene runPilote1+2" -- bash tools/partie_finale.sh fichier tools/partie_finale/arene_kits.txt
+== Départ
+depart monde
+serveur-start
+client-start 1
+client-start 2
+1: connect localhost:$PORT
+ok connecté :: Duncan rejoint le serveur
+2: connect localhost:$PORT
+ok connecté :: Luca rejoint le serveur
+1: wait 60
+rcon gamerule doMobSpawning false
+rcon gamemode creative @a
+rcon execute in minecraft:overworld run tp Duncan 0 200 0
+rcon execute in minecraft:overworld run tp Luca 3 200 0
+rcon execute in minecraft:overworld run fill -2 199 -2 6 199 4 minecraft:stone
+rcon execute in minecraft:overworld run tp Duncan 0 200 0
+rcon execute in minecraft:overworld run tp Luca 3 200 0
+rcon gamemode survival @a
+1: tuto off
+2: tuto off
+1: taille 1553 1011 3
+2: taille 1553 1011 3
+rcon clear @a
+rcon give Duncan minecraft:bread 7
+rcon give Luca minecraft:cookie 9
+rcon arene ouvrir feu
+dors 20
+rcon arene freekit
+== Entrée
+1: say /arene rejoindre
+2: say /arene rejoindre
+1: wait 60
+1: state
+ok arene_feu :: Duncan est dans l'arène du Feu
+2: state
+ok arene_feu :: Luca est dans l'arène du Feu
+== Mort, choix du kit, réapparition
+# L'entrée se fait en zone sûre, où aucun dégât ne passe : on en sort avant de mourir
+rcon execute in interregne:arene_feu run tp Duncan 18.5 87 0.5 -90 0
+rcon execute in interregne:arene_feu run tp Luca 21.5 87 0.5 90 0
+1: wait 100
+rcon effect give Duncan minecraft:instant_damage 1 10
+rcon effect give Luca minecraft:instant_damage 1 10
+1: wait 15
+1: click Changer de kit
+2: click Changer de kit
+1: wait 5
+capture 1 kits
+1: clicknth 1 Gratuit
+2: clicknth 6 Gratuit
+1: wait 120
+1: sorts
+ok staff_fire.*A=wizards:fire_breath.*N=wizards:fire_hydra :: Duncan réapparaît en Mage de feu, sept sorts sur la barre
+2: sorts
+ok iron_double_axe.*A=rogues:throw.*N=rogues:mortal_strike :: Luca réapparaît en Guerrier, sept sorts sur la barre
+== Sorts
+ensemble look 90 0 || look 90 0
+2: wait 100
+rcon execute in interregne:arene_feu run tp Duncan 18.5 87 0.5 -90 0
+rcon execute in interregne:arene_feu run tp Luca 21.5 87 0.5 90 0
+rcon effect give @a minecraft:instant_health 1 5
+1: wait 12
+1: enfonce 81
+1: wait 8
+capture 2 fire_breath
+1: wait 40
+1: relache 81
+1: wait 5
+1: sorts
+ok :fire_breath\(recharge :: Duncan lance fire_breath
+2: wait 100
+rcon execute in interregne:arene_feu run tp Duncan 18.5 87 0.5 -90 0
+rcon execute in interregne:arene_feu run tp Luca 21.5 87 0.5 90 0
+rcon effect give @a minecraft:instant_health 1 5
+1: wait 12
+1: enfonce 69
+1: wait 8
+capture 2 fire_slash
+1: wait 40
+1: relache 69
+1: wait 5
+1: sorts
+ok :fire_slash\(recharge :: Duncan lance fire_slash
+2: wait 100
+rcon execute in interregne:arene_feu run tp Duncan 18.5 87 0.5 -90 0
+rcon execute in interregne:arene_feu run tp Luca 21.5 87 0.5 90 0
+rcon effect give @a minecraft:instant_health 1 5
+1: wait 12
+1: enfonce 82
+1: wait 8
+capture 2 fire_meteor
+1: wait 40
+1: relache 82
+1: wait 5
+1: sorts
+ok :fire_meteor\(recharge :: Duncan lance fire_meteor
+2: wait 100
+rcon execute in interregne:arene_feu run tp Duncan 18.5 87 0.5 -90 0
+rcon execute in interregne:arene_feu run tp Luca 21.5 87 0.5 90 0
+rcon effect give @a minecraft:instant_health 1 5
+1: wait 12
+1: enfonce 70
+1: wait 8
+capture 2 fire_storm
+1: wait 40
+1: relache 70
+1: wait 5
+1: sorts
+ok :fire_storm\(recharge :: Duncan lance fire_storm
+2: wait 100
+rcon execute in interregne:arene_feu run tp Duncan 18.5 87 0.5 -90 0
+rcon execute in interregne:arene_feu run tp Luca 21.5 87 0.5 90 0
+rcon effect give @a minecraft:instant_health 1 5
+1: wait 12
+1: enfonce 162
+1: wait 8
+capture 2 fire_wall
+1: wait 40
+1: relache 162
+1: wait 5
+1: sorts
+ok :fire_wall\(recharge :: Duncan lance fire_wall
+2: wait 100
+rcon execute in interregne:arene_feu run tp Duncan 18.5 87 0.5 -90 0
+rcon execute in interregne:arene_feu run tp Luca 21.5 87 0.5 90 0
+rcon effect give @a minecraft:instant_health 1 5
+1: wait 12
+1: enfonce 78
+1: wait 8
+capture 2 fire_hydra
+1: wait 40
+1: relache 78
+1: wait 5
+1: sorts
+ok :fire_hydra\(recharge :: Duncan lance fire_hydra
+1: wait 100
+rcon execute in interregne:arene_feu run tp Duncan 18.5 87 0.5 -90 0
+rcon execute in interregne:arene_feu run tp Luca 21.5 87 0.5 90 0
+rcon effect give @a minecraft:instant_health 1 5
+1: wait 12
+2: enfonce 81
+2: wait 8
+capture 1 throw
+2: wait 40
+2: relache 81
+2: wait 5
+2: sorts
+ok :throw\(recharge :: Luca lance throw
+1: wait 100
+rcon execute in interregne:arene_feu run tp Duncan 18.5 87 0.5 -90 0
+rcon execute in interregne:arene_feu run tp Luca 21.5 87 0.5 90 0
+rcon effect give @a minecraft:instant_health 1 5
+1: wait 12
+2: enfonce 69
+2: wait 8
+capture 1 throw_net
+2: wait 40
+2: relache 69
+2: wait 5
+2: sorts
+ok :throw_net\(recharge :: Luca lance throw_net
+1: wait 100
+rcon execute in interregne:arene_feu run tp Duncan 18.5 87 0.5 -90 0
+rcon execute in interregne:arene_feu run tp Luca 21.5 87 0.5 90 0
+rcon effect give @a minecraft:instant_health 1 5
+1: wait 12
+2: enfonce 82
+2: wait 8
+capture 1 charge
+2: wait 40
+2: relache 82
+2: wait 5
+2: sorts
+ok :charge\(recharge :: Luca lance charge
+1: wait 100
+rcon execute in interregne:arene_feu run tp Duncan 18.5 87 0.5 -90 0
+rcon execute in interregne:arene_feu run tp Luca 21.5 87 0.5 90 0
+rcon effect give @a minecraft:instant_health 1 5
+1: wait 12
+2: enfonce 70
+2: wait 8
+capture 1 shout
+2: wait 40
+2: relache 70
+2: wait 5
+2: sorts
+ok :shout\(recharge :: Luca lance shout
+1: wait 100
+rcon execute in interregne:arene_feu run tp Duncan 18.5 87 0.5 -90 0
+rcon execute in interregne:arene_feu run tp Luca 21.5 87 0.5 90 0
+rcon effect give @a minecraft:instant_health 1 5
+1: wait 12
+2: enfonce 162
+2: wait 8
+capture 1 last_stand
+2: wait 40
+2: relache 162
+2: wait 5
+2: sorts
+ok :last_stand\(recharge :: Luca lance last_stand
+1: wait 100
+rcon execute in interregne:arene_feu run tp Duncan 18.5 87 0.5 -90 0
+rcon execute in interregne:arene_feu run tp Luca 21.5 87 0.5 90 0
+rcon effect give @a minecraft:instant_health 1 5
+1: wait 12
+2: enfonce 78
+2: wait 8
+capture 1 mortal_strike
+2: wait 40
+2: relache 78
+2: wait 5
+2: sorts
+ok :mortal_strike\(recharge :: Luca lance mortal_strike
+capture 1 barre-duncan
+capture 2 barre-luca
+== Sortie
+# Pas de sortie dans les 10 s qui suivent un coup reçu
+1: wait 240
+1: say /arene quitter
+2: say /arene quitter
+1: wait 40
+1: inv
+ok 7 minecraft:bread :: Duncan retrouve son sac
+2: inv
+ok 9 minecraft:cookie :: Luca retrouve son sac

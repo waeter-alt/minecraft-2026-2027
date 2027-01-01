@@ -1,3 +1,7 @@
 {
-  "item.donjon.cape_lestee.aide3": "Touche de lest (X par défaut) : couler, marcher, sauter et miner au fond comme à terre ; une 2e fois pour remonter"
+  "item.donjon.cape_lestee.aide3": "Touche de lest (%s) : couler, marcher, sauter et miner au fond comme à terre ; une 2e fois pour remonter",
+  "item.donjon.grappin.aide3": "%1$s ou s'accroupir : lâcher aussi (%1$s garde l'élan et saute)",
+  "item.donjon.paravoile.aide1": "Dans la main (principale ou secondaire) : en l'air, %s déploie la voile et on plane",
+  "item.donjon.paravoile.aide2": "Le regard dirige : tête baissée on pique, tête haute on freine ; %s ou s'accroupir range la voile",
+  "entity.donjon.roc.trombe": "Ouvre ta paravoile ! (en main ou au dos)"
 }

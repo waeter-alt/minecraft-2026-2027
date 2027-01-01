@@ -46,7 +46,7 @@ chaque tâche.
   - Ligne `both local:atelier/exports/donjon-4.24.0.jar` dans `mod/env/mods.txt` de la branche.
 - **Générateur de la Tour**
   - Toujours avec `--saves <dossier>` : par défaut, il vise le jeu de Luca.
-  - Ne jamais commiter `atelier/donjon/souffles_retouches.*`.
+  - Commiter `souffles_retouches.json` et son export après chaque capture (corrigé le 30/12).
   - Aucun chemin absolu dans un fichier versionné.
 - **Git**
   - Commits locaux, en français, message terminé par `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.

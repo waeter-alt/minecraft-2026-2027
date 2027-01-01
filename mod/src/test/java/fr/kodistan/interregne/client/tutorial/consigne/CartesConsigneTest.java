@@ -603,7 +603,7 @@ class CartesConsigneTest
         assertEquals(2, c.pas().size(), "sans autre ville, pas d'alliés à trouver");
         assertTrue(c.pas().stream().noneMatch(p -> p.texte().contains("alliés")));
         assertTrue(c.pas().stream().allMatch(p -> p.etat() == Consigne.Etat.IDEE));
-        assertEquals(Cartes.ALLIES, toutFait().fait(Cartes.AUTRE_VILLE, "oui").consigne().pas().get(1).texte());
+        assertEquals("Trouve des alliés : touche G.", toutFait().fait(Cartes.TOUCHE_DIPLOMATIE, "G").fait(Cartes.AUTRE_VILLE, "oui").consigne().pas().get(1).texte());
         assertTrue(ConsigneMise.calculer(POLICE, Style.A, c, new Place(388, 252, 0, 347), false).blocs().stream().noneMatch(b -> b.genre() == ConsigneMise.Genre.PIED));
         assertEquals(Cartes.FIN_NOTE, c.note());
         assertEquals("Vise le niveau 3 : la cuisine.", c.pas().get(0).texte());
