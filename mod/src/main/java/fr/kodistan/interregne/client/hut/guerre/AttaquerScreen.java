@@ -232,7 +232,7 @@ public final class AttaquerScreen extends EcranGuerre
     /** « Si tu gagnes » and « Si tu perds », side by side, ending at {@code bas}; against the rival nothing is lost. Returns their top. */
     private int enjeux(final GuiGraphics graphics, final int bas, final DiplomacySyncPayload.Entry cible, final boolean rivale)
     {
-        final List<Enjeu> gains = List.of(new Enjeu(null, Enjeu.OR, "Son or"), new Enjeu(Icon.of(Crate.values()[0].item()), Enjeu.CAISSES, "Ses caisses"),
+        final List<Enjeu> gains = List.of(new Enjeu(null, Enjeu.OR, "Ses couronnes"), new Enjeu(Icon.of(Crate.values()[0].item()), Enjeu.CAISSES, "Ses caisses"),
           new Enjeu(null, Enjeu.INFLUENCE, "+" + Config.WAR_VICTORY_INFLUENCE.get()));
         final int pourcent = Config.WAR_TRIBUTE_PERCENT.get();
         final List<Enjeu> pertes = List.of(new Enjeu(null, Enjeu.OR, (cible.tributSiPerdu() > 0 ? "-" : "") + Wallet.format(cible.tributSiPerdu()) + ", "

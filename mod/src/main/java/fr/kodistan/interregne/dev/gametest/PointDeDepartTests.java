@@ -11,8 +11,10 @@ import fr.kodistan.interregne.routes.plan.RoutePlan;
 import fr.kodistan.interregne.war.AssaultTroop;
 import fr.kodistan.interregne.war.EntArcher;
 import fr.kodistan.interregne.war.PointDeDepart;
+import fr.kodistan.interregne.war.SiegeBannerEntity;
 import fr.kodistan.interregne.war.SiegeBanners;
 import fr.kodistan.interregne.war.WarAssaults;
+import fr.kodistan.interregne.war.WarEntities;
 import fr.kodistan.interregne.war.WarMarches;
 import fr.kodistan.interregne.war.ZoneDeBataille;
 import net.minecraft.core.BlockPos;
@@ -400,6 +402,19 @@ public final class PointDeDepartTests
                 helper.succeed();
             }
         }));
+    }
+
+    /** Those drawn up behind their own banner walk through it, no path goes around it; a player still bumps into it. */
+    @GameTest(template = "empty")
+    public static void lesTroupesTraversentLeurEtendard(final GameTestHelper helper)
+    {
+        final SiegeBannerEntity etendard = WarEntities.SIEGE_BANNER.get().create(helper.getLevel());
+        final EntArcher archere = WarEntities.ARCHER.get().create(helper.getLevel());
+        helper.assertTrue(etendard.canBeCollidedWith(), "l'étendard n'est plus solide");
+        helper.assertTrue(!archere.canCollideWith(etendard), "l'étendard arrête les troupes rangées derrière lui");
+        etendard.discard();
+        archere.discard();
+        helper.succeed();
     }
 
     /** As an admin standing in the defender's town. */

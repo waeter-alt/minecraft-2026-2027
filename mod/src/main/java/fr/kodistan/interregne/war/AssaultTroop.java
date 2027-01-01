@@ -243,6 +243,13 @@ public abstract class AssaultTroop extends AbstractEntityMinecoloniesRaider impl
     }
 
     /** A march puppet is shown again by its march when needed: one written into a chunk could outlive the march. */
+    /** Its own banner is solid, and no path goes around an entity: those drawn up behind it stood against the pole. */
+    @Override
+    public boolean canCollideWith(final Entity autre)
+    {
+        return !(autre instanceof SiegeBannerEntity) && super.canCollideWith(autre);
+    }
+
     @Override
     public boolean shouldBeSaved()
     {
