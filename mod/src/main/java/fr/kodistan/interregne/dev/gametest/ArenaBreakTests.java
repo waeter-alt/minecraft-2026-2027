@@ -77,13 +77,10 @@ public final class ArenaBreakTests
             ArenaRewards.unregister(worn);
         }
 
-        for (final ArenaKit kit : ArenaKits.all())
+        for (final ArenaKit.Entry entry : ArenaKits.base().items())
         {
-            for (final ArenaKit.Entry entry : kit.items())
-            {
-                final ItemStack stack = ArenaKits.stack(entry, helper.getLevel().registryAccess());
-                helper.assertFalse(stack.isDamageableItem(), "kit " + kit.id() + " : " + entry.item() + " s'use");
-            }
+            final ItemStack stack = ArenaKits.stack(entry, helper.getLevel().registryAccess());
+            helper.assertFalse(stack.isDamageableItem(), "kit de base : " + entry.item() + " s'use");
         }
 
         // Whatever a kit file may name, and every object of the arenas themselves (gadgets, bat, banner, relic…)
@@ -99,8 +96,7 @@ public final class ArenaBreakTests
             {
                 continue;
             }
-            final ArenaKit kit = ArenaKits.parseForTest("essai", "{\"nom\": \"Essai\", \"icone\": \"minecraft:stick\", \"prix\": 1, "
-              + "\"objets\": [{\"case\": \"barre:0\", \"pile\": {\"id\": \"" + id + "\"}}]}");
+            final ArenaKit kit = ArenaKits.parseForTest("essai", "{\"objets\": [{\"case\": \"barre:0\", \"pile\": {\"id\": \"" + id + "\"}}]}");
             helper.assertFalse(ArenaKits.stack(kit.items().getFirst(), helper.getLevel().registryAccess()).isDamageableItem(),
               "objet de kit qui s'use : " + id);
             checked++;

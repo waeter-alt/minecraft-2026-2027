@@ -2,77 +2,83 @@ package fr.kodistan.interregne.arena;
 
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.arena.build.ArenaBuild;
+import fr.kodistan.interregne.arena.build.ArenaBuildFiches;
+import fr.kodistan.interregne.arena.build.ArenaBuildItems;
+import fr.kodistan.interregne.arena.build.ArenaBuildLoan;
+import fr.kodistan.interregne.arena.build.ArenaBuilds;
+import fr.kodistan.interregne.arena.build.ArenaBuildsData;
+import fr.kodistan.interregne.arena.build.ArenaOwnGear;
 import fr.kodistan.interregne.arena.entity.ArenaVendor;
-import fr.kodistan.interregne.network.ArenaKitsPayload;
+import fr.kodistan.interregne.network.ArenaBuildActionPayload;
+import fr.kodistan.interregne.network.ArenaBuildActionPayload.Action;
+import fr.kodistan.interregne.network.ArenaBuildStatePayload;
+import fr.kodistan.interregne.network.ArenaBuildStatePayload.Resultat;
+import fr.kodistan.interregne.network.ArenaBuildsPayload;
 import fr.kodistan.interregne.politics.Influence;
+import fr.kodistan.interregne.rpg.classes.ClassesData;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 
 /**
- * Each arena player's kits for their session (mod/docs/mode-pvp.md, 4.2): the kit they have (or will have at the
- * respawn), the kits paid for, kept until the exit and given back free at each respawn, and the counter window.
+ * What each arena player wears, and the counter's rules (docs/oneshot/arenes-combat-conception.md, 5): a lent build, or
+ * « Mon équipement ». The two builds of the player's class are theirs; the others are unlocked once and for all with
+ * their town's Influence, as is the second level of each. Unlocking, improving and equipping are for the counter of
+ * one's own starting room; taking the build off is allowed anywhere in the arena, fight included. The client is never
+ * trusted: every check is made here at each request, the payment in the same call as the possession check.
  * <p>
- * A kit changes in two places. On the respawn screen, while dead: applied at the respawn. At the counter, only just
- * after appearing: the click on the clerk is checked (spawn protection, 4 blocks) and opens a window of
- * {@link #COUNTER_WINDOW_TICKS} for one change; the protection is too short to check it at the choice, and staying in
- * the menu does not protect longer. Changing at the counter swaps the kit's items (no kit has ammunition since
- * 2026-12-11: nothing to carry over); {@code kitSwapCooldownSeconds} between two such changes. The client is never trusted: every
- * check is made here, the payment in the same call as the balance check ({@link Influence#trySpend}).
- * <p>
- * While the kits are free (/arene freekit), a kit is taken without being bought: it is lost once they cost again.
+ * While the kits are free (/arene freekit), and for a hidden admin, every build can be tried at both levels and nothing
+ * is written: what is not owned is lost at the next appearance once they cost again.
  */
 public final class ArenaLoadout
 {
     /** Farthest a click on the clerk opens the counter from. */
     public static final double COUNTER_REACH = 4;
-    /** Farthest a choice at the counter is still taken from, once the window is open. */
+    /** Farthest a request at the counter is still taken from, once it is open. */
     public static final double COUNTER_KEEP = 6;
-    public static final int COUNTER_WINDOW_TICKS = 15 * 20;
+    /** A request closer than this to the last one taken is ignored: a double click, a modified client. */
+    public static final int ACTION_TICKS = 10;
+    private static final int ACCORD_TICKS = 20;
 
     private static final class Session
     {
-        String current = ArenaKit.BASE;
-        final Set<String> owned = new HashSet<>(Set.of(ArenaKit.BASE));
-        /** Influence paid for the kits bought this session, given back when the arena closes under the player. */
-        long paid;
+        /** Id of the build worn, empty for « Mon équipement ». */
+        String porte;
+        /** Levels tried without paying (free kits, hidden admin): never written. */
+        final Map<String, Integer> essais = new HashMap<>();
         /** Server tick of the entry: appearing there counts as a respawn for the counter. */
         final int enteredAt;
-        /** Server tick of the last change at the counter, null before the first. */
+        /** Where the clerk last clicked stands, null before the first click and after a death. */
         @Nullable
-        Integer lastSwap;
+        Vec3 guichet;
+        /** Counter opened by /arene dev guichet: the room is not checked. */
+        boolean sansSalle;
+        /** Server tick of the last request taken, null before the first. */
         @Nullable
-        Counter counter;
-        /** Server tick the player was first seen dead, -1 while alive: the respawn menu's countdown. */
-        int deadSince = -1;
+        Integer derniereAction;
 
-        Session(final int enteredAt)
+        Session(final int enteredAt, final String porte)
         {
             this.enteredAt = enteredAt;
+            this.porte = porte;
         }
-    }
-
-    /** A counter window: when it opened, and where the clerk stands. */
-    private record Counter(int openedAt, Vec3 at)
-    {
     }
 
     private static final Map<UUID, Session> SESSIONS = new ConcurrentHashMap<>();
@@ -88,46 +94,68 @@ public final class ArenaLoadout
         return freeKits || ArenaIncognito.is(player);
     }
 
+    /** The session of a player in a game, begun with the last build they equipped. */
     private static Session session(final ServerPlayer player)
     {
-        return SESSIONS.computeIfAbsent(player.getUUID(), uuid -> new Session(player.server.getTickCount()));
-    }
-
-    /** The kit the player has now, or gets at the next respawn; the base kit when theirs left the game meanwhile. */
-    public static ArenaKit current(final ServerPlayer player)
-    {
-        final Session session = SESSIONS.get(player.getUUID());
-        final ArenaKit kit = session == null ? null : ArenaKits.get(session.current);
-        return kit == null ? ArenaKits.base() : kit;
-    }
-
-    /** Ids of the kits bought for this session, the base kit included. */
-    public static Set<String> owned(final ServerPlayer player)
-    {
-        final Session session = SESSIONS.get(player.getUUID());
-        return session == null ? Set.of(ArenaKit.BASE) : Set.copyOf(session.owned);
+        return SESSIONS.computeIfAbsent(player.getUUID(),
+          uuid -> new Session(player.server.getTickCount(), ArenaBuildsData.get(player.server).porte(uuid)));
     }
 
     // ---------------------------------------------------------------------------------------------------------------
-    // Giving
+    // Possession
+
+    /** The level the player owns: bought, or 1 for the builds of their class; 0 when locked. */
+    public static int possede(final ServerPlayer player, final ArenaBuild build)
+    {
+        final ClassesData.Entree entree = ClassesData.get(player.server).si(player.getUUID());
+        final boolean deSaClasse = entree != null && build.classe().id.equals(entree.classe());
+        return Math.max(deSaClasse ? 1 : 0, ArenaBuildsData.get(player.server).niveau(player.getUUID(), build.id()));
+    }
+
+    /** The level the player may equip now: the one owned, or the one being tried while nothing costs. */
+    public static int niveau(final ServerPlayer player, final ArenaBuild build)
+    {
+        final int possede = possede(player, build);
+        if (!free(player))
+        {
+            return possede;
+        }
+        final Session session = SESSIONS.get(player.getUUID());
+        return Math.max(Math.max(1, possede), session == null ? 0 : session.essais.getOrDefault(build.id(), 0));
+    }
+
+    /** Id of the build the player has, or gets at the next appearance; empty for their own equipment. */
+    public static String porte(final ServerPlayer player)
+    {
+        final Session session = SESSIONS.get(player.getUUID());
+        return session == null ? "" : session.porte;
+    }
 
     public static boolean freeKits()
     {
         return freeKits;
     }
 
-    /** /arene freekit, and false at the arena's closing. The dead see the new prices at once. */
+    /** /arene freekit, and false at the arena's closing. What was tried is taken back at the next appearance. */
     public static void setFreeKits(final MinecraftServer server, final boolean free)
     {
+        if (freeKits == free)
+        {
+            return;
+        }
         freeKits = free;
         for (final Map.Entry<UUID, Session> entry : SESSIONS.entrySet())
         {
             final ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
-            if (player != null && ArenaDeath.isDead(player))
+            if (player == null || !ArenaSessions.inGame(player))
             {
-                dropUnpaid(entry.getValue());
-                send(player, ArenaKitsPayload.Context.RESPAWN);
+                continue;
             }
+            if (!free(player))
+            {
+                entry.getValue().essais.clear();
+            }
+            ArenaSessions.safely(player, "état des builds", () -> envoyer(player, etat(player)));
         }
     }
 
@@ -135,43 +163,69 @@ public final class ArenaLoadout
     static void reset()
     {
         freeKits = false;
+        SESSIONS.clear();
+        ArenaOwnGear.reset();
     }
 
-    /** A kit taken while free was never bought: once kits cost again, back to the base one. */
-    private static void dropUnpaid(final Session session)
-    {
-        final ArenaKit kit = ArenaKits.get(session.current);
-        if (!freeKits && !session.owned.contains(session.current) && kit != null && kit.price() > 0)
-        {
-            session.current = ArenaKit.BASE;
-        }
-    }
+    // ---------------------------------------------------------------------------------------------------------------
+    // Giving
 
-    /** At the entry and at each respawn, on an empty inventory: the player's kit, new. */
+    /** At the entry and at each respawn, on an empty inventory: what the player wears, new, at the level they still own. */
     public static void give(final ServerPlayer player)
     {
         final Session session = session(player);
-        dropUnpaid(session);
-        final ArenaKit kit = current(player);
-        session.current = kit.id();
-        place(player, kit);
+        final ArenaBuild build = session.porte.isEmpty() ? null : ArenaBuilds.get(session.porte);
+        final int niveau = build == null ? 0 : niveau(player, build);
+        if (niveau > 0)
+        {
+            habiller(player, build, niveau);
+        }
+        else
+        {
+            session.porte = "";
+            deshabiller(player);
+        }
+        ArenaStash.bestEffort(player, "état des builds envoyé", () -> envoyer(player, etat(player)));
     }
 
-    private static void place(final ServerPlayer player, final ArenaKit kit)
+    private static void habiller(final ServerPlayer player, final ArenaBuild build, final int niveau)
+    {
+        ArenaOwnGear.clear(player);
+        ArenaBuildLoan.apply(player, build, niveau);
+    }
+
+    /** « Mon équipement »: the copies, or the base kit for who came in with neither weapon nor armour. */
+    private static void deshabiller(final ServerPlayer player)
+    {
+        ArenaBuildLoan.clear(player);
+        boolean rendu = false;
+        try
+        {
+            rendu = ArenaOwnGear.give(player);
+        }
+        catch (final RuntimeException e)
+        {
+            InterregneMod.LOGGER.error("Arène : copie de l'équipement de {} impossible, kit de base donné", player.getGameProfile().getName(), e);
+            ArenaOwnGear.clear(player);
+        }
+        if (!rendu)
+        {
+            placeBase(player);
+        }
+    }
+
+    private static void placeBase(final ServerPlayer player)
     {
         final Inventory inventory = player.getInventory();
-        for (final ArenaKit.Entry entry : kit.items())
+        for (final ArenaKit.Entry entry : ArenaKits.base().items())
         {
-            final ItemStack stack;
-            try
+            final ItemStack stack = baseStack(player, entry);
+            if (stack.isEmpty())
             {
-                stack = ArenaKits.stack(entry, player.registryAccess());
-            }
-            catch (final RuntimeException e)
-            {
-                InterregneMod.LOGGER.error("Arène : objet {} du kit {} illisible, pas donné", entry.item(), kit.id(), e);
                 continue;
             }
+            // In the place of the player's own equipment, so taken back like it
+            ArenaBuildItems.marquer(stack, ArenaBuildItems.PERSO);
             final ArenaKit.Slot slot = entry.slot();
             switch (slot.where())
             {
@@ -186,12 +240,26 @@ public final class ArenaLoadout
                     if (!ArenaAccessories.get(player, slot.accessory()).isEmpty() || !ArenaAccessories.put(player, slot.accessory(), stack))
                     {
                         // Never lost: in the bag, the player can still wear it by hand
-                        InterregneMod.LOGGER.warn("Arène : emplacement Accessories « {} » introuvable ou pris, {} du kit {} mis dans le sac",
-                          slot.accessory(), entry.item(), kit.id());
+                        InterregneMod.LOGGER.warn("Arène : emplacement Accessories « {} » introuvable ou pris, {} du kit de base mis dans le sac",
+                          slot.accessory(), entry.item());
                         inventory.placeItemBackInInventory(stack);
                     }
                 }
             }
+        }
+        player.inventoryMenu.broadcastChanges();
+    }
+
+    private static ItemStack baseStack(final ServerPlayer player, final ArenaKit.Entry entry)
+    {
+        try
+        {
+            return ArenaKits.stack(entry, player.registryAccess());
+        }
+        catch (final RuntimeException e)
+        {
+            InterregneMod.LOGGER.error("Arène : objet {} du kit de base illisible, pas donné", entry.item(), e);
+            return ItemStack.EMPTY;
         }
     }
 
@@ -219,38 +287,14 @@ public final class ArenaLoadout
         }
     }
 
-    /** A change at the counter: the old kit's items go, the new kit's come. What is not of the old kit (a rare item picked up) stays. */
-    private static void swap(final ServerPlayer player, final ArenaKit from, final ArenaKit to)
-    {
-        final Set<Item> old = new HashSet<>();
-        for (final ArenaKit.Entry entry : from.items())
-        {
-            final Item item = BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(entry.item()));
-            if (entry.slot().where() == ArenaKit.Where.ACCESSORY)
-            {
-                if (ArenaAccessories.get(player, entry.slot().accessory()).is(item))
-                {
-                    ArenaAccessories.put(player, entry.slot().accessory(), ItemStack.EMPTY);
-                }
-            }
-            else
-            {
-                old.add(item);
-            }
-        }
-        player.getInventory().clearOrCountMatchingItems(stack -> old.contains(stack.getItem()), -1, player.inventoryMenu.getCraftSlots());
-        place(player, to);
-        player.inventoryMenu.broadcastChanges();
-    }
-
     // ---------------------------------------------------------------------------------------------------------------
-    // The counter and the menu
+    // The counter
 
     /**
-     * A right click on the clerk: opens the counter window and the menu, if the player has just appeared and stands
-     * close enough.
+     * A right click on the clerk: opens the builds' screen, if the player is in their starting room and stands close
+     * enough.
      *
-     * @return the translation key of the refusal, null when the menu opened
+     * @return the translation key of the refusal, null when the screen opened
      */
     @Nullable
     public static String openCounter(final ServerPlayer player, final ArenaVendor vendor)
@@ -258,39 +302,49 @@ public final class ArenaLoadout
         final String refusal = counterRefusal(player, vendor.position());
         if (refusal != null)
         {
-            tell(player, Component.translatable(refusal), ChatFormatting.RED);
+            player.sendSystemMessage(Component.translatable(refusal).withStyle(ChatFormatting.RED));
             return refusal;
         }
-        final Session session = session(player);
-        session.counter = new Counter(player.server.getTickCount(), vendor.position());
-        send(player, ArenaKitsPayload.Context.VENDOR);
+        open(player, vendor.position(), false);
         return null;
+    }
+
+    private static void open(final ServerPlayer player, final Vec3 guichet, final boolean sansSalle)
+    {
+        final Session session = session(player);
+        session.guichet = guichet;
+        session.sansSalle = sansSalle;
+        PacketDistributor.sendToPlayer(player, new ArenaBuildsPayload(ArenaBuildFiches.fiches(player.server), etat(player)));
     }
 
     @Nullable
     private static String counterRefusal(final ServerPlayer player, final Vec3 vendor)
     {
-        if (!ArenaSessions.inGame(player) || ArenaDeath.isDead(player))
+        if (!ArenaSessions.inGame(player))
         {
-            return "interregne.arena.kit.refused.unknown";
+            return "interregne.arena.builds.refused.unknown";
+        }
+        if (ArenaDeath.isDead(player))
+        {
+            return "interregne.arena.builds.refused.dead";
         }
         if (!counterRule.test(player))
         {
-            return "interregne.arena.kit.refused.protection";
+            return "interregne.arena.builds.refused.room";
         }
         if (player.position().distanceTo(vendor) > COUNTER_REACH)
         {
-            return "interregne.arena.kit.refused.far";
+            return "interregne.arena.builds.refused.far";
         }
         return null;
     }
 
-    /** Who may open the counter, besides standing close enough: {@link #justAppeared} until a feature sets another. */
+    /** Who may use the counter, besides standing close enough: {@link #justAppeared} until a feature sets another. */
     private static volatile Predicate<ServerPlayer> counterRule = ArenaLoadout::justAppeared;
 
     /**
-     * Replaces the rule of who may open the counter (the safe zones: a player who appeared in it and is still there).
-     * The distance to the clerk and the delay between two changes still hold.
+     * Replaces the rule of who may use the counter (the safe zones: a player who appeared in it and is still there). The
+     * distance to the clerk still holds.
      */
     public static void setCounterRule(final Predicate<ServerPlayer> rule)
     {
@@ -308,259 +362,325 @@ public final class ArenaLoadout
         return session != null && player.server.getTickCount() - session.enteredAt < Config.ARENA_SPAWN_PROTECTION_TICKS.get();
     }
 
-    /** /arene dev guichet: the counter window opened where the player stands, whatever the protection. */
+    /** /arene dev guichet: the counter opened where the player stands, outside of their room too. */
     public static void openCounterForDev(final ServerPlayer player)
     {
-        session(player).counter = new Counter(player.server.getTickCount(), player.position());
-        send(player, ArenaKitsPayload.Context.VENDOR);
+        open(player, player.position(), true);
     }
 
-    /**
-     * A kit picked in the menu.
-     *
-     * @return the translation key of the refusal, null when taken
-     */
-    @Nullable
-    public static String choose(final ServerPlayer player, final String id, final ArenaKitsPayload.Context context)
-    {
-        final Refusal refusal = context == ArenaKitsPayload.Context.RESPAWN ? chooseAtRespawn(player, id) : chooseAtCounter(player, id);
-        if (refusal != null)
-        {
-            tell(player, Component.translatable(refusal.key(), refusal.args()), ChatFormatting.RED);
-        }
-        if (ArenaSessions.inGame(player))
-        {
-            send(player, context);
-        }
-        return refusal == null ? null : refusal.key();
-    }
+    // ---------------------------------------------------------------------------------------------------------------
+    // Requests
 
-    private record Refusal(String key, Object... args)
+    private record Refus(String cle, Object... args)
     {
     }
 
-    @Nullable
-    private static Refusal chooseAtRespawn(final ServerPlayer player, final String id)
+    /** A request of the client ({@code ArenaBuildActions}): done or refused, the state goes back either way. */
+    public static void onAction(final ServerPlayer player, final ArenaBuildActionPayload payload)
+    {
+        envoyer(player, agir(player, payload.action(), payload.build()));
+    }
+
+    /** Does what is asked, if it is allowed now. Returns the answer for the client, with what was done or why not. */
+    public static ArenaBuildStatePayload agir(final ServerPlayer player, final Action action, final String id)
     {
         if (!ArenaSessions.inGame(player))
         {
-            return new Refusal("interregne.arena.kit.refused.unknown");
-        }
-        if (!ArenaDeath.isDead(player))
-        {
-            // Too late for this respawn: never carried over to the next death, never paid
-            return new Refusal("interregne.arena.kit.refused.alive");
-        }
-        final ArenaKit kit = ArenaKits.get(id);
-        if (kit == null)
-        {
-            return new Refusal("interregne.arena.kit.refused.unknown");
+            return etat(player);
         }
         final Session session = session(player);
-        final boolean bought = !freeKits && !session.owned.contains(kit.id());
-        final Refusal unpaid = pay(player, session, kit);
-        if (unpaid != null)
+        final int now = player.server.getTickCount();
+        if (session.derniereAction != null && now - session.derniereAction < ACTION_TICKS)
         {
-            return unpaid;
+            return etat(player);
         }
-        session.current = kit.id();
-        tell(player, bought && kit.price() > 0 ? Component.translatable("interregne.arena.kit.bought", kit.name(), kit.price())
-          : Component.translatable("interregne.arena.kit.next", kit.name()), ChatFormatting.GREEN);
+        session.derniereAction = now;
+        if (ArenaDeath.isDead(player))
+        {
+            return refus(player, id, new Refus("interregne.arena.builds.refused.dead"));
+        }
+        if (action == Action.RETIRER)
+        {
+            retirer(player, session);
+            return etat(player, Resultat.RETIRE, "", null);
+        }
+        final ArenaBuild build = ArenaBuilds.get(id);
+        if (build == null)
+        {
+            return refus(player, "", new Refus("interregne.arena.builds.refused.unknown"));
+        }
+        final Refus loin = auGuichet(player, session);
+        final Refus refus = loin != null ? loin : switch (action)
+        {
+            case DEBLOQUER -> debloquer(player, build);
+            case AMELIORER -> ameliorer(player, session, build);
+            default -> equiper(player, session, build);
+        };
+        if (refus != null)
+        {
+            return refus(player, build.id(), refus);
+        }
+        return etat(player, switch (action)
+        {
+            case DEBLOQUER -> Resultat.DEBLOQUE;
+            case AMELIORER -> Resultat.AMELIORE;
+            default -> Resultat.EQUIPE;
+        }, build.id(), null);
+    }
+
+    @Nullable
+    private static Refus auGuichet(final ServerPlayer player, final Session session)
+    {
+        if (!session.sansSalle && !counterRule.test(player))
+        {
+            return new Refus("interregne.arena.builds.refused.room");
+        }
+        if (session.guichet == null || player.position().distanceTo(session.guichet) > COUNTER_KEEP)
+        {
+            return new Refus("interregne.arena.builds.refused.far");
+        }
+        return null;
+    }
+
+    /** Does not put the build on: unlocking and equipping are two gestures. */
+    @Nullable
+    private static Refus debloquer(final ServerPlayer player, final ArenaBuild build)
+    {
+        if (niveau(player, build) > 0)
+        {
+            return new Refus("interregne.arena.builds.refused.owned");
+        }
+        final Refus impaye = payer(player, Config.ARENA_BUILD_UNLOCK_PRICE.get(), "build d'arène débloqué : " + build.id());
+        if (impaye != null)
+        {
+            return impaye;
+        }
+        ArenaBuildsData.get(player.server).setNiveau(player.getUUID(), build.id(), 1);
+        return null;
+    }
+
+    /** Worn, the build is put on again at its second level: the screen has no other button left for it. */
+    @Nullable
+    private static Refus ameliorer(final ServerPlayer player, final Session session, final ArenaBuild build)
+    {
+        final int niveau = niveau(player, build);
+        if (niveau == 0)
+        {
+            return new Refus("interregne.arena.builds.refused.locked");
+        }
+        if (niveau >= ArenaBuild.NIVEAU_MAX)
+        {
+            return new Refus("interregne.arena.builds.refused.max");
+        }
+        if (free(player))
+        {
+            session.essais.put(build.id(), ArenaBuild.NIVEAU_MAX);
+        }
+        else
+        {
+            final Refus impaye = payer(player, Config.ARENA_BUILD_UPGRADE_PRICE.get(), "build d'arène amélioré : " + build.id());
+            if (impaye != null)
+            {
+                return impaye;
+            }
+            ArenaBuildsData.get(player.server).setNiveau(player.getUUID(), build.id(), ArenaBuild.NIVEAU_MAX);
+        }
+        if (session.porte.equals(build.id()))
+        {
+            habiller(player, build, ArenaBuild.NIVEAU_MAX);
+        }
         return null;
     }
 
     @Nullable
-    private static Refusal chooseAtCounter(final ServerPlayer player, final String id)
+    private static Refus equiper(final ServerPlayer player, final Session session, final ArenaBuild build)
     {
-        if (!ArenaSessions.inGame(player) || ArenaDeath.isDead(player))
+        final int niveau = niveau(player, build);
+        if (niveau == 0)
         {
-            return new Refusal("interregne.arena.kit.refused.unknown");
+            return new Refus("interregne.arena.builds.refused.locked");
         }
-        final Session session = session(player);
-        final int now = player.server.getTickCount();
-        final Counter counter = session.counter;
-        if (counter == null || now - counter.openedAt() > COUNTER_WINDOW_TICKS)
+        final ArenaBuildLoan.Porte porte = ArenaBuildLoan.worn(player);
+        if (porte == null || !porte.build().id().equals(build.id()) || porte.niveau() != niveau)
         {
-            session.counter = null;
-            return new Refusal("interregne.arena.kit.refused.window");
+            habiller(player, build, niveau);
         }
-        if (player.position().distanceTo(counter.at()) > COUNTER_KEEP)
+        session.porte = build.id();
+        // A build only tried is never written: it would come back at the next entry
+        if (!ArenaIncognito.is(player) && possede(player, build) > 0)
         {
-            return new Refusal("interregne.arena.kit.refused.far");
+            ArenaBuildsData.get(player.server).setPorte(player.getUUID(), build.id());
         }
-        final int cooldown = cooldownTicks(session, now);
-        if (cooldown > 0)
-        {
-            return new Refusal("interregne.arena.kit.refused.cooldown", (cooldown + 19) / 20);
-        }
-        final ArenaKit kit = ArenaKits.get(id);
-        if (kit == null)
-        {
-            return new Refusal("interregne.arena.kit.refused.unknown");
-        }
-        final ArenaKit from = current(player);
-        if (from.id().equals(kit.id()))
-        {
-            return null;
-        }
-        final boolean bought = !free(player) && !session.owned.contains(kit.id());
-        final Refusal unpaid = pay(player, session, kit);
-        if (unpaid != null)
-        {
-            return unpaid;
-        }
-        swap(player, from, kit);
-        session.current = kit.id();
-        session.lastSwap = now;
-        session.counter = null;
-        if (bought && kit.price() > 0)
-        {
-            tell(player, Component.translatable("interregne.arena.kit.bought", kit.name(), kit.price()), ChatFormatting.GREEN);
-        }
-        tell(player, Component.translatable("interregne.arena.kit.changed", kit.name()), ChatFormatting.GREEN);
         ArenaHud.push(player);
         return null;
     }
 
-    /** A kit not yet bought this session is paid now, or refused with the balance untouched. */
-    @Nullable
-    private static Refusal pay(final ServerPlayer player, final Session session, final ArenaKit kit)
+    private static void retirer(final ServerPlayer player, final Session session)
     {
-        if (free(player) || session.owned.contains(kit.id()))
+        if (session.porte.isEmpty() && ArenaBuildLoan.worn(player) == null)
+        {
+            return;
+        }
+        session.porte = "";
+        deshabiller(player);
+        if (!ArenaIncognito.is(player))
+        {
+            ArenaBuildsData.get(player.server).setPorte(player.getUUID(), "");
+        }
+        ArenaHud.push(player);
+    }
+
+    /**
+     * All or nothing, from the town read at the entry; any of its members may spend (the rule of the old kits). Nothing
+     * is charged when the kits are free, so no town is needed then.
+     */
+    @Nullable
+    private static Refus payer(final ServerPlayer player, final int prix, final String raison)
+    {
+        if (prix <= 0)
         {
             return null;
         }
-        final MinecraftServer server = player.server;
-        // Paid from the colony of the player's session; a free kit needs no colony
-        final Integer colony = ArenaCamps.colonyOf(player);
-        if (kit.price() > 0 && (colony == null || !Influence.trySpend(server, colony, kit.price(), "kit d'arène " + kit.id())))
+        final Integer ville = ArenaCamps.colonyOf(player);
+        if (ville == null)
         {
-            return new Refusal("interregne.arena.kit.refused.influence", ArenaScoring.colonyInfluence(player), kit.price());
+            return new Refus("interregne.arena.builds.refused.town");
         }
-        session.owned.add(kit.id());
-        session.paid += Math.max(0, kit.price());
-        return null;
+        return Influence.trySpend(player.server, ville, prix, raison) ? null
+          : new Refus("interregne.arena.builds.refused.influence", ArenaScoring.colonyInfluence(player), prix);
     }
 
-    private static int cooldownTicks(final Session session, final int now)
+    // ---------------------------------------------------------------------------------------------------------------
+    // What the client is told
+
+    /** Where the player stands now, nothing asked. */
+    public static ArenaBuildStatePayload etat(final ServerPlayer player)
     {
-        return session.lastSwap == null ? 0 : Math.max(0, session.lastSwap + Config.ARENA_KIT_SWAP_COOLDOWN_SECONDS.get() * 20 - now);
+        return etat(player, Resultat.AUCUN, "", null);
     }
 
-    /** The menu's content for this player now. */
-    public static ArenaKitsPayload payload(final ServerPlayer player, final ArenaKitsPayload.Context context)
+    private static ArenaBuildStatePayload refus(final ServerPlayer player, final String build, final Refus refus)
     {
-        final Session session = session(player);
-        final int now = player.server.getTickCount();
-        final List<ArenaKitsPayload.Kit> kits = new ArrayList<>();
-        for (final ArenaKit kit : ArenaKits.all())
+        return etat(player, Resultat.REFUS, build, Component.translatable(refus.cle(), refus.args()));
+    }
+
+    private static ArenaBuildStatePayload etat(final ServerPlayer player, final Resultat resultat, final String build, @Nullable final Component refus)
+    {
+        if (!ArenaSessions.inGame(player))
         {
-            final List<ItemStack> items = new ArrayList<>();
-            for (final ArenaKit.Entry entry : kit.items())
+            return ArenaBuildStatePayload.VIDE;
+        }
+        final Map<String, Integer> niveaux = new HashMap<>();
+        for (final ArenaBuild un : ArenaBuilds.all())
+        {
+            final int niveau = niveau(player, un);
+            if (niveau > 0)
             {
-                if (items.size() == 5)
-                {
-                    break;
-                }
-                try
-                {
-                    items.add(ArenaKits.stack(entry, player.registryAccess()));
-                }
-                catch (final RuntimeException ignored)
-                {
-                    // Logged when given
-                }
+                niveaux.put(un.id(), niveau);
             }
-            kits.add(new ArenaKitsPayload.Kit(kit.id(), kit.name(), ArenaKits.icon(kit), free(player) ? 0 : kit.price(), items));
         }
-        final int window;
-        if (context == ArenaKitsPayload.Context.RESPAWN)
-        {
-            window = session.deadSince < 0 ? 0 : Math.max(0, Config.ARENA_RESPAWN_SECONDS.get() * 20 - (now - session.deadSince));
-        }
-        else
-        {
-            window = session.counter == null ? 0 : Math.max(0, COUNTER_WINDOW_TICKS - (now - session.counter.openedAt()));
-        }
-        final int leave = context == ArenaKitsPayload.Context.VENDOR && ArenaSessions.inGame(player) ? ArenaSessions.combatLockTicks(player) : -1;
-        return new ArenaKitsPayload(kits, List.copyOf(session.owned), current(player).id(), ArenaScoring.colonyInfluence(player),
-          context, window, cooldownTicks(session, now), leave);
+        final ClassesData.Entree entree = ClassesData.get(player.server).si(player.getUUID());
+        final String porte = porte(player);
+        final boolean gratuit = free(player);
+        return new ArenaBuildStatePayload(niveaux, porte, entree == null || entree.classe() == null ? "" : entree.classe(),
+          ArenaCamps.colonyOf(player) != null, ArenaScoring.colonyInfluence(player), gratuit ? 0 : Config.ARENA_BUILD_UNLOCK_PRICE.get(),
+          gratuit ? 0 : Config.ARENA_BUILD_UPGRADE_PRICE.get(), ArenaSessions.combatLockTicks(player), porte.isEmpty() ? List.of() : perso(player),
+          resultat, build, Optional.ofNullable(refus));
     }
 
-    private static void send(final ServerPlayer player, final ArenaKitsPayload.Context context)
+    /** What « Mon équipement » would give: the player's own, or the base kit without one. */
+    private static List<ItemStack> perso(final ServerPlayer player)
     {
-        PacketDistributor.sendToPlayer(player, payload(player, context));
+        final List<ItemStack> propres = ArenaOwnGear.apercu(player);
+        if (!propres.isEmpty())
+        {
+            return propres;
+        }
+        final ItemStack[] piles = new ItemStack[6];
+        java.util.Arrays.fill(piles, ItemStack.EMPTY);
+        for (final ArenaKit.Entry entry : ArenaKits.base().items())
+        {
+            final int place = switch (entry.slot().where())
+            {
+                case HEAD -> 0;
+                case CHEST -> 1;
+                case LEGS -> 2;
+                case FEET -> 3;
+                case HOTBAR -> entry.slot().index() == 0 ? 4 : -1;
+                case OFFHAND -> 5;
+                default -> -1;
+            };
+            if (place >= 0)
+            {
+                piles[place] = baseStack(player, entry);
+            }
+        }
+        return new ArrayList<>(List.of(piles));
     }
 
-    private static void tell(final ServerPlayer player, final Component message, final ChatFormatting color)
+    static void envoyer(final ServerPlayer player, final ArenaBuildStatePayload etat)
     {
-        player.sendSystemMessage(message.copy().withStyle(color));
+        PacketDistributor.sendToPlayer(player, etat);
     }
 
     // ---------------------------------------------------------------------------------------------------------------
     // Hooks (registered by ArenaKitParts)
 
-    /** Every tick: a player just dead gets the respawn menu's content, for the "Changer de kit" button. */
+    /** Once a second: nobody keeps a lent item of another build than the one they wear. */
     static void tick(final MinecraftServer server)
     {
-        final int now = server.getTickCount();
-        for (final Map.Entry<UUID, Session> entry : SESSIONS.entrySet())
+        if (server.getTickCount() % ACCORD_TICKS != 0)
         {
-            final ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
-            final Session session = entry.getValue();
-            if (player == null || !ArenaDeath.isDead(player))
+            return;
+        }
+        for (final UUID uuid : SESSIONS.keySet())
+        {
+            final ServerPlayer player = server.getPlayerList().getPlayer(uuid);
+            if (player != null && ArenaSessions.inGame(player) && !ArenaDeath.isDead(player))
             {
-                session.deadSince = -1;
-            }
-            else if (session.deadSince < 0)
-            {
-                session.deadSince = now;
-                send(player, ArenaKitsPayload.Context.RESPAWN);
+                ArenaSessions.safely(player, "objets prêtés accordés", () -> ArenaOwnGear.accorder(player));
             }
         }
     }
 
-    /** At an arena death: the counter window closes (the kits bought stay, given back at the respawn). */
+    /** At an arena death: the counter closes, the clerk is to be clicked again. */
     static void onDeath(final ServerPlayer player)
     {
         final Session session = SESSIONS.get(player.getUUID());
         if (session != null)
         {
-            session.counter = null;
-            dropUnpaid(session);
+            session.guichet = null;
+            session.sansSalle = false;
         }
     }
 
-    /**
-     * The arena closes under the player (pause, midnight, an admin's change): the Influence spent on kits this session
-     * goes back to their colony. Not at a player's own exit.
-     *
-     * @return the amount given back
-     */
-    public static long refundKits(final ServerPlayer player)
-    {
-        final Session session = SESSIONS.get(player.getUUID());
-        final Integer colony = ArenaCamps.colonyOf(player);
-        if (session == null || session.paid <= 0 || colony == null)
-        {
-            return 0;
-        }
-        final long amount = session.paid;
-        session.paid = 0;
-        Influence.add(player.server, colony, amount, "kit d'arène remboursé (fermeture)");
-        player.sendSystemMessage(Component.literal("L'arène ferme : tes kits te sont remboursés (" + amount + " d'Influence).").withStyle(ChatFormatting.GREEN));
-        return amount;
-    }
-
-    /** At the exit: the kits bought and the counter are forgotten. */
+    /** At the exit: the session goes, the builds bought stay. */
     static void forget(final ServerPlayer player)
     {
         SESSIONS.remove(player.getUUID());
+        ArenaOwnGear.forget(player);
+        envoyer(player, ArenaBuildStatePayload.VIDE);
     }
 
-    /** What the HUD shows of the kit: its id. */
+    /** /arene dev builds debloquer|oublier: forgets or gives builds, then tells the client. */
+    static void devBuilds(final ServerPlayer player, final int niveau)
+    {
+        final ArenaBuildsData data = ArenaBuildsData.get(player.server);
+        data.oublier(player.getUUID());
+        if (niveau > 0)
+        {
+            ArenaBuilds.all().forEach(build -> data.setNiveau(player.getUUID(), build.id(), niveau));
+        }
+        if (ArenaSessions.inGame(player))
+        {
+            session(player).essais.clear();
+            envoyer(player, etat(player));
+        }
+    }
+
+    /** What the HUD's state says of the kit: the build's id, empty for the player's own equipment. */
     static void fillHud(final ServerPlayer player, final ArenaHud.State state)
     {
-        state.kit = current(player).id();
+        state.kit = porte(player);
     }
 }

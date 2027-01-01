@@ -60,7 +60,7 @@ public final class ArenaPickupTests
 
     static void kit(final String json)
     {
-        ArenaKits.overrideForTest(List.of(ArenaKits.parseForTest(ArenaKit.BASE, json)));
+        ArenaKits.overrideForTest(ArenaKits.parseForTest(ArenaKit.BASE, json));
     }
 
     /** An arena of the test's own on Les Portes's dimension, with its pedestals on a stone floor. */

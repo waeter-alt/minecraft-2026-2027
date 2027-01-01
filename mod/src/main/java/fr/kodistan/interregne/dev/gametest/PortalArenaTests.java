@@ -18,7 +18,6 @@ import fr.kodistan.interregne.cite.eglise.PortalDefs;
 import fr.kodistan.interregne.cite.eglise.PortalExit;
 import fr.kodistan.interregne.cite.eglise.PortalService;
 import fr.kodistan.interregne.cite.eglise.PortalStatePayload;
-import fr.kodistan.interregne.network.ArenaKitsPayload;
 import fr.kodistan.interregne.network.ArenaLeavePayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -264,20 +263,19 @@ public final class PortalArenaTests
         ArenaSessionTests.open(helper);
         final ServerPlayer player = ArenaSessionTests.player(helper);
         ArenaSessionTests.enter(helper, player);
-        helper.assertTrue(ArenaLoadout.payload(player, ArenaKitsPayload.Context.RESPAWN).leaveTicks() == -1, "le menu de réapparition propose de sortir");
-        helper.assertTrue(ArenaLoadout.payload(player, ArenaKitsPayload.Context.VENDOR).leaveTicks() == 0, "le guichet ne propose pas de sortir");
+        helper.assertTrue(ArenaLoadout.etat(player).sortieTicks() == 0, "le guichet ne propose pas de sortir");
         final Zombie zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(2, 2, 2));
         zombie.moveTo(player.getX(), player.getY(), player.getZ());
         // The first seconds in the arena, a player takes no hit
         helper.runAfterDelay(70, () -> {
             helper.assertTrue(player.hurt(player.damageSources().mobAttack(zombie), 1), "le coup n'a pas porté");
-            final int locked = ArenaLoadout.payload(player, ArenaKitsPayload.Context.VENDOR).leaveTicks();
+            final int locked = ArenaLoadout.etat(player).sortieTicks();
             helper.assertTrue(locked > 0, "le bouton n'est pas grisé après un coup");
             ArenaKitParts.onLeave(new ArenaLeavePayload(), from(player));
             helper.assertTrue(ArenaSessions.inGame(player), "sorti par le bouton juste après un coup");
             zombie.discard();
             helper.runAfterDelay(locked + 2, () -> {
-                helper.assertTrue(ArenaLoadout.payload(player, ArenaKitsPayload.Context.VENDOR).leaveTicks() == 0, "toujours grisé après le délai");
+                helper.assertTrue(ArenaLoadout.etat(player).sortieTicks() == 0, "toujours grisé après le délai");
                 ArenaKitParts.onLeave(new ArenaLeavePayload(), from(player));
                 helper.assertFalse(ArenaSessions.inGame(player), "le bouton ne fait pas sortir");
                 helper.assertFalse(ArenaDimensions.isArena(player.level()), "toujours dans l'arène");

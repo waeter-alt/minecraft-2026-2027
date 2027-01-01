@@ -1,11 +1,15 @@
 package fr.kodistan.interregne.arena;
 
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.arena.build.ArenaBuildActions;
+import fr.kodistan.interregne.arena.build.ArenaOwnGear;
 import fr.kodistan.interregne.arena.entity.ArenaVendor;
 import fr.kodistan.interregne.network.ArenaKitChoicePayload;
-import fr.kodistan.interregne.network.ArenaKitsPayload;
 import fr.kodistan.interregne.network.ArenaLeavePayload;
 import net.minecraft.ChatFormatting;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -13,21 +17,23 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 import java.util.function.Supplier;
 
 /**
- * Kits, the counter clerk and the kit menu (T7, mod/docs/mode-pvp.md, 4): the clerk's entity type, the clerks put at
- * the arena's counters and taken away at its closing, the session hooks of {@link ArenaLoadout} and its HUD part.
+ * The counter (mod/docs/mode-pvp.md, 4): the clerk's entity type, the clerks put at the arena's counters and taken away
+ * at its closing, the session hooks of {@link ArenaLoadout}, the requests on the builds and the HUD part.
  */
 public final class ArenaKitParts
 {
@@ -57,6 +63,15 @@ public final class ArenaKitParts
         ArenaSessions.addDeathHook(ArenaLoadout::onDeath);
         ArenaSessions.addExitHook(ArenaLoadout::forget);
         ArenaHud.addProvider(ArenaLoadout::fillHud);
+        ArenaBuildActions.setHandler(ArenaLoadout::onAction);
+        // Lowest priority: once the login reconciliation has given the survival inventory back
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, PlayerEvent.PlayerLoggedInEvent.class, event -> search(event.getEntity()));
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, PlayerEvent.PlayerChangedDimensionEvent.class, event -> {
+            if (ArenaDimensions.isArena(event.getFrom()))
+            {
+                search(event.getEntity());
+            }
+        });
         ArenaRuntime.addFixture(ArenaKitParts::placeVendors);
         ArenaRuntime.addCloseHook(ArenaKitParts::removeVendors);
         ArenaRuntime.addCloseHook((level, arena) -> ArenaLoadout.setFreeKits(level.getServer(), false));
@@ -69,9 +84,36 @@ public final class ArenaKitParts
             }
             ArenaCommands.devLog(context.getSource(), "guichet ouvert sans protection");
             ArenaLoadout.openCounterForDev(player);
-            context.getSource().sendSuccess(() -> Component.literal("Changement de kit ouvert pour " + ArenaLoadout.COUNTER_WINDOW_TICKS / 20 + " s"), false);
+            context.getSource().sendSuccess(() -> Component.literal("Guichet ouvert ici, hors de la salle aussi"), false);
             return 1;
         }));
+        ArenaCommands.addDev("builds", () -> Commands.literal("builds")
+          .then(Commands.literal("debloquer").executes(context -> builds(context, 1))
+            .then(Commands.argument("niveau", IntegerArgumentType.integer(1, 2)).executes(context -> builds(context, IntegerArgumentType.getInteger(context, "niveau")))))
+          .then(Commands.literal("oublier").executes(context -> builds(context, 0))));
+    }
+
+    /** All sixteen builds at this level without paying, or 0: every purchase forgotten. In or out of a game. */
+    private static int builds(final CommandContext<CommandSourceStack> context, final int niveau)
+    {
+        final ServerPlayer player = context.getSource().getPlayer();
+        if (player == null)
+        {
+            return 0;
+        }
+        final String done = niveau == 0 ? "Achats de builds oubliés" : "Tous les builds débloqués au niveau " + niveau;
+        ArenaCommands.devLog(context.getSource(), done);
+        ArenaLoadout.devBuilds(player, niveau);
+        context.getSource().sendSuccess(() -> Component.literal(done), false);
+        return 1;
+    }
+
+    private static void search(final Player who)
+    {
+        if (who instanceof ServerPlayer player)
+        {
+            ArenaSessions.safely(player, "recherche d'objets prêtés", () -> ArenaOwnGear.fouiller(player));
+        }
     }
 
     /** A clerk at each counter of the file, facing the way written there, where its chunk is loaded. */
@@ -96,8 +138,8 @@ public final class ArenaKitParts
     }
 
     /**
-     * « Quitter l'arène » in the counter's menu: the rule of /arene quitter, checked here. Refused: said in the chat, and
-     * the menu gets its new countdown.
+     * « Quitter l'arène » on the builds' screen: the rule of /arene quitter, checked here. Refused: said in the chat, and
+     * the screen gets its new countdown.
      */
     public static void onLeave(final ArenaLeavePayload payload, final IPayloadContext context)
     {
@@ -110,19 +152,15 @@ public final class ArenaKitParts
                     player.sendSystemMessage(Component.literal(refusal).withStyle(ChatFormatting.RED));
                     if (ArenaSessions.inGame(player))
                     {
-                        PacketDistributor.sendToPlayer(player, ArenaLoadout.payload(player, ArenaKitsPayload.Context.VENDOR));
+                        ArenaLoadout.envoyer(player, ArenaLoadout.etat(player));
                     }
                 }
             });
         }
     }
 
-    /** A kit picked in the kit menu: checked here, the client is never trusted. */
+    /** The old kit menu, which nothing opens any more: does nothing, until its packets are removed. */
     public static void onChoice(final ArenaKitChoicePayload payload, final IPayloadContext context)
     {
-        if (context.player() instanceof ServerPlayer player)
-        {
-            ArenaSessions.safely(player, "choix de kit", () -> ArenaLoadout.choose(player, payload.kit(), payload.context()));
-        }
     }
 }

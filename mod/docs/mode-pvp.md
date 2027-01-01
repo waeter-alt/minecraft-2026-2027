@@ -166,7 +166,7 @@ Les fichiers `.nbt` sont **copiés** de `atelier/exports/` vers `mod/src/main/re
 
 - Le **jour** est le jour réel de la semaine, à l'heure de Paris (lundi = 1re arène de la liste… dimanche = 7e). La liste et son ordre sont dans `Config` (`arena.rotation`, par défaut l'ordre de `semaine.json` : Croissant, Feu, Jungle, Piège, Abysses, Ténèbres, Portes).
 - **Forçage admin** : `/arene ouvrir <id>` (ouvre celle-ci et ferme les autres jusqu'au prochain `auto`), `/arene fermer` (aucune arène), `/arene auto` (retour à la rotation). Mémorisé dans le `SavedData`, donc tient après un redémarrage.
-- **Pendant une partie** (permission 2) : `/arene gimmick` (l'événement de l'arène où l'on joue, tout de suite, sans préavis), `/arene largage` (largage en arène ouverte, coffre qui sort du sol en arène fermée), `/arene freekit` (tous les kits gratuits jusqu'à la fermeture ou un second `/arene freekit` ; un kit pris gratuit n'est pas acheté).
+- **Pendant une partie** (permission 2) : `/arene gimmick` (l'événement de l'arène où l'on joue, tout de suite, sans préavis), `/arene largage` (largage en arène ouverte, coffre qui sort du sol en arène fermée), `/arene freekit` (tous les builds essayables aux deux niveaux, sans payer, jusqu'à la fermeture ou un second `/arene freekit` ; rien n'est gardé : un build ou un niveau non possédé est perdu à la réapparition suivante).
 - **Changement de jour avec des joueurs dedans** : annonce 60 s avant minuit (heure de Paris) aux joueurs dedans, en titre à l'écran et dans le chat, seulement si l'arène de demain est une autre (`ArenaRuntime.warnBeforeMidnight`) ; puis sortie propre de tout le monde (comme `/arene quitter`), puis pose de l'arène du jour. La partie n'est pas prolongée et les kits achetés ne sont pas remboursés (question ouverte 8).
 - Une arène dont le fichier est marqué `"active": false`, ou qui n'a pas 4 apparitions valides, **ne s'ouvre jamais** : la rotation saute ce jour-là (aucune arène), avec un message.
 
@@ -196,7 +196,7 @@ C'est la partie la plus sensible du mode. La règle d'or : **le fichier du joueu
 2. On retire **la grille d'artisanat 2×2** (`inventoryMenu.getCraftSlots()`) et **l'objet tenu au curseur** (`containerMenu.getCarried()`), **puis** `player.closeContainer()`. Dans cet ordre (corrigé en T2) : fermer l'écran d'abord ne laisse rien à récupérer, Minecraft range la grille et le curseur dans l'inventaire, ou les **jette au sol** s'il est plein (`InventoryMenu.removed`, `clearContainer`).
 3. On tire un **numéro de partie** (UUID) et la **colonie d'arène** du joueur (3.7).
 4. On écrit la sauvegarde, état `en_attente` : inventaire complet (41 cases : barre, sac, armure, main gauche), grille 2×2 et curseur (rangés à part, rendus dans l'inventaire à la sortie), **tous les emplacements Accessories** (bijoux, grimoire de sorts, carquois : la pile RPG Series s'en sert ; API à vérifier dans `accessories-neoforge-1.1.0-beta.52`), XP (niveau, progression, total), effets actifs, vie, faim, saturation, mode de jeu, équipe de tableau des scores, position, angle et dimension de départ. Si l'écriture échoue : message au joueur, entrée annulée, rien d'autre ne bouge.
-5. On vide tout (y compris grille, curseur, Accessories), on retire les effets, on écrit le numéro de partie et la position de retour dans `PlayerPersisted`, on passe le joueur en **mode Aventure** (il ne peut ni casser ni poser de bloc), on le téléporte à un point d'apparition, on lui donne le kit de base.
+5. On vide tout (y compris grille, curseur, Accessories), on retire les effets, on écrit le numéro de partie et la position de retour dans `PlayerPersisted`, on passe le joueur en **mode Aventure** (il ne peut ni casser ni poser de bloc), on le téléporte à un point d'apparition, on lui donne le dernier build qu'il a équipé s'il le possède encore, sinon « Mon équipement » (4.3).
 6. On **enregistre le fichier du joueur** (`PlayerList.save(ServerPlayer)`, `protected` : deux entrées `accesstransformer.cfg`, `PlayerList` **et** `IntegratedPlayerList`, qui la redéfinit pour le monde solo).
 7. On réécrit la sauvegarde en état `validee`.
 
@@ -238,7 +238,7 @@ C'est la partie la plus sensible du mode. La règle d'or : **le fichier du joueu
 
 **Fermeture de l'arène** (changement de jour, `/arene fermer`, `/arene importer` de l'arène ouverte) : tout le monde sort aussitôt, avec retour au départ. L'avertissement de 60 s attend la question ouverte 8.
 
-**Sacs à dos** (Sophisticated Backpacks) : ce sont des objets, ils partent dans la sauvegarde comme le reste. **Coffre de l'Ender** : inaccessible dans l'arène (mode Aventure, pas de coffre de l'Ender dans les kits).
+**Sacs à dos** (Sophisticated Backpacks) : ce sont des objets, ils partent dans la sauvegarde comme le reste. Jamais copiés dans « Mon équipement » (4.3) : leur contenu est dans les données du monde, la copie ouvrirait le vrai sac. **Coffre de l'Ender et tout bloc qui range des objets** : ne s'ouvrent pas en arène (`ArenaWorldGuard.stores`). Aucune des 7 structures n'a de coffre ; le Piège a des fours, fumoirs, alambics, pupitres et tapis roulants.
 
 **Gardes à ajouter au code existant** : `DeathRule` (aucune perte de pièces), `SafeZoneGuard` et `AssaultRespawn` ne s'appliquent pas dans une dimension d'arène. `ColonyColors.sync()` lit la colonie de la session pour un joueur en arène (3.7).
 
@@ -344,53 +344,53 @@ Les fichiers sont lus au chargement des données (`AddReloadListenerEvent`) : un
 
 ### 4.1 Le guichetier
 
-**En jeu** : à chacun des 4 points d'apparition, un comptoir tenu par un PNJ, « Changer de kit » (son nom affiché, sans autre panneau). Clic droit : le menu des kits.
+**En jeu** : à chacun des 4 points d'apparition, un comptoir tenu par un PNJ, « Changer de kit » (son nom affiché, sans autre panneau). Clic droit : l'écran des builds.
 
 **Comment** : entité à nous, `ArenaVendor` (pas un villageois, pas un citoyen MineColonies) : immobile, invulnérable, sans IA sauf regarder le joueur proche, non persistante. Elle est posée à l'ouverture de l'arène aux positions `guichets` du fichier de l'arène, et retirée à la fermeture. Le comptoir lui-même fait partie du build (lots 5-8) ; d'ici là, rien.
 
 **Modèle** : provisoire (modèle humanoïde vanilla avec une texture à nous). La place du modèle définitif est prévue : source `art/guichetier/guichetier.bbmodel`, export GeckoLib `assets/interregne/geo/entity/guichetier.geo.json`, `animations/entity/guichetier.animation.json`, `textures/entity/guichetier.png`. Le rendu passe par une classe `VendorRenderer` qu'on remplacera par un rendu GeckoLib sans toucher à l'entité.
 
-### 4.2 Le menu des kits
+### 4.2 Les builds prêtés
 
-**En jeu** : une grille de cartes de kit. Chaque carte : icône de classe, nom, 3 à 5 icônes des objets principaux, et le bouton d'achat avec **le prix dedans** (étoile violette d'Influence + chiffre ; vert si payable ; gris avec « avoir/coût » en rouge sinon). Le kit de base est gratuit, toujours disponible. Le kit choisi est marqué.
+Conception complète : `docs/oneshot/arenes-combat-conception.md`, §5. Remplace les kits achetés pour la session (lots 1 à 4).
 
-**Règles** :
-- Le kit est donné à la réapparition (et à l'entrée).
-- **Changer de kit** : au guichet de sa salle de départ, tant qu'on n'en est pas sorti (plus depuis l'écran de réapparition, 2026-12-31), avec un délai minimum de `kitSwapCooldownSeconds` (30 s) entre deux changements au guichet. Le changement **garde le nombre de munitions** (converti dans la munition du nouveau kit, plafonné à son plafond) et ne redonne pas d'armes neuves en pleine vie : sans ça, changer de kit au guichet serait un plein gratuit qui contourne les cristaux et le plafond.
-- **Modèle de paiement** : par défaut, un kit payant est **acheté pour la session** (jusqu'à la sortie de l'arène), puis redonné gratuitement à chaque réapparition. Voir question ouverte 3.
-- Payer = `Influence.tryRemove` (2.), dans le même tick que la vérification, refusé côté serveur si le solde ne suffit pas (le client n'est jamais cru).
+**En jeu** : seize builds, deux par classe, dans `data/interregne/arene_build/`. Les deux de sa classe sont ouverts au niveau 1. Les autres se **débloquent une fois pour toutes** avec l'Influence de sa ville, et chaque build s'améliore une fois (niveau 2).
 
-### 4.3 Les kits en données
+**Règles** (`ArenaLoadout`, tout est vérifié par le serveur à chaque demande) :
 
-Un fichier par kit : `data/interregne/arene_kit/<id>.json` (format en 7.2). Chaque objet est décrit comme une pile Minecraft (identifiant, nombre, composants), donc enchantements et objets des mods RPG sont possibles. Le kit déclare aussi **sa munition** (lot 3) et où va chaque objet (case de barre, armure, main gauche, emplacement Accessories).
+| Geste | Où | Prix |
+|---|---|---|
+| Débloquer | à moins de 6 blocs du guichetier de sa salle, sans en être sorti | `buildUnlockPrice` (50) |
+| Améliorer | pareil ; le build porté passe aussitôt au niveau 2 | `buildUpgradePrice` (100) |
+| Équiper | pareil | gratuit |
+| Retirer (« Reprendre mon équipement ») | **partout dans l'arène**, vivant, combat compris | gratuit |
 
-**Armes et armures incassables** : le chargeur ajoute le composant `minecraft:unbreakable` à toute pile qui a une durabilité. Raison : `spell_cost_durability_allowed` vaut `true` dans la config partagée de Spell Engine, chaque sort use l'arme, qui pourrait casser en pleine vie.
+- Plus de fenêtre de 15 s ni de délai de 30 s. Une demande à moins de 10 ticks de la précédente est ignorée (double clic, client modifié). `kitSwapCooldownSeconds` ne sert plus à rien.
+- Après une mort, il faut recliquer sur le guichetier.
+- Paiement : `Influence.trySpend` sur la ville lue à l'entrée, dans le même appel que la vérification ; tout membre de la ville peut dépenser. Sans ville, rien ne s'achète.
+- **Possession** (`ArenaBuildsData`, fichier `interregne_arenes_builds`) : par joueur, les builds achetés et leur niveau, et le dernier équipé. Les deux builds de sa classe ne sont jamais écrits : ils suivent la classe.
+- **À l'entrée et à chaque réapparition**, possession et niveau sont revérifiés : build plus possédé, « Mon équipement » ; possédé au niveau 1 seulement, rendu au niveau 1.
+- **Ce que sait le client** : les fiches à l'ouverture du guichet (`ArenaBuildsPayload`), puis l'état seul (`ArenaBuildStatePayload`) après chaque demande, à l'entrée, à chaque apparition et à la sortie.
+- Un admin invisible essaie tout comme sous `/arene freekit` : rien n'est payé ni écrit.
+- Essai : `/arene dev guichet` (ouvre l'écran hors de la salle), `/arene dev builds debloquer [1|2]` et `/arene dev builds oublier`.
 
-Un kit dont un objet est inconnu (mod absent) est désactivé au chargement, avec le nom de l'objet dans le journal.
+### 4.3 « Mon équipement » et le kit de base
 
-**Kits provisoires proposés** (prix et contenu à équilibrer, c'est de la donnée) :
+**En jeu** : sans build, on se bat avec ce qu'on portait en entrant. Ce sont des **copies** incassables ; les vraies affaires restent à l'abri.
 
-| Kit | Prix | Base | Munition |
-|---|---|---|---|
-| Base | gratuit | épée de fer, arc, armure de cuir, 16 flèches, 4 pains | flèches |
-| Mage de feu | moyen | bâton de feu Wizards (`wizards:staff_fire`), robe de mage de feu, grimoire (`wizards:spell_book/fire`) | `runes:fire_stone` |
-| Mage de givre | moyen | bâton de givre Wizards (`wizards:staff_frost`), robe de givre | `runes:frost_stone` |
-| Paladin | moyen | marteau + bouclier Paladins, armure de paladin | `runes:healing_stone` |
-| Archère | moyen | arc long Archers, armure d'archer | flèches |
-| Voleur | moyen | dagues Rogues, armure de voleur | aucune (voir question 6) |
-| Guerrier | moyen | hache double Rogues & Warriors, armure de guerrier | aucune |
+**Comment** (`ArenaOwnGear`) : la sauvegarde d'entrée (`ArenaStash`) est lue une fois par partie et **jamais écrite**. Hors de l'arène, elle seule rend des objets ; dans l'arène, tout est détruit à la sortie. Ce qui n'est pas dans ce tableau n'est pas copié :
 
-Les identifiants Wizards ci-dessus sont relevés dans le jar (`mod/run/.env-cache/mods/wizards-neoforge-3.1.3+1.21.1.jar`, fichier de langue et `models/item/`) ; ceux des autres mods le seront de la même façon au moment d'écrire les fichiers, jamais devinés.
+| Emplacement | Copié |
+|---|---|
+| Tête, torse, jambes, pieds | une pièce d'armure |
+| Barre rapide, main gauche | un objet non empilable qui s'use, et qui ne se porte pas sur le corps : armes, arcs, boucliers, outils |
+| Curios et Accessories | `ring`, `necklace`, `bracelet`, `wrist`, `anklet`, `spell_book`, `spell_scroll`, `spell_trinket` (reliques) |
 
-**Hors périmètre** : l'arbre Skill Tree par kit (lot ultérieur). Voir question ouverte 10 sur les points de compétence déjà acquis en survie.
-
-**Livré en T7** (`arena/ArenaKit`, `ArenaKits`, `ArenaLoadout`, `ArenaKitParts`, `entity/ArenaVendor` ; client `ArenaKitScreen`, `VendorRenderer`) :
-- **Guichetier** : `ArenaVendor extends PathfinderMob`, aucune classe MineColonies, invulnérable, immobile, regarde le joueur proche, non persistant. Posé à l'ouverture (`ArenaRuntime.onOpened`, par les trois chemins d'ouverture), **reposé sans doublon** par `ensureFixtures` à l'entrée d'un joueur puis toutes les 100 ticks tant que quelqu'un joue (il disparaîtrait sinon au déchargement des chunks), retiré à la fermeture. Rendu provisoire : modèle humanoïde vanilla, texture à nous `textures/entity/guichetier.png`.
-- **Sept kits** dans `data/interregne/arene_kit/` : base (gratuit, flèches 16/32), mage de feu, mage de givre, paladin (runes 20/60), archère (flèches 32/64), voleur et guerrier (mode « recharge », sans munition). **Prix posés : 30 pour les kits « moyens »** : de la donnée, à valider par Duncan. Les kits RPG portent les six sorts de leur classe **sur le plastron**, jamais dans la main gauche : Better Combat la lit vide sous une arme à deux mains (bâtons, double hache, arc long), et les sorts disparaissaient (2026-12-31, contrôlé par `ArenaKitTest`). Identifiants relevés dans les jars ; un objet inconnu désactive le kit au chargement.
-- **Acheté pour la session** (décision de Duncan) : redonné gratuitement à chaque réapparition, oublié à la sortie. Paiement par `Influence.tryRemove` côté serveur.
-- **Changement de kit** (tel que livré en T7 ; depuis, seulement au guichet, tant qu'on est dans sa salle) : le clic sur le guichetier **pendant la protection d'apparition** et à moins de 4 blocs ouvre une **fenêtre de 15 s** (la protection ne dure que 3 s, trop peu pour lire un menu) ; le joueur n'est pas protégé plus longtemps pour autant. Délai de 30 s entre deux changements au guichet. Les munitions sont converties et plafonnées, jamais un plein gratuit.
-- GameTests `ArenaKitTests` (avec des kits de test en objets vanilla : le serveur de GameTests ne charge pas les mods RPG) ; JUnit `ArenaKitTest`, `InfluenceTryRemoveTest`. UiShot `arene-guichet`, `arene-guichet-pauvre`, `arene-guichet-reapparition`.
-- **Menu des kits** : le nom d'un kit passe sur autant de lignes qu'il faut, jamais coupé ; toutes les cartes prennent la hauteur de la plus haute. Quand la grille complète cacherait une rangée, les cartes passent en **compact** (sans l’icône de classe, déjà en tête des objets, marges serrées, bouton plus bas) : à `854x480@2`, les trois rangées tiennent sans défilement.
+- **Refusés partout** : sacs Sophisticated, tout objet qui contient ou expose un inventaire, totem, et les objets de déplacement du mod donjon (paravoile) : chaque arène prête les siens. Les consommables ne sont pas copiés non plus.
+- **Kit de base** (`arene_kit/base.json` : épée de fer, arc, armure de cuir) : donné à la place quand il n'y a ni arme ni armure. Les outils et les armes en bois ou en pierre ne comptent pas comme des armes : tout nouveau joueur en reçoit à sa première connexion.
+- Sauvegarde illisible : kit de base, message au joueur, ligne au journal ; nouvel essai à la réapparition suivante.
+- **Trois gardes contre les fuites** : les blocs qui rangent des objets ne s'ouvrent pas en arène ; un objet prêté ramassé par un autre est détruit à sa sortie, et l'arme d'un build est retirée en moins d'une seconde à qui ne le porte pas ; en dernier recours, tout objet marqué trouvé sur un joueur hors arène (connexion, retour) est détruit et écrit au journal. Cette dernière garde ne doit jamais rien trouver : les GameTests le contrôlent.
+- GameTests : `ArenaBuildTests` (verrous, paiement, lieux, soirée gratuite), `ArenaOwnGearTests` (données complètes du joueur avant et après), `ArenaKitTests` (kit de base, guichetiers).
 
 ---
 
@@ -640,29 +640,21 @@ Le multi-kill prime sur la série quand les deux tombent sur le même kill (une 
 - `vueMort` : facultatif (5 blocs au-dessus de la boîte, en son centre, sinon) ; toujours **hors** de la boîte (3.6).
 - Les valeurs ci-dessus pour les Portes sont **provisoires** (la boîte et le socle d'exemple sont à relever en jeu) : `/arene verifier portes` les contrôle, y compris l'écart avec les entrées de portail.
 
-### 7.2 Un kit : `data/interregne/arene_kit/<id>.json`
+### 7.2 Le kit de base : `data/interregne/arene_kit/base.json`
 
 ```json
 {
-  "nom": "Mage de feu",
-  "icone": "wizards:staff_fire",
-  "prix": 30,
-  "ordre": 2,
-  "munition": { "objet": "runes:fire_stone", "depart": 20, "plafond": 60 },
   "objets": [
-    { "case": "barre:0", "pile": { "id": "wizards:staff_fire" } },
-    { "case": "tete",    "pile": { "id": "wizards:fire_robe_head" } },
-    { "case": "accessoire:spell_book", "pile": { "id": "wizards:spell_book/fire" } },
-    { "case": "barre:8", "pile": { "id": "minecraft:bread", "count": 4 } }
+    { "case": "barre:0", "pile": { "id": "minecraft:iron_sword" } },
+    { "case": "tete",    "pile": { "id": "minecraft:leather_helmet" } }
   ]
 }
 ```
 
-- Identifiants de l'exemple relevés dans le jar de Wizards 3.1.3. Le nom de l'emplacement Accessories (`spell_book`) est à confirmer dans le jar d'Accessories / Spell Engine.
-- `prix` 0 = gratuit ; le kit `base` est obligatoire et toujours gratuit.
-- `pile` : format standard d'une pile d'objet Minecraft 1.21 (identifiant, nombre, composants). Le chargeur ajoute `minecraft:unbreakable` à toute pile qui a une durabilité (4.3).
+- Seul fichier lu dans ce dossier. Absent, invalide ou avec un objet inconnu : celui intégré au mod le remplace, avec une erreur au journal.
+- `pile` : format standard d'une pile d'objet Minecraft 1.21 (identifiant, nombre, composants). Le chargeur ajoute `minecraft:unbreakable` à toute pile qui a une durabilité.
 - `case` : `barre:0`…`barre:8`, `sac:0`…`sac:26`, `tete`, `torse`, `jambes`, `pieds`, `main_gauche`, `accessoire:<emplacement>`.
-- `munition` facultatif (kits de mêlée).
+- Les builds prêtés ont leur propre format : `data/interregne/arene_build/`, `ArenaBuild`.
 
 ---
 
@@ -681,7 +673,8 @@ Nouvelle section `arena` dans `Config.java` (valeurs par défaut proposées, tou
 | `combatLockSeconds` | 10 | pas d'entrée ni de sortie volontaire si on a été frappé depuis moins que ça |
 | `sameVictimSeconds` | 120 | même victime retuée avant ce délai : aucun gain |
 | `afkSeconds` | 30 | victime inactive depuis ce délai : aucun gain |
-| `kitSwapCooldownSeconds` | 30 | délai entre deux changements de kit au guichet |
+| `buildUnlockPrice` / `buildUpgradePrice` | 50 / 100 | Influence pour débloquer un build, pour l'améliorer |
+| `kitSwapCooldownSeconds` | 30 | plus lu depuis les builds prêtés (4.2), à retirer |
 | `influenceKill` | 5 | |
 | `influenceFirstBlood` | 5 | |
 | `influenceDouble` / `Triple` / `Quadra` / `Penta` | 3 / 6 / 10 / 20 | bonus en plus du kill |
@@ -759,7 +752,7 @@ Nouvelle section `arena` dans `Config.java` (valeurs par défaut proposées, tou
 - Changement de dimension forcé → sortie complète, retour à la position de départ.
 - Déconnexion : sortie sans téléportation, reconnexion → position de retour.
 - **Gardes de dimension** : aucune apparition de monstre, feu qui ne se propage pas, explosion qui ne casse aucun bloc.
-- Guichet : achat avec assez d'Influence (débit, kit donné), **sans assez (refus, solde inchangé)** ; changement de kit hors protection refusé ; munitions conservées au changement.
+- Guichet : build débloqué et amélioré (un seul débit), **sans assez (refus, solde inchangé)** ; équiper hors de sa salle refusé, retirer partout accepté ; affaires du joueur identiques avant et après.
 - Socles : ramassage, minuteur de retour ; munitions plafonnées.
 - Rage et Bouclier : attributs posés puis **tous retirés** à la fin, à la mort et à la sortie ; **Rage dans un couloir de 2 blocs** : pas de dégât d'étouffement, taille plafonnée.
 - Batte : objet en main mis de côté et rendu ; casse après un coup ; casse à 30 s.
@@ -788,14 +781,14 @@ Duncan a répondu le 2026-12-03 (réponses dans `passation-arenes-pvp.md`, secti
 
 1. **Source des arènes** : `Arene Hub` contient l'ancienne série (hub + Feu/forge, Air, Nature, Glace en Ø104), pas les 7 arènes de la semaine. On part des `.nbt` d'`Arene Semaine` versionnés dans `atelier/exports/` (Croissant, Feu, Jungle, Piège, Abysses, Ténèbres, Portes) : d'accord ?
 2. **Entrée dans l'arène** : pour l'instant `/arene rejoindre` et `/arene quitter`. Où les joueurs entrent-ils en jeu : un portail dans le bâtiment des portails de la cité impériale (ta vision : arène et donjons dans un seul bâtiment) ? Une touche ? Un PNJ ?
-3. **Paiement des kits** : acheté pour la session (jusqu'à la sortie de l'arène), à chaque vie, ou débloqué pour toujours ?
+3. **Paiement des kits** : acheté pour la session (jusqu'à la sortie de l'arène), à chaque vie, ou débloqué pour toujours ? *Tranché : débloqué pour toujours (4.2).*
 4. **Montants d'Influence** par kill, série, shutdown, objectif : les valeurs de la section 8 sont des propositions.
 5. **Blocs de commande des arènes** (pièges du Piège, capteurs des Ténèbres, portails des Portes) : on garde ceux de la liste de 3.3 en attendant les lots 5-8 (il faut alors `enable-command-block=true` sur le serveur de Luca), ou on les retire tous et les gimmicks attendent leur version en Java ?
 6. **Kits de mêlée** (voleur, guerrier) : ils n'ont pas de munition. Que donne un cristal à un guerrier : rien, un peu de vie, une charge de compétence ?
 7. **Penta kill** : la voix a « doublée », « triplée », « quadruplé » et « sextuplé », mais pas de quintuplé. On joue « sextuplé » pour un penta, du texte seul, ou tu enregistres la phrase ?
 8. **Changement de jour avec des joueurs dans l'arène** : sortie de tout le monde à minuit (avec 60 s d'avertissement), ou on les laisse finir leur session ?
 9. **Sons** : d'accord pour des sons de foule, de batte et un « HOME RUN » pris dans des banques libres en ligne ? Sinon, tu as des fichiers ?
-10. **Points de compétence de survie** (Skill Tree) : dans l'arène, ils restent actifs (un joueur avancé est plus fort), ou on les neutralise jusqu'au lot des kits avec arbre ?
+10. **Points de compétence de survie** (Skill Tree) : dans l'arène, ils restent actifs (un joueur avancé est plus fort), ou on les neutralise jusqu'au lot des kits avec arbre ? *Tranché : mis de côté sous un build, actifs sous « Mon équipement ».*
 11. **Annonce de bienvenue par arène** : il y a des clips « forêt torturée », « brèche de cristal », « épreuve du solstice » : on les attribue à la Jungle, au Croissant et au Feu ?
 12. **Arènes fermées ou ouvertes** (socle doré ou largage) : la répartition proposée en 5.7 te va ?
 13. **L'annonceuse chez toi** : les clips ne vont jamais dans le pack public, donc seuls ceux qui lancent `annonceusePrivee` les entendent. Pour les entendre dans l'instance du launcher où tu joues vraiment, il faudra lancer la tâche avec `-Pcible=<dossier de l'instance>` : c'est bien voulu, ou tu veux que la tâche trouve l'instance toute seule ?
