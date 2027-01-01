@@ -330,12 +330,12 @@ const MOMENTS = [
     ['guerre', 'Pendant une guerre', () => va('membres', { k: 'guerre', qui: 'Duncan', m: { ...adeux(), guerre: true }, pas: 'invite' })],
     ['renvoi', 'Renvoyer', () => va('membres', { k: 'renvoi', qui: 'Duncan', m: adeux(), pas: 'invite', modal: 'renvoi' })],
     ['preavis', 'Préavis, chez Duncan', () => va('membres', { k: 'preavis', qui: 'Duncan', m: { ...adeux(), preavis: 'Luca' }, pas: 'invite' })],
-    ['renvoye', 'Préavis, chez Luca', () => va('jeu', { k: 'renvoye', qui: 'Luca', m: { ...adeux(), preavis: 'Luca' }, pas: 'invite', toast: { icone: 'clock_00', a: `Tu quittes ${VILLE} dans 24 h`, b: 'Duncan met fin à votre binôme. Ensuite, tu pourras rejoindre une autre ville sans attendre.' }, son: SON.refus })]]],
+    ['renvoye', 'Préavis, chez Luca', () => va('jeu', { k: 'renvoye', qui: 'Luca', m: { ...adeux(), preavis: 'Luca' }, pas: 'invite', toast: { icone: 'clock_00', a: `Tu quittes ${VILLE} dans 24 h`, b: 'Duncan met fin à votre binôme.' }, son: SON.refus })]]],
   ['Partir', [
     ['quitter', 'Quitter', () => va('membres', { k: 'quitter', qui: 'Luca', m: adeux(), pas: 'invite', modal: 'quitter' })],
     ['parti', 'Duncan est prévenu', () => va('jeu', { k: 'parti', qui: 'Duncan', m: neuf(), pas: 'invite', toast: { tete: 'alex', a: 'Luca a quitté la ville', b: 'Une place est libre dans ta ville.' }, son: SON.cloche })],
     ['dernier', 'Dernier membre', () => va('membres', { k: 'dernier', qui: 'Duncan', m: neuf(), pas: 'invite', modal: 'dernier' })],
-    ['abandon', 'Ville abandonnée', () => va('jeu', { k: 'abandon', qui: 'Duncan', m: { ...neuf(), membres: [] }, pas: 'rien', toast: { banniere: 1, a: `${VILLE} est abandonnée`, b: 'Dans 24 h, tu pourras fonder ou rejoindre une ville.' }, son: SON.refus })]]]];
+    ['abandon', 'Ville abandonnée', () => va('jeu', { k: 'abandon', qui: 'Duncan', m: { ...neuf(), membres: [] }, pas: 'rien', toast: { banniere: 1, a: `${VILLE} est abandonnée`, b: '' }, son: SON.refus })]]]];
 const TOUS = MOMENTS.flatMap(g => g[1]);
 $('etats').className = 'groupes';
 MOMENTS.forEach(([g, L]) => { const d = document.createElement('div'); d.className = 'ctl'; d.style.marginBottom = '4px'; const s = document.createElement('span'); s.className = 'who'; s.textContent = g + ' :'; d.append(s); L.forEach(([k, n, f]) => { const b = document.createElement('button'); b.textContent = n; b.id = 'm_' + k; b.onclick = f; d.append(b); }); $('etats').append(d); });
@@ -403,13 +403,13 @@ window.molette = d => { if (etat === 'liste') defile = borne(defile + d * 23, 0,
 /* ---------- confirmations ---------- */
 const CONF = {
   quitter: () => { const r = m.membres.find(n => n !== qui); return [
-    { t: `Quitter ${V()} ?`, L: [['hud_region', `${r} garde la ville, ses bâtiments et son trésor.`], ['clock_00', 'Tu attendras 24 h avant de rejoindre ou de fonder une ville.']] },
-    { t: 'Tu pars vraiment ?', L: [['bell', `${r} reçoit la nouvelle tout de suite. Pour revenir, il te faudra une nouvelle invitation.`]], tenir: 'Maintiens pour quitter', f: () => qui === 'Luca' ? va('jeu', { qui, m: { ...neuf(), membres: [] }, pas: 'rien', toast: { banniere: 1, a: `Tu as quitté ${V()}`, b: 'Dans 24 h, tu pourras fonder ou rejoindre une ville.' }, son: SON.refus }) : va('jeu', { qui, m: { ...neuf(), membres: [] }, pas: 'rien', toast: { banniere: 1, a: `Tu as quitté ${V()}`, b: 'Dans 24 h, tu pourras fonder ou rejoindre une ville.' }, son: SON.refus }) }]; },
+    { t: `Quitter ${V()} ?`, L: [['hud_region', `${r} garde la ville, ses bâtiments et son trésor.`]] },
+    { t: 'Tu pars vraiment ?', L: [['bell', `${r} reçoit la nouvelle tout de suite. Pour revenir, il te faudra une nouvelle invitation.`]], tenir: 'Maintiens pour quitter', f: () => qui === 'Luca' ? va('jeu', { qui, m: { ...neuf(), membres: [] }, pas: 'rien', toast: { banniere: 1, a: `Tu as quitté ${V()}`, b: '' }, son: SON.refus }) : va('jeu', { qui, m: { ...neuf(), membres: [] }, pas: 'rien', toast: { banniere: 1, a: `Tu as quitté ${V()}`, b: '' }, son: SON.refus }) }]; },
   renvoi: () => [
-    { t: `Renvoyer ${autre()} ?`, L: [['bell', autre() + ' reçoit un préavis de 24 h tout de suite.'], ['n_membres', 'Ensuite, ' + autre() + ' pourra rejoindre une autre ville sans attendre.']] },
+    { t: `Renvoyer ${autre()} ?`, L: [['bell', autre() + ' reçoit un préavis de 24 h tout de suite.']] },
     { t: 'Tu confirmes le renvoi ?', L: [['clock_00', 'Dans 24 h, ' + autre() + ' ne fera plus partie de ta ville.']], tenir: 'Maintiens pour renvoyer', f: () => va('membres', { k: autre() === 'Luca' ? 'preavis' : null, m: { ...m, preavis: autre() }, pas, toast: { tete: TETE[autre()], a: 'Préavis envoyé à ' + autre(), b: 'Départ dans 24 h.' }, son: SON.refus }) }],
   dernier: () => [
-    { t: 'Tu es le dernier membre', L: [['ban_bourg', `Si tu pars, ${VILLE} sera abandonnée.`], ['clock_00', 'Tu attendras 24 h avant de rejoindre ou de fonder une ville.']] },
+    { t: 'Tu es le dernier membre', L: [['ban_bourg', `Si tu pars, ${VILLE} sera abandonnée.`]] },
     { t: 'Ce que tu perds', L: [['hud_coin', 'Tout le monde pourra piller la ville, trésor compris.'], ['iron_sword', 'Les habitants restent, mais les gardes ne défendent plus.'], ['hud_influence', 'Ton Influence est perdue. Guerres, alliances et contrats prennent fin.'], ['hud_region', 'Un joueur sans ville pourra la revendiquer.']] },
     { t: `Abandonner ${VILLE} ?`, L: [['ban_bourg', 'Tu ne pourras pas revenir en arrière.']], tenir: 'Maintiens pour abandonner', f: () => TOUS.find(x => x[0] === 'abandon')[2]() }] };
 function confirmation() {
