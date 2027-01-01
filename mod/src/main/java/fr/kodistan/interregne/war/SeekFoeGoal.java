@@ -17,6 +17,8 @@ class SeekFoeGoal extends Goal
     private final AssaultTroop troop;
     private final double range;
     private LivingEntity found;
+    /** Game time of the next search. Not tickCount: goals are only asked every other tick, and half of the troops never fell on it. */
+    private long prochaine;
 
     SeekFoeGoal(final AssaultTroop troop, final double range)
     {
@@ -28,10 +30,12 @@ class SeekFoeGoal extends Goal
     @Override
     public boolean canUse()
     {
-        if (troop.tickCount % SCAN_EVERY != 0 || troop.getColony() == null || troop.keepsChasing(troop.getTarget()))
+        final long now = troop.level().getGameTime();
+        if (now < prochaine || troop.getColony() == null || troop.keepsChasing(troop.getTarget()))
         {
             return false;
         }
+        prochaine = now + SCAN_EVERY;
         if (troop instanceof EntArcher && WarAssaults.archersIgnoreThreats())
         {
             return false;

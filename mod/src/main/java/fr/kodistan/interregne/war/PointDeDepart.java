@@ -77,7 +77,7 @@ public final class PointDeDepart
     {
     }
 
-    /** The whole search at once on what is loaded (commands, GameTests); null when nothing is. {@code impose} is a place picked by the caller. */
+    /** The whole search at once on what is loaded (GameTests, benches); null when nothing is. {@code impose} is a place picked by the caller. */
     @Nullable
     public static Depart immediat(final ServerLevel level, final IColony attaquante, final IColony defenseure, final int legionnaires, final int archeres,
       @Nullable final BlockPos impose)
@@ -243,12 +243,12 @@ public final class PointDeDepart
             }
             for (final int recul : RECULS)
             {
-                final int i = depart - recul;
-                if (i < 0 && recul != 0)
+                final int at = depart - recul;
+                // A short road ends before some of these places, on either side
+                if (at < 0 || at >= route.length)
                 {
                     continue;
                 }
-                final int at = Math.max(0, i);
                 final BlockPos suivant = route[Math.min(route.length - 1, at + 1)];
                 final BlockPos avant = route[Math.max(0, at - 1)];
                 // Beside the road, not on it: to its left first
