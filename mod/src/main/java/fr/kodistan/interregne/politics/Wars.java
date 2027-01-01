@@ -236,19 +236,6 @@ public final class Wars extends SavedData
         return was;
     }
 
-    /** No effect: the lock between two assaults is gone with the wars of several assaults. Only EcoPurgeTests still names it. */
-    @Deprecated
-    public void startLock(final int attacker, final int defender, final long now, final long lockTicks)
-    {
-    }
-
-    /** Always -1, see {@link #startLock}. */
-    @Deprecated
-    public int lockHolder(final int defender, final long now)
-    {
-        return -1;
-    }
-
     /**
      * The colony is gone: every war it waged or suffered ends without winner, its shield and tallies with it.
      *

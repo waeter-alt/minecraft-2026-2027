@@ -11,7 +11,6 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.garrison.Garrison;
 import fr.kodistan.interregne.garrison.GarrisonStats;
 import fr.kodistan.interregne.politics.AllyAid;
-import fr.kodistan.interregne.politics.Diplomacy;
 import fr.kodistan.interregne.politics.Wars;
 import fr.kodistan.interregne.war.AssaultTroop;
 import fr.kodistan.interregne.war.WarAssaults;
@@ -371,7 +370,7 @@ public final class MesureTroupes
     @Nullable
     private static ICitizenData contingent(final MinecraftServer server, final Mesure m, final int arme, final int niveau)
     {
-        Wars.get(server).declare(m.attaquante.getID(), m.ville.getID(), m.level.getGameTime() - Diplomacy.noticeTicks() - 1);
+        Wars.get(server).declare(m.attaquante.getID(), m.ville.getID(), m.level.getGameTime());
         m.guerreOuverte = true;
         final ICitizenData[] garde = new ICitizenData[1];
         final AllyAid aide = AllyAid.get(server);

@@ -35,14 +35,6 @@ public record AdminGuerresPayload(List<GuerreRow> guerres, List<BouclierRow> bou
             nomB = Wire.clip(nomB, 40);
         }
 
-        /** Only for {@code AdminPayloadCodecTest}, still written for the wars with a notice. */
-        @Deprecated
-        public GuerreRow(final int a, final int b, final String nomA, final String nomB, final boolean ouverte, final int arriveeS, final boolean assaut,
-          final int chronoS, final int capture, final boolean peutAssaillir)
-        {
-            this(a, b, nomA, nomB, (long) arriveeS, assaut, (long) chronoS, capture);
-        }
-
         /** The troops are still on the road. */
         public boolean marche()
         {

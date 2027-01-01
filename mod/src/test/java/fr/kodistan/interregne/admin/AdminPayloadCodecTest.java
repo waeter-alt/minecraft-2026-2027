@@ -74,7 +74,7 @@ class AdminPayloadCodecTest
           i -> new AdminJoueursPayload.JoueurRow(UUID.randomUUID(), s(16), s(40), i % 2 == 0, -1, 99_999_999L, true, s(24), 86_400)));
         assertEquals(joueurs, roundTrip(AdminJoueursPayload.STREAM_CODEC, joueurs));
         final AdminGuerresPayload guerres = new AdminGuerresPayload(
-          times(AdminGuerresPayload.MAX_GUERRES, i -> new AdminGuerresPayload.GuerreRow(i, i + 1, s(40), s(40), true, 3600, true, 900, 100, true)),
+          times(AdminGuerresPayload.MAX_GUERRES, i -> new AdminGuerresPayload.GuerreRow(i, i + 1, s(40), s(40), i % 2 == 0 ? AdminGuerresPayload.ATTEND : 3600, true, 900, 100)),
           times(AdminGuerresPayload.MAX_BOUCLIERS, i -> new AdminGuerresPayload.BouclierRow(i, s(40), 604800)),
           times(AdminGuerresPayload.MAX_ALLIANCES, i -> new AdminGuerresPayload.AllianceRow(i, i + 1, s(40), s(40))));
         assertEquals(guerres, roundTrip(AdminGuerresPayload.STREAM_CODEC, guerres));

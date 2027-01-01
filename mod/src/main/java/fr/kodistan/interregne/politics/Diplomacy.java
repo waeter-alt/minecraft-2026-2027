@@ -41,12 +41,6 @@ public final class Diplomacy
     {
     }
 
-    /** The march's length, under its former name: MesureTroupes and PointDeDepartTests still date their wars with it. */
-    public static long noticeTicks()
-    {
-        return Guerres.marche();
-    }
-
     /** What stands between {@code me} and {@code you}, as the page of {@code me} shows it. */
     public static Etat etat(final MinecraftServer server, final int me, final int you)
     {
