@@ -2,7 +2,7 @@
   "active": true,
   "nom": "Les Abysses",
   "dimension": "interregne:arene_abysses",
-  "version": 1,
+  "version": 2,
   "type": "fermee",
   "boite": {
     "de": [-56, 64, -56],

@@ -15,6 +15,7 @@ import fr.kodistan.interregne.arena.gimmick.TenebresGimmick;
 import fr.kodistan.interregne.arena.objective.ArenaObjectives;
 import fr.kodistan.interregne.client.arena.ClientArena;
 import fr.kodistan.interregne.client.arena.GimmickHudLayer;
+import fr.kodistan.interregne.client.arena.cine.CameraArene;
 import fr.kodistan.interregne.network.ArenaFxPayload;
 import fr.kodistan.interregne.network.ArenaGimmickPayload;
 import fr.kodistan.interregne.network.ArenaStatePayload;
@@ -263,7 +264,8 @@ final class TenebresFx
         final ArenaGimmickPayload state = state();
         final boolean dark = blackout(state);
         final boolean afterLevel = stage == RenderLevelStageEvent.Stage.AFTER_LEVEL;
-        if (dark && afterLevel)
+        // The dark closes around the player's eyes: a film seen from afar would be all black
+        if (dark && afterLevel && !CameraArene.active())
         {
             TenebresDarkness.render(event, flame(state, event.getPartialTick().getGameTimeDeltaPartialTick(false)));
         }

@@ -176,7 +176,7 @@ public final class ArenaDeath
     // ---------------------------------------------------------------------------------------------------------------
     // Death and respawn
 
-    /** Called instead of the death: credit, then the arena death state for respawnSeconds. */
+    /** Called instead of the death: credit, then the arena death state for reapparitionSeconds. */
     static void die(final ServerPlayer player, final DamageSource source)
     {
         if (ArenaItemParts.lastChance(player, source))
@@ -226,7 +226,6 @@ public final class ArenaDeath
         final ServerPlayer killer = kill.killer() == null ? null : player.server.getPlayerList().getPlayer(kill.killer());
         PacketDistributor.sendToPlayer(player, new ArenaDeathPayload(true, ticks, death,
           arena.spawns().stream().map(ArenaDefinition.Placement::pos).toList(), spawn,
-          new BlockPos(arena.box().minX(), arena.box().minY(), arena.box().minZ()), new BlockPos(arena.box().maxX(), arena.box().maxY(), arena.box().maxZ()),
           killer == null ? "" : killer.getGameProfile().getName()));
     }
 

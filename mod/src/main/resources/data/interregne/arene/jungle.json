@@ -2,7 +2,7 @@
   "active": true,
   "nom": "La Jungle",
   "dimension": "interregne:arene_jungle",
-  "version": 1,
+  "version": 2,
   "type": "ouverte",
   "boite": {
     "de": [-72, 222, -72],

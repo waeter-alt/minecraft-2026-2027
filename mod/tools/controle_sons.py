@@ -29,7 +29,7 @@ MATIERE = {
 
 # Choix de Duncan à l'oreille (2026-12-15), les mêmes listes que dans ArenaSoundsReplacedTest
 GARDE = {f"arene.{n}" for n in """
-  tremplin zone.ejection zone.tictac objectif.capture eclat cristal touche kill
+  tremplin objectif.capture eclat cristal touche kill
   socle.courant socle.rare socle.epique rage.debut rage.pop batte.tictac
   ramassage.bonus ramassage.grand_bonus ramassage.objet ramassage.relique
   largage.descente largage.ouvre roue.tic

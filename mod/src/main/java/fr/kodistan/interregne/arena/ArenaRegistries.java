@@ -48,5 +48,6 @@ public final class ArenaRegistries
         ArenaItemParts.register(modBus);
         // The Rage turned into a playable giant (docs/oneshot/arenes-geant-conception.md)
         ArenaGiantParts.register(modBus);
+        ArenaAccueil.register();
     }
 }

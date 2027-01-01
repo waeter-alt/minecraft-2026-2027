@@ -2,7 +2,7 @@
   "active": true,
   "nom": "Le Feu",
   "dimension": "interregne:arene_feu",
-  "version": 1,
+  "version": 2,
   "type": "ouverte",
   "boite": {
     "de": [-56, 52, -56],

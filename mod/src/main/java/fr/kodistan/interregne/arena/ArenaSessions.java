@@ -574,7 +574,7 @@ public final class ArenaSessions
             return null;
         }
         InterregneMod.LOGGER.info("Arène : {} entre dans {} (partie {})", player.getGameProfile().getName(), arena.name(), game);
-        player.sendSystemMessage(Component.literal("⚔ " + arena.name() + " : ton inventaire est à l'abri jusqu'à ta sortie. Clique sur « Changer de kit » pour changer d'équipement ou sortir de l'arène.")
+        player.sendSystemMessage(Component.literal("⚔ " + arena.name() + " : ton inventaire est à l'abri jusqu'à ta sortie.")
           .withStyle(ChatFormatting.GOLD));
         return null;
     }

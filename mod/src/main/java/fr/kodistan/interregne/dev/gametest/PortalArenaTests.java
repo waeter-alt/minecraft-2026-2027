@@ -191,6 +191,30 @@ public final class PortalArenaTests
         });
     }
 
+    /**
+     * A1: the server puts a walking player back at the walked position once the portal's block has answered, so the entry
+     * must come after. The same order here: the block touched, then the position set as {@code handleMovePlayer} does.
+     */
+    @GameTest(template = "empty", batch = BATCH, timeoutTicks = 100)
+    public static void walkingThroughLandsInTheStartingRoomAndStaysThere(final GameTestHelper helper)
+    {
+        ArenaSessionTests.open(helper);
+        final BlockPos portal = hall(helper, false);
+        final ServerPlayer player = inPortal(helper, -0.3, 0f);
+        final Vec3 walked = player.position();
+        helper.getLevel().getBlockState(portal).entityInside(helper.getLevel(), portal, player);
+        player.absMoveTo(walked.x, walked.y, walked.z, 0, 0);
+        helper.assertFalse(ArenaSessions.inGame(player), "entré pendant le déplacement : le serveur remettrait l'ancienne position");
+        helper.runAfterDelay(5, () -> {
+            helper.assertTrue(ArenaSessions.inGame(player) && ArenaDimensions.isArena(player.level()), "marcher dans le portail n'entre pas dans l'arène");
+            helper.assertTrue(player.position().distanceTo(walked) > 1, "resté aux coordonnées du portail : " + player.position());
+            player.hasChangedDimension();
+            helper.assertTrue(ArenaSessions.leave(player) == null, "sortie refusée");
+            ArenaSessionTests.leave(player);
+            helper.succeed();
+        });
+    }
+
     @GameTest(template = "empty", batch = BATCH)
     public static void backwardsFromTheWalledSideTwoAtOnceAndOffTheBoat(final GameTestHelper helper)
     {

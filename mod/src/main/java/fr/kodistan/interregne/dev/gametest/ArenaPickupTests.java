@@ -254,14 +254,11 @@ public final class ArenaPickupTests
             ArenaPickups.pickupsForTest(level, arena, List.of(player));
             helper.assertTrue(ArenaPedestalDraw.HEART.equals(ArenaPickups.content(arena, crystal)), "ramassé de loin");
 
-            // Taken even with nothing to heal nor to feed
+            // Taken even with nothing to heal
             player.setHealth(player.getMaxHealth());
-            player.getFoodData().setFoodLevel(20);
-            player.getFoodData().setSaturation(20);
             standOn(player, level, crystal);
             ArenaPickups.pickupsForTest(level, arena, List.of(player));
-            helper.assertTrue("".equals(ArenaPickups.content(arena, crystal)), "cœur laissé vie et faim pleines");
-            helper.assertTrue(player.getFoodData().getSaturationLevel() == 20, "saturation au-delà de 20 : " + player.getFoodData().getSaturationLevel());
+            helper.assertTrue("".equals(ArenaPickups.content(arena, crystal)), "cœur laissé à pleine vie");
             final ArenaPedestalBlockEntity empty = ArenaPickups.entity(level, crystal);
             final int respawn = ArenaPickups.respawnTicks(ArenaPickups.CRYSTAL_SMALL);
             helper.assertTrue(empty != null && !empty.full() && empty.total() == respawn, "l'anneau de recharge n'est pas envoyé");
@@ -284,9 +281,9 @@ public final class ArenaPickupTests
     }
 
     /**
-     * The red heart: from 4 health to 10, a full hunger bar, 8 saturation, no regeneration, Speed I and half of the
-     * cooldowns. The golden heart: from 4 health to 16, the same food, two hearts of absorption, Speed II and no
-     * cooldown left. Both taken at full health and fed.
+     * The red heart: from 4 health to 10, no food, no regeneration, Speed I and half of the cooldowns. The golden heart:
+     * from 4 health to 16, no food either, two hearts of absorption, Speed II and no cooldown left. Both taken at full
+     * health.
      */
     @GameTest(template = "empty", batch = "arene_socles_coeurs", timeoutTicks = 1200)
     public static void theHeartsHealAndBoost(final GameTestHelper helper)
@@ -325,8 +322,8 @@ public final class ArenaPickupTests
                 player.getCooldowns().tick();
             }
             helper.assertFalse(player.getCooldowns().isOnCooldown(Items.ENDER_PEARL), "recharge pas divisée par deux");
-            helper.assertTrue(player.getFoodData().getFoodLevel() == 20, "faim pas pleine : " + player.getFoodData().getFoodLevel());
-            helper.assertTrue(player.getFoodData().getSaturationLevel() == 8, "saturation : " + player.getFoodData().getSaturationLevel());
+            helper.assertTrue(player.getFoodData().getFoodLevel() == 8 && player.getFoodData().getSaturationLevel() == 0,
+              "cœur rouge : faim " + player.getFoodData().getFoodLevel() + ", saturation " + player.getFoodData().getSaturationLevel());
 
             ArenaPickups.setForTest(level, arena, pedestal, ArenaPedestalDraw.GOLDEN_HEART);
             helper.assertTrue(ArenaPickups.entity(level, pedestal).display().equals("interregne:arena_heart_gold"),
@@ -339,23 +336,20 @@ public final class ArenaPickupTests
             ArenaPickups.pickupsForTest(level, arena, List.of(player));
             helper.assertTrue("".equals(ArenaPickups.content(arena, pedestal)), "cœur doré pas pris");
             helper.assertTrue(player.getHealth() == 16, "cœur doré : " + player.getHealth() + " PV au lieu de 16");
-            helper.assertTrue(player.getFoodData().getFoodLevel() == 20, "cœur doré : faim " + player.getFoodData().getFoodLevel());
-            helper.assertTrue(player.getFoodData().getSaturationLevel() == 8,
-              "cœur doré : saturation " + player.getFoodData().getSaturationLevel());
+            helper.assertTrue(player.getFoodData().getFoodLevel() == 8 && player.getFoodData().getSaturationLevel() == 0,
+              "cœur doré : faim " + player.getFoodData().getFoodLevel() + ", saturation " + player.getFoodData().getSaturationLevel());
             helper.assertTrue(player.getAbsorptionAmount() == 4, "cœur doré : absorption " + player.getAbsorptionAmount());
             assertEffect(helper, player, MobEffects.ABSORPTION, 0, 200);
             assertEffect(helper, player, MobEffects.MOVEMENT_SPEED, 1, 80);
             helper.assertFalse(player.getCooldowns().isOnCooldown(Items.ENDER_PEARL), "recharge pas remise à zéro");
 
-            // At full health and fed, both are still taken
+            // At full health, both are still taken
             for (final String content : List.of(ArenaPedestalDraw.HEART, ArenaPedestalDraw.GOLDEN_HEART))
             {
                 ArenaPickups.setForTest(level, arena, pedestal, content);
                 player.setHealth(player.getMaxHealth());
-                player.getFoodData().setFoodLevel(20);
-                player.getFoodData().setSaturation(20);
                 ArenaPickups.pickupsForTest(level, arena, List.of(player));
-                helper.assertTrue("".equals(ArenaPickups.content(arena, pedestal)), content + " laissé vie et faim pleines");
+                helper.assertTrue("".equals(ArenaPickups.content(arena, pedestal)), content + " laissé à pleine vie");
             }
             cleanup.run();
             helper.succeed();

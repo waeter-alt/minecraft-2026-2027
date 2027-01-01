@@ -2,7 +2,7 @@
   "active": true,
   "nom": "Les Portes",
   "dimension": "interregne:arene_portes",
-  "version": 2,
+  "version": 3,
   "type": "ouverte",
   "boite": {
     "de": [-56, 64, -56],

@@ -13,16 +13,15 @@ import java.util.List;
 
 /**
  * Server to client: the player's arena death state. Dead: the camera rises above {@code death}, the respawn screen counts
- * {@code ticks} down and shows the four {@code spawns} on a map of the arena box ({@code boxMin} to {@code boxMax}), with
- * {@code chosen} preselected; {@code killer} is empty for a death nobody gets credit for. Not dead: respawned, or out of
+ * {@code ticks} down and lets the player pick one of the {@code spawns}, {@code chosen} being preselected; {@code killer} is
+ * empty for a death nobody gets credit for. Not dead: respawned, or out of
  * the arena: the camera comes back to the player and the screen closes.
  */
-public record ArenaDeathPayload(boolean dead, int ticks, Vec3 death, List<BlockPos> spawns, int chosen, BlockPos boxMin, BlockPos boxMax,
-  String killer) implements CustomPacketPayload
+public record ArenaDeathPayload(boolean dead, int ticks, Vec3 death, List<BlockPos> spawns, int chosen, String killer) implements CustomPacketPayload
 {
     public static final Type<ArenaDeathPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "arena_death"));
 
-    public static final ArenaDeathPayload ALIVE = new ArenaDeathPayload(false, 0, Vec3.ZERO, List.of(), 0, BlockPos.ZERO, BlockPos.ZERO, "");
+    public static final ArenaDeathPayload ALIVE = new ArenaDeathPayload(false, 0, Vec3.ZERO, List.of(), 0, "");
 
     private static final StreamCodec<ByteBuf, List<BlockPos>> SPAWNS = BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list(8));
 
@@ -34,12 +33,10 @@ public record ArenaDeathPayload(boolean dead, int ticks, Vec3 death, List<BlockP
         buf.writeDouble(payload.death().z);
         SPAWNS.encode(buf, payload.spawns());
         ByteBufCodecs.VAR_INT.encode(buf, payload.chosen());
-        BlockPos.STREAM_CODEC.encode(buf, payload.boxMin());
-        BlockPos.STREAM_CODEC.encode(buf, payload.boxMax());
         ByteBufCodecs.STRING_UTF8.encode(buf, payload.killer());
     }, buf -> new ArenaDeathPayload(ByteBufCodecs.BOOL.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
       new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble()), SPAWNS.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
-      BlockPos.STREAM_CODEC.decode(buf), BlockPos.STREAM_CODEC.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf)));
+      ByteBufCodecs.STRING_UTF8.decode(buf)));
 
     @Override
     public Type<? extends CustomPacketPayload> type()
