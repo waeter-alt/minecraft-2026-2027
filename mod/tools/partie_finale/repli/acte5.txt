@@ -48,9 +48,11 @@ capture 1 attaque
 ok \(⚔ Attaquer :: « Attaquer » grisé tant qu'aucun soldat n'est recruté
 1: close
 rcon war assaut-de 2 1 2 0
-ok-rcon Assaut lancé :: guerre et bataille ouvertes
+ok-rcon Assaut lancé :: guerre ouverte, bataille à suivre
+# La bataille commence une fois le terrain chargé et le point de départ trouvé
+1: wait 200
+rcon war etendard 1
 capte EX,EY,EZ étendard de Brumeval en (-?\d+), (-?\d+), (-?\d+)
-1: wait 20
 1: close
 1: wait 600
 rcon diplomatie etat 2 1

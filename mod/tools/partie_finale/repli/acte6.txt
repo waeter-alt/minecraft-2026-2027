@@ -65,7 +65,7 @@ ok Shop :: la boutique se rouvre normalement
 == Déconnexion pendant un assaut (Duncan, assaillant, coupé net)
 dors 30
 rcon war assaut-de 2 1 2 0
-dors 20
+dors 30
 rcon tp Duncan $VX $VY $VZ
 1: wait 40
 client-kill 1

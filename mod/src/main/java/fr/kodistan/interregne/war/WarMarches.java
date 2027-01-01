@@ -59,9 +59,12 @@ public final class WarMarches
         final List<UUID> puppets = new ArrayList<>();
         /** Set near its target, or as the player it waits for shows up. */
         @Nullable PointDeDepart.Approche approche;
+        /** Fresh troops out of no garrison (Intendance, commands): none to go back to, and not shown on the road. */
+        final boolean neuves;
 
-        March(final int attacker, final int defender, final List<Integer> legion, final List<Integer> archers)
+        March(final int attacker, final int defender, final List<Integer> legion, final List<Integer> archers, final boolean neuves)
         {
+            this.neuves = neuves;
             this.attacker = attacker;
             this.defender = defender;
             this.legion = legion;
@@ -140,10 +143,25 @@ public final class WarMarches
         return false;
     }
 
+    /** Soldiers on every march. */
+    static int soldats()
+    {
+        return MARCHES.stream().mapToInt(March::size).sum();
+    }
+
     /** Soldiers of this march, 0 without one. */
     public static int effectif(final int attacker, final int defender)
     {
         return MARCHES.stream().filter(m -> m.attacker == attacker && m.defender == defender).mapToInt(March::size).sum();
+    }
+
+    /** Same, with the troops offered against the tutorial's rival, who only join on arrival ({@link #arrive}). */
+    public static int attendus(final MinecraftServer server, final int attacker, final int defender)
+    {
+        final boolean renforts = MARCHES.stream().anyMatch(m -> m.attacker == attacker && m.defender == defender && !m.neuves)
+                                   && fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, attacker, defender);
+        return effectif(attacker, defender)
+                 + (renforts ? fr.kodistan.interregne.tutorial.Rivale.RENFORTS_LEGION.size() + fr.kodistan.interregne.tutorial.Rivale.RENFORTS_ARCHERES.size() : 0);
     }
 
     /** Whether troops march from or against this colony. */
@@ -155,7 +173,13 @@ public final class WarMarches
     /** These soldiers leave for the war just begun ({@link Guerres}), with their levels. */
     public static void partir(final int attacker, final int defender, final List<Integer> legion, final List<Integer> archers)
     {
-        MARCHES.add(new March(attacker, defender, legion, archers));
+        MARCHES.add(new March(attacker, defender, legion, archers, false));
+    }
+
+    /** Fresh troops, already there: the battle starts as soon as the ground is loaded and their place found. The war is open. */
+    static void partirNeuves(final int attacker, final int defender, final List<Integer> legion, final List<Integer> archers)
+    {
+        MARCHES.add(new March(attacker, defender, legion, archers, true));
     }
 
     /** Troops out of nowhere before the defender as soon as its ground is loaded, for the GameTests and the benches: no garrison, no message. */
@@ -223,6 +247,10 @@ public final class WarMarches
             {
                 continue;
             }
+            if (march.neuves)
+            {
+                continue;
+            }
             avancer(server, march, reste, check);
             if (march.path == null)
             {
@@ -285,7 +313,7 @@ public final class WarMarches
     private static void arrive(final ServerLevel level, final March march, final IColony attacker, final IColony defender, final Wars.War war)
     {
         clearPuppets(level, march);
-        final boolean tuto = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(level.getServer(), attacker.getID(), defender.getID());
+        final boolean tuto = !march.neuves && fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(level.getServer(), attacker.getID(), defender.getID());
         final List<Integer> legion = tuto ? fr.kodistan.interregne.tutorial.Rivale.RENFORTS_LEGION : List.of();
         final List<Integer> archers = tuto ? fr.kodistan.interregne.tutorial.Rivale.RENFORTS_ARCHERES : List.of();
         final PointDeDepart.Depart depart = march.approche.depart(march.legion.size() + legion.size(), march.archers.size() + archers.size());
@@ -293,7 +321,7 @@ public final class WarMarches
         {
             fr.kodistan.interregne.tutorial.Rivale.garnir(level, defender, depart.etendard());
         }
-        final String refusal = WarAssaults.lancer(level, attacker, defender, null, march.legion, march.archers, depart, true, legion, archers);
+        final String refusal = WarAssaults.lancer(level, attacker, defender, null, march.legion, march.archers, depart, !march.neuves, legion, archers);
         if (refusal != null)
         {
             Guerres.annuler(level.getServer(), war, refusal);
@@ -327,7 +355,7 @@ public final class WarMarches
     {
         clearPuppets(level, march);
         ZoneDeBataille.fermer(march.attacker, march.defender);
-        if (attacker == null)
+        if (attacker == null || march.neuves)
         {
             return;
         }

@@ -46,7 +46,7 @@ capture 1 attaque
 ok \(⚔ Attaquer :: « Attaquer » grisé tant qu'aucun soldat n'est recruté
 1: close
 rcon war assaut-de 1 2 2 0
-ok-rcon Assaut lancé :: guerre et bataille ouvertes
+ok-rcon Assaut lancé :: guerre ouverte, bataille à suivre
 1: wait 20
 1: close
 1: wait 600

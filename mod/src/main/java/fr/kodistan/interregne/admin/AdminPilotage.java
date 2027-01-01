@@ -78,7 +78,7 @@ final class AdminPilotage
             return AdminActions.Result.no("Ville introuvable.");
         }
         return of(WarCommands.attaquer(server.overworld(), a, b, Collections.nCopies(LEGIONNAIRES, 1), Collections.nCopies(ARCHERS, 1)),
-          "Bataille lancée sur " + b.getName() + " : " + LEGIONNAIRES + " légionnaires, " + ARCHERS + " archères.", AdminRequestPayload.GUERRES);
+          "Bataille lancée sur " + b.getName() + " : " + LEGIONNAIRES + " légionnaires, " + ARCHERS + " archères. Elle commence dès que le terrain est prêt.", AdminRequestPayload.GUERRES);
     }
 
     static AdminActions.Result endAssault(final IColony a, @Nullable final IColony b)

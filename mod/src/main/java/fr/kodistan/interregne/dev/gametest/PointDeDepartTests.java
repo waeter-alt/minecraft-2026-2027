@@ -3,10 +3,11 @@ package fr.kodistan.interregne.dev.gametest;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import fr.kodistan.interregne.InterregneMod;
-import fr.kodistan.interregne.politics.Diplomacy;
 import fr.kodistan.interregne.politics.Wars;
+import fr.kodistan.interregne.routes.RouteEnds;
 import fr.kodistan.interregne.routes.RouteRegistry;
 import fr.kodistan.interregne.routes.WarRoad;
+import fr.kodistan.interregne.routes.plan.RoutePlan;
 import fr.kodistan.interregne.war.AssaultTroop;
 import fr.kodistan.interregne.war.EntArcher;
 import fr.kodistan.interregne.war.PointDeDepart;
@@ -18,8 +19,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -27,7 +32,9 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Banner and troops start from one place (S14): on the real march, between two towns 300 blocks apart, whatever lies between
@@ -103,7 +110,7 @@ public final class PointDeDepartTests
                 }
                 if (etape[0] == 0 && helper.getTick() > 40)
                 {
-                    Wars.get(banc.level.getServer()).declare(v[0].getID(), v[1].getID(), banc.level.getGameTime() - Diplomacy.noticeTicks() - 1);
+                    GuerreEssai.ouvrir(banc.level.getServer(), v[0], v[1]);
                     if (route)
                     {
                         WarRoad.start(banc.level, v[0], v[1], null);
@@ -233,7 +240,7 @@ public final class PointDeDepartTests
             v[0] = banc.ville("Fins A", A, MILIEU, 1);
             v[1] = banc.ville("Fins D", D, MILIEU, 5);
         });
-        final Runnable guerre = () -> Wars.get(banc.level.getServer()).declare(v[0].getID(), v[1].getID(), banc.level.getGameTime() - Diplomacy.noticeTicks() - 1);
+        final Runnable guerre = () -> GuerreEssai.ouvrir(banc.level.getServer(), v[0], v[1]);
         final Runnable assaut = () -> {
             guerre.run();
             Wars.get(banc.level.getServer()).shield(v[0].getID(), 0);
@@ -271,5 +278,133 @@ public final class PointDeDepartTests
             banc.fermer();
             helper.succeed();
         }));
+    }
+
+    /** A road of three cells, shorter than every step back along it. */
+    @GameTest(template = "empty", batch = "depart_route_courte", timeoutTicks = 200)
+    public static void uneRouteDeTroisCasesDonneUnDepart(final GameTestHelper helper)
+    {
+        final BancRoutes banc = new BancRoutes(helper, 400, 160, 6);
+        banc.etape(() -> {
+            final IColony a = banc.ville("Courte A", A, MILIEU, 1);
+            final IColony d = banc.ville("Courte D", D, MILIEU, 5);
+            final int[] x = new int[3];
+            final int[] y = new int[3];
+            final int[] z = new int[3];
+            for (int i = 0; i < 3; i++)
+            {
+                final BlockPos c = banc.at(BORD - 41 + i, 0, MILIEU);
+                x[i] = c.getX();
+                y[i] = c.getY();
+                z[i] = c.getZ();
+            }
+            final RouteRegistry routes = RouteRegistry.get(banc.level.getServer());
+            routes.record(RoutePlan.restore(x, z, y, new byte[3], new boolean[3], new byte[3]), new RouteEnds.End(a.getCenter(), null, a.getID(), -1, false),
+              new RouteEnds.End(d.getCenter(), null, d.getID(), -1, false));
+            helper.assertTrue(routes.pathBetween(a.getID(), d.getID()).length == 3, "la route n'a pas trois cases");
+            helper.assertTrue(PointDeDepart.immediat(banc.level, a, d, 3, 1, null) != null, "pas de départ au bout d'une route de trois cases");
+            banc.fermer();
+            helper.succeed();
+        });
+    }
+
+    /** Goals are asked every other tick, by entity number: every troop sees the enemy standing there, odd or even. */
+    @GameTest(template = "empty", batch = "depart_cibles", timeoutTicks = 300)
+    public static void chaqueTroupeVoitLEnnemi(final GameTestHelper helper)
+    {
+        final BancRoutes banc = new BancRoutes(helper, 400, 160, 6);
+        final IColony[] v = new IColony[2];
+        final Set<Integer> numeros = new HashSet<>();
+        final Set<Integer> vu = new HashSet<>();
+        banc.etape(() -> {
+            v[0] = banc.ville("Cibles A", A, MILIEU, 1);
+            v[1] = banc.ville("Cibles D", D, MILIEU, 5);
+        });
+        helper.runAfterDelay(40, () -> banc.etape(() -> {
+            GuerreEssai.ouvrir(banc.level.getServer(), v[0], v[1]);
+            final String refus = WarAssaults.launch(banc.level, v[0], v[1], null, 6);
+            helper.assertTrue(refus == null, "assaut refusé : " + refus);
+            WarAssaults.troopsOf(v[1]).forEach(t -> numeros.add(t.getId()));
+            helper.assertTrue(numeros.stream().map(n -> n % 2).distinct().count() == 2, "des numéros tous pairs ou tous impairs : " + numeros);
+            final ServerPlayer ennemi = banc.joueurs.get(1);
+            ennemi.setGameMode(GameType.SURVIVAL);
+            ennemi.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+            ennemi.setHealth(1000);
+            final BlockPos etendard = SiegeBanners.respawnFor(v[1].getID());
+            ennemi.teleportTo(banc.level, etendard.getX() + 0.5, etendard.getY(), etendard.getZ() + 0.5, 0, 0);
+        }));
+        helper.onEachTick(() -> {
+            if (!numeros.isEmpty() && v[1] != null)
+            {
+                WarAssaults.troopsOf(v[1]).stream().filter(t -> t.getTarget() == banc.joueurs.get(1)).forEach(t -> vu.add(t.getId()));
+            }
+        });
+        helper.runAfterDelay(100, () -> banc.etape(() -> {
+            helper.assertTrue(vu.equals(numeros), "troupes qui ont vu l'ennemi : " + vu + " sur " + numeros);
+            WarAssaults.recall(v[0], v[1].getID());
+            numeros.clear();
+            banc.fermer();
+            helper.succeed();
+        }));
+    }
+
+    /** {@code /war stop}: a war still on the march, one in battle, and a town's assault on itself, its ground loading then fought. */
+    @GameTest(template = "empty", batch = "depart_stop", timeoutTicks = 2400)
+    public static void stopArreteToutesLesGuerresEtTousLesAssauts(final GameTestHelper helper)
+    {
+        final BancRoutes banc = new BancRoutes(helper, 400, 160, 6);
+        final MinecraftServer server = banc.level.getServer();
+        final IColony[] v = new IColony[2];
+        banc.etape(() -> {
+            v[0] = banc.ville("Stop A", A, MILIEU, 1);
+            v[1] = banc.ville("Stop D", D, MILIEU, 5);
+        });
+        final int[] etape = {0};
+        helper.onEachTick(() -> banc.etape(() -> {
+            if (etape[0] == 0 && helper.getTick() > 40)
+            {
+                GuerreEssai.ouvrir(server, v[0], v[1]);
+                WarMarches.lancerEssai(v[0], v[1], List.of(2), List.of(), 2400);
+                commande(banc, "war stop");
+                helper.assertTrue(!Wars.get(server).between(v[0].getID(), v[1].getID()) && !WarMarches.marching(v[0].getID(), v[1].getID()), "la marche continue après /war stop");
+                fermee(helper, v, "marche arrêtée");
+
+                commande(banc, "war assaut-de " + v[0].getID() + " " + v[1].getID() + " 2 1");
+                helper.assertTrue(Wars.get(server).between(v[0].getID(), v[1].getID()), "assaut-de n'ouvre pas la guerre");
+                helper.assertTrue(!WarAssaults.hasAssault(v[1]), "le départ a été cherché en entier dans la commande");
+                etape[0] = 1;
+            }
+            else if (etape[0] == 1 && WarAssaults.hasAssault(v[1]))
+            {
+                helper.assertTrue(WarAssaults.troopsOf(v[1]).size() == 3, WarAssaults.troopsOf(v[1]).size() + " troupes sur 3");
+                helper.assertTrue(Wars.get(server).war(v[0].getID(), v[1].getID()).etat() == Wars.Etat.BATAILLE, "la guerre n'est pas en bataille");
+                commande(banc, "war stop");
+                helper.assertTrue(!WarAssaults.hasAssault(v[1]) && !Wars.get(server).between(v[0].getID(), v[1].getID()), "la bataille continue après /war stop");
+                fermee(helper, v, "bataille arrêtée");
+
+                v[0] = v[1];
+                commande(banc, "war assault 2");
+                helper.assertTrue(!WarAssaults.hasAssault(v[1]) && ZoneDeBataille.tickets(v[1].getID(), v[1].getID()) > 0, "l'assaut de la ville contre elle-même ne se prépare pas");
+                commande(banc, "war stop");
+                fermee(helper, v, "préparation arrêtée");
+                commande(banc, "war assault 2");
+                etape[0] = 2;
+            }
+            else if (etape[0] == 2 && WarAssaults.hasAssault(v[1]))
+            {
+                commande(banc, "war stop");
+                helper.assertTrue(!WarAssaults.hasAssault(v[1]), "l'assaut sans guerre continue après /war stop");
+                fermee(helper, v, "assaut sans guerre arrêté");
+                etape[0] = 3;
+                banc.fermer();
+                helper.succeed();
+            }
+        }));
+    }
+
+    /** As an admin standing in the defender's town. */
+    private static void commande(final BancRoutes banc, final String texte)
+    {
+        banc.level.getServer().getCommands().performPrefixedCommand(banc.joueurs.get(1).createCommandSourceStack().withPermission(2), texte);
     }
 }

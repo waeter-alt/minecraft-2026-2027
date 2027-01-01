@@ -658,8 +658,8 @@ public final class AdminTests
         }
     }
 
-    /** From the tablet: a war and its battle at once, then its chrono run out: repelled, the attacker loses the war. */
-    @GameTest(template = "empty", batch = "admin_assaut", timeoutTicks = 400)
+    /** From the tablet: a war, its battle once the ground is ready, then its chrono run out: repelled, the attacker loses the war. */
+    @GameTest(template = "empty", batch = "admin_assaut", timeoutTicks = 1600)
     public static void anAssaultFromTheTabletStartsAndEnds(final GameTestHelper helper)
     {
         final MinecraftServer server = helper.getLevel().getServer();
@@ -683,8 +683,8 @@ public final class AdminTests
         {
             helper.assertFalse(run(op, act(AdminAction.ASSAUT_FINIR, ida, idd, 0)).ok(), "fin d'un assaut absent acceptée");
             expect(helper, run(op, act(AdminAction.ASSAUT_LANCER, ida, idd, 0)), AdminAction.ASSAUT_LANCER, EnumSet.noneOf(AdminAction.class));
-            helper.assertTrue(Wars.get(server).war(a.getID(), d.getID()).etat() == Wars.Etat.BATAILLE, "la guerre n'est pas en bataille");
-            helper.assertTrue(WarAssaults.assaulting(a.getID(), d.getID()), "l'assaut ne tourne pas");
+            helper.assertTrue(Wars.get(server).declaredBy(a.getID(), d.getID()), "la guerre n'est pas ouverte");
+            helper.assertFalse(WarAssaults.assaulting(a.getID(), d.getID()), "le départ des troupes a été cherché en entier dans le clic");
             helper.assertFalse(run(op, act(AdminAction.ASSAUT_LANCER, ida, idd, 0)).ok(), "second assaut simultané accepté");
         }
         catch (final RuntimeException e)
@@ -692,18 +692,32 @@ public final class AdminTests
             clean.run();
             throw e;
         }
-        helper.runAfterDelay(20, () -> {
+        final long[] fin = {0};
+        helper.onEachTick(() -> {
+            if (fin[0] != 0 || !WarAssaults.assaulting(a.getID(), d.getID()) && helper.getTick() < 1500)
+            {
+                return;
+            }
             try
             {
+                helper.assertTrue(WarAssaults.assaulting(a.getID(), d.getID()), "la bataille n'a jamais commencé");
+                helper.assertTrue(Wars.get(server).war(a.getID(), d.getID()).etat() == Wars.Etat.BATAILLE, "la guerre n'est pas en bataille");
+                fin[0] = helper.getTick() + 60;
                 expect(helper, run(op, act(AdminAction.ASSAUT_FINIR, ida, idd, 0)), AdminAction.ASSAUT_FINIR, EnumSet.noneOf(AdminAction.class));
             }
             catch (final RuntimeException e)
             {
+                fin[0] = -1;
                 clean.run();
                 throw e;
             }
         });
-        helper.runAfterDelay(80, () -> {
+        helper.onEachTick(() -> {
+            if (fin[0] <= 0 || helper.getTick() < fin[0])
+            {
+                return;
+            }
+            fin[0] = -1;
             try
             {
                 helper.assertFalse(WarAssaults.assaulting(a.getID(), d.getID()), "l'assaut tourne encore après la fin du chrono");

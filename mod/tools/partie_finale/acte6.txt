@@ -64,7 +64,7 @@ ok Shop :: la boutique se rouvre normalement
 == Déconnexion pendant un assaut (défenseur)
 dors 30
 rcon war assaut-de 1 2 2 0
-dors 20
+dors 30
 rcon tp Luca $VX $VY $VZ
 2: wait 40
 client-kill 2

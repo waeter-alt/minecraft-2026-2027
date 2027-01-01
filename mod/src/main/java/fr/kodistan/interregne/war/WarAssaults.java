@@ -284,20 +284,16 @@ public final class WarAssaults
       final List<Integer> ownLegion, final List<Integer> ownArchers, @Nullable final BlockPos rally, final boolean fromGarrison,
       final List<Integer> extraLegion, final List<Integer> extraArchers)
     {
-        return lancer(level, attacker, defender, commander, ownLegion, ownArchers,
+        final String refus = refus(level, attacker, defender);
+        return refus != null ? refus : lancer(level, attacker, defender, commander, ownLegion, ownArchers,
           PointDeDepart.immediat(level, attacker, defender, ownLegion.size() + extraLegion.size(), ownArchers.size() + extraArchers.size(), rally),
           fromGarrison, extraLegion, extraArchers);
     }
 
-    /** Same, from a starting place already found: the banner and the troops come from it alone. */
-    public static String lancer(final ServerLevel level, final IColony attacker, final IColony defender, @Nullable final Player commander,
-      final List<Integer> ownLegion, final List<Integer> ownArchers, @Nullable final PointDeDepart.Depart depart, final boolean fromGarrison,
-      final List<Integer> extraLegion, final List<Integer> extraArchers)
+    /** What forbids an assault on this town now, or null: read before the search for its starting place, which is long. */
+    @Nullable
+    static String refus(final ServerLevel level, final IColony attacker, final IColony defender)
     {
-        final List<Integer> legionLevels = ownLegion;
-        final List<Integer> archerLevels = ownArchers;
-        final int legionnaires = legionLevels.size() + extraLegion.size();
-        final int archers = archerLevels.size() + extraArchers.size();
         if (fr.kodistan.interregne.admin.Pause.active())
         {
             return fr.kodistan.interregne.admin.Pause.REFUS;
@@ -316,11 +312,23 @@ public final class WarAssaults
         {
             return "Cette ville est en zone sûre.";
         }
-        if (defender.getBuildingManager().getBuildings().isEmpty())
-        {
-            return "Cette ville n'a aucun bâtiment.";
-        }
+        return defender.getBuildingManager().getBuildings().isEmpty() ? "Cette ville n'a aucun bâtiment." : null;
+    }
 
+    /** Same, from a starting place already found: the banner and the troops come from it alone. */
+    public static String lancer(final ServerLevel level, final IColony attacker, final IColony defender, @Nullable final Player commander,
+      final List<Integer> ownLegion, final List<Integer> ownArchers, @Nullable final PointDeDepart.Depart depart, final boolean fromGarrison,
+      final List<Integer> extraLegion, final List<Integer> extraArchers)
+    {
+        final List<Integer> legionLevels = ownLegion;
+        final List<Integer> archerLevels = ownArchers;
+        final int legionnaires = legionLevels.size() + extraLegion.size();
+        final int archers = archerLevels.size() + extraArchers.size();
+        final String refus = refus(level, attacker, defender);
+        if (refus != null)
+        {
+            return refus;
+        }
         if (depart == null)
         {
             ZoneDeBataille.ouvrirPourUnEssai(level, attacker, defender);
@@ -2661,17 +2669,14 @@ public final class WarAssaults
 
     static void stopAll(final MinecraftServer server, final Player reporter)
     {
-        int troops = 0;
+        final int troops = BY_DEFENDER.values().stream().mapToInt(assault -> assault.troopIds.size()).sum() + WarMarches.soldats();
+        WarCommands.oublierAttentes();
+        // The wars first, those still on the march too: their battles end with them. What is left has no war (/war assault)
+        fr.kodistan.interregne.politics.Guerres.annulerTout(server, "L'Intendance l'a arrêtée.");
         for (final Assault assault : new ArrayList<>(BY_DEFENDER.values()))
         {
-            troops += assault.troopIds.size();
-            final Wars.War war = Wars.get(server).war(assault.attacker.getID(), assault.defender.getID());
-            if (war == null || !fr.kodistan.interregne.politics.Guerres.annuler(server, war, "L'Intendance l'a arrêtée."))
-            {
-                end(assault, "Assaut stoppé par un intendant.");
-            }
+            end(assault, "Assaut stoppé par un intendant.");
         }
-        BY_DEFENDER.clear();
         if (reporter != null)
         {
             reporter.sendSystemMessage(Component.literal("Assauts stoppés, " + troops + " troupes retirées."));

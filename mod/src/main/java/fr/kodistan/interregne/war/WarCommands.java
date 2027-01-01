@@ -24,7 +24,7 @@ import static net.minecraft.commands.Commands.literal;
  * Slice commands: the assault is triggered by hand while the war table UI doesn't exist yet.
  * <pre>
  *   /war assault [legionnaires] [archers]       — assault the colony the player stands in (default 3 légionnaires, op)
- *   /war assaut-de &lt;a&gt; &lt;b&gt; [lég] [arch] [niveau] — a war of a on b and its battle, at once and for free (op)
+ *   /war assaut-de &lt;a&gt; &lt;b&gt; [lég] [arch] [niveau] — a war of a on b, its troops already there, for free (op)
  *   /war stop                                   — pull every troop out (op)
  *   /war debug archers-siege-only &lt;true|false&gt; — dev-only: archers skip their guard scan and bombard outright
  *   /war debug troop-level &lt;1-5&gt;                — dev-only: look of every légionnaire and archer (one model per upgrade level)
@@ -102,19 +102,68 @@ public final class WarCommands
             ctx.getSource().sendFailure(Component.literal("Aucune ville ici — place-toi dedans pour l'assiéger."));
             return 0;
         }
-        // The slice attacks with the defender's own treasury as payout account; real attacker colonies come with the war table.
-        final String refusal = WarAssaults.launch(level, defender, defender, player, legionnaires, archers);
+        final int ville = defender.getID();
+        final String refusal = ATTENTES.stream().anyMatch(attente -> attente.ville.getID() == ville) ? "Cette ville subit déjà un assaut."
+          : WarAssaults.refus(level, defender, defender);
         if (refusal != null)
         {
             ctx.getSource().sendFailure(Component.literal(refusal));
             return 0;
         }
+        // The slice attacks with the defender's own treasury as payout account
+        ATTENTES.add(new Attente(level, defender, player.getUUID(), legionnaires, archers, new PointDeDepart.Approche(level, defender, defender)));
         return 1;
     }
 
+    /** A town's assault on itself ({@code /war assault}) whose ground is loading or whose starting place is being looked for: no war holds it. */
+    private record Attente(ServerLevel level, IColony ville, java.util.UUID joueur, int legionnaires, int archeres, PointDeDepart.Approche approche) {}
+
+    private static final java.util.List<Attente> ATTENTES = new java.util.ArrayList<>();
+
+    @SubscribeEvent
+    public static void onServerTick(final net.neoforged.neoforge.event.tick.ServerTickEvent.Post event)
+    {
+        for (final Attente attente : ATTENTES.isEmpty() ? java.util.List.<Attente>of() : java.util.List.copyOf(ATTENTES))
+        {
+            final int id = attente.ville.getID();
+            final boolean disparue = com.minecolonies.api.colony.IColonyManager.getInstance().getColonyByWorld(id, attente.level) != attente.ville;
+            final PointDeDepart.Approche.Etat etat = disparue ? PointDeDepart.Approche.Etat.IMPOSSIBLE : attente.approche.avancer(PointDeDepart.BUDGET);
+            if (etat == PointDeDepart.Approche.Etat.ATTEND && !attente.approche.tropTard(0))
+            {
+                continue;
+            }
+            ATTENTES.remove(attente);
+            final ServerPlayer player = event.getServer().getPlayerList().getPlayer(attente.joueur);
+            final String refus = etat != PointDeDepart.Approche.Etat.PRETE ? "Le terrain autour de cette ville n'a pas pu se charger."
+              : WarAssaults.lancer(attente.level, attente.ville, attente.ville, player, java.util.Collections.nCopies(attente.legionnaires, 0),
+                java.util.Collections.nCopies(attente.archeres, 0), attente.approche.depart(attente.legionnaires, attente.archeres), false, java.util.List.of(), java.util.List.of());
+            if (refus != null)
+            {
+                ZoneDeBataille.fermer(id, id);
+                if (player != null)
+                {
+                    player.sendSystemMessage(Component.literal(refus).withStyle(net.minecraft.ChatFormatting.RED));
+                }
+            }
+        }
+    }
+
+    /** {@code /war stop}, or the server itself. */
+    static void oublierAttentes()
+    {
+        ATTENTES.forEach(attente -> ZoneDeBataille.fermer(attente.ville.getID(), attente.ville.getID()));
+        ATTENTES.clear();
+    }
+
+    @SubscribeEvent
+    public static void onServerStopping(final net.neoforged.neoforge.event.server.ServerStoppingEvent event)
+    {
+        oublierAttentes();
+    }
+
     /**
-     * Test shortcut: a war of one colony on another and its battle in one go, as if the attacker's troops had just marched in
-     * (fresh troops, not taken from its garrison). Free: nothing is given back if it is called off.
+     * Test shortcut: a war of one colony on another, its troops already there (fresh ones, not taken from its garrison). Free:
+     * nothing is given back if it is called off.
      */
     private static int assaultFrom(final CommandContext<CommandSourceStack> ctx, final int legionnaires, final int archers, final int niveau)
     {
@@ -135,11 +184,16 @@ public final class WarCommands
             ctx.getSource().sendFailure(Component.literal(refusal));
             return 0;
         }
-        ctx.getSource().sendSystemMessage(Component.literal("Assaut lancé : " + SiegeBanners.describe(defender.getID())));
+        ctx.getSource().sendSystemMessage(Component.literal("Assaut lancé : la bataille commence dès que le terrain est prêt."));
         return 1;
     }
 
-    /** The war and its battle, or neither: the refusal. */
+    /**
+     * The war, and its battle as soon as the ground is loaded and a starting place found, a slice a tick ({@link WarMarches}):
+     * searched in one go, it froze the server for everyone.
+     *
+     * @return the refusal, or null
+     */
     @org.jetbrains.annotations.Nullable
     public static String attaquer(final ServerLevel level, final IColony attacker, final IColony defender, final java.util.List<Integer> legion,
       final java.util.List<Integer> archers)
@@ -151,22 +205,16 @@ public final class WarCommands
         {
             return refus;
         }
-        final PointDeDepart.Depart depart = PointDeDepart.immediat(level, attacker, defender, legion.size(), archers.size(), null);
-        if (depart == null)
+        if (legion.isEmpty() && archers.isEmpty())
         {
-            ZoneDeBataille.ouvrirPourUnEssai(level, attacker, defender);
-            return "Le terrain autour de cette ville se charge : réessaie dans quelques secondes.";
+            return "Choisis au moins un soldat.";
         }
         final fr.kodistan.interregne.politics.Wars wars = fr.kodistan.interregne.politics.Wars.get(server);
         fr.kodistan.interregne.politics.Diplomacy.cutTies(server, attacker.getID(), defender.getID());
         wars.ouvrir(attacker.getID(), defender.getID(), level.getGameTime(), level.getGameTime(), 0, 0);
-        final String refusal = WarAssaults.lancer(level, attacker, defender, null, legion, archers, depart, false, java.util.List.of(), java.util.List.of());
-        if (refusal != null)
-        {
-            wars.end(attacker.getID(), defender.getID());
-        }
+        WarMarches.partirNeuves(attacker.getID(), defender.getID(), legion, archers);
         fr.kodistan.interregne.politics.Alliances.broadcast(server, attacker, defender);
-        return refusal;
+        return null;
     }
 
     private static int stop(final CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException

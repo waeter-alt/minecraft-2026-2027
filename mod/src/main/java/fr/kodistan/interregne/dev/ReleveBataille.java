@@ -829,7 +829,7 @@ public final class ReleveBataille
 
     /**
      * L'attaque par le chemin du jeu : une marche qui arrive, son terrain chargé peu à peu, son départ cherché par tranches.
-     * {@code /war assaut-de} fait tout cela d'un coup, et refuse sur un terrain froid. La guerre doit être ouverte.
+     * {@code /war assaut-de} passe par le même chemin, mais ouvre la guerre elle-même et sans troupes de garnison. Ici, la guerre doit être ouverte.
      */
     private static int attaque(final CommandSourceStack source, final int a, final int d, final int legionnaires, final int archeres)
     {
