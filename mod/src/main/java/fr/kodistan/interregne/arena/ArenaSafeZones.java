@@ -689,7 +689,8 @@ public final class ArenaSafeZones
 
     private static boolean refused(final ServerPlayer player, final ItemStack stack)
     {
-        if (stack.isEmpty() || stack.has(DataComponents.FOOD) || zoneOf(player) == null)
+        // An admin's tablet is no weapon: refused there, he could not run the arena from its balconies (retour S29)
+        if (stack.isEmpty() || stack.has(DataComponents.FOOD) || fr.kodistan.interregne.admin.tablette.Tablette.mayHold(player, stack) || zoneOf(player) == null)
         {
             return false;
         }

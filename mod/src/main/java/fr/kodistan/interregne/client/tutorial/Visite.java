@@ -170,10 +170,10 @@ public final class Visite
             "Le trône ira à la ville qui en a le plus. Alliances et guerres gagnées en rapportent."),
           new Etape(Compteur.REGIONALE, "La banque régionale",
             "Le Trésor, qui paie tes chantiers. Pendant un assaut, l'ennemi peut en piller une partie."),
-          new Etape(Compteur.BOURSE, "L'or sur toi", "Il tombe au sol si tu meurs. N'importe qui peut le ramasser."),
+          new Etape(Compteur.BOURSE, "Les couronnes sur toi", "Elles tombent au sol si tu meurs. N'importe qui peut les ramasser."),
           new Etape(Compteur.IMPERIALE, "La banque impériale",
-            frais > 0 ? "L'or que tu y déposes est en sécurité, et il paie tes achats dans la cité. Chaque retrait coûte " + pourcent(frais) + " de frais."
-              : "L'or que tu y déposes est en sécurité, et il paie tes achats dans la cité. Les retraits sont sans frais."));
+            frais > 0 ? "Les couronnes que tu y déposes sont en sécurité, et elles paient tes achats dans la cité. Chaque retrait coûte " + pourcent(frais) + " de frais."
+              : "Les couronnes que tu y déposes sont en sécurité, et elles paient tes achats dans la cité. Les retraits sont sans frais."));
     }
 
     /** « 2 % », « 2,5 % ». */

@@ -100,6 +100,7 @@ narrator:0
 realmsNotifications:false
 OPT
   mkdir -p "$J/config"
+  rm -f "$J/config/interregne-touches.txt"   # un joueur neuf reçoit les touches du pack
   printf 'enableShaders=false\nshaderPack=\ndisableUpdateMessage=true\n' > "$J/config/iris.properties"
 }
 

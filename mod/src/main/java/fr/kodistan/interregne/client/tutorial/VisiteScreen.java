@@ -55,7 +55,7 @@ public final class VisiteScreen extends Screen
 
     private VisiteScreen(@Nullable final Screen parent)
     {
-        super(Component.literal("Visite de l'or et de l'Influence"));
+        super(Component.literal("Visite des couronnes et de l'Influence"));
         this.parent = parent;
     }
 
@@ -242,6 +242,12 @@ public final class VisiteScreen extends Screen
           assaut, combat,
           player.isDeadOrDying() || player.isSpectator() || player.isFallFlying() || player.fallDistance > 2 || mc.options.keyAttack.isDown() || mc.options.keyUse.isDown(),
           attente);
+    }
+
+    /** Nothing on screen nor under way: a screen may open by itself, tutorial or not. */
+    public static boolean calme(final Minecraft mc, final LocalPlayer player)
+    {
+        return moment(mc, player, Visite.ID, true, true, assaut(mc, ""), false).calme();
     }
 
     private static boolean ennemi(final LocalPlayer player)

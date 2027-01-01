@@ -14,6 +14,7 @@ import fr.kodistan.interregne.arena.objective.ArenaObjectives;
 import fr.kodistan.interregne.network.ArenaFxPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -37,6 +38,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraft.world.level.levelgen.Heightmap;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
@@ -456,7 +458,26 @@ public final class JungleGimmick implements ArenaGimmick
     }
 
     /**
-     * One bolt now: on its target (see {@link #target}), or on one of the highest anchors when nobody is high enough.
+     * Whether something stands over this player's head: a floor, a slab, the leaves of a tree, however high. A bolt used to
+     * strike through any roof (retour S30 de Duncan). Not the sky light, which goes through glass.
+     */
+    public static boolean abrite(final ServerPlayer player)
+    {
+        final ServerLevel level = player.serverLevel();
+        final BlockPos.MutableBlockPos pos = BlockPos.containing(player.getEyePosition()).mutable();
+        final int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, pos.getX(), pos.getZ());
+        for (pos.move(Direction.UP); pos.getY() < top; pos.move(Direction.UP))
+        {
+            if (!level.getBlockState(pos).getCollisionShape(level, pos).isEmpty())
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * One bolt now: on its target (see {@link #target}) among those under the open sky, or on one of the highest anchors when nobody is high enough.
      * The blessed carrier struck keeps their glider open (no stun) but drops the relic, as anyone carrying it would.
      * Public for the GameTests and {@code /arene dev gimmick eclair}.
      *
@@ -466,7 +487,7 @@ public final class JungleGimmick implements ArenaGimmick
     public ServerPlayer strike(final ServerLevel level, final ArenaDefinition arena, final ArenaLayout layout, final List<ServerPlayer> fighters)
     {
         final int now = level.getServer().getTickCount();
-        final ServerPlayer target = target(fighters, stormMinY(layout), immune, now);
+        final ServerPlayer target = target(fighters.stream().filter(player -> !abrite(player)).toList(), stormMinY(layout), immune, now);
         if (target == null)
         {
             final List<BlockPos> anchors = new ArrayList<>(layout.anchors());

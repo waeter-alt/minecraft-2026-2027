@@ -331,7 +331,7 @@ public final class RelaisBody implements HutBody
             y = kit.priceButton(graphics, mouseX, mouseY, x, y, width, failed ? "Réessayer la route impériale" : "Ouvrir la route impériale", imperial.routeCost(),
               relais.available(), missing > 0 ? "Il manque " + BodyKit.couronnes(missing) + "." : null,
               () -> send(relais.colony(), RelaisActionPayload.OPEN_ROUTE, 0, target.pos(), 0, 0, 0, 0));
-            return missing > 0 && bati(building, "mine_couronnes") ? kit.note(graphics, x + 2, y, width - 4, "Ramasse l'or de ta mine.", Palette.RED) + 4 : y;
+            return missing > 0 && bati(building, "mine_couronnes") ? kit.note(graphics, x + 2, y, width - 4, "Ramasse les couronnes de ta mine.", Palette.RED) + 4 : y;
         }
         if (PageRoute.ouverteAMontrer(relais.colony(), building.getColony().getCenter(), target, live))
         {
@@ -919,8 +919,8 @@ public final class RelaisBody implements HutBody
         Ui.label(graphics, kit.font(), "CONTRATS", x, y);
         final String map = "Carte du royaume";
         kit.anchor(Anchors.RELAIS_CARTE, x + width - kit.buttonWidth(map), y - 3, kit.buttonWidth(map), 14);
-        kit.button(graphics, mouseX, mouseY, x + width - kit.buttonWidth(map), y - 3, map, Ui.ButtonStyle.SECONDARY, true, "Touche "
-          + fr.kodistan.interregne.client.commerce.MapKey.MAPPING.getTranslatedKeyMessage().getString(),
+        kit.button(graphics, mouseX, mouseY, x + width - kit.buttonWidth(map), y - 3, map, Ui.ButtonStyle.SECONDARY, true,
+          fr.kodistan.interregne.client.commerce.MapKey.touche() == null ? null : "Touche " + fr.kodistan.interregne.client.commerce.MapKey.touche(),
           () -> Minecraft.getInstance().setScreen(new KingdomMapScreen(Minecraft.getInstance().screen)));
         y += 12;
         if (relais.affichees().isEmpty())
@@ -950,7 +950,7 @@ public final class RelaisBody implements HutBody
             return y + 8;
         }
         // Labels take the room they need, the controls start after the longest one
-        final int labelW = Math.max(font.width("Quantité"), Math.max(font.width("Prix pièce"), font.width("Escorte"))) + 8;
+        final int labelW = Math.max(font.width("Quantité"), Math.max(font.width("L'unité"), Math.max(font.width("Escorte"), font.width("Acheteur")))) + 6;
         final int cx = x + labelW;
         partner = Math.clamp(partner, 0, partners.size() - 1);
         graphics.drawString(font, "Acheteur", x + 2, y + 3, Palette.INK, false);
@@ -973,7 +973,7 @@ public final class RelaisBody implements HutBody
         y += 14;
         y = kit.note(graphics, x + 2, y + 1, width - 4, "à l'entrepôt : " + stock, stock >= quantity ? Palette.MUTED : Palette.RED) + 5;
 
-        graphics.drawString(font, "Prix pièce", x + 2, y + 3, Palette.INK, false);
+        graphics.drawString(font, "L'unité", x + 2, y + 3, Palette.INK, false);
         stepper(kit, graphics, mouseX, mouseY, cx, y, String.valueOf(price), price > 1, true, d -> price = Math.max(1, price + d));
         y += 14;
         y = kit.note(graphics, x + 2, y + 1, width - 4, "total " + price * quantity, Palette.MUTED) + 6;
@@ -1032,7 +1032,7 @@ public final class RelaisBody implements HutBody
         final String title = (selling ? "Vente à " + row.buyerName() : "Achat à " + row.sellerName()) + " · " + row.quantity() + " × " + what.displayName().toLowerCase();
         if (row.state() == Contract.OFFER)
         {
-            final String status = row.unitPrice() + " pièce, " + row.unitPrice() * row.quantity() + " au total" + (selling ? " · en attente de réponse" : "")
+            final String status = row.unitPrice() + " l'unité, " + row.unitPrice() * row.quantity() + " au total" + (selling ? " · en attente de réponse" : "")
                                   + (row.escort() > 0 ? " · escorte palier " + row.escort() + " (" + row.soldiers() + " soldats)" : "");
             final Runnable action = selling ? () -> send(relais.colony(), RelaisActionPayload.CANCEL, 0, row.id(), 0, 0, 0, 0)
                                             : () -> send(relais.colony(), RelaisActionPayload.ACCEPT, 0, row.id(), 0, 0, 0, 0);

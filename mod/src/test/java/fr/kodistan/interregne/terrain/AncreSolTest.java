@@ -19,6 +19,8 @@ class AncreSolTest
             assertEquals(2, lues.get(AncreSol.cle("Medieval Spruce", Path.of("x", "medievalspruce", "fundamentals"), "townhall" + n)));
             assertEquals(3, lues.get(AncreSol.cle("Medieval Spruce", Path.of("fundamentals"), "hospital" + n + ".blueprint")));
         }
+        // Rangée du bas laissée au terrain : sans correction, le marché flottait un bloc au-dessus de l'herbe
+        assertEquals(0, lues.get(AncreSol.cle("Fortress", Path.of("decorations", "misc"), "market.blueprint")));
         assertNull(lues.get(AncreSol.cle("Medieval Spruce", Path.of("fundamentals"), "altlumberjack1")), "un plan juste n'est pas corrigé");
     }
 }

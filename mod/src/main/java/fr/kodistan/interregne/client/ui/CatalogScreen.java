@@ -864,7 +864,7 @@ public abstract class CatalogScreen extends ParchmentScreen
         final List<CatalogEntry> rows = shown();
         if (rows.isEmpty())
         {
-            final String none = offers().isEmpty() ? "Rien à vendre pour l'instant." : affordable ? "Rien d'abordable ici avec ton or." : "Aucun article ne correspond.";
+            final String none = offers().isEmpty() ? "Rien à vendre pour l'instant." : affordable ? "Rien d'abordable ici avec tes couronnes." : "Aucun article ne correspond.";
             return ItemSheet.wrapped(graphics, font, Component.literal(none), x + 2, y + 2, width - 4, Palette.MUTED) + 2;
         }
         final CitePurse purse = purse();

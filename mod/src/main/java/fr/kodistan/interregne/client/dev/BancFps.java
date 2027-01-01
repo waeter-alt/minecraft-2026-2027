@@ -511,6 +511,12 @@ public final class BancFps
                     BuildModeScreen.class.cast(mc.screen).keyPressed(GLFW.GLFW_KEY_R, 0, 0);
                 }
             }
+            case "avancer" -> {
+                // The aerial view, as with the movement keys held
+                final double pas = AerialCamera.distance() * 0.9 * (t - derniereAction) / 1e9;
+                derniereAction = t;
+                AerialCamera.move(Double.parseDouble(geste[1]) * pas, Double.parseDouble(geste[2]) * pas, 0.016);
+            }
             case "changer" -> {
                 if (t - derniereAction > Long.parseLong(geste[1]) * 1_000_000L)
                 {

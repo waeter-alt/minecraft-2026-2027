@@ -47,6 +47,22 @@ public final class DecoNames
         return order.getDisplayName();
     }
 
+    /**
+     * The decoration's name in French, by its pack and plan; null when the pack does not name it.
+     */
+    @org.jetbrains.annotations.Nullable
+    public static String of(final String pack, final String path)
+    {
+        try
+        {
+            return lookup(pack, path);
+        }
+        catch (final RuntimeException e)
+        {
+            return null;
+        }
+    }
+
     private static String lookup(final String pack, final String path)
     {
         final JsonObject style = names().getAsJsonObject(pack);

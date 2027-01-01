@@ -30,8 +30,20 @@ public final class PriceButton
     public static void draw(final GuiGraphics graphics, final Font font, final int x, final int y, final int width, final int height, final String verb,
       final long cost, final long have, final boolean enabled, final boolean earning, final boolean hover)
     {
+        draw(graphics, font, x, y, width, height, verb, cost, have, enabled, earning, hover, false);
+    }
+
+    /** @param danger paid, but it destroys: the red of {@link Ui.ButtonStyle#DANGER} instead of the green. */
+    static void draw(final GuiGraphics graphics, final Font font, final int x, final int y, final int width, final int height, final String verb,
+      final long cost, final long have, final boolean enabled, final boolean earning, final boolean hover, final boolean danger)
+    {
         PlayDriver.seen(verb.isEmpty() ? Wallet.format(cost) : verb, x, y, width, height, enabled);
-        if (enabled)
+        if (enabled && danger)
+        {
+            final int fill = hover ? Palette.RED_SOFT : Palette.PAPER_LIGHT;
+            Ui.plate(graphics, x, y, x + width, y + height, fill, Palette.RED, fill);
+        }
+        else if (enabled)
         {
             Ui.plate(graphics, x, y, x + width, y + height, hover ? Palette.GREEN_HOVER : Palette.GREEN, Palette.EDGE, Palette.GREEN_LIGHT);
         }
@@ -63,12 +75,12 @@ public final class PriceButton
         final int textY = y + (height - 8) / 2;
         if (!shownVerb.isEmpty())
         {
-            graphics.drawString(font, verbText, cx, textY, enabled ? Palette.GREEN_TEXT : Palette.MUTED, false);
+            graphics.drawString(font, verbText, cx, textY, !enabled ? Palette.MUTED : danger ? Palette.RED : Palette.GREEN_TEXT, false);
             cx += font.width(verbText) + 5;
         }
         Ui.coinTight(graphics, cx, y + (height - ICON) / 2, ICON);
         cx += ICON + 3;
-        graphics.drawString(font, figure, cx, textY, short_ ? Palette.RED : enabled ? Palette.GREEN_TEXT : Palette.INK, false);
+        graphics.drawString(font, figure, cx, textY, short_ || enabled && danger ? Palette.RED : enabled ? Palette.GREEN_TEXT : Palette.INK, false);
     }
 
     /**

@@ -39,6 +39,18 @@ public final class ModuleScreens
     {
     }
 
+    /** Whether a click on this module's entry opens one of our pages: the same cases as {@link #replace}, and the settings. */
+    static boolean aUnePage(final IBuildingModuleView view)
+    {
+        return view instanceof IItemListModuleView || view instanceof IEntityListModuleView || view instanceof IMinimumStockModuleView
+                 || view instanceof BuildingStatisticsModuleView || view instanceof RequestTaskModuleView || view instanceof RestaurantMenuModuleView
+                 || view instanceof ToolModuleView || view instanceof FieldsModuleView || view instanceof MinerLevelManagementModuleView
+                 || view instanceof MinerGuardAssignModuleView || view instanceof GraveyardManagementModuleView || view instanceof EnchanterStationsModuleView
+                 || view instanceof WarehouseOptionsModuleView || view instanceof ExpeditionLogModuleView || view instanceof CourierAssignmentModuleView
+                 || view instanceof MinerAssignmentModuleView || view.getClass() == CraftingModuleView.class
+                 || view instanceof com.minecolonies.core.colony.buildings.moduleviews.SettingsModuleView;
+    }
+
     public static void made(final IBuildingModuleView view, final BOWindow window)
     {
         pendingView = view;

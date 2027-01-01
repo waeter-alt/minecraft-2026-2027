@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.client.admin;
 
 import com.minecolonies.api.blocks.ModBlocks;
+import fr.kodistan.interregne.admin.AdminAction;
 import fr.kodistan.interregne.admin.net.AdminRequestPayload;
 import fr.kodistan.interregne.admin.net.AdminResultPayload;
 import fr.kodistan.interregne.admin.net.AdminVillesPayload;
@@ -223,7 +224,7 @@ public final class AdminScreen extends ParchmentScreen
     @Override
     protected int headerReserve()
     {
-        return ClientAdmin.paused() ? font.width(PAUSE_CHIP) + 14 : 0;
+        return (ClientAdmin.paused() ? font.width(PAUSE_CHIP) + 14 : 0) + buttonW(citeLabel()) + 6;
     }
 
     @Override
@@ -243,6 +244,28 @@ public final class AdminScreen extends ParchmentScreen
         }
     }
 
+    private static final String CITE = "Cité impériale";
+
+    /** The city's button, shortened where the title and the pause would no longer fit beside it. */
+    private String citeLabel()
+    {
+        final int libre = w - 30 - font.width(title) - (ClientAdmin.paused() ? font.width(PAUSE_CHIP) + 14 : 0);
+        return buttonW(CITE) + 6 <= libre ? CITE : "Cité";
+    }
+
+    /** In the header, on every page: it was one button among others at the bottom of « Tests », and Duncan did not find it (S28). */
+    private void renderCite(final GuiGraphics graphics, final int mouseX, final int mouseY)
+    {
+        final String label = citeLabel();
+        final int x = x0 + w - 21 - buttonW(label);
+        final Runnable go = () -> ClientAdmin.act(AdminAction.TP_CITE);
+        final int width = button(graphics, mouseX, mouseY, x, y0 + 3, label, Ui.ButtonStyle.PRIMARY, true,
+          ClientAdmin.header != null && ClientAdmin.header.arriveeCite() ? "T'emmène à l'arrivée réglée dans l'onglet Serveur."
+            : "T'emmène au point d'apparition du monde : aucune arrivée n'est réglée dans l'onglet Serveur.", go);
+        // addHit keeps only what shows in the body: up here the button would draw and never answer
+        hits.add(new Hit(x, y0 + 3, width, BH, go));
+    }
+
     int navW()
     {
         return Ui.navWidth(w);
@@ -252,6 +275,7 @@ public final class AdminScreen extends ParchmentScreen
     protected void renderContent(final GuiGraphics graphics, final int mouseX, final int mouseY)
     {
         hits.clear();
+        renderCite(graphics, mouseX, mouseY);
         renderNav(graphics, mouseX, mouseY);
 
         final int x = x0 + navW() + 7;

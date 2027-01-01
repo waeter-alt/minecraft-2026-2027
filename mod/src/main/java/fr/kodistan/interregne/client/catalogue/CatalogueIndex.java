@@ -156,6 +156,12 @@ public final class CatalogueIndex
             return hut != null ? "hut:" + buildingId : "deco:" + name;
         }
 
+        /** Whether this card shows in this category: its own, and « Habitants et services » too for the habitation (retour S22). */
+        public boolean dans(final Need categorie)
+        {
+            return need == categorie || categorie == Need.SERVICES && BuildingUnlocks.HABITATION.equals(buildingId);
+        }
+
         /**
          * The town hall level this card unlocks at: its building's, or its category's for a plan without a hut (fields: always).
          */

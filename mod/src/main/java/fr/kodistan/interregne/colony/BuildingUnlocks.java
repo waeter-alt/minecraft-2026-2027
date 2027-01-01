@@ -66,6 +66,9 @@ public final class BuildingUnlocks
     public static final String FARM_FIELD_REFUSAL =
       "Chaque ferme a déjà son propre champ, qui grandit avec elle.";
 
+    /** The habitation, whose card also shows among « Habitants et services » in the catalogue. */
+    public static final String HABITATION = "residence";
+
     /** Huts gone from the game, never in the catalogue nor placed, in creative neither: the University, with research. */
     public static final Set<String> RETIRES = Set.of("university");
     public static final String RETIRE_REFUSAL = "Ce bâtiment ne se construit pas.";
@@ -89,7 +92,7 @@ public final class BuildingUnlocks
         add(Group.FUNDAMENTALS, 1, true, "warehouse", "depot_regional", "banque_regionale");
         // Not in Duncan's table of 2026-12-01: the Mine à couronnes (2026-12-02), from the start, beside the bank it fills
         add(Group.FUNDAMENTALS, 1, true, "mine_couronnes");
-        add(Group.FUNDAMENTALS, 1, true, "residence", "cook");
+        add(Group.FUNDAMENTALS, 1, true, HABITATION, "cook");
         // Not in Duncan's table of 2026-12-01: the Écurie (2026-12-21), from the start, one per town
         add(Group.FUNDAMENTALS, 1, true, "ecurie");
         add(Group.FUNDAMENTALS, 2, true, "relais_commercial");

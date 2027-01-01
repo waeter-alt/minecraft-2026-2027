@@ -8,6 +8,8 @@ import com.ldtteam.blockui.controls.TextField;
 import com.ldtteam.blockui.views.View;
 import com.mojang.blaze3d.platform.NativeImage;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.mixin.client.MouseHandlerJoueurAccess;
+import fr.kodistan.interregne.client.camera.AerialCamera;
 import fr.kodistan.interregne.client.arena.ArenaDeathCamera;
 import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import net.minecraft.ChatFormatting;
@@ -73,7 +75,12 @@ import java.util.Locale;
  * waitnote 200 text            (like waitchat, from the start of the order before: a screen's answer to the click just made)
  * clickat x y                  (GUI coordinates)     type text     key 256 [2] (GLFW key on the open screen, 2 = with Ctrl)
  * press key.map                (a key binding whose name contains the text, as if tapped)
- * tape 66                      (that GLFW key pressed for real, whatever is bound to it)
+ * tape 66 [30]                 (that GLFW key pressed for real, whatever is bound to it, held 3 ticks or that many)
+ * enfonce 66 | relache 66      (the same key pressed and left down, until released: what it does while held is read in between)
+ * molette on|off               (the same with the middle button)
+ * ecurie <page>                (a stable screen with the fake data of UiShot, EcurieClient.CAPTURES)
+ * clicdroit on|off             (the right mouse button pressed and left down on the world, then released)
+ * sorts                        (hotbar slot, spell bar with its keys and cooldowns, roll, food and position)
  * use x y z [face]             (right-click that block's face, default up: opens huts, places the held block)
  * useitem      hit [type]      (attack the nearest entity in reach, optionally whose type id contains [type])
  * slot 0-8     look yaw pitch     walk ticks     sneak on|off
@@ -85,6 +92,8 @@ import java.util.Locale;
  * mine x y z                   (left-click and hold on that block until it breaks or the server refuses, 10 s at most)
  * waitbar 200 text             (like waitnote, for the action bar: the city's « pas touche » and the portal's answer)
  * vue                          (the aerial view: its yaw, pitch and distance)
+ * survoler f r ticks          (the aerial view slid as with the movement keys held, f forward and r right, -1 to 1; answers where it
+ *                               is, how far from the player, and how many of the 49 chunks around it the client has)
  * glisser x1 y1 x2 y2 ticks [droit|milieu] [nom]
  *                              (button down at x1 y1 on the open screen, the mouse slid to x2 y2 over that many ticks, then up:
  *                               the terraforming brush; with a name, six images nom-1 to nom-6 taken during the gesture)
@@ -573,13 +582,28 @@ public final class PlayDriver
                 escapeOnRevive = true;
                 return "ok";
             case "tape":
-                // A real key press, as GLFW hands it to the game (GLFW code), held three ticks
-                if (waited == 0 || waited == 3)
+                // A real key press, as GLFW hands it to the game (GLFW code), held three ticks unless told otherwise
+                final int tenue = a.length > 1 ? Integer.parseInt(a[1]) : 3;
+                if (waited == 0 || waited == tenue)
                 {
                     final int code = Integer.parseInt(a[0]);
                     mc.keyboardHandler.keyPress(mc.getWindow().getWindow(), code, org.lwjgl.glfw.GLFW.glfwGetKeyScancode(code), waited == 0 ? 1 : 0, 0);
                 }
-                return waited < 3 ? null : "ok";
+                return waited < tenue ? null : "ok";
+            case "enfonce", "relache":
+            {
+                final int code = Integer.parseInt(a[0]);
+                mc.keyboardHandler.keyPress(mc.getWindow().getWindow(), code, org.lwjgl.glfw.GLFW.glfwGetKeyScancode(code), verb.equals("enfonce") ? 1 : 0, 0);
+                return "ok";
+            }
+            case "clicdroit", "molette":
+                ((MouseHandlerJoueurAccess) mc.mouseHandler).interregne$onPress(mc.getWindow().getWindow(), verb.equals("molette") ? 2 : 1, arg.equals("on") ? 1 : 0, 0);
+                return "ok";
+            case "ecurie":
+                fr.kodistan.interregne.client.ecurie.EcurieClient.openForUiShot(arg.trim());
+                return "ok";
+            case "sorts":
+                return player == null ? "ERREUR pas en jeu" : SortsEtat.lire(player);
             case "press":
                 for (final KeyMapping mapping : mc.options.keyMappings)
                 {
@@ -813,6 +837,37 @@ public final class PlayDriver
                 return !fr.kodistan.interregne.client.camera.AerialCamera.active() ? "pas de vue aérienne, écran " + describe(mc.screen)
                   : String.format(Locale.ROOT, "lacet %.1f inclinaison %.1f recul %.1f, écran %s", net.minecraft.util.Mth.wrapDegrees(fr.kodistan.interregne.client.camera.AerialCamera.yaw()),
                     fr.kodistan.interregne.client.camera.AerialCamera.pitch(), fr.kodistan.interregne.client.camera.AerialCamera.distance(), describe(mc.screen));
+            // Attend que les 49 chunks autour du joueur soient chez lui (400 ticks au plus) : ce que la vue lui a pris lui est rendu
+            case "sol":
+            {
+                int la = 0;
+                for (int i = 0; i < 49; i++)
+                {
+                    la += mc.level.getChunkSource().hasChunk(player.chunkPosition().x + i % 7 - 3, player.chunkPosition().z + i / 7 - 3) ? 1 : 0;
+                }
+                return la == 49 || waited >= 400 ? String.format(Locale.ROOT, "%s : %d/49 chunks autour du joueur après %d ticks", la == 49 ? "ok" : "ERREUR", la, waited) : null;
+            }
+            case "survoler":
+            {
+                if (!AerialCamera.active())
+                {
+                    return "ERREUR pas de vue aérienne";
+                }
+                final double pas = AerialCamera.distance() * 0.9 / 20;
+                AerialCamera.move(Double.parseDouble(a[0]) * pas, Double.parseDouble(a[1]) * pas, 0.05);
+                if (waited < Integer.parseInt(a[2]))
+                {
+                    return null;
+                }
+                final net.minecraft.world.level.ChunkPos sous = AerialCamera.foyer();
+                int la = 0;
+                for (int i = 0; i < 49; i++)
+                {
+                    la += mc.level.getChunkSource().hasChunk(sous.x + i % 7 - 3, sous.z + i / 7 - 3) ? 1 : 0;
+                }
+                return String.format(Locale.ROOT, "vue sur le chunk %d %d, à %d chunks du joueur, %d/49 chunks autour, sol du joueur %s", sous.x, sous.z,
+                  sous.getChessboardDistance(player.chunkPosition()), la, mc.level.getChunkSource().hasChunk(player.chunkPosition().x, player.chunkPosition().z) ? "là" : "absent");
+            }
             case "state":
                 if (player == null)
                 {

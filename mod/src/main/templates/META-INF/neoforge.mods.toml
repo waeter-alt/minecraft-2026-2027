@@ -18,6 +18,10 @@ config="${mod_id}.mixins.json"
 [[mixins]]
 config="${mod_id}.spellengine.mixins.json"
 
+# De même pour Combat Roll (la roulade)
+[[mixins]]
+config="${mod_id}.combatroll.mixins.json"
+
 [[accessTransformers]]
 file="META-INF/accesstransformer.cfg"
 
@@ -79,5 +83,20 @@ file="META-INF/accesstransformer.cfg"
     modId="puffish_skills"
     type="optional"
     versionRange="[0.19,)"
+    ordering="AFTER"
+    side="BOTH"
+
+# Chargé après le chat vocal et le mod donjon : nos textes (assets/voicechat, assets/donjon) remplacent les leurs.
+[[dependencies.${mod_id}]]
+    modId="voicechat"
+    type="optional"
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="donjon"
+    type="optional"
+    versionRange="[0,)"
     ordering="AFTER"
     side="BOTH"

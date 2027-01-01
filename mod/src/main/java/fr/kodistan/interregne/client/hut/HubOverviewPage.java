@@ -20,7 +20,6 @@ import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.client.CrateRows;
 import fr.kodistan.interregne.colony.BuildCosts;
 import fr.kodistan.interregne.colony.BuildingUnlocks;
-import com.minecolonies.core.client.gui.WindowBuildBuilding;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Items;
@@ -377,7 +376,7 @@ final class HubOverviewPage
 
     void openBuildWindow()
     {
-        new WindowBuildBuilding(hub.colony, hub.townHall).open();
+        TravauxScreen.open(hub.townHall, hub);
     }
 
     record Tile(String label, String value, Icon icon, Ui.State state, Runnable action)

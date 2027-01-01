@@ -2,6 +2,7 @@ package fr.kodistan.interregne.routes;
 
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
+import fr.kodistan.interregne.routes.plan.RoutePlan;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.RouteSite;
@@ -221,17 +222,51 @@ public final class AllianceRoad
         sync(server, a, b);
     }
 
-    /** A standing war road between the new allies becomes their trade road (level 1, raised like any other). */
+    /**
+     * A standing war road between the new allies becomes their trade road (level 1, raised like any other): laid again over
+     * its own course, a few blocks a tick like every site. Its status alone used to change, and the two allies kept looking
+     * at a war road (retour S18 de Duncan).
+     */
     private static void peace(final MinecraftServer server, final RouteRegistry registry, final int road, final int a, final int b)
     {
-        if (!registry.war(road))
+        final RouteRegistry.Pair pair = RouteRegistry.Pair.ofColonies(a, b);
+        if (!registry.war(road) || BUILDING.contains(pair))
         {
             return;
         }
-        registry.makePeace(road);
-        registry.broadcast();
-        tell(server, a, "⚒ La route de guerre qui vous relie devient votre route commerciale.");
-        tell(server, b, "⚒ La route de guerre qui vous relie devient votre route commerciale.");
+        final RoutePlan plan = registry.plan(road);
+        if (plan == null)
+        {
+            // Laid before roads kept their plan: it cannot be laid again
+            registry.makePeace(road);
+            registry.broadcast();
+            sync(server, a, b);
+            return;
+        }
+        if (TerresVeille.coud(road) || RoadUpgrade.underWay(road))
+        {
+            // Another site stands on it: once it is over
+            relaunchIn = RETRY_TICKS;
+            return;
+        }
+        BUILDING.add(pair);
+        RoadUpgrade.occuper(road);
+        final ServerLevel level = server.overworld();
+        // As long as the war road took to be laid: a longer site, a lighter tick
+        final int seconds = Config.WAR_ROAD_SECONDS.get();
+        RouteSite.launch(level, new RouteBuilder(level, plan, RoadStyle.PATH, road), seconds, Component.literal("⚒ Route commerciale"), () -> {
+            BUILDING.remove(pair);
+            RoadUpgrade.liberer(road);
+            final RouteRegistry now = RouteRegistry.get(server);
+            if (now.standing(road))
+            {
+                now.makePeace(road);
+                now.broadcast();
+            }
+            sync(server, a, b);
+        });
+        tell(server, a, "⚒ La route de guerre qui vous relie devient votre route commerciale : " + seconds + " s.");
+        tell(server, b, "⚒ La route de guerre qui vous relie devient votre route commerciale : " + seconds + " s.");
         sync(server, a, b);
     }
 
@@ -271,7 +306,7 @@ public final class AllianceRoad
     }
 
     /** Both Diplomatie tabs follow the road's state (study, site, done, impossible) without being reopened. */
-    private static void sync(final MinecraftServer server, final int a, final int b)
+    static void sync(final MinecraftServer server, final int a, final int b)
     {
         final IColony first = colony(server, a);
         final IColony second = colony(server, b);
@@ -290,6 +325,8 @@ public final class AllianceRoad
     }
 
     private static int relaunchIn = -1;
+    /** Between two looks at a war road busy with other works, 10 s. */
+    private static final int RETRY_TICKS = 200;
 
     @SubscribeEvent
     public static void onServerTick(final net.neoforged.neoforge.event.tick.ServerTickEvent.Post event)

@@ -141,7 +141,7 @@ Pas faits : les ordres de travail (seulement pour le constructeur, retiré), la 
   - le catalogue passe à une colonne ;
   - les champs de saisie sont dessinés en cuir (`ParchmentField`).
 - **Colonne de gauche du hub** : elle tient à toutes les hauteurs. Les outils passent en grille d'icônes quand la liste ne tient pas. En dernier recours, la colonne défile ligne par ligne à la molette, y compris sur les pages ouvertes dans le cadre du hub.
-- **Bouton d'amélioration** : un libellé court (« Caisses manquantes », « Pas assez d'or », « Améliorer ») remplace la phrase longue quand elle ne tient pas. Le texte gris des boutons indisponibles n'a plus d'ombre.
+- **Bouton d'amélioration** : un libellé court (« Caisses manquantes », « Trop cher », « Améliorer ») remplace la phrase longue quand elle ne tient pas. Le texte gris des boutons indisponibles n'a plus d'ombre.
 - **Entrepôt** : il s'ouvre sur son stock (recherche, « Tout ranger », prendre une unité ou une pile). Les onglets des coursiers, les demandes et la production sont retirés. « Tout le stock » reste un outil des autres bâtiments.
 - **Carte** : la carte de la colonie est un outil de la colonne de gauche de chaque bâtiment.
 - **Retirés** : le panneau flottant des doléances et le halo des citoyens.
@@ -159,14 +159,14 @@ Pas faits : les ordres de travail (seulement pour le constructeur, retiré), la 
   - `UiShot` capture chaque écran du mod à plusieurs tailles et liste les textes coupés ou qui se chevauchent ;
   - tests en trois niveaux : JUnit, GameTests et scénarios de colonie accélérés.
 
-Restent dans l'ancien style : les réglages de type bloc et recette ; la caserne (espions, bannière de ralliement) ; la grille d'artisanat (`DOCraftingWindow`) ; la recherche ; le journal des quêtes ; le choix du style (`WindowSwitchPack`) et l'éditeur de drapeau (`WindowBannerPicker`), ouverts depuis la page Apparence ; le renommage d'un bâtiment.
+**Plus aucun ancien écran chez un joueur** (retour S2 de Duncan, 2026-12-30 : « jamais »). `client/hut/EcransConnus` classe chaque fenêtre de MineColonies, Structurize et BlockUI : remplacée par la nôtre, refusée, outil d'opérateur en créatif, ou simple inventaire. `AnciensEcrans` l'applique à toute ouverture (`BOWindowMixin`, puis `ScreenEvent.Opening`), d'où qu'elle vienne ; une fenêtre inconnue reste fermée. Seule exception, provisoire (`EcransConnus.PROVISOIRES`) : `WindowBannerPicker`, le drapeau, ouvert par « Dessiner » dans Apparence, jusqu'au nouvel écran fait dans un autre chantier. `EcransConnusTest` lit les jars et échoue si une mise à jour en ajoute une. Remplaçants : `TravauxScreen` (réparer, démolir), `DecorationScreen` (décorations et champs de Plantation), `RenommerScreen`, `VisiteurScreen`, `StyleScreen.changer`, `QuestionScreen`.
+
+Refusés, faute d'usage chez nous (une ligne au-dessus de la barre dit pourquoi) : le parchemin de ressources, le carnet de quêtes, l'épouvantail, le multi-piston (leurs recettes sont retirées), et le clic droit simple de la bannière de ralliement (accroupi, elle sert toujours).
 
 Liste d'origine des cas particuliers : layoutbuilderres, layoutenchanter, layoutexpeditionlog, layoutfarmfields, layoutplantationfields, layoutgraveyard, layoutguardlist, layoutminermodule, layouttool, layoutuniversity, layoutwarehouseoptions.
 
 Déjà modifiés par nos mixins (à intégrer, pas à casser) :
-- WindowBuildBuildingMixin (prix) ;
 - ~~WindowFieldMixin~~ (retiré le 2026-12-07 avec les champs à épouvantail) ;
-- WindowBuildDecorationMixin ;
 - AbstractWindowModuleBuildingMixin (terminal de l'entrepôt) ;
 - `WindowWarehouseTerminal`, `WindowThrone`, `WindowImperialTreasury`.
 

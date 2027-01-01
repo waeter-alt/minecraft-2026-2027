@@ -283,6 +283,31 @@ public final class ArenaJungleTests
         });
     }
 
+    /** Under a roof, however high above him, the highest player is left alone: the bolt goes to the next one in the open (S30). */
+    @GameTest(template = "empty", batch = "arene_jungle_abri", timeoutTicks = 400)
+    public static void theBoltSparesWhoeverHasARoof(final GameTestHelper helper)
+    {
+        final ArenaLayout layout = new ArenaLayout(List.of(), List.of(), List.of(), gimmick(glider()), List.of(), List.of());
+        run(helper, layout, 2, setup -> {
+            final ServerPlayer high = setup.players().get(0);
+            final ServerPlayer low = setup.players().get(1);
+            final BlockPos toit = new BlockPos(-25, Y + 12, -25);
+            ArenaPickupTests.floor(setup.level(), new BlockPos(-25, Y, -25), new BlockPos(-25, Y + 2, -25));
+            ArenaPickupTests.floor(setup.level(), toit, toit);
+            setup.stand(high, new BlockPos(-25, Y + 3, -25));
+            setup.stand(low, new BlockPos(-20, Y, -20));
+            final List<ServerPlayer> fighters = setup.fighters();
+            helper.assertTrue(fighters.contains(high) && fighters.contains(low), "les deux joueurs ne sont pas des cibles");
+            helper.assertTrue(JungleGimmick.INSTANCE.strike(setup.level(), setup.arena(), setup.layout(), fighters) == low, "l'éclair ne va pas au joueur à découvert");
+            helper.assertTrue(JungleGimmick.INSTANCE.strike(setup.level(), setup.arena(), setup.layout(), fighters) == null, "un joueur sous un toit est foudroyé");
+            helper.assertTrue(high.getHealth() == high.getMaxHealth(), "le joueur abrité a pris des dégâts");
+            setup.level().setBlock(toit, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+            helper.assertTrue(JungleGimmick.INSTANCE.strike(setup.level(), setup.arena(), setup.layout(), fighters) == high, "sans toit, le plus haut n'est plus visé");
+            setup.cleanup();
+            helper.succeed();
+        });
+    }
+
     private static ArenaLayout relicLayout(final BlockPos base, final ResourceLocation glider)
     {
         final JsonObject options = new JsonObject();

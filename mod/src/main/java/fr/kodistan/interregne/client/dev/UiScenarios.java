@@ -459,6 +459,7 @@ public final class UiScenarios
                     }
                 }
                 case "ecrans" -> EcransShots.add(targets);
+                case "remplacants" -> RemplacantsShots.add(targets, colony);
                 case "admin" -> AdminShots.add(targets, arg);
                 case "tuto" -> TutoShots.add(targets, colony);
                 case "maq" -> MaquetteCarte.add(targets, colony);

@@ -358,7 +358,7 @@ class CartesConsigneTest
 
         final Consigne dabord = avantOr().bati("mine_couronnes", 0).consigne();
         assertEquals("Construis la banque", dabord.texte());
-        assertEquals("Sans elle, impossible de ramasser l'or de la mine.", dabord.raison());
+        assertEquals("Sans elle, impossible de ramasser les couronnes.", dabord.raison());
 
         final Consigne mine = avantOr().bati("banque_regionale", 1).consigne();
         assertEquals("Construis la mine", mine.texte());
@@ -373,7 +373,7 @@ class CartesConsigneTest
         assertEquals("Banque en chantier…", avantOr().bati("banque_regionale", 0).bati("mine_couronnes", 0).consigne().texte());
 
         final Consigne ramasser = avantOr().bati("banque_regionale", 1).bati("mine_couronnes", 1).fait("cible", "mine_couronnes").fait("distanceCible", "30").consigne();
-        assertEquals("Ramasse l'or de la mine", ramasser.texte());
+        assertEquals("Ramasse les couronnes", ramasser.texte());
         assertEquals("3/3", compteur(ramasser));
         assertNull(ramasser.raison());
         assertEquals("Suis la flèche, ou ouvre-la avec le sceptre.", ramasser.texteLong());
@@ -603,7 +603,7 @@ class CartesConsigneTest
         assertEquals(2, c.pas().size(), "sans autre ville, pas d'alliés à trouver");
         assertTrue(c.pas().stream().noneMatch(p -> p.texte().contains("alliés")));
         assertTrue(c.pas().stream().allMatch(p -> p.etat() == Consigne.Etat.IDEE));
-        assertEquals(Cartes.ALLIES, toutFait().fait(Cartes.AUTRE_VILLE, "oui").consigne().pas().get(1).texte());
+        assertEquals("Trouve des alliés : touche G.", toutFait().fait(Cartes.TOUCHE_DIPLOMATIE, "G").fait(Cartes.AUTRE_VILLE, "oui").consigne().pas().get(1).texte());
         assertTrue(ConsigneMise.calculer(POLICE, Style.A, c, new Place(388, 252, 0, 347), false).blocs().stream().noneMatch(b -> b.genre() == ConsigneMise.Genre.PIED));
         assertEquals(Cartes.FIN_NOTE, c.note());
         assertEquals("Vise le niveau 3 : la cuisine.", c.pas().get(0).texte());

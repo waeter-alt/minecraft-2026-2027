@@ -259,14 +259,14 @@ final class MineBody implements HutBody
         final long stock = mine.stock();
         final long cap = mine.cap();
         final int top = y;
-        y = kit.heroCapped(graphics, x, y, width, "OR DANS LA MINE", stock, cap);
+        y = kit.heroCapped(graphics, x, y, width, "DANS LA MINE", stock, cap);
         kit.heroGauge(graphics, x, top, width, stock, cap);
         String timer = fullIn(mine, stock, cap);
         if (timer != null)
         {
             // Right of the card's title; shortened, then left out, when the card is too narrow for both
             final Font font = kit.font();
-            final int free = width - 8 - 42 - font.width("OR DANS LA MINE") - 8;
+            final int free = width - 8 - 42 - font.width("DANS LA MINE") - 8;
             if (font.width(timer) > free)
             {
                 timer = timer.replace("Pleine dans ", "");
@@ -334,7 +334,7 @@ final class MineBody implements HutBody
     @Nullable
     private static String whyNot(final BuildingMineCouronnes.View mine, final long stock, final long room)
     {
-        return !mine.bank() ? "Construis une Banque régionale : l'or de la mine se verse au Trésor."
+        return !mine.bank() ? "Construis une Banque régionale : les couronnes de la mine se versent au Trésor."
           : mine.assault() && !MineTuning.COLLECT_DURING_ASSAULT ? MineCollect.ASSAULT
           // Not shown (« Rien à ramasser » on the button says it), but non-null: callers test it to grey the buttons
           : stock <= 0 ? ""
@@ -454,7 +454,7 @@ final class MineBody implements HutBody
         }
         if (full)
         {
-            return kit.note(graphics, x + 2, y, width - 4, "Mine pleine : plus rien n'est extrait tant que l'or n'est pas ramassé.", Palette.AMBER_TEXT) + 5;
+            return kit.note(graphics, x + 2, y, width - 4, "Mine pleine : plus rien n'est extrait tant que les couronnes ne sont pas ramassées.", Palette.AMBER_TEXT) + 5;
         }
         final int rate = mine.ratePerHour();
         final double slowdown = mine.slowdown();

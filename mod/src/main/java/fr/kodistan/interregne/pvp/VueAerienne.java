@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -64,6 +65,7 @@ public final class VueAerienne
         if (context.player() instanceof ServerPlayer player)
         {
             signaler(player, payload.ouverte());
+            VueVille.regarder(player, payload.ouverte() ? new ChunkPos(payload.x(), payload.z()) : null);
         }
     }
 
@@ -144,6 +146,7 @@ public final class VueAerienne
     {
         VUES.remove(event.getEntity().getUUID());
         PAS.remove(event.getEntity().getUUID());
+        VueVille.oublier(event.getEntity().getUUID());
     }
 
     @SubscribeEvent
@@ -151,6 +154,7 @@ public final class VueAerienne
     {
         VUES.clear();
         PAS.clear();
+        VueVille.vider();
     }
 
     private static long now(final ServerPlayer player)

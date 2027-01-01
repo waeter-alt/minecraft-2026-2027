@@ -1,0 +1,34 @@
+# S2 et S5 : bash tools/pilote_essai.sh SandboxV2 tools/essais_multi/mine.txt <images>
+wait 40
+tuto off
+say /time set noon
+say /gamemode creative
+say /minecolonies colony setowner 1 Duncan
+say /tp @s 100 62 0
+wait 60
+say /structurize paste 100 38 0 "Couronne Vacante" "mine/mine1"
+wait 100
+use 100 38 0 south
+wait 20
+screen
+shot s5-1-mine
+close
+say /tp @s 70 43 33
+wait 60
+use 70 42 30 south
+wait 20
+screen
+clickat 118 30
+wait 20
+screen
+shot s2-6-renommer
+close
+close
+say /setblock 74 43 36 minecolonies:decorationcontroller
+wait 10
+use 74 43 36 up
+wait 20
+screen
+shot s2-7-decoration
+close
+quit

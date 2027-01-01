@@ -1,0 +1,45 @@
+# Tab ferme aussi nos écrans, sauf là où on écrit ; pas de roulade en mode construction : bash tools/pilote_essai.sh SandboxV2 tools/essais_touches/ecrans.txt <images>
+wait 40
+tuto off
+say /time set noon
+say /gamemode creative
+say /minecolonies colony setowner 1 Duncan
+say /tp @s 100 62 0
+wait 60
+say /structurize paste 100 38 0 "Couronne Vacante" "mine/mine1"
+wait 100
+log === hutte
+use 100 38 0 south
+wait 20
+screen
+shot e1-hutte
+tape 258
+wait 5
+state
+log === carte du royaume
+say /setblock 100 61 0 minecraft:stone
+say /gamemode survival
+tape 59
+wait 20
+screen
+tape 258
+wait 5
+state
+close
+log === diplomatie
+tape 71
+wait 20
+screen
+tape 258
+wait 5
+state
+close
+log === arbre de competences
+tape 75
+wait 20
+screen
+tape 258
+wait 5
+state
+close
+quit

@@ -56,6 +56,13 @@ interface Site
         return null;
     }
 
+    /** Whether what stood here is the work's own: come loose while it runs, it does not fall as an item for anyone to pick up. */
+    default boolean sien(final net.minecraft.core.BlockPos pos)
+    {
+        final net.minecraft.world.level.levelgen.structure.BoundingBox emprise = emprise();
+        return emprise != null && emprise.isInside(pos);
+    }
+
     /** How far it is, 0 to 1. */
     float progress();
 

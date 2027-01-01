@@ -184,7 +184,7 @@ public final class LiaisonTests
         }
     }
 
-    /** An arcane wand gets the arcane pool with no level, lapis or bookshelf cost; a sword and a vanilla book get nothing. */
+    /** An arcane wand gets the arcane pool with no level, lapis or bookshelf cost; an axe and a vanilla book get nothing. */
     @GameTest(template = "empty")
     public static void offres_baguette(final GameTestHelper helper)
     {
@@ -204,8 +204,8 @@ public final class LiaisonTests
                 vrai(sort.is(arcane), id(sort) + " hors de #wizards:spell_book/arcane");
             }
 
-            final SpellBinding.OfferResult epee = SpellBinding.offersFor(helper.getLevel(), false, new ItemStack(Items.DIAMOND_SWORD), ItemStack.EMPTY, 0);
-            vrai(epee.offers().isEmpty(), "une épée reçoit des offres : " + epee.offers());
+            final SpellBinding.OfferResult hache = SpellBinding.offersFor(helper.getLevel(), false, new ItemStack(Items.DIAMOND_AXE), ItemStack.EMPTY, 0);
+            vrai(hache.offers().isEmpty(), "une hache reçoit des offres : " + hache.offers());
 
             final SpellBinding.OfferResult livre = SpellBinding.offersFor(helper.getLevel(), false, new ItemStack(Items.BOOK), ItemStack.EMPTY, 15);
             vrai(livre.mode() == SpellBinding.Mode.BOOK && livre.offers().isEmpty(), "la table crée encore des livres : " + livre);

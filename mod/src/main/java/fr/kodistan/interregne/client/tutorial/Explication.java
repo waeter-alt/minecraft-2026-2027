@@ -99,9 +99,9 @@ public enum Explication
     {
         return switch (this)
         {
-            case MINE -> List.of("Elle produit de l'or toute seule. Pleine, elle s'arrête : reviens ramasser l'or.",
-              "Si elle tombe pendant un assaut, l'ennemi prend tout l'or resté dedans.");
-            case AMELIORER -> List.of("Un bâtiment amélioré donne plus : plus de lits, plus de récoltes, plus d'or gardé.",
+            case MINE -> List.of("Elle produit des couronnes toute seule. Pleine, elle s'arrête : reviens les ramasser.",
+              "Si elle tombe pendant un assaut, l'ennemi prend toutes les couronnes restées dedans.");
+            case AMELIORER -> List.of("Un bâtiment amélioré donne plus : plus de lits, plus de récoltes, plus de couronnes gardées.",
               "Aucun bâtiment ne dépasse le niveau de l'hôtel de ville. L'améliorer débloque aussi de nouveaux bâtiments.");
             case DEPOT, GUERRE, RELAIS, CARAVANES, CUISINE -> List.of();
         };

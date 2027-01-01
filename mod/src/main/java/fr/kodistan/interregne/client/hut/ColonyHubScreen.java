@@ -5,7 +5,6 @@ import com.minecolonies.api.colony.IColonyView;
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import com.minecolonies.api.colony.buildings.workerbuildings.ITownHallView;
 import com.minecolonies.api.colony.requestsystem.request.IRequest;
-import com.minecolonies.core.client.gui.townhall.WindowTownHallNameEntry;
 import com.minecolonies.core.colony.buildings.moduleviews.WorkerBuildingModuleView;
 import com.minecolonies.core.colony.buildings.modules.BuildingModules;
 import com.minecolonies.core.colony.buildings.workerbuildings.BuildingTownHall;
@@ -72,11 +71,6 @@ public final class ColonyHubScreen extends ParchmentScreen
     static final int CORNER = 16;
     static final String RUNES = "abcdefghijklmnopqrstuvwxyz";
     static final ResourceLocation RUNE_FONT = ResourceLocation.withDefaultNamespace("alt");
-
-    /**
-     * Set just before opening MineColonies' own town hall page on purpose (« Apparence »), so it is not replaced.
-     */
-    static boolean openOriginal;
 
     public enum Page
     {
@@ -215,16 +209,6 @@ public final class ColonyHubScreen extends ParchmentScreen
         }
     }
 
-    /**
-     * True once when MineColonies' own town hall page was asked for on purpose: it then opens as usual.
-     */
-    public static boolean consumeOpenOriginal()
-    {
-        final boolean original = openOriginal;
-        openOriginal = false;
-        return original;
-    }
-
     @Override
     public void tick()
     {
@@ -308,7 +292,7 @@ public final class ColonyHubScreen extends ParchmentScreen
         final int penX = x0 + 44 + font.width(name) + 5;
         final boolean overPen = Ui.inside(mouseX, mouseY, penX - 2, y0 + 8, 12, 12);
         graphics.drawString(font, "✎", penX, y0 + 10, overPen ? Palette.WHITE : 0xFFC9A877, false);
-        hits.add(new Hit(penX - 2, y0 + 8, 12, 12, () -> new WindowTownHallNameEntry(colony).open()));
+        hits.add(new Hit(penX - 2, y0 + 8, 12, 12, () -> RenommerScreen.ville(colony, this)));
         graphics.drawString(font, fit("Hôtel de ville", textW), x0 + 44, y0 + 22, 0xFFC9A877, false);
         Ui.plate(graphics, plateX, plateY, plateX + plateW, plateY + 25, Palette.levelFill(level), Palette.levelEdge(level), Palette.levelFill(level));
         Anchors.mark(Anchors.HUB_LEVEL, plateX, plateY, plateW, 25);

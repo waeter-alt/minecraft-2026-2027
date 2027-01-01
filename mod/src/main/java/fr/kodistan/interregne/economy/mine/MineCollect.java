@@ -59,7 +59,7 @@ public final class MineCollect
 
     private static final Map<UUID, Start> STARTS = new ConcurrentHashMap<>();
 
-    public static final String ASSAULT = "Assaut en cours : l'or reste dans la mine jusqu'à la fin de l'assaut.";
+    public static final String ASSAULT = "Assaut en cours : les couronnes restent dans la mine jusqu'à la fin de l'assaut.";
 
     /** The mine moved during a game of Les filons: the game goes on at its new place. */
     public static void transferer(final BlockPos before, final BlockPos after)
@@ -108,7 +108,7 @@ public final class MineCollect
         }
         if (MineTuning.COLLECT_REACH > 0 && player.distanceToSqr(payload.mine().getCenter()) > (double) MineTuning.COLLECT_REACH * MineTuning.COLLECT_REACH)
         {
-            player.sendSystemMessage(Component.literal("Approche-toi de la mine pour ramasser son or.").withStyle(ChatFormatting.RED));
+            player.sendSystemMessage(Component.literal("Approche-toi de la mine pour ramasser ses couronnes.").withStyle(ChatFormatting.RED));
             return;
         }
         final IColony colony = colonyWith(player.level(), payload.mine());
@@ -118,7 +118,7 @@ public final class MineCollect
         }
         if (!colony.getPermissions().hasPermission(player, Action.ACCESS_HUTS))
         {
-            player.sendSystemMessage(Component.literal("Seuls les membres de " + colony.getName() + " peuvent ramasser l'or de cette mine.").withStyle(ChatFormatting.RED));
+            player.sendSystemMessage(Component.literal("Seuls les membres de " + colony.getName() + " peuvent ramasser les couronnes de cette mine.").withStyle(ChatFormatting.RED));
             return;
         }
         if (action == MineActionPayload.GAME_START)
@@ -207,12 +207,12 @@ public final class MineCollect
         }
         if (MineTuning.NEEDS_BANK && !bank)
         {
-            return new Result(0, "Il faut une Banque régionale pour y verser l'or de la mine : il reste dans la mine en attendant.");
+            return new Result(0, "Il faut une Banque régionale pour y verser les couronnes de la mine : elles restent dans la mine en attendant.");
         }
         final MineStock.Collect paid = MineStock.collect(mine.stockMilli(), treasury.room(colony), percent);
         if (paid.base() <= 0)
         {
-            return new Result(0, "Le Trésor est plein (" + Wallet.format(treasury.capacity(colony)) + " couronnes) : améliore la banque, ou dépense. L'or reste dans la mine.");
+            return new Result(0, "Le Trésor est plein (" + Wallet.format(treasury.capacity(colony)) + " couronnes) : améliore la banque, ou dépense. Les couronnes restent dans la mine.");
         }
         treasury.credit(colony, paid.total());
         mine.setStockMilli(mine.stockMilli() - paid.base() * MineTuning.MILLI);

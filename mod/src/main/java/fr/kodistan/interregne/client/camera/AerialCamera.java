@@ -142,6 +142,12 @@ public final class AerialCamera
         return active;
     }
 
+    /** The chunk the view is over. */
+    public static net.minecraft.world.level.ChunkPos foyer()
+    {
+        return new net.minecraft.world.level.ChunkPos((int) Math.floor(focusX) >> 4, (int) Math.floor(focusZ) >> 4);
+    }
+
     public static float yaw()
     {
         return yaw;

@@ -1,0 +1,46 @@
+# R tenu à pied puis relâché en selle : le 3e sort ne repart pas à la descente ; infobulles du donjon, liste des joueurs : bash tools/pilote_essai.sh SandboxV2 tools/essais_touches/bascule.txt <images>
+wait 40
+tuto off
+say /gamemode creative
+say /tp @s 200 101 200 180 0
+wait 60
+say /fill 192 100 192 208 100 208 minecraft:stone
+say /clear @s
+say /item replace entity @s hotbar.0 with wizards:wand_netherite_arcane[spell_engine:spell_container={access:"MAGIC",pool:"wizards:arcane",max_spell_count:5,spell_ids:["wizards:arcane_bolt","wizards:arcane_blast","wizards:arcane_missile","wizards:arcane_beam","wizards:arcane_blink"]}]
+say /item replace entity @s hotbar.1 with donjon:grappin
+say /item replace entity @s hotbar.2 with donjon:paravoile
+say /item replace entity @s hotbar.3 with donjon:cape_lestee
+slot 0
+say /gamemode survival
+say /summon minecraft:horse 203 101 200 {Tame:1b,SaddleItem:{id:"minecraft:saddle",count:1},Tags:["m"]}
+wait 20
+enfonce 82
+wait 5
+say /ride @s mount @e[tag=m,limit=1]
+wait 10
+relache 82
+wait 5
+close
+say /ride @s dismount
+wait 15
+sorts
+wait 20
+sorts
+log === liste des joueurs
+enfonce 96
+wait 5
+shot f1-liste
+relache 96
+log === infobulles
+tape 258
+wait 10
+survol 186 217
+wait 5
+shot f2-grappin
+survol 204 217
+wait 5
+shot f3-paravoile
+survol 222 217
+wait 5
+shot f4-cape
+quit

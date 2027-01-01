@@ -35,6 +35,7 @@ public abstract class PageScreen extends ParchmentScreen
      * How tall the window may be; a short form asks for less than the parchment's full height.
      */
     protected int preferredHeight = MAX_H;
+    private int corpsTop;
     /**
      * The visible part of the body this frame: hits outside it are dropped.
      */
@@ -58,6 +59,24 @@ public abstract class PageScreen extends ParchmentScreen
     protected boolean compact()
     {
         return true;
+    }
+
+    /** The window grows or shrinks to what its page shows: for a short page whose content varies. */
+    protected boolean ajustee()
+    {
+        return false;
+    }
+
+    @Override
+    public void tick()
+    {
+        super.tick();
+        final int voulue = corpsTop - y0 + contentHeight + 5;
+        if (ajustee() && contentHeight > 0 && voulue != preferredHeight)
+        {
+            preferredHeight = voulue;
+            rebuildWidgets();
+        }
     }
 
     @Override
@@ -162,6 +181,7 @@ public abstract class PageScreen extends ParchmentScreen
         final int end = renderBody(graphics, mouseX, my, x, top - scroll, width);
         graphics.disableScissor();
         contentHeight = end + scroll - top;
+        corpsTop = top;
         if (contentHeight > bottom - top)
         {
             final int track = bottom - top;
@@ -301,6 +321,60 @@ public abstract class PageScreen extends ParchmentScreen
             ty += 10;
         }
         button(graphics, mouseX, mouseY, x + width - 6 - bw, y + (height - 14) / 2, label, Ui.ButtonStyle.PRIMARY, enabled, why, action);
+        return y + height + 4;
+    }
+
+    /**
+     * A card for something that is paid: icon, bold title, what it does, the crates it takes, and the price in the button on
+     * the right, grey with what lacks in red when it cannot be paid. Free (creative, or a price of 0), the button only says
+     * what it does. Returns the next y.
+     */
+    protected int priceCard(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width, final Icon icon,
+      final String title, final Component text, final List<fr.kodistan.interregne.client.CrateRows.Row> crates, final String verb, final int cost,
+      final long have, final Runnable action)
+    {
+        return priceCard(graphics, mouseX, mouseY, x, y, width, icon, title, text, crates, verb, cost, have, false, action);
+    }
+
+    /** @param danger what the button does destroys: it is red */
+    protected int priceCard(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width, final Icon icon,
+      final String title, final Component text, final List<fr.kodistan.interregne.client.CrateRows.Row> crates, final String verb, final int cost,
+      final long have, final boolean danger, final Runnable action)
+    {
+        final boolean free = cost == 0;
+        final int bw = Math.min(width / 2, Math.max(96, font.width(verb) + 60));
+        final int textW = width - 26 - bw - 12;
+        final List<net.minecraft.util.FormattedCharSequence> lines = font.split(text, textW);
+        final int height = Math.max(36, 18 + lines.size() * 10 + crates.size() * 13 + 5);
+        Ui.card(graphics, x, y, width, height, false, false, false);
+        icon.draw(graphics, x + 5, y + (height - 16) / 2, 16);
+        graphics.drawString(font, Component.literal(Ui.fitBold(font, title, textW)).withStyle(net.minecraft.ChatFormatting.BOLD), x + 26, y + 6, Palette.INK, false);
+        int ty = y + 18;
+        for (final net.minecraft.util.FormattedCharSequence line : lines)
+        {
+            graphics.drawString(font, line, x + 26, ty, Palette.MUTED, false);
+            ty += 10;
+        }
+        for (final fr.kodistan.interregne.client.CrateRows.Row row : crates)
+        {
+            ty = Ui.crateLine(graphics, font, x + 26, ty, textW, row);
+        }
+        final boolean enabled = (free || have >= cost) && crates.stream().allMatch(fr.kodistan.interregne.client.CrateRows.Row::available);
+        final int bx = x + width - 6 - bw;
+        final int by = y + (height - PriceButton.H) / 2;
+        final boolean over = Ui.inside(mouseX, mouseY, bx, by, bw, PriceButton.H);
+        if (free)
+        {
+            Ui.button(graphics, font, bx, by, bw, PriceButton.H, verb, danger ? Ui.ButtonStyle.DANGER : Ui.ButtonStyle.PRIMARY, enabled, over);
+        }
+        else
+        {
+            PriceButton.draw(graphics, font, bx, by, bw, PriceButton.H, verb, cost, have, enabled, false, over, danger);
+        }
+        if (enabled)
+        {
+            addHit(bx, by, bw, PriceButton.H, action);
+        }
         return y + height + 4;
     }
 
