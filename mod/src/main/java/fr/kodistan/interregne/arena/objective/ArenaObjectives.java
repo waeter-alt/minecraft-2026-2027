@@ -20,7 +20,6 @@ import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.arena.ArenaSounds;
 import fr.kodistan.interregne.arena.ArenaTargets;
 import fr.kodistan.interregne.arena.Arenas;
-import fr.kodistan.interregne.arena.gimmick.ArenaEventClock;
 import fr.kodistan.interregne.arena.gimmick.ArenaEvents;
 import fr.kodistan.interregne.arena.gimmick.ArenaGimmick;
 import fr.kodistan.interregne.arena.gimmick.Gimmicks;
