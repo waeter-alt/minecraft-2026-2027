@@ -307,6 +307,8 @@ public final class ArenaHudLayer
 
     // Top right: the kill feed, under the effect icons
 
+    /** A kill feed line smaller than this does not read: it goes under the panel instead. */
+    private static final float READABLE = 0.75F;
     /** A line stepped down goes no lower than this far under the middle (GUI pixels). */
     private static final int STEP_CLEAR = 14;
     /** The bottom of a vanilla title's subtitle under the middle, GUI pixels. */
@@ -340,6 +342,11 @@ public final class ArenaHudLayer
             for (int pass = 0; pass < 2; pass++)
             {
                 shrink = shrink(y, lineWidth, right, scale);
+                if (shrink < READABLE)
+                {
+                    y = (int) Math.ceil(GimmickHudLayer.centreBottom(y * scale, (y + FEED_LINE) * scale) / scale) + Layout.GAP;
+                    shrink = 1F;
+                }
                 y = InfluenceSpotlight.dodge(new InfluenceSpotlight.Rect((int) Math.floor(right - lineWidth * shrink), y, right,
                   y + (int) Math.ceil(FEED_LINE * shrink)), taken);
             }
@@ -358,12 +365,12 @@ public final class ArenaHudLayer
         }
     }
 
-    /** A long line beside the top centre stack (the panel) is drawn smaller rather than over it. */
+    /** A long line beside the top centre stack (the panel) is drawn smaller rather than over it, down to {@link #READABLE}. */
     private static float shrink(final int y, final int lineWidth, final int right, final float scale)
     {
         final int centre = GimmickHudLayer.centreRight(y * scale, (y + FEED_LINE) * scale);
         final int room = centre <= 0 ? lineWidth : right - (int) Math.ceil(centre / scale) - Layout.GAP;
-        return room >= lineWidth ? 1F : Math.max(0.5F, room / (float) lineWidth);
+        return room >= lineWidth ? 1F : Math.max(0F, room / (float) lineWidth);
     }
 
     /**

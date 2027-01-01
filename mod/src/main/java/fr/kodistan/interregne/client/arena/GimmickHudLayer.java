@@ -396,6 +396,20 @@ public final class GimmickHudLayer
         return right;
     }
 
+    /** The bottom of the top centre stack's boxes between these two GUI y at the last frame, 0 without any. */
+    static int centreBottom(final float top, final float bottom)
+    {
+        int low = 0;
+        for (final Box box : LAST_CENTRE)
+        {
+            if (box.top() < bottom && box.bottom() > top)
+            {
+                low = Math.max(low, box.bottom());
+            }
+        }
+        return low;
+    }
+
     /** What a kill feed line keeps out of: the boxes taken so far this frame, and the last frame's announcement. */
     static List<Box> covers()
     {

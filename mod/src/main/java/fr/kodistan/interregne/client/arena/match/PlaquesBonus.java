@@ -10,6 +10,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -64,20 +65,31 @@ public final class PlaquesBonus implements HudPart
         final float gauche = sorts == null ? graphics.guiWidth() / 2F + BARRE : sorts[2] + 12 * u;
         final float bas = sorts == null ? graphics.guiHeight() - 4 * u : sorts[3] + 12 * u;
         final float bord = graphics.guiWidth() - (sorts == null ? SERIE * 2 * u : 12 * u);
-        final int parRangee = Math.max(1, (int) ((bord - gauche + (PAS - COTE) * u) / (PAS * u)));
+        // « 150 s » is wider than a plate: the plates then stand further apart
+        float pas = PAS;
+        for (final ArenaStatePayload.Bonus un : bonus)
+        {
+            pas = Math.max(pas, Toile.largeur(font, temps(un), 2) + 8);
+        }
+        final int parRangee = Math.max(1, (int) ((bord - gauche + (pas - COTE) * u) / (pas * u)));
         for (int i = 0; i < bonus.size(); i++)
         {
             final int ticks = ClientArena.ticksLeft(bonus.get(i).ticks());
-            final float x = gauche + i % parRangee * PAS * u;
+            final float x = gauche + i % parRangee * pas * u;
             final float y = bas - (i / parRangee + 1) * RANGEE * u;
             Toile.ouvrir(graphics, x, y, u);
             Toile.plaque(graphics, 0, 0, COTE, COTE, SuiviMatch.ORANGE);
             graphics.blit(4, 4, 0, 32, 32, mc.getMobEffectTextures().get(ItemClientParts.bonusEffect(bonus.get(i).type())));
-            Toile.centre(graphics, font, EtatObjectif.texte("clock.seconds", Objectifs.secondes(ticks)), COTE / 2F, COTE + 5, 2,
+            Toile.centre(graphics, font, temps(bonus.get(i)), COTE / 2F, COTE + 5, 2,
               ticks <= 60 ? FIN : Toile.BLANC);
             Toile.fermer(graphics);
-            GimmickHudLayer.cover(x, y, x + PAS * u, y + RANGEE * u);
+            GimmickHudLayer.cover(x, y, x + pas * u, y + RANGEE * u);
         }
         return 0;
+    }
+
+    private static Component temps(final ArenaStatePayload.Bonus bonus)
+    {
+        return EtatObjectif.texte("clock.seconds", Objectifs.secondes(ClientArena.ticksLeft(bonus.ticks())));
     }
 }

@@ -10,6 +10,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.neoforged.neoforge.client.extensions.common.IClientMobEffectExtensions;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -28,6 +30,8 @@ public final class PanneauObjectif implements HudPart
     private static final int ECART = 8;
     private static final int TEXTE = 84;
     private static final int GAIN = 80;
+    /** From one vanilla effect icon to the next, GUI pixels. */
+    private static final int EFFET = 25;
     private static final int CLIGNOTE = 0xFFFFD08A;
     private static final int ICONE_GRISE = 0xFF9A9184;
 
@@ -63,7 +67,10 @@ public final class PanneauObjectif implements HudPart
         }
         final float unite = Toile.unite();
         final int horloge = evenement == null ? 0 : HorlogeEvenement.largeur(font, evenement);
-        final float place = (graphics.guiWidth() - 2 * (PlaqueInfluence.droite() + 2 * ECART * unite)) / unite;
+        final float min = PlaqueInfluence.droite() + 2 * ECART * unite;
+        final int effets = effets();
+        final float max = effets == 0 ? graphics.guiWidth() - min : Math.max(min + 1, graphics.guiWidth() - effets * EFFET - ECART * unite);
+        final float place = (max - min) / unite;
         int panneau = 0;
         boolean precise = false;
         if (contenu != null)
@@ -82,7 +89,7 @@ public final class PanneauObjectif implements HudPart
         {
             return haut;
         }
-        final float gauche = graphics.guiWidth() / 2F - total * u / 2;
+        final float gauche = Math.max(min, Math.min(graphics.guiWidth() / 2F - total * u / 2, max - total * u));
         Toile.ouvrir(graphics, gauche, y, u);
         if (contenu != null)
         {
@@ -95,6 +102,29 @@ public final class PanneauObjectif implements HudPart
         Toile.fermer(graphics);
         GimmickHudLayer.span(gauche, gauche + total * u);
         return haut;
+    }
+
+    /** How many effect icons Minecraft shows in its longer row, top right: the panel moves left of them on a small screen. */
+    private static int effets()
+    {
+        final var joueur = Minecraft.getInstance().player;
+        int bons = 0;
+        int mauvais = 0;
+        for (final MobEffectInstance effet : joueur == null ? List.<MobEffectInstance>of() : joueur.getActiveEffects())
+        {
+            if (effet.showIcon() && IClientMobEffectExtensions.of(effet).isVisibleInGui(effet))
+            {
+                if (effet.getEffect().value().isBeneficial())
+                {
+                    bons++;
+                }
+                else
+                {
+                    mauvais++;
+                }
+            }
+        }
+        return Math.max(bons, mauvais);
     }
 
     private static int ecart(final int horloge)
