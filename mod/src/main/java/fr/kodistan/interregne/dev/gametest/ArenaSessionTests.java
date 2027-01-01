@@ -353,6 +353,35 @@ public final class ArenaSessionTests
         helper.succeed();
     }
 
+    /**
+     * Nor does what is held in the arena earn any advancement of the game or of another mod; the same item held once out
+     * earns it. An advancement of ours would still be earned there.
+     */
+    @GameTest(template = "empty", batch = BATCH)
+    public static void noAdvancementIsEarnedInTheArena(final GameTestHelper helper)
+    {
+        open(helper);
+        final ServerPlayer player = player(helper);
+        final net.minecraft.advancements.AdvancementHolder fer =
+          player.server.getAdvancements().get(net.minecraft.resources.ResourceLocation.withDefaultNamespace("story/smelt_iron"));
+        final net.minecraft.advancements.AdvancementHolder aNous = net.minecraft.advancements.Advancement.Builder.advancement()
+          .addCriterion("essai", net.minecraft.advancements.CriteriaTriggers.IMPOSSIBLE.createCriterion(new net.minecraft.advancements.critereon.ImpossibleTrigger.TriggerInstance()))
+          .build(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("interregne", "essai_arene"));
+        final ItemStack lingot = new ItemStack(Items.IRON_INGOT);
+        enter(helper, player);
+        player.getInventory().setItem(20, lingot.copy());
+        net.minecraft.advancements.CriteriaTriggers.INVENTORY_CHANGED.trigger(player, player.getInventory(), lingot);
+        helper.assertFalse(player.getAdvancements().getOrStartProgress(fer).isDone(), "progrès gagné en arène");
+        helper.assertTrue(player.getAdvancements().award(aNous, "essai"), "un progrès de notre mod est refusé en arène");
+        helper.assertTrue(ArenaSessions.exit(player, true), "sortie refusée");
+        helper.assertFalse(player.getAdvancements().getOrStartProgress(fer).isDone(), "progrès gagné à la sortie, sans l'objet");
+        player.getInventory().setItem(20, lingot.copy());
+        net.minecraft.advancements.CriteriaTriggers.INVENTORY_CHANGED.trigger(player, player.getInventory(), lingot);
+        helper.assertTrue(player.getAdvancements().getOrStartProgress(fer).isDone(), "progrès refusé hors de l'arène");
+        leave(player);
+        helper.succeed();
+    }
+
     /** Lent equipment unlocks no recipe during the match; the same advancement is earned as usual once out. */
     @GameTest(template = "empty", batch = BATCH)
     public static void noRecipeIsLearntInTheArena(final GameTestHelper helper)

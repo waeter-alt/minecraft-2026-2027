@@ -235,8 +235,7 @@ public final class SuiviMatch
         seconde = s;
         if (connu && state.eventRunning() && state.phase() == ArenaGimmickPayload.ACTIVE && !(phase == ArenaGimmickPayload.ACTIVE && evenement.equals(state.event())))
         {
-            FILE.offrir(Annonce.de(Annonce.Sorte.EVENEMENT, state.event(), ORANGE, texte("event", nomEvenement(state.event())),
-              Component.translatableWithFallback("interregne.arena.event." + state.event() + ".active", "")), now, false);
+            FILE.offrir(debut(state.event()), now, false);
         }
         evenement = state.event();
         phase = state.phase();
@@ -260,6 +259,12 @@ public final class SuiviMatch
               now, preavis);
         }
         prime = tete;
+    }
+
+    private static Annonce debut(final String id)
+    {
+        return Annonce.de(Annonce.Sorte.EVENEMENT, id, ORANGE, texte("event", nomEvenement(id)),
+          Component.translatableWithFallback("interregne.arena.event." + id + ".active", ""));
     }
 
     static Annonce primeSurMoi()
@@ -313,6 +318,12 @@ public final class SuiviMatch
         final Annonce payee = annonce == null ? null : annonce.avecGain(gain);
         demo(payee == null || recompense == null ? payee
           : payee.avecSous(Component.translatable("interregne.arena.streak.reward." + recompense, event.streak())), age);
+    }
+
+    /** UiShot: this event's start held at this age. */
+    public static void demoDebut(final String id, final long age)
+    {
+        demo(debut(id), age);
     }
 
     public static void demoPrime(final long age)

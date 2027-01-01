@@ -60,7 +60,7 @@
     "ArenaFaimMixin",
     "ArenaFaimPaisibleMixin",
     "ArenaIncognitoAdvancementsMixin",
-    "ArenaRecettesMixin",
+    "ArenaProgresMixin",
     "ArenaIncognitoEntityMixin",
     "ArenaIncognitoPacketsMixin",
     "ArenaIncognitoParticlesMixin",

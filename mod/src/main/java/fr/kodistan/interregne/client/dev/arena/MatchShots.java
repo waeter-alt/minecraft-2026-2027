@@ -55,6 +55,10 @@ public final class MatchShots
     /** In the arena of the Feu only: the circle from its edge and from outside it, the clerk's room. */
     private static final List<String> AU_FEU = List.of("arene-match-bord-dedans", "arene-match-bord-dehors", "arene-match-cercle-dehors",
       "arene-match-guichet", "arene-match-guichet-face", "arene-match-guichet-dos");
+    /** What each event says at its notice ({@code arene-match-avis-…}) and at its start ({@code arene-match-debut-…}), beside its arena's objective. */
+    private static final List<String> EVENEMENTS = List.of("eruption", "blizzard", "orage", "brouillage", "panne", "maelstrom", "surtension", "frenesie");
+    private static final String AVIS = "arene-match-avis-";
+    private static final String DEBUT = "arene-match-debut-";
     /** The Forge's circle, as its file places it (data/interregne/arene/feu.json), and the south room. */
     private static final Vec3 FORGE = new Vec3(0.5, 93, 0.5);
     private static final Vec3 SALLE = new Vec3(0.5, 101, 46.5);
@@ -85,6 +89,14 @@ public final class MatchShots
     /** @return whether {@code spec} is one of this feature's targets, which are then added */
     static boolean add(final List<UiScenarios.Target> targets, final String spec)
     {
+        if (spec.equals("arene-match-evenements"))
+        {
+            EVENEMENTS.forEach(id -> {
+                add(targets, AVIS + id);
+                add(targets, DEBUT + id);
+            });
+            return true;
+        }
         if (spec.equals("arene-match"))
         {
             NOMS.forEach(nom -> add(targets, nom));
@@ -94,7 +106,7 @@ public final class MatchShots
             }
             return true;
         }
-        if (!NOMS.contains(spec) && !AU_FEU.contains(spec))
+        if (!NOMS.contains(spec) && !AU_FEU.contains(spec) && EVENEMENTS.stream().noneMatch(id -> spec.equals(AVIS + id) || spec.equals(DEBUT + id)))
         {
             return false;
         }
@@ -218,6 +230,12 @@ public final class MatchShots
 
         final String nom = player.getGameProfile().getName();
         final Scene s = new Scene(player);
+        if (spec.startsWith(AVIS) || spec.startsWith(DEBUT))
+        {
+            parle(s, spec.substring(spec.lastIndexOf('-') + 1), spec.startsWith(AVIS));
+            s.montrer();
+            return;
+        }
         switch (etat)
         {
             case "libre" -> s.cercle("forge", s.forge(), 0F, "", false, 0, false);
@@ -354,6 +372,31 @@ public final class MatchShots
             }
         }
         s.montrer();
+    }
+
+    private static void parle(final Scene s, final String id, final boolean avis)
+    {
+        switch (id)
+        {
+            case "blizzard" ->
+            {
+                s.cercle("feu_tour", s.devant(12, 3), 0F, "", false, 0, false);
+                Minecraft.getInstance().gui.setOverlayMessage(Component.translatable("interregne.arena.glace." + (avis ? "cold" : "frozen"))
+                  .withStyle(net.minecraft.ChatFormatting.AQUA, net.minecraft.ChatFormatting.BOLD), false);
+            }
+            case "orage" -> s.objectif("relique", ArenaObjectives.CARRIER, s.devant(12, 3), 0F, "", false);
+            case "brouillage" -> s.objectif("porte_doree", ArenaObjectives.DOOR, s.devant(16, -3), 0F, "", false).putInt("reste", 9 * 20);
+            case "panne" -> s.objectif("flamme", ArenaObjectives.CARRIER, s.devant(12, 3), 0F, "", false);
+            case "maelstrom" -> s.cercle("coeur", s.devant(12, 3), 0F, "", false, 0, false);
+            case "surtension" -> s.cercle("noyau", s.devant(12, 3), 0F, "", false, 0, false).putBoolean(ArenaObjectives.MENACE, true);
+            case "eruption" -> s.cercle("forge", s.forge(), 0F, "", false, 0, false).putBoolean(ArenaObjectives.MENACE, true);
+            default -> s.cercle("forge", s.forge(), 0F, "", false, 0, false);
+        }
+        s.evenement(id, avis ? ArenaGimmickPayload.WARNING : ArenaGimmickPayload.ACTIVE, avis ? 7 * 20 : 297, avis ? 200 : 300);
+        if (!avis)
+        {
+            s.annonce = () -> SuiviMatch.demoDebut(id, 900);
+        }
     }
 
     private static void annonce(final ArenaEventPayload event, final boolean moi, final boolean mien, final int gain, @Nullable final String recompense)
