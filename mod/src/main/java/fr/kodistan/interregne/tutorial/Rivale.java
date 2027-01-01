@@ -470,8 +470,8 @@ public final class Rivale
                 final IColony rival = colonie(level, e.rivale);
                 if (rival == null)
                 {
-                    // Deleted by hand: rebuilt from scratch
-                    e.rivale = -1;
+                    // Deleted by hand: rebuilt from scratch, with nothing kept under a number the next town founded takes over
+                    supprimer(level, e);
                     e.phase = RivaleData.A_BATIR;
                     data.changer();
                     return;
