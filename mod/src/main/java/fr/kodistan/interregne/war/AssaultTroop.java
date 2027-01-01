@@ -123,13 +123,13 @@ public abstract class AssaultTroop extends AbstractEntityMinecoloniesRaider impl
     private int shunnedUntil;
 
     /**
-     * Whether this troop should keep fighting {@code target}: alive, within the leash, and not a foe it has chased
+     * Whether this troop should keep fighting {@code target}: alive, within the leash, not behind the standing wall, and not a foe it has chased
      * for {@link #CHASE_GIVE_UP} ticks without landing a blow — that one is given up and shunned for a while, so a
      * guard out of reach can't pin the troop down and stall the assault.
      */
     public boolean keepsChasing(@Nullable final LivingEntity target)
     {
-        if (target == null || !target.isAlive() || distanceToSqr(target) > LEASH_SQ)
+        if (target == null || !target.isAlive() || distanceToSqr(target) > LEASH_SQ || WarAssaults.derriereLeMur(this, target))
         {
             return false;
         }

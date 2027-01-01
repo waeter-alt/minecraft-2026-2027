@@ -612,7 +612,7 @@ public final class WarAssaults
           c -> c.isAlive() && isGuardOf(assault.defender, c)))
         {
             final double distSq = troop.distanceToSqr(citizen);
-            if (distSq <= bestSq && !troop.shuns(citizen) && (fighting(assault, citizen, now) || troop.hasLineOfSight(citizen)))
+            if (distSq <= bestSq && !troop.shuns(citizen) && !derriereLeMur(troop, citizen) && (fighting(assault, citizen, now) || troop.hasLineOfSight(citizen)))
             {
                 bestSq = distSq;
                 best = citizen;
@@ -625,7 +625,7 @@ public final class WarAssaults
         for (final ServerPlayer player : level.players())
         {
             final double distSq = troop.distanceToSqr(player);
-            if (distSq <= bestSq && !troop.shuns(player) && isEnemyPlayer(assault, player) && troop.hasLineOfSight(player))
+            if (distSq <= bestSq && !troop.shuns(player) && isEnemyPlayer(assault, player) && !derriereLeMur(troop, player) && troop.hasLineOfSight(player))
             {
                 bestSq = distSq;
                 best = player;
@@ -1732,6 +1732,28 @@ public final class WarAssaults
     {
         final Assault assault = BY_DEFENDER.get(colonyOf(troop));
         return assault != null && PENDING_SWEEPS.stream().anyMatch(job -> job.mur && job.ville == assault.defender.getID());
+    }
+
+    /** At arm's length the rampart is no longer between them. */
+    private static final double CORPS_A_CORPS = 3;
+
+    /**
+     * Whether the rampart still stands between this troop and that foe. The guards stand right behind it: chasing them, the
+     * troops ran along the wall under their arrows for four minutes instead of battering it. An archer may still shoot over.
+     */
+    static boolean derriereLeMur(final AssaultTroop troop, final LivingEntity foe)
+    {
+        final Assault assault = BY_DEFENDER.get(colonyOf(troop));
+        if (assault == null || assault.wallBreach == null && !breche(troop) || troop.distanceTo(foe) < CORPS_A_CORPS)
+        {
+            return false;
+        }
+        final WallRegistry.Wall mur = WallRegistry.get(((ServerLevel) troop.level()).getServer()).of(assault.defender);
+        if (mur == null || !DefenseVille.dedans(mur.points(), foe.getX(), foe.getZ()) || DefenseVille.dedans(mur.points(), troop.getX(), troop.getZ()))
+        {
+            return false;
+        }
+        return !(troop instanceof EntArcher) || troop.distanceTo(foe) > Force.portee(troop.getTroopLevel(), troop, foe) || !troop.hasLineOfSight(foe);
     }
 
     private static BlockPos wallPoint(final WallBreach breach, final int along, final int out, final int y)

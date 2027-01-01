@@ -614,6 +614,27 @@ public final class DefenseTests
         }).lancer();
     }
 
+    /** Shot at from behind the wall, the troops batter it: they used to run along it after the archères until they all fell. */
+    @GameTest(template = "empty", batch = "defense_sous_le_mur", timeoutTicks = 4000)
+    public static void lesTroupesPercentLeMurSousLesFleches(final GameTestHelper helper)
+    {
+        final Siege s = new Siege(helper, "Flèches");
+        final boolean[] auMur = {false};
+        s.apres(20, "la ville prête", () -> {
+            s.muraille();
+            s.garder(s.d, 8, 6);
+        }).apres(60, "l'assaut", () -> s.assaut(12, 8, false))
+          .quand("le mur percé", 20 * 120, () -> {
+              final List<AssaultTroop> troupes = WarAssaults.troopsOf(s.d);
+              auMur[0] |= troupes.stream().filter(t -> s.x(t) < D + MUR + 8).count() >= 12;
+              for (final AssaultTroop t : troupes)
+              {
+                  helper.assertTrue(!auMur[0] || Math.abs(s.z(t) - MILIEU) <= 20, "une troupe longe le mur en " + (int) s.x(t) + "," + (int) s.z(t) + " ; " + s.etat());
+              }
+              return DefenseVille.phase(s.d.getID()) == DefenseVille.Phase.BRECHE;
+          }, () -> helper.assertTrue(WarAssaults.troopsOf(s.d).size() >= 10, WarAssaults.troopsOf(s.d).size() + " troupes debout à la brèche")).lancer();
+    }
+
     /** A war on the road: the guards gather a minute before the troops are there, and these do not wait. */
     @GameTest(template = "empty", batch = "defense_annoncee", timeoutTicks = 4000)
     public static void uneMinuteAvantLArrivee(final GameTestHelper helper)

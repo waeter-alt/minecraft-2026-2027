@@ -463,7 +463,7 @@ Les mêmes outils à la main, sur n'importe quel monde de test (commandes de dev
 /war banc terrain 2                # dit si le terrain de la ville 2 est gardé ou froid (rien de chargé)
 /war banc attaque 1 2 12 8 90      # 12 légionnaires et 8 archères attaquent par le chemin du jeu (marche, terrain, départ), là dans 90 s ; sans durée, tout de suite
 /war banc gardes 2                 # gardes de la ville 2 : à un poste, en marche depuis la dernière demande
-/war banc cadre Duncan breche     # ce joueur en spectateur devant : defense (les gardes), rassemblement (les troupes), breche ou repli
+/war banc cadre Duncan breche     # ce joueur en spectateur devant : defense (les gardes), rassemblement (les troupes), breche, dedans (la brèche vue de la ville) ou repli
 ```
 
 - **Table des forces** : de vrais duels en boîte fermée, au-dessus de la ville, 60 s par niveau, les deux camps soignés à chaque tick. « Coup » est le dégât avant l'armure, « perdu/coup » la vie vraiment ôtée, « cadence » les ticks entre deux coups (ou deux flèches), « écart » la dispersion des flèches dans l'unité de `AbstractArrow.shoot`. Les dernières lignes opposent des troupes de niveau 5 au contingent d'une alliée, dans une ville aux écoles de niveau 1.

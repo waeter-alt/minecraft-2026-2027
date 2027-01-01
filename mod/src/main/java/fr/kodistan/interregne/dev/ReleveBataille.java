@@ -925,14 +925,14 @@ public final class ReleveBataille
         final BlockPos ralliement = WarAssaults.rallyPoint(ville);
         final Vec3 vise = switch (moment)
         {
-            case "breche" -> trou == null ? mediane(troupes) : Vec3.atCenterOf(trou);
+            case "breche", "dedans" -> trou == null ? mediane(troupes) : Vec3.atCenterOf(trou);
             case "repli", "defense" -> gardes.isEmpty() ? centre : mediane(gardes);
             default -> troupes.isEmpty() ? Vec3.atCenterOf(ralliement) : mediane(troupes);
         };
-        // Du côté des assaillants, la ville au fond
+        // Du côté des assaillants, la ville au fond ; les gardes derrière leur mur et la brèche bouchée se voient de la ville
         final Vec3 dehors = (ralliement == null ? vise : Vec3.atCenterOf(ralliement)).subtract(centre).multiply(1, 0, 1).normalize();
-        final double recul = moment.equals("breche") ? 26 : 20;
-        final Vec3 oeil = vise.add(dehors.scale(recul)).add(0, moment.equals("repli") || moment.equals("defense") ? 20 : 12, 0);
+        final double recul = moment.equals("defense") || moment.equals("dedans") ? -16 : moment.equals("breche") ? 26 : 20;
+        final Vec3 oeil = vise.add(dehors.scale(recul)).add(0, moment.equals("repli") ? 20 : 12, 0);
         final int sol = level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(oeil.x), (int) Math.floor(oeil.z));
         final double y = Math.max(oeil.y, sol + 4);
         joueur.setGameMode(GameType.SPECTATOR);

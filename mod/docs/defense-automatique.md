@@ -19,6 +19,7 @@ La ligne cède quand l'une de ces conditions tient 5 s : assaillants à plus de 
 - Un poste n'est donné que sur un sol où l'on tient debout et que l'on atteint à pied depuis l'hôtel de ville. Ce terrain est lu 400 cases par tick au plus.
 - Les marches demandées aux gardes passent par une file : 4 par tick, toutes villes confondues. Les poursuites en combat restent celles de MineColonies.
 - Un garde immobile 10 s hors de son poste, sans combat, en reçoit un autre ; 4 s plus tard, il y est posé si aucun joueur ne le voit.
+- En face, les troupes ne poursuivent personne derrière un mur debout (`WarAssaults.derriereLeMur`) : elles le percent. Une archère tire encore par-dessus quand elle voit sa cible.
 - Journal du serveur : lignes `[défense]`.
 
 ## Les deux mixins, et comment les retirer
