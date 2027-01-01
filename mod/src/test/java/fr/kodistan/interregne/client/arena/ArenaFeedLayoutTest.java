@@ -36,6 +36,16 @@ class ArenaFeedLayoutTest
     }
 
     @Test
+    void theFeedGoesUnderTheStripRatherThanAgainstIt()
+    {
+        assertEquals(6, ArenaHudLayer.Layout.besideStrip(6, 300, 0, 0), "no strip there");
+        assertEquals(6, ArenaHudLayer.Layout.besideStrip(6, 300, 292, 50), "clear of it");
+        assertEquals(53, ArenaHudLayer.Layout.besideStrip(6, 299, 292, 50), "too close");
+        assertEquals(53, ArenaHudLayer.Layout.besideStrip(6, 200, 292, 50), "over it");
+        assertEquals(60, ArenaHudLayer.Layout.besideStrip(60, 200, 292, 50), "already lower, under the effects");
+    }
+
+    @Test
     void feedLinesExpireAfterSixSecondsAndTheNewestComesFirst()
     {
         final List<long[]> events = new ArrayList<>();

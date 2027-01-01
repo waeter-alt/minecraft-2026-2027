@@ -2,6 +2,7 @@ package fr.kodistan.interregne.client.arena.match;
 
 import fr.kodistan.interregne.client.arena.ZoneStyle;
 import fr.kodistan.interregne.network.ArenaEventPayload;
+import fr.kodistan.interregne.network.ArenaGimmickPayload;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import org.junit.jupiter.api.Test;
@@ -122,6 +123,28 @@ class AnnoncesTest
         file.gain(true, 6, 0);
         file.offrir(SuiviMatch.pour(ArenaEventPayload.objective(MOI, "moi", 1, "forge"), true, true, true), 1, false);
         assertEquals(6, file.courante().gain());
+        assertNull(file.courante().sous(), "the panel said what it gives until it was taken");
+    }
+
+    @Test
+    void aCaptureThatPaysNothingStillSaysWhatItGives()
+    {
+        // The panel said « aucun gain » in the place of the effect
+        file.offrir(SuiviMatch.pour(ArenaEventPayload.objective(MOI, "moi", 1, "forge"), true, true, true), 0, false);
+        assertEquals("interregne.arena.objective.forge.effect", cle(file.courante().sous()));
+    }
+
+    @Test
+    void theFlameIsGivenATimeOnlyWhenItIsKnown()
+    {
+        final Objectifs.Evenement panne = new Objectifs.Evenement("panne", ArenaGimmickPayload.REST, 1000);
+        assertEquals(1000, Objectifs.avantPanne(panne));
+        assertEquals(140, Objectifs.avantPanne(new Objectifs.Evenement("panne", ArenaGimmickPayload.WARNING, 140)));
+        assertEquals(0, Objectifs.avantPanne(new Objectifs.Evenement("panne", ArenaGimmickPayload.ACTIVE, 300)), "what is left of it");
+        assertEquals(0, Objectifs.avantPanne(new Objectifs.Evenement("frenesie", ArenaGimmickPayload.REST, 300)));
+        assertEquals(0, Objectifs.avantPanne(null));
+        assertEquals("interregne.arena.match.in", cle(EtatObjectif.PREMIERE_PANNE.precision("flamme", 50, "", false)));
+        assertEquals("interregne.arena.match.first_blackout", cle(EtatObjectif.PREMIERE_PANNE.precision("flamme", 0, "", false)));
     }
 
     @Test

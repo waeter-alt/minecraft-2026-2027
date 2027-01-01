@@ -123,6 +123,15 @@ public final class ClientArena
 
     public static void onState(final ArenaStatePayload payload)
     {
+        // A capture in a real arena: the server's state would take the place of the one shown
+        if (!EventBannerHud.frozen())
+        {
+            poser(payload);
+        }
+    }
+
+    private static void poser(final ArenaStatePayload payload)
+    {
         state = payload;
         stateGameTime = gameTime();
     }
@@ -149,7 +158,7 @@ public final class ClientArena
     {
         onEnter(entered);
         enteredAtMillis = System.currentTimeMillis() - enteredMillisAgo;
-        onState(demoState);
+        poser(demoState);
     }
 
     /** A living player of one's own arena colony: outlined in the colony's color, through walls. */

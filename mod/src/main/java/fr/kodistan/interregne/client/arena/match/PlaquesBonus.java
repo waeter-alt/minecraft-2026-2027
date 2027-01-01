@@ -16,8 +16,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The bonuses under way, right of the spell bar (of the hotbar without one): each with its seconds under it, red for
- * the last three. Another row goes above the first when the screen ends.
+ * The bonuses under way, right of the spell bar (without one, over the roll's key right of the hotbar): each with its
+ * seconds under it, red for the last three. Another row goes above the first when the screen ends.
  */
 public final class PlaquesBonus implements HudPart
 {
@@ -28,8 +28,8 @@ public final class PlaquesBonus implements HudPart
     private static final int FIN = 0xFFFF5555;
     /** The hotbar's half width, with the attack indicator drawn at its right. */
     private static final int BARRE = 91 + 26;
-    /** The streak's plate, bottom right. */
-    private static final int SERIE = 46;
+    /** The top of the roll's icon and key over the screen's bottom (config/combat_roll/hud_config.json), and a gap. */
+    private static final int ROULADE = 43 + 4;
 
     @Override
     public Anchor anchor()
@@ -63,8 +63,8 @@ public final class PlaquesBonus implements HudPart
         final float u = Toile.unite();
         final int[] sorts = BoiteSorts.lire();
         final float gauche = sorts == null ? graphics.guiWidth() / 2F + BARRE : sorts[2] + 12 * u;
-        final float bas = sorts == null ? graphics.guiHeight() - 4 * u : sorts[3] + 12 * u;
-        final float bord = graphics.guiWidth() - (sorts == null ? SERIE * 2 * u : 12 * u);
+        final float bas = sorts == null ? graphics.guiHeight() - ROULADE : sorts[3] + 12 * u;
+        final float bord = graphics.guiWidth() - 12 * u;
         // « 150 s » is wider than a plate: the plates then stand further apart
         float pas = PAS;
         for (final ArenaStatePayload.Bonus un : bonus)

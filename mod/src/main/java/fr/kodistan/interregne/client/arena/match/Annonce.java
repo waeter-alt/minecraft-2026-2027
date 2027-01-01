@@ -52,9 +52,13 @@ public record Annonce(Sorte sorte, String cle, int rang, boolean moi, String ico
         };
     }
 
+    /**
+     * A capture that pays says only that: the panel told what it gives until it was taken. One that pays nothing keeps it, the
+     * panel said « aucun gain » in its place.
+     */
     Annonce avecGain(final int plus)
     {
-        return new Annonce(sorte, cle, rang, moi, icone, couleur, titre, sous, gain + plus, duree);
+        return new Annonce(sorte, cle, rang, moi, icone, couleur, titre, sorte == Sorte.CAPTURE && gain + plus > 0 ? null : sous, gain + plus, duree);
     }
 
     /** With something to read under the title, a kill stays a little longer. */

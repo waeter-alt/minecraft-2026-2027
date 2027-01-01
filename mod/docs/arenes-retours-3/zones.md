@@ -8,11 +8,11 @@
 | Liseré | anneau vif au sol, au rayon exact compté par le serveur |
 | Paroi | anneau de lumière translucide de 4,5 blocs, dense au pied, léger vers le haut, liseré au sommet |
 | Progression | le pied de la paroi et un arc au sol se remplissent, depuis le nord, dans le sens horaire |
-| Colonne | au centre, coupée au premier plafond (`PedestalBeam`, 48 blocs au plus) ; cachée quand on est dedans |
-| Voile d'écran | bords de l'écran teintés quand la caméra est dans la zone, centre libre |
+| Colonne | au centre, coupée au premier plafond (`PedestalBeam`, 48 blocs au plus) |
+| Vu de dedans | ni paroi ni colonne, rien que l'anneau et un remplissage léger au sol (lot 2, maquette de l'écran de match : la paroi et le voile d'écran mettaient tout le combat à la couleur du cercle) ; tout revient en fondu sur 0,75 bloc en sortant (`ZoneStyle.outside`) |
 
 Couleurs : libre = or, à moi = vert, à l'ennemi = rouge, contestée = orange clignotant. Une colline qui n'a pas encore
-ouvert à sa nouvelle place est pâle, sans colonne ni voile. La porte et la relique ne sont pas des zones.
+ouvert à sa nouvelle place est pâle, sans colonne. La porte et la relique ne sont pas des zones.
 
 ## Code
 
@@ -20,7 +20,7 @@ ouvert à sa nouvelle place est pâle, sans colonne ni voile. La porte et la rel
 - `client/arena/ZoneRenderer` : rendu dans le monde, avec le rayon de balise translucide de Minecraft et une texture
   blanche à nous (`textures/misc/zone_white.png`), pour qu'Iris le traite comme une balise. Relief relu chaque seconde
   (la lave du Feu bouge).
-- `client/arena/ZoneTintHud` : voile (`textures/misc/zone_tint.png`), couche sous le viseur.
+- Le voile d'écran (`ZoneTintHud`) a été retiré.
 - `ArenaObjectives` (serveur) envoie `rayon` et `hauteur` ; rien n'y a été changé par cette tâche.
 
 ## Preuves

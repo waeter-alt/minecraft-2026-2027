@@ -92,6 +92,16 @@ public final class GimmickHudLayer
 
     public static void onState(final ArenaGimmickPayload payload)
     {
+        // A capture in a real arena: the server's state would take the place of the one shown
+        if (!EventBannerHud.frozen())
+        {
+            demo(payload);
+        }
+    }
+
+    /** Fake data for the UiShot captures, as if the server had sent it now. */
+    public static void demo(final ArenaGimmickPayload payload)
+    {
         state = payload;
         stateGameTime = gameTime();
     }
@@ -134,12 +144,6 @@ public final class GimmickHudLayer
         return (int) Math.max(0, ticksWhenSent - Math.max(0, gameTime() - stateGameTime));
     }
 
-    /** Fake data for the UiShot captures, as if the server had sent it now. */
-    public static void demo(final ArenaGimmickPayload payload)
-    {
-        onState(payload);
-    }
-
     private static long gameTime()
     {
         final Minecraft minecraft = Minecraft.getInstance();
@@ -162,10 +166,11 @@ public final class GimmickHudLayer
         final List<HudPart> waiting = new ArrayList<>();
         int top = TOP;
         final int[] sorts = fr.kodistan.interregne.client.rpg.barre.BoiteSorts.lire();
-        final int socle = sorts == null ? height - ABOVE_HOTBAR : sorts[1] - GAP;
+        final int hautSorts = sorts == null ? height : fr.kodistan.interregne.client.rpg.barre.BoiteSorts.haut();
+        final int socle = sorts == null ? height - ABOVE_HOTBAR : hautSorts - GAP;
         if (sorts != null)
         {
-            cover(sorts[0], sorts[1], sorts[2], sorts[3]);
+            cover(sorts[0], hautSorts, sorts[2], sorts[3]);
         }
         int bottom = socle;
         for (final HudPart part : parts)

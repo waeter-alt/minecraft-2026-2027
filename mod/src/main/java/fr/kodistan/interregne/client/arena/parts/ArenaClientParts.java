@@ -4,6 +4,7 @@ import fr.kodistan.interregne.arena.ArenaKitParts;
 import fr.kodistan.interregne.client.arena.EtiquetteGuichet;
 import fr.kodistan.interregne.client.arena.GimmickHudLayer;
 import fr.kodistan.interregne.client.arena.VendorRenderer;
+import fr.kodistan.interregne.client.arena.accueil.Accueil;
 import fr.kodistan.interregne.client.arena.gimmick.AbyssesClientParts;
 import fr.kodistan.interregne.client.arena.gimmick.CroissantClientParts;
 import fr.kodistan.interregne.client.arena.gimmick.FeuClientParts;
@@ -59,6 +60,7 @@ public final class ArenaClientParts
         // The lent builds and the match screen (docs/oneshot/arenes-combat-conception.md)
         BuildClientParts.register(modBus);
         MatchClientParts.register(modBus);
+        GimmickHudLayer.add(Accueil.bulle());
         // Last: it keeps out of the markers
         GimmickHudLayer.add(new EtiquetteGuichet());
     }

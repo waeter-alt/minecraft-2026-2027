@@ -173,7 +173,8 @@ public final class PanneauObjectif implements HudPart
         {
             suivi = -1;
             final EtatObjectif attente = EtatObjectif.enAttente(state.arena(), false);
-            return attente == null ? null : new Contenu("flamme", attente, attente.consigne("flamme"), attente.precision("flamme", 0, "", false), 0, 0);
+            return attente == null ? null : new Contenu("flamme", attente, attente.consigne("flamme"),
+              attente.precision("flamme", Objectifs.secondes(Objectifs.avantPanne(Objectifs.evenement(state))), "", false), 0, 0);
         }
         suivi = EtatObjectif.suivi(vus.stream().map(vu -> new EtatObjectif.Candidat(vu.dedans() || vu.etat() == EtatObjectif.PORTEUR_MOI,
           vu.etat().gris(), mc.player == null ? 0 : vu.objectif().pos().distanceTo(mc.player.position()))).toList(), suivi);

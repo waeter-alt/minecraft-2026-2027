@@ -125,7 +125,7 @@ public enum EtatObjectif
     }
 
     /**
-     * @param secondes before it opens, closes, or the carrier has held it long enough
+     * @param secondes before it opens, closes, or the carrier has held it long enough; 0 when nobody knows
      * @param porteur  who carries it
      * @param sansGain taking it now would pay nothing
      */
@@ -134,7 +134,7 @@ public enum EtatObjectif
         return switch (this)
         {
             case ATTENTE -> texte("in", secondes);
-            case PREMIERE_PANNE -> texte("first_blackout");
+            case PREMIERE_PANNE -> secondes > 0 ? texte("in", secondes) : texte("first_blackout");
             case LIBRE -> sansGain ? Component.translatable("interregne.arena.objective.no_gain") : effet(id);
             case PORTE_OUVERTE -> texte("closes", secondes);
             case PRENDS -> texte("taking", nom(id));

@@ -4,7 +4,7 @@ import java.util.function.IntToDoubleFunction;
 
 /**
  * How a capture zone looks, without anything of Minecraft (retours 3, critère 5): the colour and blink of its
- * state, how much of the ring a progress fills, whether the camera stands in it, and where its floor is.
+ * state, how much of the ring a progress fills, how far out of it the camera is, and where its floor is.
  */
 public final class ZoneStyle
 {
@@ -102,13 +102,22 @@ public final class ZoneStyle
         return shown + Math.signum(target - shown) * step;
     }
 
-    /** Whether the point stands in the zone's cylinder, with the bounds the server counts (ArenaObjectives.inHill). */
-    static boolean inside(final double x, final double y, final double z, final double centreX, final double baseY, final double centreZ,
+    /** Over this many blocks out of the circle, its wall comes back. */
+    static final double FADE = 0.75;
+
+    /**
+     * How much of the wall the camera sees: 0 in the zone's cylinder, with the bounds the server counts
+     * (ArenaObjectives.inHill), 1 from {@link #FADE} blocks out of it, and in between on the way. It follows the place only:
+     * someone fighting on the edge sees no blink.
+     */
+    static float outside(final double x, final double y, final double z, final double centreX, final double baseY, final double centreZ,
       final double radius, final double height)
     {
         final double dx = x - centreX;
         final double dz = z - centreZ;
-        return dx * dx + dz * dz <= radius * radius && y >= baseY - 1 && y <= baseY + height + 1;
+        final double out = Math.max(Math.sqrt(dx * dx + dz * dz) - radius, Math.max(baseY - 1 - y, y - (baseY + height + 1)));
+        final double part = Math.clamp(out / FADE, 0, 1);
+        return (float) (part * part * (3 - 2 * part));
     }
 
     /**

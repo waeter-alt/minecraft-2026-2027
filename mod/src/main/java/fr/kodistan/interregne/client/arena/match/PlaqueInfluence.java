@@ -1,6 +1,5 @@
 package fr.kodistan.interregne.client.arena.match;
 
-import fr.kodistan.interregne.client.arena.ArenaHudLayer;
 import fr.kodistan.interregne.client.arena.ClientArena;
 import fr.kodistan.interregne.client.arena.GimmickHudLayer;
 import fr.kodistan.interregne.client.arena.HudPart;
@@ -45,7 +44,8 @@ public final class PlaqueInfluence implements HudPart
     {
         final Font font = Minecraft.getInstance().font;
         final float u = Toile.unite();
-        final float haut = ArenaHudLayer.haut(GAUCHE * u);
+        // Level with the panel
+        final float haut = GimmickHudLayer.TOP;
         final Component chiffre = Component.literal(Long.toString(InfluenceGauge.montre(ClientArena.state().influence())));
         final boolean eclat = InfluenceGauge.eclat();
         int w = Math.round(Math.max(104, 46 + Toile.largeur(font, chiffre, 3) + 12));

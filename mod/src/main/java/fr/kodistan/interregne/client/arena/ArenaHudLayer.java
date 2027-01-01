@@ -20,7 +20,6 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.ModList;
-import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientMobEffectExtensions;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
@@ -73,20 +72,9 @@ public final class ArenaHudLayer
     private static final int FEED_STEP = 14;
     /** Longest name a Minecraft account can have: never cut. Longer (a test name) is cut to this width. */
     private static final String LONGEST_NAME = "WWWWWWWWWWWWWWWW";
-    /**
-     * Out of production, the Particular mod writes a debug count at the top left of the screen, down to this GUI y: the
-     * top left column starts under it in a dev client, so captures show it whole. Players never see that count.
-     */
-    private static final int DEV_OVERLAY_BOTTOM = 24;
 
     private ArenaHudLayer()
     {
-    }
-
-    /** Where the top left of the screen starts, wanted at this GUI y. */
-    public static float haut(final float voulu)
-    {
-        return FMLEnvironment.production ? voulu : Math.max(voulu, DEV_OVERLAY_BOTTOM);
     }
 
     @SubscribeEvent
@@ -129,6 +117,21 @@ public final class ArenaHudLayer
         {
             final int bottom = effectsBottom(beneficial, harmful, demo);
             return bottom == 0 ? margin : bottom + GAP;
+        }
+
+        /** Between the feed and the top centre strip (the panel, the clock). */
+        static final int STRIP_GAP = 8;
+
+        /**
+         * Where the feed starts beside the top centre strip: where wanted when its widest line stays clear of it, else
+         * the whole of it under the strip.
+         *
+         * @param left        the left end of its widest line
+         * @param stripRight  0 without a strip at that height
+         */
+        static int besideStrip(final int top, final int left, final int stripRight, final int stripBottom)
+        {
+            return stripRight > 0 && left < stripRight + STRIP_GAP ? Math.max(top, stripBottom + GAP) : top;
         }
 
         /**
@@ -307,8 +310,6 @@ public final class ArenaHudLayer
 
     // Top right: the kill feed, under the effect icons
 
-    /** A kill feed line smaller than this does not read: it goes under the panel instead. */
-    private static final float READABLE = 0.75F;
     /** A line stepped down goes no lower than this far under the middle (GUI pixels). */
     private static final int STEP_CLEAR = 14;
     /** The bottom of a vanilla title's subtitle under the middle, GUI pixels. */
@@ -332,45 +333,27 @@ public final class ArenaHudLayer
             taken.add(new InfluenceSpotlight.Rect((int) Math.floor(box.left() / scale), (int) Math.floor(box.top() / scale),
               (int) Math.ceil(box.right() / scale), (int) Math.ceil(box.bottom() / scale)));
         }
-        int y = top;
+        final int widest = lines.stream().mapToInt(line -> feedLineWidth(font, line.event())).max().orElse(0);
+        final float feedBottom = (top + lines.size() * FEED_STEP) * scale;
+        int y = Layout.besideStrip(top, right - widest, (int) Math.ceil(GimmickHudLayer.centreRight(top * scale, feedBottom) / scale),
+          (int) Math.ceil(GimmickHudLayer.centreBottom(top * scale, feedBottom) / scale));
         for (final ClientArena.Received line : lines)
         {
             final int lineWidth = feedLineWidth(font, line.event());
-            float shrink = 1F;
             final int wanted = y;
-            // Smaller beside the top centre stack, lower under what is drawn before: twice, the one may change the other
-            for (int pass = 0; pass < 2; pass++)
-            {
-                shrink = shrink(y, lineWidth, right, scale);
-                if (shrink < READABLE)
-                {
-                    y = (int) Math.ceil(GimmickHudLayer.centreBottom(y * scale, (y + FEED_LINE) * scale) / scale) + Layout.GAP;
-                    shrink = 1F;
-                }
-                y = InfluenceSpotlight.dodge(new InfluenceSpotlight.Rect((int) Math.floor(right - lineWidth * shrink), y, right,
-                  y + (int) Math.ceil(FEED_LINE * shrink)), taken);
-            }
-            final int lineBottom = y + (int) Math.ceil(FEED_LINE * shrink);
+            y = InfluenceSpotlight.dodge(new InfluenceSpotlight.Rect(right - lineWidth, y, right, y + FEED_LINE), taken);
+            final int lineBottom = y + FEED_LINE;
             if (lineBottom > bottom - Layout.GAP || y != wanted && lineBottom > stepFloor)
             {
                 break;
             }
             graphics.pose().pushPose();
             graphics.pose().translate(right, y, 0);
-            graphics.pose().scale(shrink, shrink, 1);
             feedLine(graphics, font, line.event(), 0, 0);
             graphics.pose().popPose();
-            GimmickHudLayer.cover((right - lineWidth * shrink) * scale, y * scale, right * scale, (y + FEED_LINE * shrink) * scale);
-            y += (int) Math.ceil(FEED_STEP * shrink);
+            GimmickHudLayer.cover((right - lineWidth) * scale, y * scale, right * scale, (y + FEED_LINE) * scale);
+            y += FEED_STEP;
         }
-    }
-
-    /** A long line beside the top centre stack (the panel) is drawn smaller rather than over it, down to {@link #READABLE}. */
-    private static float shrink(final int y, final int lineWidth, final int right, final float scale)
-    {
-        final int centre = GimmickHudLayer.centreRight(y * scale, (y + FEED_LINE) * scale);
-        final int room = centre <= 0 ? lineWidth : right - (int) Math.ceil(centre / scale) - Layout.GAP;
-        return room >= lineWidth ? 1F : Math.max(0F, room / (float) lineWidth);
     }
 
     /**

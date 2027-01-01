@@ -108,6 +108,12 @@ public final class Objectifs
           : new Evenement(prochain.getString(MatchKeys.ID), ArenaGimmickPayload.REST, avant(prochain.getLong(MatchKeys.A)));
     }
 
+    /** What is left before the blackout that brings the Flame, 0 when the server has not said. */
+    static int avantPanne(@Nullable final Evenement evenement)
+    {
+        return evenement != null && "panne".equals(evenement.id()) && evenement.phase() != ArenaGimmickPayload.ACTIVE ? evenement.ticks() : 0;
+    }
+
     static List<Coffre> coffres(final ArenaGimmickPayload state)
     {
         final List<Coffre> coffres = new ArrayList<>();
