@@ -17,7 +17,6 @@ import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -39,15 +38,12 @@ public final class GimmickHudLayer
 
     /** The top centre stack stops this far above the crosshair: the hit marker and the « +PV » sit around it. */
     private static final int CROSSHAIR_CLEAR = 12;
-    /** A part under the announcement is never drawn smaller than this to fit: it waits instead. */
+    /** A part under the crosshair is never drawn smaller than this to fit: it waits instead. */
     private static final float MIN_FIT = 0.75F;
     private static final float OUT_OF_SIGHT = 100_000F;
     /** Between a free element moved aside and what it moved away from. */
     private static final int GAP = 2;
-    /**
-     * The share of the screen's width a centred part may take ({@link EventBannerHud}, {@link BountyHud.Banner}...): its
-     * box for the free elements, whatever its real width.
-     */
+    /** The share of the screen's width a centred part that does not tell its {@link #span} is given as its box. */
     static final float CENTRE_SHARE = 0.44F;
 
     private static final List<HudPart> PARTS = new CopyOnWriteArrayList<>();
@@ -58,12 +54,11 @@ public final class GimmickHudLayer
     private static final List<Box> LAST_CENTRE = new ArrayList<>();
     /** Where the top centre stack must stop this frame: a box starting above it belongs to the stack. */
     private static int LAST_TOP_LIMIT;
-    private static int centreBottom;
-    /** The announcement high on the screen this frame: the height the stack leaves it above the middle, and its box. */
-    private static float announcementRoom;
-    private static float announcementLeastRoom;
+    /** The announcement's box, this frame's and the last one's. */
     @Nullable
     private static Box announcement;
+    @Nullable
+    private static Box lastAnnouncement;
     private static float spanLeft = Float.NaN;
     private static float spanRight;
     private static boolean measuring;
@@ -162,10 +157,7 @@ public final class GimmickHudLayer
         parts.sort(Comparator.comparingInt(HudPart::order));
         final int width = graphics.guiWidth();
         final int height = graphics.guiHeight();
-        // With an announcement, the movable parts leave it its room and go under the crosshair. The others only on a
-        // screen so short that they would leave it no room at all, even drawn smaller
-        final int fixedLimit = announcementLeastRoom > 0 ? height / 2 - (int) Math.ceil(announcementLeastRoom) : Integer.MAX_VALUE;
-        final int topLimit = height / 2 - Math.max(CROSSHAIR_CLEAR, (int) Math.ceil(announcementRoom));
+        final int topLimit = height / 2 - CROSSHAIR_CLEAR;
         LAST_TOP_LIMIT = topLimit;
         final List<HudPart> waiting = new ArrayList<>();
         int top = TOP;
@@ -180,9 +172,8 @@ public final class GimmickHudLayer
         {
             if (part.anchor() == HudPart.Anchor.TOP_CENTER)
             {
-                final int limit = part.movable() ? topLimit : fixedLimit;
-                final int needed = limit == Integer.MAX_VALUE ? 0 : measure(graphics, delta, part, top);
-                if (needed > 0 && top + needed > limit)
+                final int needed = part.movable() ? measure(graphics, delta, part, top) : 0;
+                if (needed > 0 && top + needed > topLimit)
                 {
                     waiting.add(part);
                     continue;
@@ -198,9 +189,9 @@ public final class GimmickHudLayer
                 bottom -= used;
             }
         }
-        // Under the announcement: what comes with it, then what the top had no room for, down to the bars
+        // Under the crosshair: the parts made for it, then what the top had no room for, down to the bars
         final int floor = sorts != null || bottom < socle ? bottom : barsTop(mc, height) - 2;
-        int under = Math.max(height / 2 + CROSSHAIR_CLEAR, centreBottom + 2);
+        int under = height / 2 + CROSSHAIR_CLEAR;
         // On a low screen the spell bar is right under the crosshair: what has no room between them goes under the bar
         int sousSorts = sorts == null ? Integer.MAX_VALUE : sorts[3] + GAP;
         final List<HudPart> dessous = new ArrayList<>();
@@ -258,7 +249,7 @@ public final class GimmickHudLayer
         return Math.min(left, right);
     }
 
-    /** A part under the announcement, made smaller to fit above {@code bottom}, or left out when it would get too small. */
+    /** A part under the crosshair, made smaller to fit above {@code bottom}, or left out when it would get too small. */
     private static int drawUnder(final GuiGraphics graphics, final DeltaTracker delta, final HudPart part, final int y, final int bottom)
     {
         final int needed = measure(graphics, delta, part, y);
@@ -351,30 +342,14 @@ public final class GimmickHudLayer
         LAST_CENTRE.addAll(CENTRE);
         CENTRE.clear();
         COVERS.clear();
-        centreBottom = 0;
-        announcementRoom = 0;
-        announcementLeastRoom = 0;
+        lastAnnouncement = announcement;
         announcement = null;
     }
 
-    /** From {@link ArenaHudLayer}, before this frame's stack is drawn: an elimination's announcement shows above the middle. */
-    static void reserveAnnouncement(final float room, final float leastRoom, final float right, final float top, final float bottom)
-    {
-        announcementRoom = room;
-        announcementLeastRoom = leastRoom;
-        announcement = new Box(0, (int) Math.floor(top), (int) Math.ceil(right), (int) Math.ceil(bottom));
-    }
-
-    /** Whether an elimination's announcement shows this frame. */
+    /** Whether an announcement shows this frame. */
     static boolean announcing()
     {
         return announcement != null;
-    }
-
-    /** The right of this frame's announcement between these two GUI y, 0 when it is not there. */
-    static int announcementRight(final float top, final float bottom)
-    {
-        return announcement != null && announcement.top() < bottom && announcement.bottom() > top ? announcement.right() : 0;
     }
 
     /** Marks a box as taken: the free elements drawn after it keep out of it. */
@@ -386,11 +361,22 @@ public final class GimmickHudLayer
         }
     }
 
-    /** A big centred text (the arena's name, an announcement), from {@link ArenaHudLayer}: the parts under the centre go below it. */
-    static void coverAnnouncement(final float left, final float top, final float right, final float bottom)
+    /** The announcement drawn now: the free parts after it keep out of it, the kill feed of the next frame too. */
+    public static void coverAnnouncement(final float left, final float top, final float right, final float bottom)
     {
         cover(left, top, right, bottom);
-        centreBottom = Math.max(centreBottom, (int) Math.ceil(bottom));
+        announcement = new Box((int) Math.floor(left), (int) Math.floor(top), (int) Math.ceil(right), (int) Math.ceil(bottom));
+    }
+
+    /** The bottom of this frame's top centre stack, in GUI pixels, 0 when it is empty: the announcement keeps under it. */
+    public static int basCentre()
+    {
+        int bottom = 0;
+        for (final Box box : CENTRE)
+        {
+            bottom = Math.max(bottom, box.bottom());
+        }
+        return bottom;
     }
 
     /**
@@ -410,24 +396,15 @@ public final class GimmickHudLayer
         return right;
     }
 
-    /**
-     * The bottom of the top centre stack at the last frame, in GUI pixels, 0 when it was empty: the Influence gauge in
-     * the spotlight keeps under it (it is drawn before the stack).
-     */
-    static int lastCentreBottom()
-    {
-        int bottom = 0;
-        for (final Box box : LAST_CENTRE)
-        {
-            bottom = Math.max(bottom, box.bottom());
-        }
-        return bottom;
-    }
-
-    /** The boxes taken so far this frame, in GUI pixels: the kill feed steps down under them. */
+    /** What a kill feed line keeps out of: the boxes taken so far this frame, and the last frame's announcement. */
     static List<Box> covers()
     {
-        return Collections.unmodifiableList(COVERS);
+        final List<Box> boxes = new ArrayList<>(COVERS);
+        if (lastAnnouncement != null)
+        {
+            boxes.add(lastAnnouncement);
+        }
+        return boxes;
     }
 
     /**

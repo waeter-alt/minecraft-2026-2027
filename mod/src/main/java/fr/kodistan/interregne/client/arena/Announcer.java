@@ -2,6 +2,8 @@ package fr.kodistan.interregne.client.arena;
 
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaSounds;
+import fr.kodistan.interregne.client.arena.match.Annonce;
+import fr.kodistan.interregne.client.arena.match.SuiviMatch;
 import fr.kodistan.interregne.colony.ColonyColors;
 import fr.kodistan.interregne.network.ArenaEnterPayload;
 import fr.kodistan.interregne.network.ArenaEventPayload;
@@ -9,6 +11,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.api.distmarker.Dist;
@@ -27,24 +30,13 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The arena's voice and its crowd (mod/docs/mode-pvp.md, 6.1 to 6.3). Reads the events {@link ClientArena} keeps, turns
- * each into an announcement written in big high on the screen (one at a time, in the order they came), plays
- * the private announcer's clip only when that sound event exists (everything works without the pack), and the crowd at
- * every kill. The text is drawn by {@link ArenaHudLayer}.
+ * The arena's voice and its crowd (mod/docs/mode-pvp.md, 6.1 to 6.3). Reads the events {@link ClientArena} keeps and
+ * plays, the moment they come, the private announcer's clip when that sound event exists (everything works without the
+ * pack) and the crowd at every kill. What is written on screen is {@link SuiviMatch}'s: no sound waits for it.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class Announcer
 {
-    static final long ZOOM_MS = 250;
-    static final long HOLD_MS = 2000;
-    static final long FADE_MS = 500;
-    static final long SHOWN_MS = ZOOM_MS + HOLD_MS + FADE_MS;
-    /** The arena's name shown in big at the entry; announcements wait for it. */
-    static final long ENTRY_MS = 3000;
-    static final long ENTRY_FADE_MS = 600;
-    /** Announcements waiting beyond this many: the oldest waiting one is dropped, the screen does not lag a fight behind. */
-    static final int MAX_WAITING = 4;
-
     /**
      * One announcement.
      *
@@ -64,75 +56,42 @@ public final class Announcer
         NONE, KILL, BIG
     }
 
-    /** The announcements in line: one shown, the others waiting, oldest first. */
-    static final class Queue
+    /**
+     * The voices: one at a time, each as soon as the one before is over. Nothing of the screen holds them back. Pure.
+     */
+    static final class Voix
     {
-        private final Deque<Announcement> waiting = new ArrayDeque<>();
+        /** Said this long after the kill, a clip would be about another fight. */
+        static final long TROP_TARD_MS = 4000;
+
+        private record Dite(String cle, long at)
+        {
+        }
+
+        private final Deque<Dite> waiting = new ArrayDeque<>();
+
+        void offrir(final String cle, final long now)
+        {
+            waiting.addLast(new Dite(cle, now));
+        }
+
+        /** @param parle a clip is being heard now */
         @Nullable
-        private Announcement current;
-        private long startedAt;
-
-        void offer(final Announcement announcement)
+        String suivante(final long now, final boolean parle)
         {
-            waiting.addLast(announcement);
-            while (waiting.size() > MAX_WAITING)
-            {
-                waiting.removeFirst();
-            }
+            waiting.removeIf(dite -> now - dite.at() > TROP_TARD_MS);
+            return parle || waiting.isEmpty() ? null : waiting.removeFirst().cle();
         }
 
-        /**
-         * Lets the shown announcement end and starts the next one when its turn has come.
-         *
-         * @param notBefore nothing starts before this moment (the arena's name is still shown)
-         * @return the announcement that starts now, null when none does
-         */
-        @Nullable
-        Announcement advance(final long now, final long notBefore)
-        {
-            if (current != null && now - startedAt >= SHOWN_MS)
-            {
-                current = null;
-            }
-            if (current == null && now >= notBefore && !waiting.isEmpty())
-            {
-                current = waiting.removeFirst();
-                startedAt = now;
-                return current;
-            }
-            return null;
-        }
-
-        @Nullable
-        Announcement current()
-        {
-            return current;
-        }
-
-        long startedAt()
-        {
-            return startedAt;
-        }
-
-        int waiting()
-        {
-            return waiting.size();
-        }
-
-        void show(final Announcement announcement, final long since)
-        {
-            current = announcement;
-            startedAt = since;
-        }
-
-        void clear()
+        void vider()
         {
             waiting.clear();
-            current = null;
         }
     }
 
-    private static final Queue QUEUE = new Queue();
+    private static final Voix VOIX = new Voix();
+    @Nullable
+    private static SoundInstance voix;
     private static final Set<ClientArena.Received> SEEN = Collections.newSetFromMap(new IdentityHashMap<>());
     private static long entrySeen;
 
@@ -147,7 +106,7 @@ public final class Announcer
      * @param mine the listener or their colony did it (picks the clip's variant)
      */
     @Nullable
-    static Announcement of(final ArenaEventPayload event, final boolean mine)
+    public static Announcement of(final ArenaEventPayload event, final boolean mine)
     {
         if (event.kind() == ArenaEventPayload.Kind.AIRDROP)
         {
@@ -178,19 +137,19 @@ public final class Announcer
                 yield streak == null ? null : new Announcement(streak, null, event.killerName(), voice, mine);
             }
             case AIRDROP -> airdrop(ArenaEventPayload.FROM_GROUND.equals(event.victimName()));
-            // Lots 5 to 8: their banners are drawn by their HUD parts until the announcer gets their clips
+            // Written by SuiviMatch; no clip for them yet
             case TRAP_KILL, OBJECTIVE, BOUNTY, EVENT, MINUIT -> null;
         };
     }
 
     /**
-     * « LARGAGE », and under it what it means. Nobody's side: written in gold for everyone. No voice yet (no clip for it
-     * in the announcer's folders); the announcement's sound is {@link ArenaSounds#AIRDROP_ANNOUNCE}.
+     * The crate, and under it what it holds. Nobody's side. No voice yet (no clip for it in the announcer's folders); the
+     * announcement's sound is {@link ArenaSounds#AIRDROP_ANNOUNCE}.
      */
     public static Announcement airdrop(final boolean fromGround)
     {
-        return new Announcement("interregne.arena.announce.airdrop", null,
-          net.minecraft.network.chat.Component.translatable(fromGround ? "interregne.arena.airdrop.rising" : "interregne.arena.airdrop.incoming").getString(), null, true);
+        return new Announcement("interregne.arena.match.announce." + (fromGround ? "crate_rises" : "crate_falls"), null,
+          net.minecraft.network.chat.Component.translatable("interregne.arena.match.announce.crate.under").getString(), null, true);
     }
 
     @Nullable
@@ -227,9 +186,11 @@ public final class Announcer
     {
         final Minecraft mc = Minecraft.getInstance();
         final ArenaEnterPayload arena = ClientArena.arena();
+        SuiviMatch.tick();
         if (arena == null || mc.player == null)
         {
-            QUEUE.clear();
+            VOIX.vider();
+            voix = null;
             SEEN.clear();
             entrySeen = 0;
             return;
@@ -238,7 +199,7 @@ public final class Announcer
         {
             entrySeen = ClientArena.enteredAtMillis();
             // No entry voice yet: the key waits for Duncan's recordings, one per arena
-            play(AnnouncerKeys.entry(arena.arena()), SoundSource.VOICE);
+            voix = play(AnnouncerKeys.entry(arena.arena()), SoundSource.VOICE);
         }
         final List<ClientArena.Received> events = ClientArena.events();
         Crowd crowd = Crowd.NONE;
@@ -252,9 +213,9 @@ public final class Announcer
             final ArenaEventPayload payload = received.event();
             airdrop |= payload.kind() == ArenaEventPayload.Kind.AIRDROP;
             final Announcement announcement = of(payload, ownSide(payload.killer(), payload.killerColony()));
-            if (announcement != null)
+            if (announcement != null && announcement.voice() != null)
             {
-                QUEUE.offer(announcement);
+                VOIX.offrir(announcement.voice(), received.atMillis());
             }
             final Crowd cheer = crowd(payload);
             if (cheer.ordinal() > crowd.ordinal())
@@ -272,30 +233,18 @@ public final class Announcer
         {
             play(ArenaSounds.AIRDROP_ANNOUNCE.getLocation(), SoundSource.AMBIENT);
         }
-        final Announcement started = QUEUE.advance(System.currentTimeMillis(), entrySeen + ENTRY_MS);
-        if (started != null && started.voice() != null)
+        final String next = VOIX.suivante(System.currentTimeMillis(), voix != null && mc.getSoundManager().isActive(voix));
+        if (next != null)
         {
-            play(started.voice(), SoundSource.VOICE);
+            voix = play(next, SoundSource.VOICE);
         }
-    }
-
-    /** The announcement shown now, null for none. */
-    @Nullable
-    static Announcement current()
-    {
-        return QUEUE.current();
-    }
-
-    static long currentStartedAt()
-    {
-        return QUEUE.startedAt();
     }
 
     /**
      * The listener, or a player of the listener's colony. The colony is told by its color: the client knows every
      * colony's color, and its own player's.
      */
-    static boolean ownSide(final UUID player, final int colony)
+    public static boolean ownSide(final UUID player, final int colony)
     {
         final Player self = Minecraft.getInstance().player;
         if (self == null)
@@ -310,40 +259,54 @@ public final class Announcer
         return colony >= 0 && mine != null && Objects.equals(mine, ColonyColors.ofColony(colony, true));
     }
 
-    private static void play(final String key, final SoundSource source)
+    /** One of the arena's sounds, for this client alone. */
+    public static void son(final SoundEvent sound)
     {
-        play(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, AnnouncerKeys.event(key)), source);
+        play(sound.getLocation(), SoundSource.AMBIENT);
+    }
+
+    @Nullable
+    private static SoundInstance play(final String key, final SoundSource source)
+    {
+        return play(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, AnnouncerKeys.event(key)), source);
     }
 
     /** Plays a sound for this client alone, heard the same wherever it stands; nothing when no pack defines it. */
-    private static void play(final ResourceLocation id, final SoundSource source)
+    @Nullable
+    private static SoundInstance play(final ResourceLocation id, final SoundSource source)
     {
         final var sounds = Minecraft.getInstance().getSoundManager();
         if (sounds.getSoundEvent(id) == null)
         {
-            return;
+            return null;
         }
-        sounds.play(new SimpleSoundInstance(id, source, 1.0F, 1.0F, SoundInstance.createUnseededRandom(), false, 0,
-          SoundInstance.Attenuation.NONE, 0, 0, 0, true));
+        final SoundInstance sound = new SimpleSoundInstance(id, source, 1.0F, 1.0F, SoundInstance.createUnseededRandom(), false, 0,
+          SoundInstance.Attenuation.NONE, 0, 0, 0, true);
+        sounds.play(sound);
+        return sound;
     }
 
     /**
      * Fake state for the UiShot captures: the events {@link ClientArena} holds now count as heard (no voice, no crowd,
-     * no announcement from them), and the line is the one given.
+     * no announcement from them), and the screen shows the one given.
      *
      * @param showing   the announcement on screen, null for none
      * @param shownAgo  how long it has been on screen
+     * @param waiting   no longer shown: one at a time
      */
     public static void demo(@Nullable final Announcement showing, final long shownAgo, final List<Announcement> waiting)
     {
         SEEN.clear();
         SEEN.addAll(ClientArena.events());
         entrySeen = ClientArena.enteredAtMillis();
-        QUEUE.clear();
-        if (showing != null)
+        VOIX.vider();
+        if (showing == null)
         {
-            QUEUE.show(showing, System.currentTimeMillis() - shownAgo);
+            SuiviMatch.demo((Annonce) null, 0);
         }
-        waiting.forEach(QUEUE::offer);
+        else
+        {
+            SuiviMatch.demo(showing, shownAgo);
+        }
     }
 }

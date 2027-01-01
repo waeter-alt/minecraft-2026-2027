@@ -14,9 +14,6 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BeaconRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.block.Blocks;
@@ -93,21 +90,10 @@ public final class ZoneRenderer
         {
             return List.of();
         }
-        final Map<Integer, Float> heights = new HashMap<>();
-        final ListTag details = state.extra().getList(ArenaObjectives.EXTRA_LIST, Tag.TAG_COMPOUND);
-        for (int i = 0; i < details.size(); i++)
-        {
-            final CompoundTag tag = details.getCompound(i);
-            if (tag.contains("hauteur"))
-            {
-                heights.put(tag.getInt("i"), tag.getFloat("hauteur"));
-            }
-        }
         final List<ObjectiveHud.Row> rows = ObjectiveHud.rows(state);
         final List<Zone> zones = new ArrayList<>();
-        for (int i = 0; i < rows.size(); i++)
+        for (final ObjectiveHud.Row row : rows)
         {
-            final ObjectiveHud.Row row = rows.get(i);
             final ArenaGimmickPayload.Objective objective = row.objective();
             if (!ArenaObjectives.ZONE.equals(objective.type()) || row.radius() <= 0)
             {
@@ -116,7 +102,7 @@ public final class ZoneRenderer
             final ZoneStyle.State style = ZoneStyle.state(row.waiting(), objective.contested(), !objective.holderName().isEmpty(),
               ObjectiveHud.ownSide(objective));
             zones.add(new Zone(objective.id() + "@" + BlockPos.containing(objective.pos()).toShortString(), objective.pos(), (float) row.radius(),
-              heights.getOrDefault(i, 4F), row.waiting() ? 0F : objective.progress(), style));
+              (float) row.height(), row.waiting() ? 0F : objective.progress(), style));
         }
         return zones;
     }

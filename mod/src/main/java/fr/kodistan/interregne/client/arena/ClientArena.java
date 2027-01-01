@@ -2,6 +2,7 @@ package fr.kodistan.interregne.client.arena;
 
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaCamps;
+import fr.kodistan.interregne.client.arena.match.SuiviMatch;
 import fr.kodistan.interregne.network.ArenaDeathPayload;
 import fr.kodistan.interregne.network.ArenaEnterPayload;
 import fr.kodistan.interregne.network.ArenaEventPayload;
@@ -175,6 +176,8 @@ public final class ClientArena
         {
             events.removeFirst();
         }
+        // Now and not at the next tick: the gain of a kill comes right behind it and is written on it
+        SuiviMatch.evenement(event);
     }
 
     public static List<Received> events()

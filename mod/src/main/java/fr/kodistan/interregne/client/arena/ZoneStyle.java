@@ -8,14 +8,15 @@ import java.util.function.IntToDoubleFunction;
  */
 public final class ZoneStyle
 {
-    enum State
+    /** One colour for one meaning: the circle on the ground, the panel and the marker share it. */
+    public enum State
     {
         /** It moved and opens here in a few seconds: faint. */
         WAITING(0xD8D2C0, 0.45F),
-        FREE(0xFFB81E, 1F),
-        MINE(0x24F04A, 1F),
-        ENEMY(0xFF2414, 1F),
-        CONTESTED(0xFF5500, 1F);
+        FREE(0xFFC940, 1F),
+        MINE(0x6FE05A, 1F),
+        ENEMY(0xFF5A48, 1F),
+        CONTESTED(0xFF9A2E, 1F);
 
         private final int rgb;
         private final float strength;
@@ -26,7 +27,7 @@ public final class ZoneStyle
             this.strength = strength;
         }
 
-        int rgb()
+        public int rgb()
         {
             return rgb;
         }

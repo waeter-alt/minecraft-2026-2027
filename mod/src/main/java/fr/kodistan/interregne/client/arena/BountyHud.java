@@ -2,43 +2,26 @@ package fr.kodistan.interregne.client.arena;
 
 import com.mojang.math.Axis;
 import fr.kodistan.interregne.arena.ArenaCommonParts;
-import fr.kodistan.interregne.network.ArenaEventPayload;
 import fr.kodistan.interregne.network.ArenaGimmickPayload;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
-import java.util.UUID;
-
 /**
- * The bounty on the HUD (mod/docs/arenes-gameplay.md, 5, item 3 and 12), in two parts:
- * <ul>
- *   <li>{@link Arrow}: for everyone but the leader and their allies, a gold arrow at the edge of the screen pointing
- *   at the leader, with their name and the distance;</li>
- *   <li>{@link Banner}: at the top centre, « Prime sur X » for 3 s when it is put, « Ta tête est mise à prix » for the
- *   leader all along, and « PRIME ! » in big when the leader falls.</li>
- * </ul>
+ * The bounty on the HUD (mod/docs/arenes-gameplay.md, 5, item 3 and 12): for everyone but the leader and their allies, a
+ * gold arrow at the edge of the screen pointing at the leader, with their name and the distance. That it is put, held
+ * or won is told by the match screen ({@code client.arena.match}).
  */
 public final class BountyHud
 {
     private static final int GOLD = 0xFFFFC940;
     private static final int DARK = 0xD0120C08;
-    private static final int RED = 0xFFFF5A4A;
-    private static final long NEW_MS = 3000;
-    private static final long CLAIM_MS = 2600;
-
-    /** Who had the bounty at the last frame, and since when: the « Prime sur X » shows for a while after a change. */
-    private static UUID lastHolder = ArenaEventPayload.NOBODY;
-    private static long holderSince;
-
     private BountyHud()
     {
     }
@@ -47,25 +30,7 @@ public final class BountyHud
     static ArenaGimmickPayload.Bounty bounty()
     {
         final ArenaGimmickPayload state = GimmickHudLayer.state();
-        if (state == null || !state.bounty().present())
-        {
-            lastHolder = ArenaEventPayload.NOBODY;
-            return null;
-        }
-        if (!state.bounty().player().equals(lastHolder))
-        {
-            lastHolder = state.bounty().player();
-            holderSince = System.currentTimeMillis();
-        }
-        return state.bounty();
-    }
-
-    /** UiShot: the bounty shown as just put, or put long ago. */
-    public static void demoSince(final long msAgo)
-    {
-        final ArenaGimmickPayload state = GimmickHudLayer.state();
-        lastHolder = state == null ? ArenaEventPayload.NOBODY : state.bounty().player();
-        holderSince = System.currentTimeMillis() - msAgo;
+        return state == null || !state.bounty().present() ? null : state.bounty();
     }
 
     /** The leader's position now: the entity when this client sees it, else the last one the server sent. */
@@ -184,147 +149,6 @@ public final class BountyHud
                 final int half = row / 2;
                 graphics.fill(-half, -8 + row, half + 1, -7 + row, color);
             }
-        }
-    }
-
-    /** The lines at the top centre; on a short screen, under the announcement when the top is full. */
-    public static final class Banner implements HudPart
-    {
-        private static float shownHalf;
-
-        @Override
-        public Anchor anchor()
-        {
-            return Anchor.TOP_CENTER;
-        }
-
-        @Override
-        public int order()
-        {
-            return 20;
-        }
-
-        @Override
-        public boolean movable()
-        {
-            return true;
-        }
-
-        @Override
-        public int render(final GuiGraphics graphics, final DeltaTracker delta, final int y)
-        {
-            final Minecraft mc = Minecraft.getInstance();
-            final Font font = mc.font;
-            final long now = System.currentTimeMillis();
-            final float scale = HitMarkerHud.scale(mc);
-            int used = 0;
-            shownHalf = 0;
-
-            final ArenaEventPayload claim = lastClaim(now);
-            if (claim != null)
-            {
-                final String big = Component.translatableWithFallback("interregne.arena.announce.bounty", "PRIME !").getString();
-                final String who = Component.translatableWithFallback("interregne.arena.bounty.claimed", "%s abat %s : prime !", claim.killerName(),
-                  claim.victimName()).getString();
-                used += bigLine(graphics, font, y + used, scale, big, who);
-            }
-
-            final ArenaGimmickPayload.Bounty bounty = bounty();
-            if (bounty != null)
-            {
-                if (isSelf(bounty))
-                {
-                    final float pulse = 0.7F + 0.3F * Mth.sin(now / 200F);
-                    used += line(graphics, font, y + used, scale,
-                      Component.translatableWithFallback("interregne.arena.bounty.you", "Ta tête est mise à prix").getString(),
-                      ((int) (255 * pulse) << 24) | (RED & 0xFFFFFF));
-                }
-                else if (now - holderSince < NEW_MS)
-                {
-                    used += line(graphics, font, y + used, scale,
-                      Component.translatableWithFallback("interregne.arena.bounty.on", "Prime sur %s", bounty.name()).getString(), GOLD);
-                }
-            }
-            return used;
-        }
-
-        @Nullable
-        private static ArenaEventPayload lastClaim(final long now)
-        {
-            final List<ClientArena.Received> events = ClientArena.events();
-            for (int i = events.size() - 1; i >= 0; i--)
-            {
-                final ClientArena.Received received = events.get(i);
-                if (now - received.atMillis() > CLAIM_MS)
-                {
-                    return null;
-                }
-                if (received.event().kind() == ArenaEventPayload.Kind.BOUNTY)
-                {
-                    return received.event();
-                }
-            }
-            return null;
-        }
-
-        private static int line(final GuiGraphics graphics, final Font font, final int y, final float scale, final String text, final int color)
-        {
-            final int tw = font.width(text);
-            final float fit = Math.min(scale, graphics.guiWidth() * 0.44F / (tw + 10));
-            if (GimmickHudLayer.measuring())
-            {
-                return Math.round(19 * fit);
-            }
-            graphics.pose().pushPose();
-            graphics.pose().translate(graphics.guiWidth() / 2F, y, 0);
-            graphics.pose().scale(fit, fit, 1);
-            // Crown icon on the left of the plate
-            final int width = tw + 10 + 12;
-            final int x0 = -width / 2;
-            graphics.fill(x0 - 1, -1, x0 + width + 1, 15, 0xFF000000);
-            graphics.fill(x0, 0, x0 + width, 14, DARK);
-            graphics.pose().pushPose();
-            graphics.pose().translate(x0 + 2, 1, 0);
-            graphics.pose().scale(0.75F, 0.75F, 1);
-            graphics.renderItem(new ItemStack(ArenaCommonParts.CROWN_ITEM.get()), 0, 0);
-            graphics.pose().popPose();
-            graphics.drawString(font, text, x0 + 17, 3, color, true);
-            graphics.pose().popPose();
-            widen(graphics, (width / 2F + 1) * fit);
-            return Math.round(19 * fit);
-        }
-
-        private static int bigLine(final GuiGraphics graphics, final Font font, final int y, final float scale, final String big, final String under)
-        {
-            final float bigScale = 2.4F;
-            final int bw = (int) Math.ceil(font.width(big) * bigScale);
-            final int uw = font.width(under);
-            final int width = Math.max(bw, uw) + 12;
-            final float fit = Math.min(scale, graphics.guiWidth() * 0.44F / width);
-            final int under0 = (int) Math.ceil(8 * bigScale) + 2;
-            if (GimmickHudLayer.measuring())
-            {
-                return Math.round((under0 + 14) * fit);
-            }
-            graphics.pose().pushPose();
-            graphics.pose().translate(graphics.guiWidth() / 2F, y, 0);
-            graphics.pose().scale(fit, fit, 1);
-            graphics.pose().pushPose();
-            graphics.pose().scale(bigScale, bigScale, 1);
-            graphics.drawString(font, big, -font.width(big) / 2, 0, GOLD, true);
-            graphics.pose().popPose();
-            graphics.fill(-uw / 2 - 3, under0 - 2, uw / 2 + 3, under0 + 10, DARK);
-            graphics.drawString(font, under, -uw / 2, under0, 0xFFFFFFFF, true);
-            graphics.pose().popPose();
-            widen(graphics, Math.max(bw / 2F, uw / 2F + 3) * fit);
-            return Math.round((under0 + 14) * fit);
-        }
-
-        /** The claim and the line can both show: the part's box is the wider of the two. */
-        private static void widen(final GuiGraphics graphics, final float half)
-        {
-            shownHalf = Math.max(shownHalf, half);
-            GimmickHudLayer.span(graphics.guiWidth() / 2F - shownHalf, graphics.guiWidth() / 2F + shownHalf);
         }
     }
 }
