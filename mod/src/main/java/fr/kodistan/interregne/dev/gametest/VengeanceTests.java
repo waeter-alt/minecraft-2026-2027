@@ -9,6 +9,7 @@ import fr.kodistan.interregne.tutorial.Rivale;
 import fr.kodistan.interregne.tutorial.RivaleData;
 import fr.kodistan.interregne.war.AssaultTroop;
 import fr.kodistan.interregne.war.EntArcher;
+import fr.kodistan.interregne.war.DefenseVille;
 import fr.kodistan.interregne.war.Force;
 import fr.kodistan.interregne.war.WarAssaults;
 import fr.kodistan.interregne.war.ZoneDeBataille;
@@ -181,6 +182,16 @@ public final class VengeanceTests
             }
         }
         final long duree = t - assaut[0];
+        // The rival's own wall, drawn by the game: its guards stand behind it when the troops set off
+        if (duree > 5 && duree % 20 == 0 && WarAssaults.enRangs(rival))
+        {
+            InterregneMod.LOGGER.info("Venge-toi : {} gardes en place sur {} à {} s", DefenseVille.postes(rival.getID()).stream().filter(DefenseVille.Poste::arrive).count(),
+              DefenseVille.postes(rival.getID()).size(), duree / 20);
+        }
+        if (duree == 320)
+        {
+            helper.assertTrue(DefenseVille.postes(rival.getID()).size() == gardes.size(), DefenseVille.postes(rival.getID()).size() + " postes pour " + gardes.size() + " gardes");
+        }
         if (gardes.isEmpty())
         {
             InterregneMod.LOGGER.info("Venge-toi : gardes battus en {} s, {} renforts debout", duree / 20, troupes.size());

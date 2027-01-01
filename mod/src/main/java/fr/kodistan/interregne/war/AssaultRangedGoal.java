@@ -67,7 +67,7 @@ public class AssaultRangedGoal extends Goal
     @Override
     public boolean canUse()
     {
-        return troop.getColony() != null && WarAssaults.hasAssault(troop.getColony());
+        return troop.getColony() != null && WarAssaults.hasAssault(troop.getColony()) && !WarAssaults.enRangs(troop.getColony());
     }
 
     @Override

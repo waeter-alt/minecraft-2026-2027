@@ -212,6 +212,8 @@ public final class WarAssaults
         BlockPos rallyPoint;
         /** Game time at which the assault is pushed back if it hasn't won. */
         long deadline;
+        /** Game time until which the troops stay drawn up before their banner, the clock stopped: the town's guards gather. */
+        long enRangs;
         ServerBossEvent clock;
         /** Players sampled near the defender's town hall while the assault ran, per side: the siege XP goes to the winners'. */
         final Set<UUID> presentsAttaque = new HashSet<>();
@@ -236,7 +238,7 @@ public final class WarAssaults
      * footprint, the troops' stand slots along it, the stand/wall points melee and ranged siege spots use — is
      * computed from these five numbers; nothing here touches {@link com.minecolonies.api.colony.buildings.IBuilding}.
      */
-    private record WallBreach(BlockPos center, int alongX, int alongZ, int outX, int outZ) {}
+    record WallBreach(BlockPos center, int alongX, int alongZ, int outX, int outZ) {}
 
     /** A garrison guard on the assault: its {@link Garrison} kind and troop level. */
     private record Marched(int kind, int level) {}
@@ -287,7 +289,7 @@ public final class WarAssaults
         final String refus = refus(level, attacker, defender);
         return refus != null ? refus : lancer(level, attacker, defender, commander, ownLegion, ownArchers,
           PointDeDepart.immediat(level, attacker, defender, ownLegion.size() + extraLegion.size(), ownArchers.size() + extraArchers.size(), rally),
-          fromGarrison, extraLegion, extraArchers);
+          fromGarrison, extraLegion, extraArchers, false);
     }
 
     /** What forbids an assault on this town now, or null: read before the search for its starting place, which is long. */
@@ -315,10 +317,13 @@ public final class WarAssaults
         return defender.getBuildingManager().getBuildings().isEmpty() ? "Cette ville n'a aucun bâtiment." : null;
     }
 
-    /** Same, from a starting place already found: the banner and the troops come from it alone. */
+    /**
+     * Same, from a starting place already found: the banner and the troops come from it alone. {@code enRangs}: when the town was
+     * not warned, they stay in ranks while its guards gather ({@link DefenseVille#EN_RANGS}).
+     */
     public static String lancer(final ServerLevel level, final IColony attacker, final IColony defender, @Nullable final Player commander,
       final List<Integer> ownLegion, final List<Integer> ownArchers, @Nullable final PointDeDepart.Depart depart, final boolean fromGarrison,
-      final List<Integer> extraLegion, final List<Integer> extraArchers)
+      final List<Integer> extraLegion, final List<Integer> extraArchers, final boolean enRangs)
     {
         final List<Integer> legionLevels = ownLegion;
         final List<Integer> archerLevels = ownArchers;
@@ -377,9 +382,10 @@ public final class WarAssaults
         if (attacker.getID() != defender.getID())
         {
             Wars.get(level.getServer()).combattre(attacker.getID(), defender.getID());
-            fr.kodistan.interregne.politics.AllyAid.onAssault(level.getServer(), defender);
             SiegeBanners.plant(level, attacker, defender, spawnPos);
         }
+        final long rassemblee = DefenseVille.assaut(level, attacker.getID(), defender, spawnPos);
+        assault.enRangs = enRangs ? rassemblee : 0;
         if (commander != null)
         {
             commander.sendSystemMessage(Component.literal(
@@ -511,7 +517,7 @@ public final class WarAssaults
     }
 
     @Nullable
-    private static WallBreach viserMur(final ServerLevel level, final IColony defender, final BlockPos from)
+    static WallBreach viserMur(final ServerLevel level, final IColony defender, final BlockPos from)
     {
         final WallRegistry.Wall wall = WallRegistry.get(level.getServer()).of(defender);
         return wall == null || wall.points().isEmpty() ? null : fr.kodistan.interregne.walls.Herses.viser(level, defender,
@@ -864,7 +870,7 @@ public final class WarAssaults
             {
                 continue;
             }
-            if (attendSonTour(assault, troop, cible, level.getGameTime()))
+            if (level.getGameTime() < assault.enRangs || attendSonTour(assault, troop, cible, level.getGameTime()))
             {
                 troop.avance();
                 continue;
@@ -893,7 +899,7 @@ public final class WarAssaults
             }
             InterregneMod.LOGGER.info("[war] troupe {} bloquée en {}, remise en {}", id, troop.blockPosition().toShortString(), at.toShortString());
             troop.getNavigation().stop();
-            troop.teleportTo(at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D);
+            troop.remettre(at);
             if (blocages > 1 && assault.wallBreach == null)
             {
                 troop.poster(cible);
@@ -1696,6 +1702,31 @@ public final class WarAssaults
         return assault != null && assault.wallBreach != null && hut.equals(assault.wallBreach.center());
     }
 
+    /** What the town's defence reads of the assault ({@link DefenseVille}): {@code brecheOuverte} once the last block of the gap is down. */
+    record Etat(int envoyes, boolean enRangs, boolean brecheOuverte) {}
+
+    @Nullable
+    static Etat etat(final int defender)
+    {
+        final Assault assault = BY_DEFENDER.get(defender);
+        return assault == null ? null : new Etat(assault.sent + assault.sansGarnison, enRangs(assault.defender),
+          assault.breche != null && PENDING_SWEEPS.stream().noneMatch(job -> job.mur && job.ville == defender));
+    }
+
+    /** Whether the troops storming this town still wait in ranks before their banner. */
+    public static boolean enRangs(final IColony defender)
+    {
+        final Assault assault = BY_DEFENDER.get(defender.getID());
+        return assault != null && defender.getWorld() != null && defender.getWorld().getGameTime() < assault.enRangs;
+    }
+
+    /** Game time of this guard's last blow exchanged with a troop. */
+    static long dernierCoup(final int defender, final int garde)
+    {
+        final Assault assault = BY_DEFENDER.get(defender);
+        return assault == null ? Long.MIN_VALUE / 2 : assault.guardFights.getOrDefault(garde, Long.MIN_VALUE / 2);
+    }
+
     /** Whether the rampart this troop has just breached is still coming down, block by block: nobody gets through yet. */
     static boolean breche(final AssaultTroop troop)
     {
@@ -1919,9 +1950,9 @@ public final class WarAssaults
                     assault.deadline++;
                     assault.wallDelay++;
                 }
-                else if (!ZoneDeBataille.active(assault.attacker.getID(), assault.defender.getID()))
+                else if (level.getGameTime() < assault.enRangs || !ZoneDeBataille.active(assault.attacker.getID(), assault.defender.getID()))
                 {
-                    // Nobody moves on a ground asleep: the time spent there is nobody's
+                    // Nobody moves in ranks, nor on a ground asleep: the time spent there is nobody's
                     assault.deadline++;
                 }
                 final long left = assault.deadline - level.getGameTime();
@@ -2510,6 +2541,16 @@ public final class WarAssaults
         return BY_DEFENDER.containsKey(defender.getID());
     }
 
+    /** Tests: opens the wall of the attacked town at once, as its last blow does. */
+    public static void debugPercer(final IColony defender)
+    {
+        final Assault assault = BY_DEFENDER.get(defender.getID());
+        if (assault.wallBreach != null)
+        {
+            breachWall(assault, assault.wallBreach.center());
+        }
+    }
+
     /** Debug-only: forces every archer to skip its guard scan and bombard its assigned building regardless —
       * {@code /war debug archers-siege-only}, so the bombardment can be eyeballed without waiting for the
       * colony's guards to clear out on their own. Never touched outside a dev session. */
@@ -2843,6 +2884,7 @@ public final class WarAssaults
     {
         assault.over = true;
         BY_DEFENDER.remove(assault.defender.getID());
+        DefenseVille.fermer(assault.defender.getID());
         ZoneDeBataille.fermer(assault.attacker.getID(), assault.defender.getID());
         PlayerWalls.forget(assault.defender.getID());
         if (assault.clock != null)

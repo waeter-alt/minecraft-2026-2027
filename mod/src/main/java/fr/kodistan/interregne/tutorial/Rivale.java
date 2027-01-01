@@ -115,8 +115,6 @@ public final class Rivale
      * nine offered troops beat them alone, at the cost of one to six of theirs (2026-12-29, VengeanceTests).
      */
     public static final int DEFENSEURS = 4;
-    /** How far in front of its town hall they stand. */
-    private static final int DEFENSEURS_DEVANT = 20;
 
     private static final String[] NOMS = {"Morteval", "Grisemont", "Corbière", "Malbourg", "Noirval", "Sombreval"};
 
@@ -213,6 +211,13 @@ public final class Rivale
 
     /** Blocks from the rival's centre at which a member of the town sets off the assault that waits for him. */
     public static final int DEVANT = 110;
+
+    /** Whether this rival, if it is one, has been built. */
+    public static boolean batie(final MinecraftServer server, final IColony rival)
+    {
+        final RivaleData.Entree e = RivaleData.get(server).deRivale(rival.getID());
+        return e == null || e.batie;
+    }
 
     /** Whether a living member of the town stands before the rival. */
     public static boolean joueurDevant(final MinecraftServer server, final IColony ville, final IColony rival)
@@ -1011,21 +1016,9 @@ public final class Rivale
         return centre.offset(plan.dx() * Math.abs(ex), 0, plan.dz() * Math.abs(ez));
     }
 
-    /**
-     * Posts the rival's defenders, back to {@link #DEFENSEURS} at every assault. Called as the player's troops arrive.
-     *
-     * @param assaillants where those troops gather: uneven ground may send them to the far side, and the guards posted on
-     *                    the player's side never met anyone (verif12)
-     */
-    public static void garnir(final ServerLevel level, final IColony rival, final BlockPos assaillants)
+    /** Recruits the rival's defenders, back to {@link #DEFENSEURS} at every assault. Their town posts them ({@code war.DefenseVille}). */
+    public static void garnir(final ServerLevel level, final IColony rival)
     {
-        final double[] f = vers(rival.getCenter(), assaillants);
-        BlockPos devant = rival.getCenter();
-        for (int d = DEFENSEURS_DEVANT; d == DEFENSEURS_DEVANT || d < 44 && surUnToit(rival, devant); d++)
-        {
-            devant = rival.getCenter().offset((int) Math.round(f[0] * d), 0, (int) Math.round(f[1] * d));
-        }
-        final BlockPos poste = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, devant);
         for (int i = Garrison.count(rival, Garrison.LEGIONNAIRE); i < DEFENSEURS; i++)
         {
             final com.minecolonies.api.colony.ICitizenData garde = Garrison.enlistGuest(level.getServer(), rival, Garrison.LEGIONNAIRE, 1);
@@ -1034,30 +1027,8 @@ public final class Rivale
                 InterregneMod.LOGGER.warn("Rivale du tuto : {} n'a pas de caserne, aucun défenseur", rival.getName());
                 return;
             }
-            if (garde.getWorkBuilding() instanceof com.minecolonies.core.colony.buildings.AbstractBuildingGuards tour)
-            {
-                fr.kodistan.interregne.garrison.GarrisonStats.pretAuCombat(level.getServer(), rival, garde);
-                tour.setGuardPos(poste);
-                tour.getSetting(com.minecolonies.core.colony.buildings.AbstractBuildingGuards.GUARD_TASK)
-                  .set(com.minecolonies.core.colony.buildings.modules.settings.GuardTaskSetting.GUARD);
-            }
+            fr.kodistan.interregne.garrison.GarrisonStats.pretAuCombat(level.getServer(), rival, garde);
         }
-        int rang = 0;
-        for (final com.minecolonies.api.colony.ICitizenData garde : rival.getCitizenManager().getCitizens())
-        {
-            final BlockPos place = WarAssaults.debout(level, poste.offset(rang % 2 * 3, 0, rang / 2 * 3), 6, 4);
-            rang++;
-            if (place != null)
-            {
-                garde.getEntity().ifPresent(e -> e.teleportTo(place.getX() + 0.5D, place.getY(), place.getZ() + 0.5D));
-            }
-        }
-    }
-
-    private static boolean surUnToit(final IColony rival, final BlockPos pos)
-    {
-        return rival.getBuildingManager().getBuildings().values().stream().anyMatch(b -> pos.getX() >= b.getCorners().getA().getX() - 1
-          && pos.getX() <= b.getCorners().getB().getX() + 1 && pos.getZ() >= b.getCorners().getA().getZ() - 1 && pos.getZ() <= b.getCorners().getB().getZ() + 1);
     }
 
     /** Unit vector from the rival towards the player's town. */
@@ -1215,7 +1186,7 @@ public final class Rivale
     {
         final MinecraftServer server = level.getServer();
         declarer(server, rival, ville);
-        final String refus = WarAssaults.lancer(level, rival, ville, null, legionAttaque(e.defaites), archeresAttaque(e.defaites), depart, false, List.of(), List.of());
+        final String refus = WarAssaults.lancer(level, rival, ville, null, legionAttaque(e.defaites), archeresAttaque(e.defaites), depart, false, List.of(), List.of(), true);
         if (refus != null)
         {
             Wars.get(server).end(rival.getID(), ville.getID());

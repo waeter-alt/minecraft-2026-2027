@@ -40,7 +40,7 @@ class SeekFoeGoal extends Goal
         {
             return false;
         }
-        found = WarAssaults.pickFoe(troop, range);
+        found = WarAssaults.enRangs(troop.getColony()) ? null : WarAssaults.pickFoe(troop, range);
         return found != null;
     }
 

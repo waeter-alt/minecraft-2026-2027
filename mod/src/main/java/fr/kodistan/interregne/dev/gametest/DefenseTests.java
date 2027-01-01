@@ -1,0 +1,700 @@
+package fr.kodistan.interregne.dev.gametest;
+
+import com.minecolonies.api.colony.ICitizenData;
+import com.minecolonies.api.colony.IColony;
+import com.minecolonies.api.entity.citizen.AbstractEntityCitizen;
+import com.minecolonies.core.colony.buildings.AbstractBuildingGuards;
+import com.minecolonies.core.colony.buildings.modules.settings.GuardTaskSetting;
+import com.minecolonies.core.entity.ai.workers.guard.AbstractEntityAIGuard;
+import com.minecolonies.core.entity.citizen.EntityCitizen;
+import com.minecolonies.core.entity.pathfinding.navigation.MinecoloniesAdvancedPathNavigate;
+import com.minecolonies.core.entity.pathfinding.pathjobs.PathJobMoveToLocation;
+import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.colony.ConstructionManager;
+import fr.kodistan.interregne.garrison.Caserne;
+import fr.kodistan.interregne.garrison.Garrison;
+import fr.kodistan.interregne.garrison.GarrisonStats;
+import fr.kodistan.interregne.network.WallBuildPayload;
+import fr.kodistan.interregne.politics.Wars;
+import fr.kodistan.interregne.politics.membres.Abandon;
+import fr.kodistan.interregne.walls.WallTrace;
+import fr.kodistan.interregne.walls.Walls;
+import fr.kodistan.interregne.war.AssaultTroop;
+import fr.kodistan.interregne.war.DefenseVille;
+import fr.kodistan.interregne.war.WarAssaults;
+import fr.kodistan.interregne.war.WarEntities;
+import fr.kodistan.interregne.war.WarMarches;
+import fr.kodistan.interregne.war.ZoneDeBataille;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
+
+/**
+ * The town defends itself (S15): its guards gather, hold, plug the breach, fall back, and are MineColonies' again once it is
+ * over. The attack comes from the east, along x; every player is far away, nobody watches these battles.
+ */
+@GameTestHolder(InterregneMod.MODID)
+@PrefixGameTestTemplate(false)
+public final class DefenseTests
+{
+    private static final int D = 90;
+    private static final int MILIEU = 80;
+    /** From the town hall to the wall's axis. */
+    private static final int MUR = 40;
+    private static final int ETENDARD = D + MUR + 45;
+
+    private DefenseTests()
+    {
+    }
+
+    private interface Etape
+    {
+        void faire();
+    }
+
+    /** A town to attack and one that attacks, and the steps of the test: each waits for its condition, then does its part. */
+    private static final class Siege
+    {
+        final GameTestHelper helper;
+        final BancRoutes banc;
+        final IColony a;
+        final IColony d;
+        final List<Object[]> etapes = new ArrayList<>();
+        /** Troops that neither move, fall nor count as stuck: stakes in the ground. */
+        final Map<AssaultTroop, Vec3> piquets = new HashMap<>();
+        int courante;
+        long depuis;
+        boolean fini;
+
+        Siege(final GameTestHelper helper, final String nom)
+        {
+            this.helper = helper;
+            banc = new BancRoutes(helper, 256, 160, 6);
+            a = banc.ville(nom + " A", 230, MILIEU, 1);
+            d = banc.ville(nom + " D", D, MILIEU, 4);
+            banc.joueurs.forEach(j -> {
+                j.setGameMode(GameType.CREATIVE);
+                j.teleportTo(banc.level, banc.x0 + 128, 300, banc.z0 - 900, 0, 0);
+            });
+            GuerreEssai.garnison(banc.level, d, 0, 0);
+            casernes();
+        }
+
+        /** Forty places each. */
+        private void casernes()
+        {
+            d.getBuildingManager().getBuildings().values().stream().filter(Caserne::is).forEach(b -> b.setBuildingLevel(5));
+        }
+
+        void secondeCaserne()
+        {
+            final BlockPos pos = banc.at(D - 12, 1, MILIEU + 14);
+            final var bloc = com.minecolonies.api.blocks.ModBlocks.blockHutBarracks.defaultBlockState();
+            banc.level.setBlock(pos, bloc, Block.UPDATE_ALL);
+            final var hutte = (com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding) banc.level.getBlockEntity(pos);
+            hutte.setStructurePack(com.ldtteam.structurize.storage.StructurePacks.getStructurePack(d.getBuildingManager().getTownHall().getStructurePack()));
+            d.getBuildingManager().addNewBuilding(hutte, banc.level);
+            casernes();
+        }
+
+        /** A real wall, as the town's owner draws it, its gate to the east. */
+        void muraille()
+        {
+            final ServerPlayer maire = banc.joueurs.get(1);
+            d.getBuildingManager().getTownHall().setBuildingLevel(5);
+            final int x = banc.x0 + D;
+            final int z = banc.z0 + MILIEU;
+            Walls.build(maire, new WallBuildPayload(d.getID(), WallTrace.flat(List.of(new WallTrace.Point(x - MUR, z - MUR), new WallTrace.Point(x + MUR, z - MUR),
+              new WallTrace.Point(x + MUR, z + MUR), new WallTrace.Point(x - MUR, z + MUR))), WallTrace.flat(List.of(new WallTrace.Point(x + MUR, z))), true, 1));
+            final ConstructionManager.SiteView site = ConstructionManager.sitesOf(d).stream().filter(ConstructionManager.SiteView::wall).findFirst().orElse(null);
+            helper.assertTrue(site != null, "aucun chantier de muraille : " + Walls.dernierRefus());
+            helper.assertTrue(ConstructionManager.finishNow(d, site.anchor()), "le chantier de muraille n'a pas fini");
+        }
+
+        List<AbstractEntityCitizen> garder(final IColony ville, final int legionnaires, final int archeres)
+        {
+            final List<AbstractEntityCitizen> gardes = new ArrayList<>();
+            for (int i = 0; i < legionnaires + archeres; i++)
+            {
+                final ICitizenData data = Garrison.enlistGuest(banc.level.getServer(), ville, i < legionnaires ? Garrison.LEGIONNAIRE : Garrison.ARCHERE, 1);
+                helper.assertTrue(data != null && data.getEntity().isPresent(), "aucun garde recruté");
+                GarrisonStats.pretAuCombat(banc.level.getServer(), ville, data);
+                gardes.add(data.getEntity().get());
+            }
+            return gardes;
+        }
+
+        List<AssaultTroop> assaut(final int legionnaires, final int archeres, final boolean figees)
+        {
+            GuerreEssai.ouvrir(banc.level.getServer(), a, d);
+            final String refus = WarAssaults.launch(banc.level, a, d, null, Collections.nCopies(legionnaires, 1), Collections.nCopies(archeres, 1),
+              banc.at(ETENDARD, 1, MILIEU), false);
+            helper.assertTrue(refus == null, "assaut refusé : " + refus);
+            final List<AssaultTroop> troupes = WarAssaults.troopsOf(d);
+            if (figees)
+            {
+                troupes.forEach(t -> {
+                    t.setNoAi(true);
+                    piquets.put(t, t.position());
+                });
+            }
+            return troupes;
+        }
+
+        void poser(final Entity qui, final double x, final double z)
+        {
+            qui.teleportTo(banc.x0 + x + 0.5, BancRoutes.SOL + 1, banc.z0 + z + 0.5);
+            if (qui instanceof AssaultTroop troupe && piquets.containsKey(troupe))
+            {
+                piquets.put(troupe, troupe.position());
+            }
+        }
+
+        double x(final Entity e)
+        {
+            return e.getX() - banc.x0 - 0.5;
+        }
+
+        double z(final Entity e)
+        {
+            return e.getZ() - banc.z0 - 0.5;
+        }
+
+        List<DefenseVille.Poste> postes(final boolean archeres)
+        {
+            return DefenseVille.postes(d.getID()).stream().filter(p -> p.archere() == archeres).toList();
+        }
+
+        boolean tousArrives(final int combien)
+        {
+            final var postes = DefenseVille.postes(d.getID());
+            return postes.size() == combien && postes.stream().allMatch(DefenseVille.Poste::arrive);
+        }
+
+        Siege quand(final String quoi, final int delaiMax, final BooleanSupplier condition, final Etape etape)
+        {
+            etapes.add(new Object[] {quoi, delaiMax, condition, etape});
+            return this;
+        }
+
+        Siege apres(final int ticks, final String quoi, final Etape etape)
+        {
+            return quand(quoi, ticks + 1, () -> helper.getTick() - depuis >= ticks, etape);
+        }
+
+        void lancer()
+        {
+            depuis = helper.getTick();
+            helper.onEachTick(() -> {
+                if (fini)
+                {
+                    return;
+                }
+                piquets.forEach((troupe, place) -> {
+                    troupe.avance();
+                    troupe.setHealth(troupe.getMaxHealth());
+                    troupe.setPos(place);
+                });
+                try
+                {
+                    final Object[] e = etapes.get(courante);
+                    if (!((BooleanSupplier) e[2]).getAsBoolean())
+                    {
+                        helper.assertTrue(helper.getTick() - depuis <= (int) e[1], "attendu en vain : " + e[0] + " ; " + etat());
+                        return;
+                    }
+                    InterregneMod.LOGGER.info("[défense, test] {} : {} en {} ticks", d.getName(), e[0], helper.getTick() - depuis);
+                    depuis = helper.getTick();
+                    ((Etape) e[3]).faire();
+                    if (++courante == etapes.size())
+                    {
+                        fini = true;
+                        WarAssaults.recall(a, d.getID());
+                        banc.fermer();
+                        helper.succeed();
+                    }
+                }
+                catch (final RuntimeException ex)
+                {
+                    fini = true;
+                    WarAssaults.recall(a, d.getID());
+                    banc.fermer();
+                    throw ex;
+                }
+            });
+        }
+
+        String etat()
+        {
+            final StringBuilder out = new StringBuilder("phase " + DefenseVille.phase(d.getID()));
+            for (final DefenseVille.Poste p : DefenseVille.postes(d.getID()))
+            {
+                out.append(p.archere() ? " | archère " : " | légionnaire ").append(p.place().getX() - banc.x0).append(',').append(p.place().getZ() - banc.z0).append(p.arrive() ? " là" : " absent");
+            }
+            for (final AbstractEntityCitizen g : WarAssaults.guardsOf(d))
+            {
+                out.append(" * ").append((int) x(g)).append(',').append((int) g.getY() - BancRoutes.SOL).append(',').append((int) z(g));
+            }
+            return out.toString();
+        }
+    }
+
+    private static AbstractEntityAIGuard<?, ?> ia(final AbstractEntityCitizen garde)
+    {
+        return (AbstractEntityAIGuard<?, ?>) garde.getCitizenJobHandler().getColonyJob().getWorkerAI();
+    }
+
+    private static LivingEntity cible(final AbstractEntityCitizen garde)
+    {
+        return ((EntityCitizen) garde).getThreatTable().getTargetMob();
+    }
+
+    private static BlockPos destination(final AbstractEntityCitizen garde)
+    {
+        final var chemin = ((MinecoloniesAdvancedPathNavigate) garde.getNavigation()).getPathResult();
+        return chemin != null && chemin.getJob() instanceof PathJobMoveToLocation vers ? vers.getDestination() : null;
+    }
+
+    /** Nothing of the defence holds them any more, and MineColonies' AI sends them on their rounds again. */
+    private static Siege patrouille(final Siege s, final List<AbstractEntityCitizen> gardes)
+    {
+        final Map<Integer, Vec3> depart = new HashMap<>();
+        return s.quand("les gardes rendus", 2, () -> true, () -> {
+            s.helper.assertTrue(DefenseVille.phase(s.d.getID()) == null, "la défense dure encore");
+            for (final AbstractEntityCitizen g : gardes)
+            {
+                s.helper.assertTrue(DefenseVille.ordre(g) == null, "un garde a encore un poste");
+                s.helper.assertTrue(cible(g) == null, "un garde a encore une cible");
+                depart.put(g.getId(), g.position());
+            }
+        }).quand("la patrouille reprise", 900, () -> gardes.stream().filter(LivingEntity::isAlive)
+          .allMatch(g -> g.position().distanceTo(depart.get(g.getId())) > 3), () -> {
+        });
+    }
+
+    /** The whole of it on a walled town, the troops held still: each phase is looked at alone. */
+    @GameTest(template = "empty", batch = "defense_phases", timeoutTicks = 5000)
+    public static void rassemblementBrecheRepliPatrouille(final GameTestHelper helper)
+    {
+        final Siege s = new Siege(helper, "Phases");
+        final List<AbstractEntityCitizen> gardes = new ArrayList<>();
+        final List<AssaultTroop> troupes = new ArrayList<>();
+        final AbstractEntityCitizen[] auContact = {null};
+        s.apres(20, "la ville prête", () -> {
+            s.muraille();
+            gardes.addAll(s.garder(s.d, 10, 5));
+        }).apres(60, "l'assaut", () -> troupes.addAll(s.assaut(12, 4, true)))
+          .quand("le rassemblement", 20 * 40, () -> s.tousArrives(15), () -> {
+              helper.assertTrue(DefenseVille.phase(s.d.getID()) == DefenseVille.Phase.TENIR, s.etat());
+              rang(s, gardes, D + MUR, 4, 6, 10, 12);
+              // Right behind the wall, in every légionnaire's reach if he went out through his own gate
+              s.poser(troupes.get(0), D + MUR + 5, MILIEU);
+          })
+          .apres(200, "une troupe au pied du mur debout", () -> {
+              for (final AbstractEntityCitizen g : gardes)
+              {
+                  helper.assertTrue(s.x(g) < D + MUR, "un garde est sorti, mur debout : " + s.etat());
+                  helper.assertTrue(Garrison.kindOf(g.getCitizenData()) == Garrison.ARCHERE || cible(g) == null, "un légionnaire vise dehors, mur debout");
+              }
+              s.poser(troupes.get(0), ETENDARD, MILIEU);
+              WarAssaults.debugPercer(s.d);
+          })
+          .quand("la brèche bouchée", 20 * 30, () -> DefenseVille.phase(s.d.getID()) == DefenseVille.Phase.BRECHE && s.tousArrives(15), () -> {
+              final long dansLeTrou = gardes.stream().filter(g -> Math.abs(s.x(g) - D - MUR) <= 3.5 && Math.abs(s.z(g) - MILIEU) <= 4.5).count();
+              helper.assertTrue(dansLeTrou >= 8, dansLeTrou + " gardes dans la brèche ; " + s.etat());
+              helper.assertTrue(s.postes(true).stream().allMatch(p -> D + MUR - (p.place().getX() - s.banc.x0) >= 9), "une archère a quitté l'arrière ; " + s.etat());
+              auContact[0] = gardes.stream().filter(g -> Garrison.kindOf(g.getCitizenData()) == Garrison.LEGIONNAIRE)
+                .max(java.util.Comparator.comparingDouble(s::x)).get();
+              s.poser(troupes.get(0), s.x(auContact[0]) + 1.5, s.z(auContact[0]));
+          })
+          .quand("un garde au contact", 300, () -> cible(auContact[0]) == troupes.get(0) && troupes.get(0).getLastHurtByMob() == auContact[0], () -> {
+              for (int i = 1; i <= 5; i++)
+              {
+                  s.poser(troupes.get(i), D + 23, MILIEU - 6 + 2 * i);
+              }
+          })
+          .quand("le repli", 20 * 40, () -> DefenseVille.phase(s.d.getID()) == DefenseVille.Phase.REPLI, () -> {
+              // Out of their new leash: the walk is looked at, not a fight before the town hall
+              for (int i = 1; i <= 5; i++)
+              {
+                  s.poser(troupes.get(i), ETENDARD, MILIEU - 6 + 2 * i);
+              }
+          })
+          .quand("le garde au contact parti", 20 * 12, () -> auContact[0].distanceTo(troupes.get(0)) > 6, () -> {
+          })
+          .quand("les gardes à l'hôtel de ville", 20 * 40, () -> s.tousArrives(15), () -> {
+              for (final AbstractEntityCitizen g : gardes)
+              {
+                  helper.assertTrue(Math.abs(s.x(g) - D) < 22 && Math.abs(s.z(g) - MILIEU) < 22, "un garde loin de l'hôtel de ville ; " + s.etat());
+              }
+              WarAssaults.recall(s.a, s.d.getID());
+              helper.assertTrue(ZoneDeBataille.tickets(s.a.getID(), s.d.getID()) == 0, "la zone reste chargée");
+          });
+        patrouille(s, gardes).lancer();
+    }
+
+    private static void rang(final Siege s, final List<AbstractEntityCitizen> gardes, final int front, final int l1, final int l2, final int a1, final int a2)
+    {
+        for (final boolean archeres : new boolean[] {false, true})
+        {
+            final List<DefenseVille.Poste> postes = s.postes(archeres);
+            for (final DefenseVille.Poste p : postes)
+            {
+                final int derriere = front - (p.place().getX() - s.banc.x0);
+                s.helper.assertTrue(derriere >= (archeres ? a1 : l1) - 1 && derriere <= (archeres ? a2 : l2) + 1,
+                  (archeres ? "une archère" : "un légionnaire") + " à " + derriere + " blocs du front ; " + s.etat());
+                s.helper.assertTrue(Math.abs(p.place().getZ() - s.banc.z0 - MILIEU) <= 12, "un poste hors du rang ; " + s.etat());
+                s.helper.assertTrue(postes.stream().filter(q -> q != p).allMatch(q -> q.place().distSqr(p.place()) >= 3.5), "deux postes l'un sur l'autre ; " + s.etat());
+            }
+        }
+    }
+
+    /** No wall: the line stands half-way. Then a wall the game knows nothing of, blocks laid by a player: the line stays inside it. */
+    @GameTest(template = "empty", batch = "defense_sans_mur", timeoutTicks = 3000)
+    public static void sansMurailleEtMurPoseALaMain(final GameTestHelper helper)
+    {
+        final Siege s = new Siege(helper, "Sans mur");
+        final List<AbstractEntityCitizen> gardes = new ArrayList<>();
+        s.apres(20, "la ville prête", () -> gardes.addAll(s.garder(s.d, 6, 3)))
+          .apres(60, "l'assaut", () -> s.assaut(6, 0, true))
+          .quand("le rassemblement", 20 * 40, () -> s.tousArrives(9), () -> {
+              rang(s, gardes, (D + ETENDARD) / 2, 4, 6, 10, 12);
+              WarAssaults.recall(s.a, s.d.getID());
+              for (int i = -25; i <= 25; i++)
+              {
+                  for (int y = 1; y <= 4; y++)
+                  {
+                      for (final int[] c : new int[][] {{D + i, MILIEU - 25}, {D + i, MILIEU + 25}, {D - 25, MILIEU + i}, {D + 25, MILIEU + i}})
+                      {
+                          s.banc.level.setBlock(s.banc.at(c[0], y, c[1]), Blocks.COBBLESTONE.defaultBlockState(), Block.UPDATE_ALL);
+                      }
+                  }
+              }
+              gardes.forEach(g -> s.poser(g, D - 6, MILIEU + 14));
+          })
+          .apres(20, "le second assaut", () -> s.assaut(6, 0, true))
+          .quand("le rassemblement derrière le mur du joueur", 20 * 40, () -> s.tousArrives(9), () -> {
+              for (final DefenseVille.Poste p : DefenseVille.postes(s.d.getID()))
+              {
+                  final int x = p.place().getX() - s.banc.x0;
+                  helper.assertTrue(x > D + 5 && x < D + 25, "un poste n'est pas juste derrière le mur ; " + s.etat());
+              }
+          }).lancer();
+    }
+
+    /**
+     * Another town is at war: this one's guards must not notice. The same questions, asked of MineColonies' AI, get the answers
+     * of its own formulas; the same walks go to the same places.
+     */
+    @GameTest(template = "empty", batch = "defense_ailleurs", timeoutTicks = 6000)
+    public static void horsAssautLeGardeEstCeluiDeMinecolonies(final GameTestHelper helper)
+    {
+        final Siege s = new Siege(helper, "Ailleurs");
+        final List<AbstractEntityCitizen> gardes = new ArrayList<>();
+        final AssaultTroop[] monstre = {null};
+        final java.util.Set<Integer> enRonde = new java.util.HashSet<>();
+        final BlockPos poste = s.banc.at(D + 14, 1, MILIEU + 10);
+        s.apres(20, "les gardes", () -> {
+            gardes.addAll(s.garder(s.d, 2, 2));
+            // The attacker is the one attacked here: the map of the defences is not empty
+            GuerreEssai.garnison(s.banc.level, s.a, 2, 0);
+            GuerreEssai.ouvrir(s.banc.level.getServer(), s.d, s.a);
+            final String refus = WarAssaults.launch(s.banc.level, s.d, s.a, null, List.of(1, 1), List.of(), s.banc.at(200, 1, 20), false);
+            helper.assertTrue(refus == null, "assaut refusé : " + refus);
+            WarAssaults.troopsOf(s.a).forEach(t -> t.setNoAi(true));
+        }).quand("l'autre ville se défend", 600, () -> DefenseVille.postes(s.a.getID()).size() == 2, () -> {
+            for (final AbstractEntityCitizen g : gardes)
+            {
+                helper.assertTrue(DefenseVille.ordre(g) == null, "un garde d'une ville en paix a un poste");
+            }
+        }).quand("leurs rondes", 1800, () -> {
+            // Between two walks to a building, MineColonies' guard wanders: the point is not always there
+            gardes.stream().filter(g -> ia(g).getCurrentPatrolPoint() != null && ia(g).getCurrentPatrolPoint().equals(destination(g))).forEach(g -> enRonde.add(g.getId()));
+            return enRonde.size() == gardes.size();
+        }, () -> {
+            for (final AbstractEntityCitizen g : gardes)
+            {
+                // Patrol: 80 blocks and his reach around the last place he acted from
+                final BlockPos la = derniere(g);
+                for (final int loin : new int[] {3, 30, 81, 82, 83, 84, 120})
+                {
+                    helper.assertTrue(ia(g).isWithinPersecutionDistance(la.offset(loin, 0, 0), 2) == loin <= 82, "portée de poursuite changée à " + loin + " blocs");
+                }
+            }
+            final AbstractBuildingGuards tour = (AbstractBuildingGuards) gardes.get(0).getCitizenData().getWorkBuilding();
+            tour.setGuardPos(poste);
+            tour.getSetting(AbstractBuildingGuards.GUARD_TASK).set(GuardTaskSetting.GUARD);
+            enRonde.clear();
+        }).quand("leur poste fixe", 900, () -> {
+            gardes.stream().filter(g -> poste.equals(destination(g))).forEach(g -> enRonde.add(g.getId()));
+            return enRonde.size() == gardes.size() && gardes.stream().allMatch(g -> g.blockPosition().distSqr(poste) <= 30);
+        }, () -> {
+            for (final AbstractEntityCitizen g : gardes)
+            {
+                final int laisse = 10 + (Garrison.kindOf(g.getCitizenData()) == Garrison.LEGIONNAIRE ? 20 : 0);
+                for (final int loin : new int[] {3, laisse + 2, laisse + 3, 80})
+                {
+                    helper.assertTrue(ia(g).isWithinPersecutionDistance(poste.offset(loin, 0, 0), 2) == loin <= laisse + 2, "laisse du poste fixe changée à " + loin + " blocs");
+                }
+            }
+            enRonde.clear();
+            // A soldier of no town: a zombie would vanish, the tests run in peaceful
+            monstre[0] = WarEntities.LEGIONNAIRE.get().create(s.banc.level);
+            monstre[0].setNoAi(true);
+            monstre[0].getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+            monstre[0].setHealth(1000);
+            s.banc.level.addFreshEntity(monstre[0]);
+            s.poser(monstre[0], D + 24, MILIEU + 10);
+        }).quand("tous sur le monstre", 1800, () -> {
+            helper.assertTrue(monstre[0].isAlive(), "le monstre a disparu");
+            gardes.stream().filter(g -> cible(g) == monstre[0]).forEach(g -> enRonde.add(g.getId()));
+            return enRonde.size() == gardes.size();
+        }, () -> {
+        }).quand("les légionnaires au contact", 400, () -> monstre[0].getHealth() < 1000
+            && gardes.stream().filter(g -> Garrison.kindOf(g.getCitizenData()) == Garrison.LEGIONNAIRE).allMatch(g -> g.distanceTo(monstre[0]) < 4), () -> {
+            monstre[0].discard();
+            WarAssaults.recall(s.d, s.a.getID());
+        }).lancer();
+    }
+
+    private static BlockPos derniere(final AbstractEntityCitizen garde)
+    {
+        try
+        {
+            final Field champ = AbstractEntityAIGuard.class.getDeclaredField("lastGuardActionPos");
+            champ.setAccessible(true);
+            return (BlockPos) champ.get(ia(garde));
+        }
+        catch (final ReflectiveOperationException e)
+        {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** However the assault ends, the guards are given back. */
+    private static void fin(final GameTestHelper helper, final String nom, final java.util.function.Consumer<Siege> finir)
+    {
+        final Siege s = new Siege(helper, nom);
+        final List<AbstractEntityCitizen> gardes = new ArrayList<>();
+        s.apres(20, "les gardes", () -> gardes.addAll(s.garder(s.d, 3, 2)))
+          .apres(40, "l'assaut", () -> s.assaut(4, 2, true))
+          .quand("le rassemblement", 20 * 40, () -> s.tousArrives(5), () -> {
+              finir.accept(s);
+              helper.assertTrue(WarAssaults.hasAssault(s.d) || ZoneDeBataille.tickets(s.a.getID(), s.d.getID()) == 0, "la zone reste chargée");
+          })
+          .quand("la fin de l'assaut", 25, () -> !WarAssaults.hasAssault(s.d), () -> {
+          });
+        patrouille(s, gardes).lancer();
+    }
+
+    @GameTest(template = "empty", batch = "defense_fin_temps", timeoutTicks = 3000)
+    public static void tempsEcouleLesGardesSontRendus(final GameTestHelper helper)
+    {
+        fin(helper, "Temps", s -> WarAssaults.debugRunOutClock(s.d));
+    }
+
+    @GameTest(template = "empty", batch = "defense_fin_abandon", timeoutTicks = 3000)
+    public static void villeAbandonneeLesGardesSontRendus(final GameTestHelper helper)
+    {
+        fin(helper, "Abandon", s -> Abandon.abandonner(s.banc.level.getServer(), s.d, s.banc.joueurs.get(1).getUUID()));
+    }
+
+    /** What the server does as it stops; the restart itself, on a real server, is {@code tools/guerre_simple/redemarrage.txt}. */
+    @GameTest(template = "empty", batch = "defense_fin_arret", timeoutTicks = 3000)
+    public static void serveurArreteLesGardesSontRendus(final GameTestHelper helper)
+    {
+        fin(helper, "Arrêt", s -> WarAssaults.onServerStopping(new ServerStoppingEvent(s.banc.level.getServer())));
+    }
+
+    /** One guard dies, one is unloaded with his chunk and comes back, one comes back once it is over. */
+    @GameTest(template = "empty", batch = "defense_gardes", timeoutTicks = 4000)
+    public static void gardeMortOuDecharge(final GameTestHelper helper)
+    {
+        final Siege s = new Siege(helper, "Gardes");
+        final List<AbstractEntityCitizen> gardes = new ArrayList<>();
+        final CompoundTag[] tag = {null};
+        final BlockPos[] place = {null};
+        final int[] numero = new int[2];
+        s.apres(20, "les gardes", () -> gardes.addAll(s.garder(s.d, 4, 2)))
+          .apres(40, "l'assaut", () -> s.assaut(4, 2, true))
+          .quand("le rassemblement", 20 * 40, () -> s.tousArrives(6), () -> {
+              numero[0] = gardes.get(0).getCivilianID();
+              // No blow takes more than a fifth of an inhabitant's life
+              gardes.get(0).setHealth(0.5F);
+              gardes.get(0).hurt(s.banc.level.damageSources().mobAttack(WarAssaults.troopsOf(s.d).getFirst()), 50);
+              helper.assertTrue(!gardes.get(0).isAlive(), "le garde a survécu");
+              numero[1] = gardes.get(1).getCivilianID();
+              place[0] = DefenseVille.ordre(gardes.get(1)).place();
+              tag[0] = decharger(gardes.get(1));
+          })
+          .apres(60, "un mort, un déchargé", () -> {
+              helper.assertTrue(DefenseVille.postes(s.d.getID()).size() == 5, "le mort garde son poste : " + s.etat());
+              final AbstractEntityCitizen revenu = recharger(s, tag[0], D - 20, MILIEU);
+              gardes.set(1, revenu);
+          })
+          .quand("le garde rechargé à son poste", 600, () -> DefenseVille.ordre(gardes.get(1)) != null && DefenseVille.ordre(gardes.get(1)).place().equals(place[0])
+              && gardes.get(1).blockPosition().distSqr(place[0]) <= 4 && s.tousArrives(5), () -> tag[0] = decharger(gardes.get(1)))
+          .apres(20, "la fin sans lui", () -> WarAssaults.recall(s.a, s.d.getID()))
+          .apres(20, "son retour en paix", () -> {
+              gardes.set(1, recharger(s, tag[0], D - 20, MILIEU));
+              gardes.remove(0);
+          });
+        patrouille(s, gardes).lancer();
+    }
+
+    private static CompoundTag decharger(final AbstractEntityCitizen garde)
+    {
+        final CompoundTag tag = new CompoundTag();
+        garde.saveAsPassenger(tag);
+        garde.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+        return tag;
+    }
+
+    private static AbstractEntityCitizen recharger(final Siege s, final CompoundTag tag, final int x, final int z)
+    {
+        // MineColonies may have brought its citizen back by itself meanwhile
+        final ICitizenData data = s.d.getCitizenManager().getCivilian(tag.getInt("citizen"));
+        final AbstractEntityCitizen deja = data == null ? null : data.getEntity().filter(e -> e.isAlive() && !e.isRemoved()).orElse(null);
+        final AbstractEntityCitizen garde = deja != null ? deja : (AbstractEntityCitizen) EntityType.create(tag, s.banc.level).orElseThrow();
+        if (deja == null)
+        {
+            s.banc.level.addWithUUID(garde);
+        }
+        s.poser(garde, x, z);
+        return garde;
+    }
+
+    /** Unannounced troops stay in ranks fifteen seconds, the clock stopped; the guards gather meanwhile. */
+    @GameTest(template = "empty", batch = "defense_en_rangs", timeoutTicks = 4000)
+    public static void lesTroupesAttendentEnRangs(final GameTestHelper helper)
+    {
+        final Siege s = new Siege(helper, "Rangs");
+        final Map<Integer, Vec3> rangs = new HashMap<>();
+        final long[] chrono = {0};
+        s.apres(20, "la ville prête", () -> {
+            s.garder(s.d, 4, 2);
+            WarMarches.lancerEssai(s.a, s.d, Collections.nCopies(4, 1), List.of(1, 1));
+        }).quand("l'assaut", 1200, () -> WarAssaults.hasAssault(s.d), () -> {
+            helper.assertTrue(WarAssaults.enRangs(s.d), "les troupes n'attendent pas");
+            WarAssaults.troopsOf(s.d).forEach(t -> rangs.put(t.getId(), t.position()));
+            chrono[0] = WarAssaults.secondsLeft(s.d);
+        }).apres(280, "quatorze secondes", () -> {
+            helper.assertTrue(WarAssaults.enRangs(s.d) && DefenseVille.phase(s.d.getID()) == DefenseVille.Phase.RASSEMBLEMENT, "l'attente est finie trop tôt");
+            WarAssaults.troopsOf(s.d).forEach(t -> helper.assertTrue(t.position().distanceTo(rangs.get(t.getId())) < 2, "une troupe a quitté son rang"));
+            helper.assertTrue(chrono[0] - WarAssaults.secondsLeft(s.d) <= 1, "le chronomètre a tourné pendant l'attente");
+            helper.assertTrue(s.tousArrives(6), "les gardes ne sont pas rassemblés ; " + s.etat());
+        }).quand("les troupes parties", 200, () -> WarAssaults.troopsOf(s.d).stream().anyMatch(t -> t.position().distanceTo(rangs.get(t.getId())) > 5),
+          () -> helper.assertTrue(DefenseVille.phase(s.d.getID()) == DefenseVille.Phase.TENIR, s.etat())).lancer();
+    }
+
+    /** A war on the road: the guards gather a minute before the troops are there, and these do not wait. */
+    @GameTest(template = "empty", batch = "defense_annoncee", timeoutTicks = 4000)
+    public static void uneMinuteAvantLArrivee(final GameTestHelper helper)
+    {
+        final Siege s = new Siege(helper, "Annoncée");
+        s.apres(20, "la ville prête", () -> {
+            s.garder(s.d, 4, 2);
+            WarMarches.lancerEssai(s.a, s.d, Collections.nCopies(4, 1), List.of(1, 1), 1600);
+        }).apres(360, "encore soixante-deux secondes", () -> helper.assertTrue(DefenseVille.phase(s.d.getID()) == null, "rassemblés trop tôt"))
+          .quand("le rassemblement", 60, () -> DefenseVille.phase(s.d.getID()) == DefenseVille.Phase.RASSEMBLEMENT, () -> {
+          })
+          .quand("les gardes en place", 20 * 40, () -> s.tousArrives(6), () -> helper.assertTrue(!WarAssaults.hasAssault(s.d), "l'assaut a déjà commencé"))
+          .quand("l'assaut", 1300, () -> WarAssaults.hasAssault(s.d), () -> helper.assertTrue(!WarAssaults.enRangs(s.d) && s.tousArrives(6), "les troupes attendent des gardes déjà là"))
+          .apres(40, "la marche suivante", () -> {
+              WarAssaults.recall(s.a, s.d.getID());
+              Wars.get(s.banc.level.getServer()).shield(s.a.getID(), 0);
+              Wars.get(s.banc.level.getServer()).end(s.a.getID(), s.d.getID());
+              WarMarches.lancerEssai(s.a, s.d, List.of(1), List.of(), 600);
+          })
+          .quand("le second rassemblement", 400, () -> DefenseVille.postes(s.d.getID()).size() == 6, () -> {
+              WarMarches.recall(s.banc.level.getServer(), s.a, s.d.getID());
+              helper.assertTrue(DefenseVille.phase(s.d.getID()) == null, "marche rappelée, et les gardes attendent encore");
+          }).lancer();
+    }
+
+    /** Sixty-four guards and twenty-four troops who really fight: what it costs the server, and four walks a tick at most. */
+    @GameTest(template = "empty", batch = "defense_cout", timeoutTicks = 4000)
+    public static void soixanteGardesSansGel(final GameTestHelper helper)
+    {
+        final Siege s = new Siege(helper, "Coût");
+        final List<Long> defense = new ArrayList<>();
+        final List<Long> avant = new ArrayList<>();
+        final List<Long> pendant = new ArrayList<>();
+        final int[] marches = new int[2];
+        final int[] etape = {0};
+        final long[] dernier = {-1};
+        s.apres(20, "la ville prête", () -> {
+            s.muraille();
+            s.secondeCaserne();
+            s.garder(s.d, 40, 24);
+        }).apres(100, "la paix mesurée", () -> etape[0] = 1)
+          .apres(600, "l'assaut", () -> {
+              etape[0] = 2;
+              s.assaut(16, 8, true);
+          })
+          .quand("le rassemblement", 20 * 60, () -> DefenseVille.postes(s.d.getID()).stream().filter(DefenseVille.Poste::arrive).count() == 64, () -> {
+              s.piquets.keySet().forEach(t -> t.setNoAi(false));
+              s.piquets.clear();
+          })
+          .apres(600, "trente secondes de siège", () -> WarAssaults.debugPercer(s.d))
+          .quand("la brèche", 400, () -> DefenseVille.phase(s.d.getID()) == DefenseVille.Phase.BRECHE, () -> {
+          })
+          .apres(600, "trente secondes de mêlée", () -> {
+              etape[0] = 0;
+              InterregneMod.LOGGER.info("[défense, coût] 64 gardes, 24 troupes : {} ; tick du serveur en paix {} ; en bataille {} ; marches demandées {}, {} au plus par tick",
+                chiffres(defense), chiffres(avant), chiffres(pendant), marches[0], marches[1]);
+              helper.assertTrue(marches[1] <= DefenseVille.MARCHES_PAR_TICK, marches[1] + " chemins demandés dans un tick");
+              Collections.sort(defense);
+              helper.assertTrue(defense.get(defense.size() * 99 / 100) < 5_000_000L, "la défense coûte trop : " + chiffres(defense));
+          });
+        helper.onEachTick(() -> {
+            if (etape[0] == 0)
+            {
+                return;
+            }
+            final var serveur = s.banc.level.getServer();
+            final long tick = serveur.getTickTimesNanos()[(serveur.getTickCount() - 1 + 100) % 100];
+            if (serveur.getTickCount() != dernier[0])
+            {
+                dernier[0] = serveur.getTickCount();
+                (etape[0] == 1 ? avant : pendant).add(tick);
+                if (etape[0] == 2)
+                {
+                    defense.add(DefenseVille.nanosDuTick());
+                    marches[0] += DefenseVille.marchesDuTick();
+                    marches[1] = Math.max(marches[1], DefenseVille.marchesDuTick());
+                }
+            }
+        });
+        s.lancer();
+    }
+
+    private static String chiffres(final List<Long> nanos)
+    {
+        final long[] t = nanos.stream().mapToLong(Long::longValue).sorted().toArray();
+        return t.length == 0 ? "rien" : String.format(java.util.Locale.ROOT, "médiane %.2f ms, 99e centile %.2f ms, pire %.2f ms (%d ticks)",
+          t[t.length / 2] / 1e6, t[t.length * 99 / 100] / 1e6, Arrays.stream(t).max().getAsLong() / 1e6, t.length);
+    }
+}

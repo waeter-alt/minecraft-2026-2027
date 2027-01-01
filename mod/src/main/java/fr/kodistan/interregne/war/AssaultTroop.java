@@ -174,6 +174,21 @@ public abstract class AssaultTroop extends AbstractEntityMinecoloniesRaider impl
         return hut.equals(posteDe) && position().distanceToSqr(poste) < 9.0D;
     }
 
+    private long remise = Long.MIN_VALUE / 2;
+
+    /** Put back on its way by the game, not by its own steps. */
+    void remettre(final BlockPos at)
+    {
+        teleportTo(at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D);
+        remise = level().getGameTime();
+    }
+
+    /** Game time of the last {@link #remettre}. */
+    long remiseEnPlace()
+    {
+        return remise;
+    }
+
     /** It just struck its target: it is where it must be. */
     public void avance()
     {

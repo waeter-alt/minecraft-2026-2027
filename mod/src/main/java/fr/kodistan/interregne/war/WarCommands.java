@@ -136,7 +136,7 @@ public final class WarCommands
             final ServerPlayer player = event.getServer().getPlayerList().getPlayer(attente.joueur);
             final String refus = etat != PointDeDepart.Approche.Etat.PRETE ? "Le terrain autour de cette ville n'a pas pu se charger."
               : WarAssaults.lancer(attente.level, attente.ville, attente.ville, player, java.util.Collections.nCopies(attente.legionnaires, 0),
-                java.util.Collections.nCopies(attente.archeres, 0), attente.approche.depart(attente.legionnaires, attente.archeres), false, java.util.List.of(), java.util.List.of());
+                java.util.Collections.nCopies(attente.archeres, 0), attente.approche.depart(attente.legionnaires, attente.archeres), false, java.util.List.of(), java.util.List.of(), true);
             if (refus != null)
             {
                 ZoneDeBataille.fermer(id, id);

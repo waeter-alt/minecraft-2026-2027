@@ -231,10 +231,13 @@ public final class WarMarches
             if (war.arrivee() == Wars.SANS_ARRIVEE)
             {
                 // The tutorial's troops wait for the player; those of a test, for its word
-                if (check && fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, march.attacker, march.defender)
-                      && fr.kodistan.interregne.tutorial.Rivale.joueurDevant(server, attacker, defender))
+                if (fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, march.attacker, march.defender))
                 {
-                    Wars.get(server).arriver(march.attacker, march.defender, now);
+                    guetter(level, march, attacker, defender);
+                    if (check && fr.kodistan.interregne.tutorial.Rivale.joueurDevant(server, attacker, defender))
+                    {
+                        Wars.get(server).arriver(march.attacker, march.defender, now);
+                    }
                 }
                 continue;
             }
@@ -294,6 +297,10 @@ public final class WarMarches
         final PointDeDepart.Approche.Etat etat = march.approche.avancer(PointDeDepart.BUDGET);
         if (level.getGameTime() < war.arrivee())
         {
+            if (etat == PointDeDepart.Approche.Etat.PRETE && war.arrivee() - level.getGameTime() <= DefenseVille.AVANT_ARRIVEE)
+            {
+                rassembler(level, march, attacker, defender);
+            }
             return false;
         }
         if (etat == PointDeDepart.Approche.Etat.PRETE)
@@ -310,6 +317,32 @@ public final class WarMarches
         return false;
     }
 
+    /** The rival's guards take their posts as soon as its ground is there, well before the player. */
+    private static void guetter(final ServerLevel level, final March march, final IColony attacker, final IColony defender)
+    {
+        if (DefenseVille.active(defender.getID()) || !fr.kodistan.interregne.tutorial.Rivale.batie(level.getServer(), defender))
+        {
+            return;
+        }
+        if (march.approche == null)
+        {
+            march.approche = new PointDeDepart.Approche(level, attacker, defender);
+        }
+        if (march.approche.avancer(PointDeDepart.BUDGET) == PointDeDepart.Approche.Etat.PRETE)
+        {
+            fr.kodistan.interregne.tutorial.Rivale.garnir(level, defender);
+            rassembler(level, march, attacker, defender);
+        }
+    }
+
+    private static void rassembler(final ServerLevel level, final March march, final IColony attacker, final IColony defender)
+    {
+        if (!DefenseVille.active(defender.getID()))
+        {
+            DefenseVille.ouvrir(level, attacker.getID(), defender, march.approche.depart(march.legion.size(), march.archers.size()).etendard());
+        }
+    }
+
     private static void arrive(final ServerLevel level, final March march, final IColony attacker, final IColony defender, final Wars.War war)
     {
         clearPuppets(level, march);
@@ -317,11 +350,11 @@ public final class WarMarches
         final List<Integer> legion = tuto ? fr.kodistan.interregne.tutorial.Rivale.RENFORTS_LEGION : List.of();
         final List<Integer> archers = tuto ? fr.kodistan.interregne.tutorial.Rivale.RENFORTS_ARCHERES : List.of();
         final PointDeDepart.Depart depart = march.approche.depart(march.legion.size() + legion.size(), march.archers.size() + archers.size());
-        if (tuto)
+        if (tuto && !DefenseVille.active(defender.getID()))
         {
-            fr.kodistan.interregne.tutorial.Rivale.garnir(level, defender, depart.etendard());
+            fr.kodistan.interregne.tutorial.Rivale.garnir(level, defender);
         }
-        final String refusal = WarAssaults.lancer(level, attacker, defender, null, march.legion, march.archers, depart, !march.neuves, legion, archers);
+        final String refusal = WarAssaults.lancer(level, attacker, defender, null, march.legion, march.archers, depart, !march.neuves, legion, archers, true);
         if (refusal != null)
         {
             Guerres.annuler(level.getServer(), war, refusal);
@@ -354,6 +387,7 @@ public final class WarMarches
     private static void sendHome(final ServerLevel level, final March march, @Nullable final IColony attacker)
     {
         clearPuppets(level, march);
+        DefenseVille.marcheFinie(march.attacker, march.defender);
         ZoneDeBataille.fermer(march.attacker, march.defender);
         if (attacker == null || march.neuves)
         {

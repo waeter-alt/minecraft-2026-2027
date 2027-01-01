@@ -1,0 +1,1105 @@
+package fr.kodistan.interregne.war;
+
+import com.minecolonies.api.colony.ICitizenData;
+import com.minecolonies.api.colony.IColony;
+import com.minecolonies.api.colony.buildings.IBuilding;
+import com.minecolonies.api.entity.ai.combat.threat.IThreatTableEntity;
+import com.minecolonies.api.entity.citizen.AbstractEntityCitizen;
+import com.minecolonies.core.entity.pathfinding.navigation.EntityNavigationUtils;
+import com.minecolonies.core.entity.pathfinding.navigation.MinecoloniesAdvancedPathNavigate;
+import com.minecolonies.core.entity.pathfinding.pathjobs.PathJobMoveToLocation;
+import com.minecolonies.core.entity.pathfinding.pathresults.PathResult;
+import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.garrison.Garrison;
+import fr.kodistan.interregne.politics.AllyAid;
+import fr.kodistan.interregne.walls.WallRegistry;
+import fr.kodistan.interregne.walls.WallTrace;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * A town attacked defends itself (S15): its guards gather behind the gate or the wall aimed at, the archères behind, plug
+ * the breach once it is open, and fall back on the town hall when the line gives way.
+ * <p>
+ * One object per attacked town, from the gathering to the end of the assault. It gives each guard a post; the two mixins of
+ * {@code mixin.defense} make MineColonies' guard AI respect it, through {@link #ordre} alone. Nothing is saved, and nothing
+ * is written on the guards nor on their buildings: without a post, they are MineColonies' again. See {@code mod/docs/defense-automatique.md}.
+ */
+@EventBusSubscriber(modid = InterregneMod.MODID)
+public final class DefenseVille
+{
+    public enum Phase
+    {
+        RASSEMBLEMENT, TENIR, BRECHE, REPLI
+    }
+
+    /** How long before the troops' arrival the guards gather. */
+    static final int AVANT_ARRIVEE = 60 * 20;
+    /** What troops that appear unannounced leave the guards to gather, drawn up before their banner. */
+    static final int EN_RANGS = 15 * 20;
+    /** Walks asked for per tick, every town counted. */
+    public static final int MARCHES_PAR_TICK = 4;
+
+    /** Cells of ground read per tick while the posts are being looked for. */
+    private static final int CASES_PAR_TICK = 400;
+    private static final int CASES_MAX = 8000;
+    /** A patch of ground smaller than this is a roof or a well, not the town's ground. */
+    private static final int CASES_MIN = 60;
+    private static final double COULOIR = 16;
+
+    private static final int PAR_RANG = 12;
+    private static final int LEGION_DEVANT = 4;
+    private static final int ARCHERES_DEVANT = 10;
+    private static final int LEGION_HOTEL = 5;
+    private static final int ARCHERES_HOTEL = 2;
+
+    private static final double LAISSE_TENIR = 8;
+    private static final double LAISSE_BRECHE = 12;
+    private static final double LAISSE_REPLI = 16;
+    private static final double LAISSE_ARCHERE = 2;
+    private static final double AU_CONTACT = 3;
+    /** After a new order, only a foe right there is fought. */
+    private static final int CONSIGNE = 5 * 20;
+
+    private static final double ENTRES = 12;
+    private static final int APRES_BRECHE = 20 * 20;
+    private static final int CONFIRMER = 5 * 20;
+    /** A troop put back on its way did not fight its way in: it counts only later. */
+    private static final int REMISE = 10 * 20;
+
+    private static final int BLOQUE = 10 * 20;
+    private static final int BLOQUE_ENCORE = 4 * 20;
+    private static final int BOUDER = 10 * 20;
+    private static final double VITESSE = 1.2;
+    private static final double VUE = 48;
+
+    private static final Map<Integer, DefenseVille> PAR_VILLE = new HashMap<>();
+    private static final Deque<Poste> A_ENVOYER = new ArrayDeque<>();
+    private static int marches;
+    private static long nanos;
+
+    private final ServerLevel level;
+    private final IColony ville;
+    private final int attaquante;
+    private final long ouverte;
+    private final BlockPos etendard;
+
+    /** The middle of the front: the breach aimed at, or the line held without a wall. */
+    private double cx;
+    private double cz;
+    /** Towards the attacker, length 1. */
+    private double ox;
+    private double oz;
+    private boolean mur;
+    /** The wall's trace when it closes on itself. */
+    @Nullable private List<WallTrace.Point> enclos;
+
+    private Phase phase = Phase.RASSEMBLEMENT;
+    /** Game time from which troops may have come in: the breach open, or the assault begun when there is no wall. */
+    private long passage = -1;
+    private long alerte = -1;
+    /** The guards who hold the front: the légionnaires of the gathering, the archères when there were none. */
+    private final Set<Integer> tete = new HashSet<>();
+    private final Map<Integer, Poste> postes = new HashMap<>();
+    private List<AbstractEntityCitizen> gardes = List.of();
+    private List<AssaultTroop> troupes = List.of();
+    private List<BlockPos> cases = List.of();
+    private final LongSet rejetees = new LongOpenHashSet();
+    @Nullable private Champ champ;
+    private boolean fermee;
+
+    private DefenseVille(final ServerLevel level, final IColony ville, final int attaquante, final BlockPos etendard)
+    {
+        this.level = level;
+        this.ville = ville;
+        this.attaquante = attaquante;
+        this.etendard = etendard;
+        this.ouverte = level.getGameTime();
+    }
+
+    /** One guard's place, for one phase. What the mixins see of the defence. */
+    public final class Poste
+    {
+        private final int citoyen;
+        private final boolean archere;
+        private BlockPos place;
+        private long depuis;
+        private boolean arrive;
+        private boolean enFile;
+        private boolean change;
+        private int entite = -1;
+        private Vec3 ancre = Vec3.ZERO;
+        private long ancreDepuis;
+        /** Foes found out of reach, until when they are left alone. */
+        private final Map<Integer, Long> boudees = new HashMap<>();
+
+        private Poste(final int citoyen, final boolean archere, final BlockPos place)
+        {
+            this.citoyen = citoyen;
+            this.archere = archere;
+            this.place = place;
+            this.depuis = level.getGameTime();
+            this.ancreDepuis = depuis;
+        }
+
+        private DefenseVille defense()
+        {
+            return DefenseVille.this;
+        }
+
+        public BlockPos place()
+        {
+            return place;
+        }
+
+        public boolean archere()
+        {
+            return archere;
+        }
+
+        public boolean arrive()
+        {
+            return arrive;
+        }
+
+        /** Whether this guard may fight something standing there. {@code portee}: how far he strikes. */
+        public boolean accepte(final AbstractEntityCitizen garde, final BlockPos cible, final double portee)
+        {
+            final boolean enMarche = level.getGameTime() - depuis < CONSIGNE || archere && !arrive;
+            if (enMarche && garde.blockPosition().distSqr(cible) > AU_CONTACT * AU_CONTACT)
+            {
+                return false;
+            }
+            if (archere)
+            {
+                return plat(place, cible) <= portee + LAISSE_ARCHERE;
+            }
+            if (phase == Phase.REPLI)
+            {
+                return hotel().ecart(cible.getX(), cible.getZ()) <= LAISSE_REPLI;
+            }
+            // A guard goes through his own gate: they would leave one by one
+            if (mur && phase != Phase.BRECHE && !dedans(cible))
+            {
+                return false;
+            }
+            return plat(place, cible) <= (phase == Phase.BRECHE ? LAISSE_BRECHE : LAISSE_TENIR);
+        }
+    }
+
+    // --- What the others call ---
+
+    /** The post of this guard, or null: he is then entirely MineColonies'. The only way in for the mixins. */
+    @Nullable
+    public static Poste ordre(@Nullable final AbstractEntityCitizen garde)
+    {
+        if (PAR_VILLE.isEmpty() || garde == null)
+        {
+            return null;
+        }
+        final DefenseVille defense = PAR_VILLE.get(garde.getCitizenColonyHandler().getColonyId());
+        return defense == null ? null : defense.postes.get(garde.getCivilianID());
+    }
+
+    static boolean active(final int ville)
+    {
+        return PAR_VILLE.containsKey(ville);
+    }
+
+    /** The guards of this town gather against troops that will start from there, and its allies' contingents join them. */
+    static DefenseVille ouvrir(final ServerLevel level, final int attaquante, final IColony ville, final BlockPos etendard)
+    {
+        fermer(ville.getID());
+        final DefenseVille defense = new DefenseVille(level, ville, attaquante, etendard);
+        PAR_VILLE.put(ville.getID(), defense);
+        if (attaquante != ville.getID())
+        {
+            AllyAid.onAssault(level.getServer(), ville);
+        }
+        defense.viser();
+        defense.chercher(Phase.RASSEMBLEMENT);
+        return defense;
+    }
+
+    /**
+     * The assault begins: the defence gathered for it goes on, another one starts.
+     *
+     * @return until when the troops stay drawn up, for the guards to have gathered
+     */
+    static long assaut(final ServerLevel level, final int attaquante, final IColony ville, final BlockPos etendard)
+    {
+        DefenseVille defense = PAR_VILLE.get(ville.getID());
+        if (defense == null || defense.attaquante != attaquante || !defense.etendard.equals(etendard))
+        {
+            defense = ouvrir(level, attaquante, ville, etendard);
+        }
+        return WarAssaults.guardsOf(ville).isEmpty() ? 0 : defense.ouverte + EN_RANGS;
+    }
+
+    /** Whatever ended it: the guards go back to their own business. */
+    static void fermer(final int ville)
+    {
+        final DefenseVille defense = PAR_VILLE.remove(ville);
+        if (defense != null)
+        {
+            defense.rendre();
+        }
+    }
+
+    /** The troops of this march turned back before their assault. */
+    static void marcheFinie(final int attaquante, final int ville)
+    {
+        final DefenseVille defense = PAR_VILLE.get(ville);
+        if (defense != null && defense.attaquante == attaquante && !WarAssaults.assaulting(attaquante, ville))
+        {
+            fermer(ville);
+        }
+    }
+
+    /** Where the defence of this town stands, null without one. */
+    @Nullable
+    public static Phase phase(final int ville)
+    {
+        final DefenseVille defense = PAR_VILLE.get(ville);
+        return defense == null ? null : defense.phase;
+    }
+
+    /** Posts given in this town, for the readings and the tests. */
+    public static Collection<Poste> postes(final int ville)
+    {
+        final DefenseVille defense = PAR_VILLE.get(ville);
+        return defense == null ? List.of() : List.copyOf(defense.postes.values());
+    }
+
+    /** Walks asked for during the last tick, and the time the last tick took here: for the measures. */
+    public static int marchesDuTick()
+    {
+        return marches;
+    }
+
+    public static long nanosDuTick()
+    {
+        return nanos;
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(final ServerTickEvent.Post event)
+    {
+        marches = 0;
+        if (PAR_VILLE.isEmpty())
+        {
+            nanos = 0;
+            A_ENVOYER.clear();
+            return;
+        }
+        final long debut = System.nanoTime();
+        for (final DefenseVille defense : List.copyOf(PAR_VILLE.values()))
+        {
+            defense.tick();
+        }
+        while (marches < MARCHES_PAR_TICK && !A_ENVOYER.isEmpty())
+        {
+            envoyer(A_ENVOYER.poll());
+        }
+        nanos = System.nanoTime() - debut;
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(final ServerStoppedEvent event)
+    {
+        PAR_VILLE.clear();
+        A_ENVOYER.clear();
+    }
+
+    // --- The battle ---
+
+    private void tick()
+    {
+        final long now = level.getGameTime();
+        final int tour = (int) (now % 20);
+        if (tour == 0)
+        {
+            if (!WarAssaults.assaulting(attaquante, ville.getID()) && !WarMarches.marching(attaquante, ville.getID()))
+            {
+                fermer(ville.getID());
+                return;
+            }
+            gardes = WarAssaults.guardsOf(ville);
+            troupes = WarAssaults.troopsOf(ville);
+            postes.keySet().removeIf(id -> ville.getCitizenManager().getCivilian(id) == null);
+            evaluer(now);
+        }
+        if (champ != null && champ.avancer(CASES_PAR_TICK))
+        {
+            final Champ fini = champ;
+            champ = null;
+            distribuer(fini);
+        }
+        if (cases.isEmpty())
+        {
+            return;
+        }
+        for (int i = tour; i < gardes.size(); i += 20)
+        {
+            final AbstractEntityCitizen garde = gardes.get(i);
+            if (garde.isAlive() && !garde.isRemoved())
+            {
+                soigner(garde, now);
+            }
+        }
+    }
+
+    private void evaluer(final long now)
+    {
+        final WarAssaults.Etat etat = WarAssaults.etat(ville.getID());
+        if (etat == null || phase == Phase.REPLI || champ != null)
+        {
+            return;
+        }
+        if (phase == Phase.RASSEMBLEMENT)
+        {
+            if (etat.enRangs())
+            {
+                return;
+            }
+            phase = Phase.TENIR;
+            passage = mur ? -1 : now;
+            final boolean legion = postes.values().stream().anyMatch(p -> !p.archere);
+            postes.values().stream().filter(p -> p.archere != legion).forEach(p -> tete.add(p.citoyen));
+            dire("tient, " + tete.size() + (legion ? " légionnaires" : " archères") + " en tête, " + postes.size() + " postes");
+        }
+        if (phase == Phase.TENIR && mur && etat.brecheOuverte())
+        {
+            passage = now;
+            chercher(Phase.BRECHE);
+            return;
+        }
+        final long entres = troupes.stream().filter(t -> t.isAlive() && now - t.remiseEnPlace() >= REMISE && entree(t)).count();
+        final long debout = tete.stream().filter(id -> {
+            final ICitizenData citoyen = ville.getCitizenManager().getCivilian(id);
+            return citoyen != null && citoyen.getEntity().map(LivingEntity::isAlive).orElse(true);
+        }).count();
+        final boolean debordee = passage >= 0 && now - passage >= APRES_BRECHE && entres >= Math.max(3, (etat.envoyes() + 3) / 4);
+        final boolean brisee = !tete.isEmpty() && debout * 3 < tete.size();
+        if (!debordee && !brisee)
+        {
+            alerte = -1;
+            return;
+        }
+        if (alerte < 0)
+        {
+            alerte = now;
+        }
+        if (now - alerte >= CONFIRMER)
+        {
+            dire("se replie : " + entres + " assaillants entrés sur " + etat.envoyes() + ", " + debout + " debout sur " + tete.size() + " en tête");
+            chercher(Phase.REPLI);
+        }
+    }
+
+    private boolean entree(final AssaultTroop troupe)
+    {
+        final BlockPos pos = troupe.blockPosition();
+        return mur ? dedans(pos) && Math.hypot(pos.getX() - cx, pos.getZ() - cz) > ENTRES : profondeur(pos.getX(), pos.getZ()) > ENTRES;
+    }
+
+    private void dire(final String quoi)
+    {
+        InterregneMod.LOGGER.info("[défense] {} {}", ville.getName(), quoi);
+    }
+
+    /** One guard, once a second. */
+    private void soigner(final AbstractEntityCitizen garde, final long now)
+    {
+        Poste p = postes.get(garde.getCivilianID());
+        if (p == null)
+        {
+            p = accueillir(garde);
+            if (p == null)
+            {
+                return;
+            }
+        }
+        if (p.entite != garde.getId())
+        {
+            p.entite = garde.getId();
+            p.ancre = garde.position();
+            p.ancreDepuis = now;
+            lever(garde);
+        }
+        p.arrive = plat(p.place, garde.blockPosition()) <= LAISSE_ARCHERE && Math.abs(garde.getY() - p.place.getY()) <= 2;
+        final var table = ((IThreatTableEntity) garde).getThreatTable();
+        LivingEntity cible = table.getTargetMob();
+        if (cible != null && !p.accepte(garde, cible.blockPosition(), portee(p, garde, cible)))
+        {
+            cible = null;
+            table.resetTable();
+        }
+        if (cible == null)
+        {
+            cible = viser(p, garde, now);
+            if (cible != null)
+            {
+                table.resetTable();
+                table.addThreat(cible, 0);
+            }
+        }
+        final boolean tenu = p.arrive && cible == null;
+        if (tenu || garde.position().distanceToSqr(p.ancre) > 1.5 * 1.5 || now - WarAssaults.dernierCoup(ville.getID(), garde.getId()) < 5 * 20)
+        {
+            p.ancre = garde.position();
+            p.ancreDepuis = now;
+            if (p.arrive)
+            {
+                p.change = false;
+            }
+        }
+        if (tenu)
+        {
+            regarder(garde);
+            return;
+        }
+        if (now - p.ancreDepuis >= (p.change ? BLOQUE_ENCORE : BLOQUE))
+        {
+            debloquer(p, garde, cible, now);
+        }
+        if (!p.arrive && (cible == null || p.archere))
+        {
+            marcher(p, garde);
+        }
+    }
+
+    /** Neither moved nor fought for a while: its foe is out of reach, or its post is. */
+    private void debloquer(final Poste p, final AbstractEntityCitizen garde, @Nullable final LivingEntity cible, final long now)
+    {
+        if (cible != null)
+        {
+            p.boudees.put(cible.getId(), now + BOUDER);
+            ((IThreatTableEntity) garde).getThreatTable().resetTable();
+            garde.getNavigation().stop();
+            p.ancreDepuis = p.arrive ? now : now - BLOQUE + BLOQUE_ENCORE;
+            return;
+        }
+        if (!p.change)
+        {
+            p.change = true;
+            p.ancreDepuis = now;
+            autrePlace(p);
+            return;
+        }
+        if (vu(garde.getEyePosition()) || vu(p.place.getBottomCenter().add(0, 1, 0)))
+        {
+            return;
+        }
+        InterregneMod.LOGGER.info("[défense] garde {} bloqué en {}, mis à son poste en {}", p.citoyen, garde.blockPosition().toShortString(), p.place.toShortString());
+        garde.stopRiding();
+        garde.getNavigation().stop();
+        garde.teleportTo(p.place.getX() + 0.5, p.place.getY(), p.place.getZ() + 0.5);
+        p.ancreDepuis = now;
+    }
+
+    /** Whether a player has this point before his eyes. */
+    private boolean vu(final Vec3 point)
+    {
+        for (final ServerPlayer player : level.players())
+        {
+            final Vec3 oeil = player.getEyePosition();
+            final Vec3 vers = point.subtract(oeil);
+            if (vers.lengthSqr() < VUE * VUE && (vers.lengthSqr() < 9 || vers.normalize().dot(player.getLookAngle()) > 0.3)
+                  && level.clip(new ClipContext(oeil, point, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player)).getType() == HitResult.Type.MISS)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The nearest troop this guard may fight; an archère must see it and reach it from where she stands. */
+    @Nullable
+    private LivingEntity viser(final Poste p, final AbstractEntityCitizen garde, final long now)
+    {
+        if (troupes.isEmpty())
+        {
+            return null;
+        }
+        p.boudees.values().removeIf(fin -> fin <= now);
+        final List<AssaultTroop> bonnes = new ArrayList<>();
+        for (final AssaultTroop troupe : troupes)
+        {
+            final double portee = portee(p, garde, troupe);
+            if (troupe.isAlive() && !p.boudees.containsKey(troupe.getId()) && p.accepte(garde, troupe.blockPosition(), portee)
+                  && (!p.archere || garde.distanceTo(troupe) <= portee))
+            {
+                bonnes.add(troupe);
+            }
+        }
+        bonnes.sort(Comparator.comparingDouble(garde::distanceToSqr));
+        if (!p.archere)
+        {
+            return bonnes.isEmpty() ? null : bonnes.getFirst();
+        }
+        for (int i = 0; i < Math.min(4, bonnes.size()); i++)
+        {
+            if (garde.getSensing().hasLineOfSight(bonnes.get(i)))
+            {
+                return bonnes.get(i);
+            }
+        }
+        return null;
+    }
+
+    private static double portee(final Poste p, final AbstractEntityCitizen garde, final LivingEntity cible)
+    {
+        return p.archere ? Force.portee(Force.niveau(garde.getCitizenData()), garde, cible) : 2;
+    }
+
+    /** Nobody obeys from a bed or a chair. */
+    private static void lever(final AbstractEntityCitizen garde)
+    {
+        garde.stopRiding();
+        if (garde.getCitizenSleepHandler().isAsleep())
+        {
+            garde.getCitizenSleepHandler().onWakeUp();
+        }
+    }
+
+    /** Towards the front: a rank looks at what it waits for. */
+    private void regarder(final AbstractEntityCitizen garde)
+    {
+        final double dx = phase == Phase.REPLI ? cx - garde.getX() : ox;
+        final double dz = phase == Phase.REPLI ? cz - garde.getZ() : oz;
+        final float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        garde.setYRot(yaw);
+        garde.setYBodyRot(yaw);
+        garde.setYHeadRot(yaw);
+        garde.getLookControl().setLookAt(garde.getX() + dx * 10, garde.getEyeY(), garde.getZ() + dz * 10);
+    }
+
+    private void marcher(final Poste p, final AbstractEntityCitizen garde)
+    {
+        final MinecoloniesAdvancedPathNavigate nav = (MinecoloniesAdvancedPathNavigate) garde.getNavigation();
+        final PathResult<?> chemin = nav.getPathResult();
+        if (chemin != null && PathJobMoveToLocation.isJobFor(chemin.getJob(), p.place))
+        {
+            if (!nav.isDone())
+            {
+                return;
+            }
+            if (chemin.failedToReachDestination())
+            {
+                autrePlace(p);
+            }
+        }
+        demander(p);
+    }
+
+    private static void demander(final Poste p)
+    {
+        if (!p.enFile)
+        {
+            p.enFile = true;
+            A_ENVOYER.add(p);
+        }
+    }
+
+    private static void envoyer(final Poste p)
+    {
+        p.enFile = false;
+        final DefenseVille defense = p.defense();
+        if (defense.fermee || defense.postes.get(p.citoyen) != p)
+        {
+            return;
+        }
+        final ICitizenData citoyen = defense.ville.getCitizenManager().getCivilian(p.citoyen);
+        final AbstractEntityCitizen garde = citoyen == null ? null : citoyen.getEntity().orElse(null);
+        if (garde != null && garde.isAlive())
+        {
+            marches++;
+            EntityNavigationUtils.walkToPos(garde, p.place, 1, true, VITESSE);
+        }
+    }
+
+    private void rendre()
+    {
+        fermee = true;
+        for (final Poste p : postes.values())
+        {
+            final ICitizenData citoyen = ville.getCitizenManager().getCivilian(p.citoyen);
+            if (citoyen != null)
+            {
+                citoyen.getEntity().ifPresent(DefenseVille::liberer);
+            }
+        }
+        postes.clear();
+        dire("rend ses gardes, phase " + phase);
+    }
+
+    /** No foe, no way under his feet: his AI starts again from nothing, whoever drives it. */
+    private static void liberer(final AbstractEntityCitizen garde)
+    {
+        ((IThreatTableEntity) garde).getThreatTable().resetTable();
+        garde.setLastHurtByMob(null);
+        garde.stopUsingItem();
+        garde.getNavigation().stop();
+    }
+
+    // --- The posts ---
+
+    /** Where the blow will fall: the breach the troops will aim at, or half-way between their banner and the town hall. */
+    private void viser()
+    {
+        final WallRegistry.Wall trace = WallRegistry.get(level.getServer()).of(ville);
+        final WarAssaults.WallBreach breche = WarAssaults.viserMur(level, ville, etendard);
+        mur = breche != null;
+        enclos = mur && trace.closed() ? List.copyOf(trace.points()) : null;
+        final BlockPos hotel = ville.getCenter();
+        if (mur)
+        {
+            final double n = Math.hypot(breche.outX(), breche.outZ());
+            cx = breche.center().getX();
+            cz = breche.center().getZ();
+            ox = breche.outX() / n;
+            oz = breche.outZ() / n;
+            return;
+        }
+        final double dx = etendard.getX() - hotel.getX();
+        final double dz = etendard.getZ() - hotel.getZ();
+        final double loin = Math.max(1, Math.hypot(dx, dz));
+        ox = loin == 1 ? 0 : dx / loin;
+        oz = loin == 1 ? -1 : dz / loin;
+        double d = loin / 2;
+        while (d > ENTRES && !ville.isCoordInColony(level, BlockPos.containing(hotel.getX() + ox * d, hotel.getY(), hotel.getZ() + oz * d)))
+        {
+            d -= 4;
+        }
+        cx = hotel.getX() + ox * d;
+        cz = hotel.getZ() + oz * d;
+    }
+
+    /** How far behind the front, towards the town. */
+    private double profondeur(final double x, final double z)
+    {
+        return (cx - x) * ox + (cz - z) * oz;
+    }
+
+    private boolean dedans(final BlockPos pos)
+    {
+        return enclos == null ? profondeur(pos.getX(), pos.getZ()) > 0 : dedans(enclos, pos.getX() + 0.5, pos.getZ() + 0.5);
+    }
+
+    public static boolean dedans(final List<WallTrace.Point> mur, final double x, final double z)
+    {
+        boolean dedans = false;
+        for (int i = 0, j = mur.size() - 1; i < mur.size(); j = i++)
+        {
+            final WallTrace.Point a = mur.get(i);
+            final WallTrace.Point b = mur.get(j);
+            if (a.z() > z != b.z() > z && x < (double) (b.x() - a.x()) * (z - a.z()) / (b.z() - a.z()) + a.x())
+            {
+                dedans = !dedans;
+            }
+        }
+        return dedans;
+    }
+
+    private static double plat(final BlockPos a, final BlockPos b)
+    {
+        return Math.hypot(a.getX() - b.getX(), a.getZ() - b.getZ());
+    }
+
+    private record Boite(int x0, int z0, int x1, int z1)
+    {
+        double ecart(final double x, final double z)
+        {
+            return Math.hypot(Math.max(0, Math.max(x0 - x, x - x1)), Math.max(0, Math.max(z0 - z, z - z1)));
+        }
+    }
+
+    private Boite hotel()
+    {
+        final IBuilding hotel = ville.getBuildingManager().getTownHall();
+        if (hotel == null)
+        {
+            final BlockPos c = ville.getCenter();
+            return new Boite(c.getX() - 4, c.getZ() - 4, c.getX() + 4, c.getZ() + 4);
+        }
+        return boite(hotel);
+    }
+
+    private static Boite boite(final IBuilding batiment)
+    {
+        final BlockPos a = batiment.getCorners().getA();
+        final BlockPos b = batiment.getCorners().getB();
+        return new Boite(Math.min(a.getX(), b.getX()), Math.min(a.getZ(), b.getZ()), Math.max(a.getX(), b.getX()), Math.max(a.getZ(), b.getZ()));
+    }
+
+    private void chercher(final Phase pour)
+    {
+        champ = new Champ(pour);
+    }
+
+    /**
+     * The ground one walks on from the town hall to the front, read a little every tick: a post is given only where a guard can
+     * stand and come on foot, and never on the other side of a wall, whoever built it.
+     */
+    private final class Champ
+    {
+        private final Phase pour;
+        private final Boite hotel = hotel();
+        private final double hx = (hotel.x0 + hotel.x1) / 2.0;
+        private final double hz = (hotel.z0 + hotel.z1) / 2.0;
+        private final Deque<BlockPos> germes = new ArrayDeque<>();
+        private final Deque<BlockPos> file = new ArrayDeque<>();
+        private final LongSet vues = new LongOpenHashSet();
+        private List<BlockPos> lues = new ArrayList<>();
+        private List<BlockPos> mieux = List.of();
+
+        Champ(final Phase pour)
+        {
+            this.pour = pour;
+            final List<Boite> batiments = ville.getBuildingManager().getBuildings().values().stream().map(DefenseVille::boite).toList();
+            final List<BlockPos> tour = new ArrayList<>();
+            for (int marge = 1; marge <= 9; marge += 4)
+            {
+                for (final BlockPos pos : anneau(hotel, marge, 3))
+                {
+                    if (batiments.stream().noneMatch(b -> b.ecart(pos.getX(), pos.getZ()) == 0))
+                    {
+                        tour.add(pos);
+                    }
+                }
+            }
+            tour.sort(Comparator.comparingDouble(pos -> Math.hypot(pos.getX() - cx, pos.getZ() - cz)));
+            germes.addAll(tour);
+        }
+
+        private boolean permis(final int x, final int z)
+        {
+            if (pour == Phase.REPLI)
+            {
+                return hotel.ecart(x, z) <= COULOIR;
+            }
+            if (profondeur(x, z) < (pour == Phase.BRECHE ? -1 : mur ? 3 : 0))
+            {
+                return false;
+            }
+            if (hotel.ecart(x, z) <= 10)
+            {
+                return true;
+            }
+            final double dx = cx - hx;
+            final double dz = cz - hz;
+            final double t = Math.clamp(((x - hx) * dx + (z - hz) * dz) / Math.max(1, dx * dx + dz * dz), 0, 1);
+            return Math.hypot(x - hx - t * dx, z - hz - t * dz) <= COULOIR;
+        }
+
+        /** @return whether it is over */
+        boolean avancer(final int budget)
+        {
+            for (int i = 0; i < budget; i++)
+            {
+                if (file.isEmpty())
+                {
+                    if (lues.size() > mieux.size())
+                    {
+                        mieux = lues;
+                    }
+                    if (mieux.size() >= CASES_MIN || germes.isEmpty())
+                    {
+                        return true;
+                    }
+                    lues = new ArrayList<>();
+                    final BlockPos germe = germes.poll();
+                    if (level.hasChunk(germe.getX() >> 4, germe.getZ() >> 4))
+                    {
+                        entrer(level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, germe));
+                    }
+                    continue;
+                }
+                final BlockPos pos = file.poll();
+                lues.add(pos);
+                if (lues.size() >= CASES_MAX)
+                {
+                    mieux = lues;
+                    return true;
+                }
+                for (final Direction cote : Direction.Plane.HORIZONTAL)
+                {
+                    final BlockPos voisin = pos.relative(cote);
+                    if (permis(voisin.getX(), voisin.getZ()) && level.hasChunk(voisin.getX() >> 4, voisin.getZ() >> 4)
+                          && !entrer(voisin) && !entrer(voisin.above()))
+                    {
+                        entrer(voisin.below());
+                    }
+                }
+            }
+            return false;
+        }
+
+        /** @return whether one stands there, already seen or not */
+        private boolean entrer(final BlockPos pos)
+        {
+            if (vues.contains(pos.asLong()))
+            {
+                return true;
+            }
+            if (!marchable(pos))
+            {
+                return false;
+            }
+            vues.add(pos.asLong());
+            file.add(pos);
+            return true;
+        }
+    }
+
+    private boolean marchable(final BlockPos pieds)
+    {
+        final BlockState sol = level.getBlockState(pieds.below());
+        final VoxelShape forme = sol.getCollisionShape(level, pieds.below());
+        final double haut = forme.isEmpty() ? 0 : forme.max(Direction.Axis.Y);
+        return haut >= 0.5 && haut <= 1 && !sol.is(BlockTags.LEAVES) && !(sol.getBlock() instanceof TrapDoorBlock) && libre(pieds) && libre(pieds.above());
+    }
+
+    private boolean libre(final BlockPos pos)
+    {
+        final BlockState etat = level.getBlockState(pos);
+        return etat.isAir() || etat.getFluidState().isEmpty() && etat.getCollisionShape(level, pos).isEmpty();
+    }
+
+    /** Firm ground, as for the troops ({@link WarAssaults#debout}). */
+    private boolean ferme(final BlockPos pieds)
+    {
+        final BlockState sol = level.getBlockState(pieds.below());
+        return sol.isFaceSturdy(level, pieds.below(), Direction.UP) || sol.is(Blocks.DIRT_PATH) || sol.is(Blocks.FARMLAND);
+    }
+
+    private static List<BlockPos> anneau(final Boite b, final int marge, final int pas)
+    {
+        final List<BlockPos> tour = new ArrayList<>();
+        final int x0 = b.x0 - marge;
+        final int x1 = b.x1 + marge;
+        final int z0 = b.z0 - marge;
+        final int z1 = b.z1 + marge;
+        for (int x = x0; x <= x1; x += pas)
+        {
+            tour.add(new BlockPos(x, 0, z0));
+            tour.add(new BlockPos(x, 0, z1));
+        }
+        for (int z = z0 + pas; z <= z1 - pas; z += pas)
+        {
+            tour.add(new BlockPos(x0, 0, z));
+            tour.add(new BlockPos(x1, 0, z));
+        }
+        return tour;
+    }
+
+    private BlockPos point(final double derriere, final double cote)
+    {
+        return BlockPos.containing(cx + 0.5 - ox * derriere - oz * cote, 0, cz + 0.5 - oz * derriere + ox * cote);
+    }
+
+    /** Ranks two blocks apart, {@code devant} blocks behind the front for the first, centred on it. */
+    private List<BlockPos> rangs(final int combien, final int devant, final int parRang)
+    {
+        final List<BlockPos> places = new ArrayList<>();
+        final int rangs = Math.max(Math.min(2, combien), (combien + parRang - 1) / parRang);
+        for (int r = 0; r < rangs; r++)
+        {
+            final int n = combien / rangs + (r < combien % rangs ? 1 : 0);
+            for (int i = 0; i < n; i++)
+            {
+                places.add(point(devant + 2 * r, 2 * i - (n - 1)));
+            }
+        }
+        return places;
+    }
+
+    /** Where this kind of guard would stand in this phase if the ground were flat and bare, the front first. */
+    private List<BlockPos> voulues(final Phase pour, final boolean archeres, final int combien, final int legion)
+    {
+        if (pour == Phase.REPLI)
+        {
+            final List<BlockPos> places = new ArrayList<>();
+            for (int marge = archeres ? ARCHERES_HOTEL : LEGION_HOTEL; places.size() < combien && marge < COULOIR; marge += archeres ? 8 : 2)
+            {
+                final List<BlockPos> tour = anneau(hotel(), marge, 2);
+                tour.sort(Comparator.comparingDouble(pos -> Math.hypot(pos.getX() - cx, pos.getZ() - cz)));
+                places.addAll(tour.subList(0, Math.min(tour.size(), combien - places.size())));
+            }
+            return places;
+        }
+        if (archeres)
+        {
+            return rangs(combien, Math.max(ARCHERES_DEVANT, LEGION_DEVANT + 2 * ((legion + PAR_RANG - 1) / PAR_RANG) + 2), PAR_RANG);
+        }
+        if (pour != Phase.BRECHE)
+        {
+            return rangs(combien, LEGION_DEVANT, PAR_RANG);
+        }
+        // Two ranks of four fill the gap, the others stand right behind
+        final List<BlockPos> places = new ArrayList<>();
+        for (int i = 0; i < Math.min(8, combien); i++)
+        {
+            places.add(point(i < 4 ? 0 : 2, 2 * (i % 4) - 3));
+        }
+        if (combien > 8)
+        {
+            places.addAll(rangs(combien - 8, LEGION_DEVANT + 1, PAR_RANG));
+        }
+        return places;
+    }
+
+    private void distribuer(final Champ fini)
+    {
+        if (fini.mieux.isEmpty())
+        {
+            InterregneMod.LOGGER.warn("[défense] {} : aucun sol où poser les gardes ({})", ville.getName(), fini.pour);
+            if (fini.pour == Phase.RASSEMBLEMENT)
+            {
+                return;
+            }
+        }
+        else
+        {
+            cases = fini.mieux;
+        }
+        phase = fini.pour;
+        alerte = -1;
+        rejetees.clear();
+        gardes = WarAssaults.guardsOf(ville);
+        final List<AbstractEntityCitizen> legion = gardes.stream().filter(g -> !archere(g)).toList();
+        final List<AbstractEntityCitizen> archeres = gardes.stream().filter(DefenseVille::archere).toList();
+        // The archères already stand behind the breach
+        postes.values().removeIf(p -> phase != Phase.BRECHE || !p.archere);
+        ranger(legion, false, legion.size());
+        if (phase != Phase.BRECHE)
+        {
+            ranger(archeres, true, legion.size());
+        }
+        dire(phase + " : " + legion.size() + " légionnaires et " + archeres.size() + " archères, " + postes.size() + " postes sur " + cases.size() + " cases, front en "
+               + (int) cx + " " + (int) cz + (mur ? "" : " sans mur"));
+    }
+
+    private static boolean archere(final AbstractEntityCitizen garde)
+    {
+        return Garrison.kindOf(garde.getCitizenData()) == Garrison.ARCHERE;
+    }
+
+    /** Each place to the nearest guard still without one, the front first. */
+    private void ranger(final List<AbstractEntityCitizen> qui, final boolean archeres, final int legion)
+    {
+        final List<AbstractEntityCitizen> restent = new ArrayList<>(qui);
+        for (final BlockPos voulue : voulues(phase, archeres, qui.size(), legion))
+        {
+            final BlockPos place = libre(voulue, null);
+            if (place == null || restent.isEmpty())
+            {
+                return;
+            }
+            final AbstractEntityCitizen garde = restent.stream().min(Comparator.comparingDouble(g -> g.distanceToSqr(place.getX() + 0.5, place.getY(), place.getZ() + 0.5))).get();
+            restent.remove(garde);
+            poster(garde, archeres, place);
+        }
+    }
+
+    private Poste poster(final AbstractEntityCitizen garde, final boolean archere, final BlockPos place)
+    {
+        final Poste p = new Poste(garde.getCivilianID(), archere, place);
+        p.entite = garde.getId();
+        p.ancre = garde.position();
+        postes.put(p.citoyen, p);
+        lever(garde);
+        liberer(garde);
+        demander(p);
+        return p;
+    }
+
+    /** A guard come since the posts were given: back from his chunk, recruited, or an ally. */
+    @Nullable
+    private Poste accueillir(final AbstractEntityCitizen garde)
+    {
+        final boolean archere = archere(garde);
+        final int legion = (int) gardes.stream().filter(g -> !archere(g)).count();
+        final BlockPos place = libre(voulues(phase, archere, Math.max(1, archere ? gardes.size() - legion : legion), legion).getLast(), null);
+        return place == null ? null : poster(garde, archere, place);
+    }
+
+    private void autrePlace(final Poste p)
+    {
+        for (int dx = -1; dx <= 1; dx++)
+        {
+            for (int dz = -1; dz <= 1; dz++)
+            {
+                rejetees.add(BlockPos.asLong(p.place.getX() + dx, 0, p.place.getZ() + dz));
+            }
+        }
+        final BlockPos place = libre(p.place, p);
+        if (place != null)
+        {
+            p.place = place;
+            p.arrive = false;
+        }
+    }
+
+    /** The free place nearest to this one: firm ground, two blocks from any other post. */
+    @Nullable
+    private BlockPos libre(final BlockPos voulue, @Nullable final Poste sauf)
+    {
+        BlockPos mieux = null;
+        double ecart = Double.MAX_VALUE;
+        for (final BlockPos c : cases)
+        {
+            final double d = plat(c, voulue);
+            if (d >= ecart || rejetees.contains(BlockPos.asLong(c.getX(), 0, c.getZ())))
+            {
+                continue;
+            }
+            boolean pris = false;
+            for (final Poste autre : postes.values())
+            {
+                if (autre != sauf && plat(autre.place, c) < 1.9)
+                {
+                    pris = true;
+                    break;
+                }
+            }
+            if (!pris && ferme(c))
+            {
+                mieux = c;
+                ecart = d;
+            }
+        }
+        return mieux;
+    }
+}
