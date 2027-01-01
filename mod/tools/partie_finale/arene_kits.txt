@@ -38,6 +38,10 @@ ok arene_feu :: Duncan est dans l'arène du Feu
 2: state
 ok arene_feu :: Luca est dans l'arène du Feu
 == Mort, choix du kit, réapparition
+# L'entrée se fait en zone sûre, où aucun dégât ne passe : on en sort avant de mourir
+rcon execute in interregne:arene_feu run tp Duncan 18.5 87 0.5 -90 0
+rcon execute in interregne:arene_feu run tp Luca 21.5 87 0.5 90 0
+1: wait 100
 rcon effect give Duncan minecraft:instant_damage 1 10
 rcon effect give Luca minecraft:instant_damage 1 10
 1: wait 15
@@ -213,6 +217,8 @@ ok :mortal_strike\(recharge :: Luca lance mortal_strike
 capture 1 barre-duncan
 capture 2 barre-luca
 == Sortie
+# Pas de sortie dans les 10 s qui suivent un coup reçu
+1: wait 240
 1: say /arene quitter
 2: say /arene quitter
 1: wait 40
