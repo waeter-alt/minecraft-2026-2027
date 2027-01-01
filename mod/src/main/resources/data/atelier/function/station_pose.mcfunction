@@ -24,3 +24,5 @@ execute in interregne:donjon_2 run schedule clear atelier:station_pose_2_8
 execute in interregne:donjon_2 run schedule clear atelier:station_pose_2_9
 execute in interregne:donjon_2 run schedule clear atelier:station_pose_3
 execute in interregne:donjon_2 run schedule clear atelier:station_pose_fin
+execute in interregne:donjon_2 run scoreboard players reset * station
+execute in interregne:donjon_2 run function atelier:station_charger

@@ -158,7 +158,7 @@ def fonctions(infos, txt, cle_item):
     perso_leviers = {}
     for k in sorted(levier):
         pos = txt(levier[k])
-        tick.append(f"execute if score #l{k} suspendu matches 0 if block {pos} minecraft:lever[powered=true] run function atelier:suspendu_ss2_levier{k}")
+        tick.append(f"execute if score #l{k} suspendu matches 0 if block {pos} donjon:levier_racine[powered=true] run function atelier:suspendu_ss2_levier{k}")
         piliers = {tuple(p["ancrage"]): p for p in infos["piliers_cyan"].get(k, [])}             # les ancrages au dessus du vide arrivent avec leur pilier
         ancrages = [tuple(a) for a in infos["ancrages_cyan"][k]]
         son_levier = [f"execute positioned {pos} run playsound minecraft:block.beacon.activate master @a[distance=..40] ~ ~ ~ 1 1.4"]
@@ -205,13 +205,13 @@ def fonctions(infos, txt, cle_item):
                                                     *[f"function atelier:suspendu_ss2_l5_a{i}" for i in range(1, len(ancrages) + 1)], "function atelier:suspendu_ss2_cle_coffre"]) + "\n"
             f["suspendu_ss2_cle_coffre"] = "\n".join([
                 "# [claude-build] Le coffre de la cle de la derniere porte apparait (au milieu de la cinematique, ou tout de suite) ; on repart d'une case vide, setblock viderait un coffre deja la.",
-                f"setblock {coffre} minecraft:air", f"setblock {coffre} minecraft:chest[facing=north]{{Items:[{{Slot:13b,id:\"minecraft:tripwire_hook\",count:1,components:{cle_item}}}]}}",
+                f"setblock {coffre} minecraft:air", f"setblock {coffre} minecraft:chest[facing=north]{{Items:[{{Slot:13b,id:\"donjon:cle_rouge\",count:1,components:{cle_item}}}]}}",
                 f"execute positioned {coffre} run particle minecraft:happy_villager ~ ~0.5 ~ 0.4 0.4 0.4 0.1 30",
                 f"execute positioned {coffre} run particle minecraft:end_rod ~ ~1 ~ 0.3 0.6 0.3 0.05 25",
                 f"execute positioned {coffre} run particle minecraft:end_rod ~ ~4 ~ 0.12 4 0.12 0.01 120 force",                  # un rayon de lumiere, visible de loin
                 f"execute positioned {coffre} run playsound minecraft:block.chest.open master @a[distance=..64] ~ ~ ~ 2 1",
                 f"execute positioned {coffre} run title @a[distance=..64] title {{\"text\":\"Un coffre est apparu au fond de la salle\",\"color\":\"gold\"}}"]) + "\n"
-        reset += [f"scoreboard players set #l{k} suspendu 0", f"setblock {pos} minecraft:lever[face=floor,facing=north,powered=false]"]
+        reset += [f"scoreboard players set #l{k} suspendu 0", f"setblock {pos} donjon:levier_racine[face=floor,facing=north,powered=false]"]
         for (x, y, z) in ancrages:
             reset += [f"fill {txt((x, y, z))} {txt((x, plafond, z))} minecraft:air"]
         for p in infos["piliers_cyan"].get(k, []):                                                 # le pilier disparait : l'abime redevient vide (seulement ses cases, jamais celles d'une ile)

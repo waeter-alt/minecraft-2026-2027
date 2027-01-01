@@ -26,10 +26,14 @@ execute in interregne:donjon_1 run schedule clear atelier:suspendu_p3_glisse
 execute in interregne:donjon_1 run schedule clear atelier:suspendu_p3_fin
 execute in interregne:donjon_1 run schedule clear atelier:suspendu_pm1_glisse
 execute in interregne:donjon_1 run schedule clear atelier:suspendu_pm1_fin
-execute in interregne:donjon_1 run kill @e[distance=0..,type=minecraft:block_display,tag=porte1_dalle]
-execute in interregne:donjon_1 run kill @e[distance=0..,type=minecraft:block_display,tag=porte2_dalle]
-execute in interregne:donjon_1 run kill @e[distance=0..,type=minecraft:block_display,tag=porte3_dalle]
-execute in interregne:donjon_1 run kill @e[distance=0..,type=minecraft:block_display,tag=portem1_dalle]
+execute in interregne:donjon_1 run kill @e[distance=0..,type=donjon:porte_donjon,tag=porte1]
+execute in interregne:donjon_1 run summon donjon:porte_donjon 11.20 30 -40.50 {Tags:["porte1","suspendu_porte"],Rotation:[52.4f,0f],Couleur:0,Largeur:7.0f,Hauteur:8.0f}
+execute in interregne:donjon_1 run kill @e[distance=0..,type=donjon:porte_donjon,tag=porte2]
+execute in interregne:donjon_1 run summon donjon:porte_donjon -12.50 30 -42.00 {Tags:["porte2","suspendu_porte"],Rotation:[-49.4f,0f],Couleur:1,Largeur:7.0f,Hauteur:8.0f}
+execute in interregne:donjon_1 run kill @e[distance=0..,type=donjon:porte_donjon,tag=porte3]
+execute in interregne:donjon_1 run summon donjon:porte_donjon -1.00 30 -47.00 {Tags:["porte3","suspendu_porte"],Rotation:[0.0f,0f],Couleur:2,Largeur:12.0f,Hauteur:8.0f}
+execute in interregne:donjon_1 run kill @e[distance=0..,type=donjon:porte_donjon,tag=portem1]
+execute in interregne:donjon_1 run summon donjon:porte_donjon 7.50 2 -9.00 {Tags:["portem1","suspendu_porte"],Rotation:[0.0f,0f],Couleur:0,Largeur:11.0f,Hauteur:8.0f}
 execute in interregne:donjon_1 run place template atelier:suspendu_porte1 9 30 -43
 execute in interregne:donjon_1 run place template atelier:suspendu_porte2 -15 30 -45
 execute in interregne:donjon_1 run place template atelier:suspendu_porte3 -7 30 -48
@@ -49,12 +53,12 @@ execute in interregne:donjon_1 run setblock 3 14 -35 minecraft:note_block[instru
 execute in interregne:donjon_1 run setblock 3 14 -33 minecraft:note_block[instrument=bit,note=10,powered=false]
 execute in interregne:donjon_1 run setblock 3 14 -31 minecraft:note_block[instrument=iron_xylophone,note=12,powered=false]
 execute in interregne:donjon_1 run setblock 3 14 -29 minecraft:note_block[instrument=xylophone,note=15,powered=false]
-execute in interregne:donjon_1 run clear @a[distance=0..] minecraft:tripwire_hook[minecraft:custom_name='"Clé bleu"']
-execute in interregne:donjon_1 run clear @a[distance=0..] minecraft:tripwire_hook[minecraft:custom_name='"Clé jaune"']
-execute in interregne:donjon_1 run clear @a[distance=0..] minecraft:tripwire_hook[minecraft:custom_name='"Clé rouge"']
+execute in interregne:donjon_1 run clear @a[distance=0..] donjon:cle_bleue
+execute in interregne:donjon_1 run clear @a[distance=0..] donjon:cle_jaune
+execute in interregne:donjon_1 run clear @a[distance=0..] donjon:cle_rouge
 execute in interregne:donjon_1 run tellraw @a[distance=0..] {"text":"Donjon remis à zéro.","color":"gray"}
 execute in interregne:donjon_1 run scoreboard players set #l1 suspendu 0
-execute in interregne:donjon_1 run setblock 122 -17 -44 minecraft:lever[face=floor,facing=north,powered=false]
+execute in interregne:donjon_1 run setblock 122 -17 -44 donjon:levier_racine[face=floor,facing=north,powered=false]
 execute in interregne:donjon_1 run fill 90 -15 -28 90 -6 -28 minecraft:air
 execute in interregne:donjon_1 run fill 82 -15 -22 82 -6 -22 minecraft:air
 execute in interregne:donjon_1 run fill 89 -61 -30 91 -18 -30 minecraft:air
@@ -64,10 +68,10 @@ execute in interregne:donjon_1 run fill 88 -61 -27 92 -18 -27 minecraft:air
 execute in interregne:donjon_1 run fill 89 -61 -26 91 -18 -26 minecraft:air
 execute in interregne:donjon_1 run setblock 90 -16 -28 minecraft:air
 execute in interregne:donjon_1 run scoreboard players set #l2 suspendu 0
-execute in interregne:donjon_1 run setblock 62 -16 -16 minecraft:lever[face=floor,facing=north,powered=false]
+execute in interregne:donjon_1 run setblock 62 -16 -16 donjon:levier_racine[face=floor,facing=north,powered=false]
 execute in interregne:donjon_1 run fill 88 -15 -56 88 -6 -56 minecraft:air
 execute in interregne:donjon_1 run scoreboard players set #l3 suspendu 0
-execute in interregne:donjon_1 run setblock 87 -17 -60 minecraft:lever[face=floor,facing=north,powered=false]
+execute in interregne:donjon_1 run setblock 87 -17 -60 donjon:levier_racine[face=floor,facing=north,powered=false]
 execute in interregne:donjon_1 run fill 112 -15 14 112 -6 14 minecraft:air
 execute in interregne:donjon_1 run fill 119 -15 41 119 -6 41 minecraft:air
 execute in interregne:donjon_1 run fill 111 -61 12 113 -18 12 minecraft:air
@@ -77,10 +81,10 @@ execute in interregne:donjon_1 run fill 110 -61 15 114 -18 15 minecraft:air
 execute in interregne:donjon_1 run fill 111 -61 16 113 -18 16 minecraft:air
 execute in interregne:donjon_1 run setblock 112 -16 14 minecraft:air
 execute in interregne:donjon_1 run scoreboard players set #l4 suspendu 0
-execute in interregne:donjon_1 run setblock 47 -17 61 minecraft:lever[face=floor,facing=north,powered=false]
+execute in interregne:donjon_1 run setblock 47 -17 61 donjon:levier_racine[face=floor,facing=north,powered=false]
 execute in interregne:donjon_1 run fill 45 -15 92 45 -6 92 minecraft:air
 execute in interregne:donjon_1 run scoreboard players set #l5 suspendu 0
-execute in interregne:donjon_1 run setblock 27 -17 100 minecraft:lever[face=floor,facing=north,powered=false]
+execute in interregne:donjon_1 run setblock 27 -17 100 donjon:levier_racine[face=floor,facing=north,powered=false]
 execute in interregne:donjon_1 run fill 75 -15 93 75 -6 93 minecraft:air
 execute in interregne:donjon_1 run fill 97 -15 91 97 -6 91 minecraft:air
 execute in interregne:donjon_1 run fill 119 -15 89 119 -6 89 minecraft:air

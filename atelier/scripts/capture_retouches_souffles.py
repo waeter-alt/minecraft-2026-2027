@@ -80,6 +80,12 @@ def differences(bloc, pose, dynamiques, cases):
     return trouve
 
 
+def nouvelles_retouches(bloc, pose, gardees, dynamiques, cases):
+    """Ce qui n'est ni la pose de ce monde, ni une retouche deja gardee. Un monde pose avant ces retouches a encore les blocs d'avant : ils
+    sont a leur place, les garder effacerait les retouches (302 sur 304, a l'essai du 30/12 sur une Tour construite sans elles)."""
+    return {p: b for p, b in differences(bloc, pose, dynamiques, cases).items() if p not in gardees or not meme(b, gardees[p])}
+
+
 def pose_du_monde(save):
     """Ce qui a ete pose DANS CE MONDE : les structures de son datapack, aux places que disent ses fonctions de pose (gabarit)."""
     dp = Path(save) / "datapacks/atelier/data/atelier"
@@ -104,7 +110,6 @@ def main():
     if not pose:
         sys.exit("Le datapack du monde n'a pas de fonctions de pose : impossible de savoir ce qui y a ete pose.")
     gardees = souffles_retouches.charger()
-    pose.update(gardees)                                          # une retouche deja gardee n'est pas une nouvelle difference
     # les cases que changent les fonctions DE CE MONDE (pas celles de la version qu'on s'apprete a poser)
     fonctions = Path(args.monde) / "datapacks/atelier/data/atelier/function"
     dynamiques = cases_dynamiques({f.stem: f.read_text(encoding="utf-8") for f in fonctions.glob("souffles_*.mcfunction")})
@@ -112,7 +117,7 @@ def main():
     o = ds.ORIGINE
     (x0, y0, z0), (x1, y1, z1) = ds.BORNES
     cases = ((x, y, z) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1) for z in range(z0, z1 + 1))
-    nouvelles = differences(lambda p: monde.bloc(p[0] + o[0], p[1] + o[1], p[2] + o[2]), pose, dynamiques, cases)
+    nouvelles = nouvelles_retouches(lambda p: monde.bloc(p[0] + o[0], p[1] + o[1], p[2] + o[2]), pose, gardees, dynamiques, cases)
     souffles_retouches.enregistrer({**gardees, **nouvelles})
     par_nom = {}
     for b in nouvelles.values():

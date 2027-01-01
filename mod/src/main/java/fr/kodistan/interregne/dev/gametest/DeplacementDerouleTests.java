@@ -23,6 +23,7 @@ import com.minecolonies.core.colony.buildings.modules.BuildingModules;
 import com.minecolonies.core.colony.buildings.workerbuildings.BuildingCrusher;
 import com.minecolonies.core.colony.buildings.workerbuildings.BuildingMiner;
 import com.minecolonies.core.colony.workorders.WorkOrderBuilding;
+import com.minecolonies.core.util.ChunkDataHelper;
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.ConstructionSite;
@@ -312,6 +313,8 @@ public final class DeplacementDerouleTests
             {
                 if (b != ville.getBuildingManager().getTownHall())
                 {
+                    // Seul, removeBuilding garde ses terres (en jeu, c'est la destruction qui les rend) : le type suivant les trouverait sous lui
+                    ChunkDataHelper.claimBuildingChunks((Colony) ville, false, b.getPosition(), b.getClaimRadius(b.getBuildingLevel()), b.getCorners());
                     ville.getBuildingManager().removeBuilding(b, Set.of());
                 }
             }
