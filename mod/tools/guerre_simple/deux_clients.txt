@@ -22,7 +22,7 @@ rcon diplomatie guerre $A $D true
 rcon war assaut-de $A $D $LEG $ARC
 attends 30 \[bataille\] début .*heure=(?P<DEBUT>\d+) :: bataille commencée
 cadre 1 Duncan rassemblement
-cadre 2 Luca repli
+cadre 2 Luca repli defense-avant
 attends 600 \[bataille\] brèche :: mur ouvert
 cadre 1 Duncan breche
 cadre 2 Luca breche

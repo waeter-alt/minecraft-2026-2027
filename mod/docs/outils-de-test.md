@@ -460,6 +460,8 @@ Les mêmes outils à la main, sur n'importe quel monde de test (commandes de dev
 - **Table des forces** : de vrais duels en boîte fermée, au-dessus de la ville, 60 s par niveau, les deux camps soignés à chaque tick. « Coup » est le dégât avant l'armure, « perdu/coup » la vie vraiment ôtée, « cadence » les ticks entre deux coups (ou deux flèches), « écart » la dispersion des flèches dans l'unité de `AbstractArrow.shoot`. Les dernières lignes opposent des troupes de niveau 5 au contingent d'une alliée, dans une ville aux écoles de niveau 1.
 - **Immobile** : resté dans 2 blocs sans coup donné ni reçu, sans bâtiment entamé à portée, et, pour un garde, hors de son poste fixe. Le relevé ne juge pas : un garde de caserne sans ordre y figure aussi.
 - **Front** : le milieu des troupes en vie ou la cible du moment, le plus proche des deux.
+- **Ticks** : juger le mode réduit. Avec des clients, chaque image déplace une caméra, et les terrains qu'elle charge comptent dans la bataille.
+- **Issue** : elle change d'un passage à l'autre, et peut-être aussi selon qu'un joueur est là ou non (MineColonies endort en partie une ville sans joueur). Un seul passage ne dit pas qui gagne.
 - **« repli »** est pour l'instant le moment où le gros des troupes passe le mur.
 
 ---

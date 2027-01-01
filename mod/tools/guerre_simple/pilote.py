@@ -8,7 +8,7 @@
 #   fenetre <nom> <a> <b>       fenêtre de ticks entre deux heures en millisecondes (variables captées par « attends »)
 #   ticks                       médiane, 99e centile et pire de chaque fenêtre, écrits dans ticks.txt
 #   montre <fichier>            recopie un fichier du dossier du passage dans le compte rendu
-#   cadre N <joueur> <moment>   place le client N devant le rassemblement, la brèche ou le repli, puis en garde l'image
+#   cadre N <joueur> <moment> [nom]   place le client N devant le rassemblement, la brèche ou le repli, puis en garde l'image
 # Lancé par guerre_simple.sh, jamais seul (verrou, drapeau, ménage).
 import json, os, re, shutil, sys, time
 
@@ -118,11 +118,11 @@ class Guerre(pf.Partie):
                 with open(chemin, encoding="utf-8", errors="replace") as f:
                     self.say("--- %s (écrit à %s)\n%s" % (arg, time.strftime("%H:%M:%S", time.localtime(os.path.getmtime(chemin))), f.read().rstrip()))
         elif verbe == "cadre":
-            n, joueur, moment = arg.split()
+            n, joueur, moment, *nom = arg.split()
             super().run("rcon war banc cadre %s %s" % (joueur, moment))
             self.check("ok-rcon", "Cadré", "client %s devant : %s" % (n, moment), self.rcon_last)
             super().run("dors 4")
-            super().run("capture %s %s-%s" % (n, moment, joueur.lower()))
+            super().run("capture %s %s-%s" % (n, nom[0] if nom else moment, joueur.lower()))
         return True
 
 
