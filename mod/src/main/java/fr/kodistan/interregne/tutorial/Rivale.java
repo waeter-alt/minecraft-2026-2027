@@ -86,6 +86,8 @@ public final class Rivale
     private static final int MESSAGER_TICKS = 10 * 20;
     /** A town used once, always the same: plans without a cellar, checked one by one (docs/tutoriel.md). */
     private static final String STYLE = "Nordic Spruce";
+    /** Our own pack: the only one with a Dépôt. */
+    private static final String PACK_DEPOT = "Couronne Vacante";
     private static final String HOTEL = "fundamentals/townhall1.blueprint";
     /** Ground made flat before its first building: its buildings and its wall stand on it, the slope begins beyond. */
     private static final int PLAT = 70;
@@ -167,7 +169,7 @@ public final class Rivale
         {
             return;
         }
-        Tutorial.aRefaire(attacker, List.of(Parcours.GUERRE, Parcours.ASSAUT));
+        Tutorial.aRefaire(attacker, List.of(Parcours.ATTAQUE));
         relacher(server.overworld(), e);
     }
 
@@ -186,8 +188,8 @@ public final class Rivale
 
     // --- Hooks ---
 
-    /** {@code Guerres}: the player attacks his rival (free). */
-    public static void onDeclaration(final MinecraftServer server, final IColony ville, final IColony rival, @Nullable final ServerPlayer player)
+    /** {@code Guerres}: the player attacks his rival (free), his troops set off. */
+    public static void onAttaque(final MinecraftServer server, final IColony ville, final IColony rival, @Nullable final ServerPlayer player)
     {
         final RivaleData.Entree e = RivaleData.get(server).entreeSiPresente(ville.getID());
         if (e == null || e.rivale != rival.getID())
@@ -195,18 +197,9 @@ public final class Rivale
             return;
         }
         forcer(server.overworld(), e);
-        Tutorial.onGuerre(ville, player, Parcours.GUERRE);
+        ZoneDeBataille.ouvrir(server.overworld(), ville, rival);
+        Tutorial.onGuerre(ville, player, Parcours.ATTAQUE);
         envoyer(server, ville, e);
-    }
-
-    /** {@code Guerres}: troops set off against the rival. */
-    public static void onDepart(final MinecraftServer server, final IColony ville, final IColony rival)
-    {
-        if (estRivaleDe(server, ville.getID(), rival.getID()))
-        {
-            ZoneDeBataille.ouvrir(server.overworld(), ville, rival);
-            Tutorial.onGuerre(ville, null, Parcours.ASSAUT);
-        }
     }
 
     /** Blocks from the rival's centre at which a member of the town sets off the assault that waits for him. */
@@ -246,7 +239,7 @@ public final class Rivale
         final RivaleData.Entree e = RivaleData.get(server).entreeSiPresente(ville.getID());
         if (e != null && e.rivale == rival && e.phase == RivaleData.VENGEANCE)
         {
-            Tutorial.aRefaire(ville, List.of(Parcours.ASSAUT));
+            Tutorial.aRefaire(ville, List.of(Parcours.ATTAQUE));
         }
     }
 
@@ -305,6 +298,7 @@ public final class Rivale
             // Whatever the way here (an admin's war), a rival gone attacks no more: its assault counts as repelled
             Tutorial.onGuerre(winner, null, Parcours.REPOUSSE);
             Tutorial.onGuerre(winner, null, Parcours.CONQUETE);
+            Butin.bilan(server, winner, prise);
             envoyer(server, winner, prise);
         }
     }
@@ -851,8 +845,8 @@ public final class Rivale
 
     // --- Building ---
 
-    /** A building of the rival, on the side {@code (dx, dz)} of its town hall. */
-    private record Plan(com.minecolonies.api.colony.buildings.registry.BuildingEntry type, String chemin, int dx, int dz)
+    /** A building of the rival, on the side {@code (dx, dz)} of its town hall, from this pack. */
+    private record Plan(com.minecolonies.api.colony.buildings.registry.BuildingEntry type, String pack, String chemin, int dx, int dz)
     {
     }
 
@@ -884,7 +878,7 @@ public final class Rivale
 
     /**
      * One step of the rival's building, a step a call (each site is finished at once): its ground made flat, then its town
-     * hall up to level 2, three huts around it, then a free wall. The ground first: made flat afterwards, it left one house at
+     * hall up to level 2, four huts around it, then a free wall. The ground first: made flat afterwards, it left one house at
      * the bottom of a pit and another on a mound (Duncan, 2026-12-26). True once nothing is left to do.
      */
     public static boolean batir(final ServerLevel level, final IColony ville, final IColony rival, final RivaleData.Entree e)
@@ -924,10 +918,10 @@ public final class Rivale
         final double[] front = front(ville, rival);
         for (final Plan plan : plans(front))
         {
-            final Blueprint dessin = StructurePacks.getBlueprint(STYLE, plan.chemin(), true, level.registryAccess());
+            final Blueprint dessin = StructurePacks.getBlueprint(plan.pack(), plan.chemin(), true, level.registryAccess());
             if (dessin == null)
             {
-                InterregneMod.LOGGER.error("Rivale du tuto : plan {} {} introuvable", STYLE, plan.chemin());
+                InterregneMod.LOGGER.error("Rivale du tuto : plan {} {} introuvable", plan.pack(), plan.chemin());
                 continue;
             }
             final BlockPos pos = ancre(aCote(level, hotel, dessin, plan), dessin);
@@ -951,7 +945,7 @@ public final class Rivale
         for (final IBuilding b : rival.getBuildingManager().getBuildings().values())
         {
             // The merged barracks digs a trench one block deep along its edge
-            final Blueprint dessin = StructurePacks.getBlueprint(STYLE, niveau(b.getBlueprintPath(), b.getBuildingLevel()), true, level.registryAccess());
+            final Blueprint dessin = StructurePacks.getBlueprint(b.getStructurePack(), niveau(b.getBlueprintPath(), b.getBuildingLevel()), true, level.registryAccess());
             if (dessin != null)
             {
                 fr.kodistan.interregne.colony.DemolitionSite.reboucher(level, b.getPosition(), dessin);
@@ -961,7 +955,17 @@ public final class Rivale
         level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
           net.minecraft.world.phys.AABB.encapsulatingFullBlocks(hotel.getCorners().getA(), hotel.getCorners().getB()).inflate(3)).forEach(net.minecraft.world.entity.Entity::discard);
         ATTENTE.remove(rival.getID());
+        if (!aSonDepot(rival))
+        {
+            InterregneMod.LOGGER.warn("Rivale du tuto : {} n'a pas de dépôt, ses caisses viendront à la victoire", rival.getName());
+        }
         return true;
+    }
+
+    /** Whether the rival has the Dépôt whose fall gives its crates. */
+    static boolean aSonDepot(final IColony rival)
+    {
+        return rival.getBuildingManager().getBuildings().values().stream().anyMatch(fr.kodistan.interregne.region.BuildingDepotRegional.class::isInstance);
     }
 
     /** Makes the town's ground flat at the height of its town hall, over several seconds; true once done. */
@@ -1049,15 +1053,21 @@ public final class Rivale
         return new double[] {dx / n, dz / n};
     }
 
-    /** The barracks behind the town hall seen from the player's town, a house on each side: along the grid, never at an angle. */
+    /**
+     * Seen from the player's town: the barracks behind the town hall, the Dépôt on one side, a house on the other and one
+     * behind it. Along the grid, never at an angle; the Dépôt is as wide as the barracks, at a corner the wall would leave
+     * the flat ground.
+     */
     private static List<Plan> plans(final double[] f)
     {
         final boolean enX = Math.abs(f[0]) > Math.abs(f[1]);
         final int bx = enX ? -(int) Math.signum(f[0]) : 0;
         final int bz = enX ? 0 : f[1] < 0 ? 1 : -1;
         final var maison = com.minecolonies.api.colony.buildings.ModBuildings.home.get();
-        return List.of(new Plan(com.minecolonies.api.colony.buildings.ModBuildings.barracks.get(), "military/barracks1.blueprint", bx, bz),
-          new Plan(maison, "fundamentals/residence1.blueprint", bz, bx), new Plan(maison, "fundamentals/residence1.blueprint", -bz, -bx));
+        return List.of(new Plan(com.minecolonies.api.colony.buildings.ModBuildings.barracks.get(), STYLE, "military/barracks1.blueprint", bx, bz),
+          new Plan(fr.kodistan.interregne.region.Crates.DEPOT_ENTRY.get(), PACK_DEPOT, "regions/depot1.blueprint", bz, bx),
+          new Plan(maison, STYLE, "fundamentals/residence1.blueprint", -bz, -bx),
+          new Plan(maison, STYLE, "fundamentals/residence1.blueprint", bx - bz, bz - bx));
     }
 
     @Nullable
@@ -1069,7 +1079,7 @@ public final class Rivale
         {
             return null;
         }
-        hut.setStructurePack(StructurePacks.getStructurePack(STYLE));
+        hut.setStructurePack(StructurePacks.getStructurePack(plan.pack()));
         hut.setBlueprintPath(plan.chemin());
         hut.setRotationMirror(RotationMirror.NONE);
         // After its plan: this registers the building, which reads the plan at once ("Error loading blueprint" without one)
@@ -1081,7 +1091,7 @@ public final class Rivale
         }
         if (building != null)
         {
-            building.setStructurePack(STYLE);
+            building.setStructurePack(plan.pack());
             building.setBlueprintPath(plan.chemin());
             building.setRotationMirror(RotationMirror.NONE);
         }
@@ -1101,6 +1111,9 @@ public final class Rivale
             {
                 r = Math.max(r, Math.abs(d) + WallLevels.WIDTH + 4);
             }
+            // The cut corner runs along |x| + |z| = 3r/2
+            final int coin = Math.max(Math.abs(p.getX() - c.getX()), Math.abs(q.getX() - c.getX())) + Math.max(Math.abs(p.getZ() - c.getZ()), Math.abs(q.getZ() - c.getZ()));
+            r = Math.max(r, (coin + 2 * WallLevels.WIDTH + 4) * 2 / 3);
         }
         final int large = r + 12;
         for (; r <= large && WallRegistry.get(level.getServer()).of(rival) == null; r += 4)
@@ -1288,7 +1301,7 @@ public final class Rivale
         }
         if (e != null && e.phase == RivaleData.VENGEANCE)
         {
-            return "Assaut déjà repoussé : déclare la guerre à " + e.nom + ".";
+            return "Assaut déjà repoussé : attaque " + e.nom + ".";
         }
         if (e == null && !doitCommencer(server, ville))
         {
@@ -1413,7 +1426,8 @@ public final class Rivale
             case RivaleData.DETRUITE -> RivaleSyncPayload.DETRUITE;
             default -> RivaleSyncPayload.EN_ROUTE;
         };
-        return new RivaleSyncPayload(e.nom, e.centre.asLong(), phase, e.messager == null ? 0L : e.messagerPos.asLong());
+        final IColony rival = e.batie ? colonie(level, e.rivale) : null;
+        return new RivaleSyncPayload(e.nom, e.centre.asLong(), phase, e.messager == null ? 0L : e.messagerPos.asLong(), rival == null || aSonDepot(rival));
     }
 
     private static void envoyer(final MinecraftServer server, final IColony ville, final RivaleData.Entree e)

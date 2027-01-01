@@ -303,6 +303,7 @@ public final class Diplomacy
      */
     public static void victory(final MinecraftServer server, final IColony winner, final IColony loser)
     {
+        fr.kodistan.interregne.tutorial.Butin.solder(server, winner, loser);
         settle(server, winner, loser, WarRecapPayload.CONQUETE, loser.getName() + " est tombée : " + winner.getName() + " a pris son hôtel de ville.", 0, true);
         fr.kodistan.interregne.tutorial.Rivale.onVictoire(server, winner, loser);
     }
@@ -391,7 +392,7 @@ public final class Diplomacy
             }
             final WarRecapPayload recap = new WarRecapPayload(won, outcome, winner.getName(), loser.getName(), winnerFlag, loserFlag, duration,
               (int) tally[Wars.SENT], (int) tally[Wars.LOST], (int) tally[Wars.DESTROYED], tally[Wars.LOOT],
-              (int) tally[Wars.FALLEN], tribute, influence, shieldTicks, aid[0], aid[1]);
+              (int) tally[Wars.FALLEN], tribute, influence, shieldTicks, aid[0], aid[1], (int) tally[Wars.CRATES]);
             if (outcome == WarRecapPayload.CONQUETE && fr.kodistan.interregne.tutorial.Rivale.estRivale(server, loser.getID()))
             {
                 // The rival's town falls to ruins now: the screen would hide it

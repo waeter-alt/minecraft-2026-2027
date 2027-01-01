@@ -298,7 +298,7 @@ public final class GrisemontTests
                 helper.assertTrue(Garrison.welcomeBack(m.server(), m.ville(), Garrison.LEGIONNAIRE, 1), "garnison du joueur : soldat " + i + " refusé");
             }
             GuerreEssai.ouvrir(m.server(), m.ville(), rival);
-            Rivale.onDeclaration(m.server(), m.ville(), rival, m.joueur());
+            Rivale.onAttaque(m.server(), m.ville(), rival, m.joueur());
         });
         helper.runAfterDelay(40, () -> etape(helper, m, () -> {
             final IColony rival = rivale(m, e);
@@ -408,7 +408,7 @@ public final class GrisemontTests
                 helper.assertTrue(Garrison.welcomeBack(m.server(), m.ville(), Garrison.LEGIONNAIRE, 1), "garnison du joueur : soldat " + i + " refusé");
             }
             GuerreEssai.ouvrir(m.server(), m.ville(), rival);
-            Rivale.onDeclaration(m.server(), m.ville(), rival, m.joueur());
+            Rivale.onAttaque(m.server(), m.ville(), rival, m.joueur());
         });
         helper.runAfterDelay(40, () -> etape(helper, m, () -> {
             final IColony rival = rivale(m, e);

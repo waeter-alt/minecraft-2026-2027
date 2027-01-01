@@ -128,7 +128,7 @@ public final class Batiments
     private static boolean aAttaquer(final Contexte ctx)
     {
         final Parcours.Tache tache = ctx.tache();
-        return action(tache, Parcours.GUERRE) || action(tache, Parcours.ASSAUT) || action(tache, Parcours.CONQUETE) && ctx.oui(Cartes.RELANCER);
+        return action(tache, Parcours.ATTAQUE);
     }
 
     /**

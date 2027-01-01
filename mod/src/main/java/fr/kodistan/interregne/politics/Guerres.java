@@ -157,8 +157,7 @@ public final class Guerres
         partir(server, ville, cible, legionnaires, archeres, prix.influence(), prix.revanche(), prix.route() > 0 ? route[0] : null);
         if (tuto)
         {
-            Rivale.onDeclaration(server, ville, cible, player);
-            Rivale.onDepart(server, ville, cible);
+            Rivale.onAttaque(server, ville, cible, player);
         }
         return null;
     }
@@ -182,8 +181,7 @@ public final class Guerres
         partir(server, attaquante, cible, legionnaires, archeres, 0, 0, null);
         if (tuto)
         {
-            Rivale.onDeclaration(server, attaquante, cible, null);
-            Rivale.onDepart(server, attaquante, cible);
+            Rivale.onAttaque(server, attaquante, cible, null);
         }
         return null;
     }

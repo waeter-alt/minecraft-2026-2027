@@ -154,6 +154,11 @@ public final class Effondrement extends SavedData
             {
                 continue;
             }
+            if (b instanceof fr.kodistan.interregne.region.BuildingDepotRegional depot)
+            {
+                // Its hidden motor is in no plan: nothing below would take it down
+                fr.kodistan.interregne.region.DepotDecor.retirer(level, depot);
+            }
             final BoundingBox boite = batiment(level, b, b == hotel ? 0 : debut, pas);
             if (boite != null)
             {

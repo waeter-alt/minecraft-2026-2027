@@ -265,7 +265,7 @@ public final class GesteHud
                 // Done with the wand, which opens in the town only
                 case Parcours.CHEMIN, Parcours.TERRASSEMENT, Parcours.MURAILLE, Parcours.DECORE -> horsDeSaVille() ? "townhall" : null;
                 // The war act: its own hub page, the rival's town hall, or nothing during its assault
-                default -> fr.kodistan.interregne.client.tutorial.conseils.Cartes.cibleGuerre(tache.cle(), ClientTutorial.phaseRivale(), tache.cle().equals(Parcours.CONQUETE) && ClientTutorial.relancer());
+                default -> fr.kodistan.interregne.client.tutorial.conseils.Cartes.cibleGuerre(tache.cle(), ClientTutorial.phaseRivale());
             };
             // Far from home (back from the rival's ruins), or where the wand stays closed: the arrow leads back to the town hall
             case BATIR -> tache.nombre() == 1 && tache.niveau() > 1 && !CarteHud.chantierNiveau2() ? tache.cle()

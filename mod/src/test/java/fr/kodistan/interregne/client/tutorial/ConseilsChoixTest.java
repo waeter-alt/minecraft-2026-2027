@@ -409,7 +409,7 @@ class ConseilsChoixTest
 
     private static E finAtteinte()
     {
-        return guerre().action(Parcours.REPOUSSE).action(Parcours.GUERRE).action(Parcours.ASSAUT).action(Parcours.CONQUETE);
+        return guerre().action(Parcours.REPOUSSE).action(Parcours.ATTAQUE).action(Parcours.CONQUETE);
     }
 
     /** The town knows how to defend itself: the war act opens (tuto n°2). */
@@ -440,14 +440,11 @@ class ConseilsChoixTest
         assertEquals(Anchors.ATTAQUER_VALIDER, Batiments.attaquer(visibles(repousse.ctx(true), Anchors.ATTAQUER_VALIDER)).ancre());
         assertNull(Batiments.attaquer(repousse.ctx(true)));
 
-        // Troops out: no frame; the attack lost: the whole of it again
-        final E prendre = repousse.action(Parcours.GUERRE).action(Parcours.ASSAUT);
-        final Contexte dehors = avec(prendre.ctx(true), phase, "4", "page", "DIPLOMACY", "relancer", "non");
+        // Troops out: no frame. An attack lost takes « attaque » back, and the whole of it starts again
+        final E prendre = repousse.action(Parcours.ATTAQUE);
+        final Contexte dehors = avec(prendre.ctx(true), phase, "4", "page", "DIPLOMACY");
         assertNull(Batiments.hub(visibles(dehors, Anchors.DIPLO_ATTAQUER)));
         assertNull(Batiments.attaquer(visibles(dehors, Anchors.ATTAQUER_VALIDER)));
-        final Contexte perdue = avec(prendre.ctx(true), phase, "4", "page", "DIPLOMACY", "relancer", "oui");
-        assertEquals(Anchors.DIPLO_ATTAQUER, Batiments.hub(visibles(perdue, Anchors.DIPLO_ATTAQUER)).ancre());
-        assertEquals(Anchors.ATTAQUER_VALIDER, Batiments.attaquer(visibles(perdue, Anchors.ATTAQUER_VALIDER)).ancre());
     }
 
     @Test

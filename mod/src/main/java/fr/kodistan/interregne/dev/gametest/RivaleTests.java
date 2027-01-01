@@ -142,10 +142,10 @@ public final class RivaleTests
             final String refus = GuerreEssai.attaquer(m.joueur, m.ville, rival, 0, 0);
             helper.assertTrue(refus == null, "attaque sans soldat refusée : " + refus);
             helper.assertTrue(Influence.get(m.server, m.ville.getID()) == influence, "l'attaque a coûté de l'Influence");
-            helper.assertTrue(actions(m).contains(Parcours.GUERRE) && actions(m).contains(Parcours.ASSAUT), "« guerre » ou « assaut » pas compté : " + actions(m));
+            helper.assertTrue(actions(m).contains(Parcours.ATTAQUE), "« attaque » pas compté : " + actions(m));
             final String reddition = Diplomacy.apply(m.joueur, m.ville, rival, DiplomacyActionPayload.SE_RENDRE);
             helper.assertTrue(reddition == null && !WarMarches.marching(m.ville.getID(), rival.getID()), "reddition à la rivale refusée, ou troupes restées : " + reddition);
-            helper.assertTrue(!actions(m).contains(Parcours.GUERRE) && !actions(m).contains(Parcours.ASSAUT), "il s'est rendu, et la carte ne redemande pas l'attaque");
+            helper.assertTrue(!actions(m).contains(Parcours.ATTAQUE), "il s'est rendu, et la carte ne redemande pas l'attaque");
             helper.assertTrue(GuerreEssai.attaquer(m.joueur, m.ville, rival, 0, 0) == null, "seconde attaque refusée");
             final int vus = PillagesTests.synchro(m.server, m.ville).entries().stream().filter(v -> v.id() == rival.getID()).findFirst().orElseThrow().troupes();
             helper.assertTrue(vus == Rivale.RENFORTS_LEGION.size() + Rivale.RENFORTS_ARCHERES.size(), vus + " soldats affichés pendant la marche, sans les renforts offerts");

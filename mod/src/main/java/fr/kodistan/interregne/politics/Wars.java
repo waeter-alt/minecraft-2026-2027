@@ -57,7 +57,7 @@ public final class Wars extends SavedData
     private final Map<Long, long[]> stats = new HashMap<>();
 
     /** Indices into a war's stats. */
-    public static final int SENT = 0, LOST = 1, DESTROYED = 2, LOOT = 3, FALLEN = 4, STAT_COUNT = 5;
+    public static final int SENT = 0, LOST = 1, DESTROYED = 2, LOOT = 3, FALLEN = 4, CRATES = 5, STAT_COUNT = 6;
 
     public static Wars get(final MinecraftServer server)
     {
@@ -171,10 +171,11 @@ public final class Wars extends SavedData
     }
 
     /**
-     * Adds the finished battle of this war to its tally: troops sent and lost, buildings destroyed, crowns looted and
-     * defenders fallen. Ignored when there is no such war (an assault ended by the war itself).
+     * Adds the finished battle of this war to its tally: troops sent and lost, buildings destroyed, crowns and crates
+     * looted, and defenders fallen. Ignored when there is no such war (an assault ended by the war itself).
      */
-    public void record(final int attacker, final int defender, final int sent, final int lost, final int destroyed, final long loot, final int fallen)
+    public void record(final int attacker, final int defender, final int sent, final int lost, final int destroyed, final long loot, final int fallen,
+                       final int crates)
     {
         final long key = key(attacker, defender);
         if (!wars.containsKey(key))
@@ -187,6 +188,7 @@ public final class Wars extends SavedData
         tally[DESTROYED] += destroyed;
         tally[LOOT] += loot;
         tally[FALLEN] += fallen;
+        tally[CRATES] += crates;
         setDirty();
     }
 

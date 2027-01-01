@@ -753,14 +753,8 @@ public final class ClientTutorial
         return entry != null && entry.etat().guerre() && entry.attaquante() ? entry : null;
     }
 
-    /** Always false: a lost assault ends the war, and the whole attack is to do again (T8 takes this fact out of the cards). */
-    public static boolean relancer()
-    {
-        return false;
-    }
-
     /**
-     * The war act's facts for the card and the bubbles (Cartes.RIVALE_NOM, RIVALE_PHASE, RELANCER).
+     * The war act's facts for the card and the bubbles (Cartes.RIVALE_NOM, RIVALE_PHASE, ATTENDU).
      */
     public static Map<String, String> faitsRivale()
     {
@@ -770,7 +764,6 @@ public final class ClientTutorial
         final Parcours.Tache tache = tache();
         if (tache != null && tache.type() == Parcours.Tache.Type.ACTION && tache.cle().equals(Parcours.CONQUETE))
         {
-            faits.put(fr.kodistan.interregne.client.tutorial.conseils.Cartes.RELANCER, relancer() ? "oui" : "non");
             faits.put(fr.kodistan.interregne.client.tutorial.conseils.Cartes.ATTENDU,
               guerreRivale() != null && guerreRivale().etat() == fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.MARCHE ? "oui" : "non");
         }

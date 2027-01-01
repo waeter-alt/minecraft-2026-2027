@@ -315,10 +315,9 @@ public final class TutoShots
         carte(targets, "tuto-carte-repousse", () -> guerre(key, Set.of(), fr.kodistan.interregne.network.RivaleSyncPayload.APPROCHE));
         carte(targets, "tuto-carte-repousse-assaut", () -> guerre(key, Set.of(), fr.kodistan.interregne.network.RivaleSyncPayload.ASSAUT));
         carte(targets, "tuto-carte-reconstruire", () -> guerre(key, Set.of(), fr.kodistan.interregne.network.RivaleSyncPayload.RECONSTRUIRE));
-        carte(targets, "tuto-carte-declarer", () -> guerre(key, Set.of(Parcours.REPOUSSE), fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE));
-        carte(targets, "tuto-carte-lancer", () -> guerre(key, Set.of(Parcours.REPOUSSE, Parcours.GUERRE), fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE));
+        carte(targets, "tuto-carte-attaquer", () -> guerre(key, Set.of(Parcours.REPOUSSE), fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE));
         carte(targets, "tuto-carte-prendre",
-          () -> guerre(key, Set.of(Parcours.REPOUSSE, Parcours.GUERRE, Parcours.ASSAUT), fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE));
+          () -> guerre(key, Set.of(Parcours.REPOUSSE, Parcours.ATTAQUE), fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE));
         // --- The hard states of the card (tuto-interface, lot A) ---
         final Set<String> debut = Set.of(Parcours.FONDER, Parcours.DIRIGER);
         carte(targets, "tuto-carte-diriger", () -> etat(key, Map.of("townhall", List.of(1)), Set.of(), Set.of(), Set.of(Parcours.FONDER), Parcours.DIRIGER));
@@ -533,7 +532,7 @@ public final class TutoShots
             for (final boolean attaque : new boolean[] {true, false})
             {
                 target(targets, attaque ? "tuto-marche-rivale" : "tuto-marche-defense", null, List.of(), () -> {
-                    guerre(key, attaque ? Set.of(Parcours.REPOUSSE, Parcours.GUERRE, Parcours.ASSAUT) : Set.of(), attaque
+                    guerre(key, attaque ? Set.of(Parcours.REPOUSSE, Parcours.ATTAQUE) : Set.of(), attaque
                       ? fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE : fr.kodistan.interregne.network.RivaleSyncPayload.APPROCHE);
                     final var liste = diplomatie(colony, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.MARCHE);
                     final var ligne = liste.entries().get(1).enGuerre(fr.kodistan.interregne.network.DiplomacySyncPayload.ATTEND_LE_JOUEUR, attaque, 9, 0);
@@ -662,7 +661,7 @@ public final class TutoShots
                 {
                     targets.add(new UiScenarios.Target("tuto-" + quoi.id().replace('.', '-') + "-" + (i + 1) + (regions.size() > 1 ? "-" + region : ""), SETTLE, () -> {
                         explication(key, region, 2);
-                        if (quoi == Explication.GUERRE)
+                        if (quoi == Explication.GUERRE || quoi == Explication.BUTIN)
                         {
                             rivale(sombreval(fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE), null);
                         }
@@ -680,10 +679,26 @@ public final class TutoShots
         {
             targets.add(new UiScenarios.Target("tuto-pause-guerre-1-" + (nom.isEmpty() ? "sans-nom" : "nom-long"), SETTLE, () -> {
                 explication(key, "ble", 2);
-                rivale(new fr.kodistan.interregne.network.RivaleSyncPayload(nom, 0L, fr.kodistan.interregne.network.RivaleSyncPayload.DETRUITE, 0L), null);
+                rivale(new fr.kodistan.interregne.network.RivaleSyncPayload(nom, 0L, fr.kodistan.interregne.network.RivaleSyncPayload.DETRUITE, 0L, true), null);
                 ExplicationScreen.montrer(Explication.GUERRE, 0);
             }));
         }
+        // What a war brings in: its cards coming one after the other, its crates falling, and a rival without a Dépôt
+        for (int i = 0; i < 3; i++)
+        {
+            final int image = i;
+            targets.add(new UiScenarios.Target("tuto-pause-butin-t" + (i + 1), 4, () -> {
+                explication(key, "ble", 2);
+                rivale(sombreval(fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE), null);
+                ExplicationScreen.montrerA(Explication.BUTIN, image * 1000L);
+            }));
+        }
+        targets.add(new UiScenarios.Target("tuto-pause-butin-sans-depot", SETTLE, () -> {
+            explication(key, "ble", 2);
+            final var sombreval = sombreval(fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE);
+            rivale(new fr.kodistan.interregne.network.RivaleSyncPayload(sombreval.nom(), sombreval.pos(), sombreval.phase(), sombreval.messager(), false), null);
+            ExplicationScreen.montrer(Explication.BUTIN, 0);
+        }));
         // The relay's road already open: no last line. Its cart and the kitchen's belt at four moments of their turn, still running
         targets.add(new UiScenarios.Target("tuto-pause-relais-ouverte", SETTLE, () -> {
             explication(key, "ble", 2);
@@ -1081,7 +1096,7 @@ public final class TutoShots
         if (Parcours.FIN.equals(suivi) || suivi.isEmpty())
         {
             // The war act (tuto n°2) comes between the five and the end
-            faites.addAll(Set.of(Parcours.REPOUSSE, Parcours.GUERRE, Parcours.ASSAUT, Parcours.CONQUETE));
+            faites.addAll(Set.of(Parcours.REPOUSSE, Parcours.ATTAQUE, Parcours.CONQUETE));
         }
         if (faites.contains(Parcours.REPOUSSE))
         {
@@ -1150,7 +1165,7 @@ public final class TutoShots
     private static fr.kodistan.interregne.network.RivaleSyncPayload sombreval(final int phase)
     {
         final Minecraft mc = Minecraft.getInstance();
-        return new fr.kodistan.interregne.network.RivaleSyncPayload("Sombreval", mc.player.blockPosition().offset(300, 0, 0).asLong(), phase, mc.player.blockPosition().offset(6, 0, 0).asLong());
+        return new fr.kodistan.interregne.network.RivaleSyncPayload("Sombreval", mc.player.blockPosition().offset(300, 0, 0).asLong(), phase, mc.player.blockPosition().offset(6, 0, 0).asLong(), true);
     }
 
     /** The diplomacy list: another town, and the rival in this state. */

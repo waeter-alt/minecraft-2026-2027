@@ -194,6 +194,8 @@ public final class WarAssaults
         long loot;
         /** The part of {@link #loot} taken from the defender's mines' stock, which the per-assault loot cap leaves out. */
         long pillaged;
+        /** Crates taken from the defender's Dépôt and brought home. */
+        int caisses;
         /** Defending citizens killed while the assault ran. */
         int fallen;
         boolean engaged;
@@ -1377,6 +1379,10 @@ public final class WarAssaults
         {
             return 0;
         }
+        if (fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, assault.attacker.getID(), assault.defender.getID()))
+        {
+            return fr.kodistan.interregne.tutorial.Butin.batiment(server, assault.attacker, assault.defender);
+        }
         final RegionalTreasury treasury = RegionalTreasury.get(server);
         long loot = Math.min(Config.WAR_LOOT_PER_BUILDING.get(), Config.WAR_LOOT_PER_ASSAULT.get() - (assault.loot - assault.pillaged));
         if (assault.attacker != assault.defender)
@@ -1463,18 +1469,29 @@ public final class WarAssaults
             assault.pillaged += pillaged;
             // The Dépôt's reserve falls with it too, in crates: loot and pillaged (Couronnes) stay as they are. Only the
             // active Dépôt (the one whose position is saved), so that a spare one falling takes nothing twice.
+            final boolean tuto = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(level.getServer(), assault.attacker.getID(), assault.defender.getID());
             final RegionData regions = RegionData.get(level.getServer());
-            final RegionData.Comptoir depot = !sansPillage && building instanceof BuildingDepotRegional ? regions.existingComptoir(assault.defender) : null;
-            final String depotLine = depot != null && hut.equals(depot.pos)
-              ? DepotPillage.describe(DepotPillage.pillage(level.getServer(), assault.defender, assault.attacker), assault.attacker.getName())
-              : "";
+            final RegionData.Comptoir depot = !sansPillage && !tuto && building instanceof BuildingDepotRegional ? regions.existingComptoir(assault.defender) : null;
+            String depotLine = "";
+            if (depot != null && hut.equals(depot.pos))
+            {
+                final DepotPillage.Pillage pris = DepotPillage.pillage(level.getServer(), assault.defender, assault.attacker);
+                assault.caisses += pris.toReserve() + pris.toWarehouse();
+                depotLine = DepotPillage.describe(pris, assault.attacker.getName());
+            }
+            else if (tuto && building instanceof BuildingDepotRegional)
+            {
+                final int prises = fr.kodistan.interregne.tutorial.Butin.depot(level.getServer(), assault.attacker, assault.defender);
+                assault.caisses += prises;
+                depotLine = prises > 0 ? prises + (prises > 1 ? " caisses prises" : " caisse prise")
+                  : fr.kodistan.interregne.tutorial.Butin.reste(level.getServer(), assault.defender) ? "ses caisses sont à toi si tu gagnes" : "";
+            }
             // One deep crash reads "building coming down" from anywhere in the colony.
             level.playSound(null, hut, net.minecraft.world.level.block.SoundType.STONE.getBreakSound(),
               net.minecraft.sounds.SoundSource.HOSTILE, 3.0F, 0.6F);
-            // In the tutorial neither side has anything to take from the other
-            final boolean tuto = sansPillage || fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(level.getServer(), assault.attacker.getID(), assault.defender.getID());
+            // The rival takes nothing, and once all it had is taken, a building without loot goes without saying
             final Component suite = Component.literal("§r en ruines" + (loot > 0 ? " — butin " + loot + " couronnes"
-                : tuto || pillaged > 0 || !depotLine.isEmpty() ? "" : " — rien à piller")
+                : sansPillage || tuto || pillaged > 0 || !depotLine.isEmpty() ? "" : " — rien à piller")
                 + (pillaged > 0 ? " — pillé dans la mine : " + pillaged + " couronnes" : "")
                 + (depotLine.isEmpty() ? "" : " — " + depotLine) + ".");
             final Component nom = Component.translatableEscape(building.getBuildingDisplayName());
@@ -3006,7 +3023,7 @@ public final class WarAssaults
         {
             Wars.get(level.getServer()).record(assault.attacker.getID(), assault.defender.getID(), assault.sent + assault.sansGarnison,
               perdus,
-              assault.destroyed, assault.loot, assault.fallen);
+              assault.destroyed, assault.loot, assault.fallen, assault.caisses);
             // No blow struck, no Influence (Duncan, 2026-12-22): two complicit towns could otherwise farm it by letting the
             // chrono run out again and again (GUE-06)
             if (repelled && assault.engaged)

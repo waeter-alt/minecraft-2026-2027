@@ -73,6 +73,10 @@ public final class WarRecapScreen extends ParchmentScreen
         {
             tiles.add(new Tile(COIN, atk ? "Butin" : "Couronnes pillées", recap.loot(), Wallet::format, atk ? Tone.GOOD : Tone.BAD));
         }
+        if (atk && recap.caisses() > 0)
+        {
+            tiles.add(new Tile(item(fr.kodistan.interregne.region.Crate.values()[0].item()), "Caisses", recap.caisses(), plain, Tone.GOOD));
+        }
         if (recap.shieldTicks() != WarRecapPayload.TUTO && recap.outcome() != WarRecapPayload.CONQUETE)
         {
             tiles.add(new Tile(COIN, won ? "Tribut" : "Tribut payé", recap.tribute(), Wallet::format, won ? Tone.GOOD : Tone.BAD));

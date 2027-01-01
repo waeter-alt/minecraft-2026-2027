@@ -642,7 +642,7 @@ public final class TutorielTests
             Tutorial.onSoin(col.colony(), player);
             Tutorial.handle(player, col.colony(), TutorialActionPayload.of(TutorialActionPayload.Kind.FIN_LUE));
             check(helper, !paid(helper, col, Parcours.FIN), "la fin attend aussi la guerre contre la rivale (tutoriel-2)");
-            for (final String guerre : List.of(Parcours.REPOUSSE, Parcours.GUERRE, Parcours.ASSAUT, Parcours.CONQUETE))
+            for (final String guerre : List.of(Parcours.REPOUSSE, Parcours.ATTAQUE, Parcours.CONQUETE))
             {
                 Tutorial.onGuerre(col.colony(), player, guerre);
             }
@@ -961,7 +961,7 @@ public final class TutorielTests
         final ServerPlayer player = player(helper, "tuto-9745");
         final ServerPlayer second = player(helper, "tuto-9745-b");
         fondee(col, player);
-        for (final String id : List.of("pause.mine", "pause.depot", "pause.ameliorer", "pause.guerre"))
+        for (final String id : List.of("pause.mine", "pause.depot", "pause.ameliorer", "pause.butin", "pause.guerre"))
         {
             Tutorial.handle(player, col.colony(), TutorialActionPayload.seen(id));
             check(helper, data(helper).player(player.getUUID()).vus().contains(id), id + " gardé");

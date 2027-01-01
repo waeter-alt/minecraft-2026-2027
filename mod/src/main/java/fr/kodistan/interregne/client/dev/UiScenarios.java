@@ -634,6 +634,12 @@ public final class UiScenarios
                               p.winnerFlag(), p.loserFlag(), 20L * 50, 18, 0, 0, 0, 0, p.tribute(), 0, 0));
                         }));
                     }
+                    targets.add(new Target("war-recap-rivale", 60, () -> {
+                        final var p = fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.CONQUETE);
+                        fr.kodistan.interregne.client.war.WarRecapScreen.open(new fr.kodistan.interregne.network.WarRecapPayload(true, p.outcome(), p.winner(), "Sombreval",
+                          p.winnerFlag(), p.loserFlag(), 20L * 140, 11, 3, 5, fr.kodistan.interregne.tutorial.Butin.COURONNES, 4, 0, 50, 0, 0, 0,
+                          fr.kodistan.interregne.tutorial.Butin.CAISSES));
+                    }));
                     targets.add(new Target("war-recap-defense-aid", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(withAid(fakeRecap(false, fr.kodistan.interregne.network.WarRecapPayload.CONQUETE)))));
                     targets.add(new Target("war-recap-defense-aid-win", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(withAid(fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.REPOUSSEE)))));
                     targets.add(new Target("war-recap-break", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.BREAK))));
@@ -1829,7 +1835,7 @@ public final class UiScenarios
     private static fr.kodistan.interregne.network.WarRecapPayload withAid(final fr.kodistan.interregne.network.WarRecapPayload p)
     {
         return new fr.kodistan.interregne.network.WarRecapPayload(p.victory(), p.outcome(), p.winner(), p.loser(), p.winnerFlag(), p.loserFlag(), p.durationTicks(),
-          p.sent(), p.lost(), p.destroyed(), p.loot(), p.fallen(), p.tribute(), p.influence(), p.shieldTicks(), 14, 5);
+          p.sent(), p.lost(), p.destroyed(), p.loot(), p.fallen(), p.tribute(), p.influence(), p.shieldTicks(), 14, 5, 0);
     }
 
     private static fr.kodistan.interregne.network.WarRecapPayload fakeRecap(final boolean victory, final int outcome)

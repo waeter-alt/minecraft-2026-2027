@@ -1096,7 +1096,7 @@ public final class RouteVeilleTests
             if (tuto)
             {
                 WarMarches.partir(villes[0].getID(), villes[1].getID(), List.of(), List.of());
-                fr.kodistan.interregne.tutorial.Rivale.onDepart(server, villes[0], villes[1]);
+                fr.kodistan.interregne.tutorial.Rivale.onAttaque(server, villes[0], villes[1], null);
             }
             if (repli)
             {

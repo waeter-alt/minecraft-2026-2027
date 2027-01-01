@@ -449,8 +449,8 @@ public final class Tutorial
     }
 
     /**
-     * Hook of {@code Rivale}: one of the war act's actions ({@link Parcours#REPOUSSE}, {@link Parcours#GUERRE},
-     * {@link Parcours#ASSAUT}, {@link Parcours#CONQUETE}) was done by the town.
+     * Hook of {@code Rivale}: one of the war act's actions ({@link Parcours#REPOUSSE}, {@link Parcours#ATTAQUE},
+     * {@link Parcours#CONQUETE}) was done by the town.
      */
     public static void onGuerre(final IColony colony, @Nullable final ServerPlayer player, final String actionId)
     {

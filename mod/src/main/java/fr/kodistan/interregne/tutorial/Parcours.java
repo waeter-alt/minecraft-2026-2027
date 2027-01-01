@@ -187,10 +187,8 @@ public final class Parcours
     public static final String DECORE      = "decoration";
     /** The rival town's assault repelled (objective {@link #DEFENSE}). */
     public static final String REPOUSSE    = "repousse";
-    /** War declared on the rival town from the diplomacy page. */
-    public static final String GUERRE      = "guerre";
-    /** Troops sent against the rival town. */
-    public static final String ASSAUT      = "assaut";
+    /** The player's troops sent against the rival town. */
+    public static final String ATTAQUE     = "attaque";
     /** The rival town's town hall taken. */
     public static final String CONQUETE    = "conquete";
     /** « Améliore une habitation » let go: the town spent what {@link Amelioration} topped up, too many times. */
@@ -263,7 +261,7 @@ public final class Parcours
         add(new Objectif(DEFENSE, Acte.GUERRE, "Repousse l'assaut", "Une ville rivale attaque la tienne.",
           List.of(action(REPOUSSE, "Repousse l'assaut")), List.of(AMELIORER, DOLEANCES, GARNISON, MURAILLES, CAISSES, DECORATION), false));
         add(new Objectif(VENGEANCE, Acte.GUERRE, "Venge-toi", "Des renforts t'attendent.",
-          List.of(action(GUERRE, "Déclare la guerre"), action(ASSAUT, "Lance l'assaut"), action(CONQUETE, "Prends son hôtel de ville")),
+          List.of(action(ATTAQUE, "Attaque la ville rivale"), action(CONQUETE, "Prends son hôtel de ville")),
           List.of(DEFENSE), false));
         add(new Objectif(FIN, Acte.DEFENDRE, "Et maintenant ?", "Ta ville tient debout !",
           List.of(action(LUE, "Lis la suite")), List.of(VENGEANCE), false));

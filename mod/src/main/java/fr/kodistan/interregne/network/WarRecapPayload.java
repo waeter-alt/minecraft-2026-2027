@@ -23,17 +23,18 @@ import net.minecraft.world.level.block.entity.BannerPatternLayers;
  * @param shieldTicks   how long nobody may attack the loser, 0 without a shield, or {@link #TUTO}
  * @param aidReceived   allies' soldiers that came to defend the defender (Aide de clan)
  * @param aidFallen     of those, the ones that fell
+ * @param caisses       crates taken from the defender and brought home
  */
 public record WarRecapPayload(boolean victory, int outcome, String winner, String loser, BannerPatternLayers winnerFlag,
                               BannerPatternLayers loserFlag, long durationTicks, int sent, int lost, int destroyed, long loot,
-                              int fallen, long tribute, long influence, long shieldTicks, int aidReceived, int aidFallen) implements CustomPacketPayload
+                              int fallen, long tribute, long influence, long shieldTicks, int aidReceived, int aidFallen, int caisses) implements CustomPacketPayload
 {
     public WarRecapPayload(final boolean victory, final int outcome, final String winner, final String loser, final BannerPatternLayers winnerFlag,
                            final BannerPatternLayers loserFlag, final long durationTicks, final int sent, final int lost, final int destroyed,
                            final long loot, final int fallen, final long tribute, final long influence, final long shieldTicks)
     {
         this(victory, outcome, winner, loser, winnerFlag, loserFlag, durationTicks, sent, lost, destroyed, loot, fallen, tribute, influence,
-          shieldTicks, 0, 0);
+          shieldTicks, 0, 0, 0);
     }
 
     /** {@code shieldTicks} of a battle lost in the tutorial's war: nothing is lost, and it can be tried again. */
@@ -70,10 +71,11 @@ public record WarRecapPayload(boolean victory, int outcome, String winner, Strin
         buf.writeVarLong(p.shieldTicks());
         buf.writeVarInt(p.aidReceived());
         buf.writeVarInt(p.aidFallen());
+        buf.writeVarInt(p.caisses());
     }, buf -> new WarRecapPayload(buf.readBoolean(), buf.readVarInt(), ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf),
       BannerPatternLayers.STREAM_CODEC.decode(buf), BannerPatternLayers.STREAM_CODEC.decode(buf), buf.readVarLong(),
       buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarLong(), buf.readVarInt(), buf.readVarLong(), buf.readVarLong(),
-      buf.readVarLong(), buf.readVarInt(), buf.readVarInt()));
+      buf.readVarLong(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt()));
 
     /** A war that ended with a winner and a loser (shield, Influence, gold or red tiles). */
     public boolean decisive()

@@ -85,7 +85,7 @@ public final class RevueTutoTests
             fr.kodistan.interregne.war.WarMarches.recall(m.server, m.ville, e.rivale);
             Diplomacy.assaultRepelled(m.server, m.ville, rivale(m, e), true);
             helper.assertTrue(!Wars.get(m.server).between(m.ville.getID(), e.rivale), "la guerre dure après l'assaut repoussé");
-            helper.assertTrue(!actions(m).contains(Parcours.GUERRE) && !actions(m).contains(Parcours.ASSAUT), "la carte ne redemande pas la guerre : " + actions(m));
+            helper.assertTrue(!actions(m).contains(Parcours.ATTAQUE), "la carte ne redemande pas la guerre : " + actions(m));
             helper.assertTrue(RegionalTreasury.get(m.server).balance(m.ville) == avant, "la rivale a pris un tribut");
             redeclarer(helper, m, e);
             helper.succeed();
@@ -105,7 +105,7 @@ public final class RevueTutoTests
             final String refus = Diplomacy.apply(m.joueur, m.ville, rivale(m, e), DiplomacyActionPayload.SE_RENDRE);
             helper.assertTrue(refus == null, "reddition refusée : " + refus);
             helper.assertTrue(!Wars.get(m.server).between(m.ville.getID(), e.rivale) && e.phase == RivaleData.VENGEANCE, "la guerre dure, ou phase " + e.phase);
-            helper.assertTrue(!actions(m).contains(Parcours.GUERRE) && !actions(m).contains(Parcours.ASSAUT), "la carte ne redemande pas l'attaque après la reddition");
+            helper.assertTrue(!actions(m).contains(Parcours.ATTAQUE), "la carte ne redemande pas l'attaque après la reddition");
             helper.assertTrue(RegionalTreasury.get(m.server).balance(m.ville) == avant && fr.kodistan.interregne.politics.Influence.get(m.server, m.ville.getID()) == influence,
               "se rendre à la rivale coûte quelque chose");
             final long now = m.server.overworld().getGameTime();
@@ -317,7 +317,7 @@ public final class RevueTutoTests
     {
         final String refus = GuerreEssai.attaquer(m.joueur, m.ville, rivale(m, e), 0, 0);
         helper.assertTrue(refus == null, "nouvelle attaque refusée : " + refus);
-        helper.assertTrue(actions(m).contains(Parcours.GUERRE), "« guerre » pas recomptée");
+        helper.assertTrue(actions(m).contains(Parcours.ATTAQUE), "« attaque » pas recomptée");
     }
 
     // --- Set-up ---
