@@ -123,10 +123,10 @@ public final class Anchors
     public static final String HUB_GRIEVANCES_PAY = "hub.doleances.regler";
     /** « Tout reconstruire » on the hub's overview, while the town has ruins. */
     public static final String HUB_REBUILD        = "hub.reconstruire";
-    /** The war button on the rival town's line of the diplomacy page (tuto n°2). */
-    public static final String DIPLO_WAR          = "diplomatie.guerre";
-    /** « Lancer l'assaut » on the rival town's line of the diplomacy page. */
-    public static final String DIPLO_ASSAULT      = "diplomatie.assaut";
+    /** « Attaquer » on the rival town's card of the diplomacy page (tuto n°2). */
+    public static final String DIPLO_ATTAQUER     = "diplomatie.attaquer";
+    /** The button that sends the troops, on the window « Attaquer » against the rival town. */
+    public static final String ATTAQUER_VALIDER   = "attaquer.valider";
     /** « Inviter un joueur » on the members' page, while the town has a free place. */
     public static final String MEMBERS_INVITE     = "membres.inviter";
     // --- City ---
@@ -192,7 +192,7 @@ public final class Anchors
       GARRISON_PLACES, GARRISON_RECRUIT, HUB_TOOL_TUTORIAL, HUB_TREASURY, HUB_LEVEL, HUB_SETTLE, HUB_UPGRADE, HUB_UPGRADE_BUTTON, HUB_TILES,
       HUB_TOOLS, HDV_BUY, HDV_TAB_SELL, SHOP_BUY, SHOP_CATEGORY, SKILLS_TABS, SKILLS_POINTS, SKILLS_ZONE, STYLE_CARDS, STYLE_CHOOSE, TOWN_NAME_FIELD,
       TOWN_NAME_CONFIRM, PAIR_SECOND, HUB_TOOL_MEMBERS, HUB_TOOL_CARTE, HUB_GRIEVANCES_PAY, MEMBERS_INVITE, CATALOGUE_PATH, CATALOGUE_TERRA, CATALOGUE_WALL_TRACE, BUILD_PATH_HINT,
-      BUILD_PATH_CONFIRM, BUILD_TERRA_CONFIRM, WALL_PLAN_BUILD, HUB_REBUILD, DIPLO_WAR, DIPLO_ASSAULT);
+      BUILD_PATH_CONFIRM, BUILD_TERRA_CONFIRM, WALL_PLAN_BUILD, HUB_REBUILD, DIPLO_ATTAQUER, ATTAQUER_VALIDER);
     /** The counters top right, during their visit ({@code InterregneHud.Compteur} name follows). */
     public static final String PREFIX_COMPTEUR = "compteur.";
     /** What an arrow must not cover, though nothing ever points at it. */

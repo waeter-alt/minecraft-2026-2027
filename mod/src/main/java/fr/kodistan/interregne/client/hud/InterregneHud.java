@@ -462,7 +462,7 @@ public final class InterregneHud
 
     /**
      * Key reminders glued to the right edge of the screen: Diplomacy (the sealed declaration while the player's colony
-     * is at war, notice countdown included) and, just under it, the Skill Tree of the RPG mods when one is installed.
+     * is at war, the time before the troops arrive under it) and, just under it, the Skill Tree of the RPG mods when one is installed.
      * Neither key is a Minecraft habit, so they are always shown, with the key the player really bound.
      */
     private static void renderKeyHints(final GuiGraphics graphics, final DeltaTracker delta)
@@ -513,39 +513,47 @@ public final class InterregneHud
             keyWidth = Math.max(keyWidth, font.width(key) + 5);
         }
         final int width = 4 + keyWidth + 1 + 16 + 2;
+        final String arriveeTroupes = diplomacy ? arriveeTroupes(ville.getID()) : null;
         final int height = 20;
+        final int horlogeH = arriveeTroupes == null ? 0 : 10;
+        final int pile = keys.length * height + (keys.length - 1) * TAB_GAP + horlogeH;
         final int left = screenRight - width;
-        int top = middle - (keys.length * height + (keys.length - 1) * TAB_GAP) / 2;
+        int top = middle - pile / 2;
         onglets = new int[] {(int) Math.floor(left * scale), (int) Math.floor(top * scale), graphics.guiWidth(),
-          (int) Math.ceil((top + keys.length * height + (keys.length - 1) * TAB_GAP) * scale)};
+          (int) Math.ceil((top + pile) * scale)};
         // The Intendance's banner lands on the G tab: it swells, then settles
         final float arrivee = AlertesHud.depuisArrivee();
         final float gonfle = diplomacy && arrivee >= 0 ? 1 + Math.max(0, 0.45F - arrivee * 1.6F) : 1;
         if (diplomacy)
         {
-            ongletG = new int[] {(int) Math.floor(left * scale), (int) Math.floor(top * scale), graphics.guiWidth(), (int) Math.ceil((top + height) * scale)};
+            ongletG = new int[] {(int) Math.floor(left * scale), (int) Math.floor(top * scale), graphics.guiWidth(), (int) Math.ceil((top + height + horlogeH) * scale)};
         }
         for (int i = 0; i < keys.length; i++)
         {
             final boolean ongletDeG = diplomacy && i == 0;
+            final int hauteur = height + (ongletDeG ? horlogeH : 0);
             if (ongletDeG)
             {
                 graphics.pose().pushPose();
-                gonfler(graphics, gonfle, (left + screenRight) / 2F, top + height / 2F);
+                gonfler(graphics, gonfle, (left + screenRight) / 2F, top + hauteur / 2F);
             }
             // Two pixels past the edge: the right rounded corners fall off-screen and the tab looks glued to the border
-            roundedPlate(graphics, left, top, screenRight + 2, top + height, PAPER, PAPER_EDGE, PAPER_LIGHT);
+            roundedPlate(graphics, left, top, screenRight + 2, top + hauteur, PAPER, PAPER_EDGE, PAPER_LIGHT);
+            if (ongletDeG && arriveeTroupes != null)
+            {
+                graphics.drawString(font, arriveeTroupes, (left + screenRight + 1 - font.width(arriveeTroupes)) / 2, top + 19, 0xFFA32D2D, false);
+            }
             keycap(graphics, font, left + 4, top + 4, keyWidth, keys[i]);
             graphics.blit(icons[i], left + 4 + keyWidth + 1, top + 2, 16, 16, 0, 0, 16, 16, 16, 16);
             if (ongletDeG)
             {
                 if (arrivee >= 0 && arrivee < 1)
                 {
-                    AlertesHud.cadre(graphics, left, top, screenRight + 2, top + height, Dessin.alpha(0xFFFFCF4A, (float) Math.sin(arrivee * 3) * 0.5F));
+                    AlertesHud.cadre(graphics, left, top, screenRight + 2, top + hauteur, Dessin.alpha(0xFFFFCF4A, (float) Math.sin(arrivee * 3) * 0.5F));
                 }
                 graphics.pose().popPose();
             }
-            top += height + TAB_GAP;
+            top += hauteur + TAB_GAP;
         }
         graphics.pose().popPose();
         if (diplomacy)
@@ -615,6 +623,17 @@ public final class InterregneHud
             return "-";
         }
         return font.plainSubstrByWidth(mapping.getTranslatedKeyMessage().getString(), MAX_KEY_WIDTH);
+    }
+
+    /** The time before the next troops of a war of this town arrive, « 2:41 », or null when none are on their way. */
+    @Nullable
+    private static String arriveeTroupes(final int ville)
+    {
+        final DiplomacySyncPayload diplomacy = ClientDiplomacy.of(ville);
+        final int secondes = diplomacy == null ? -1 : diplomacy.entries().stream()
+          .filter(e -> e.etat() == DiplomacySyncPayload.Etat.MARCHE && e.arrivee() != DiplomacySyncPayload.ATTEND_LE_JOUEUR)
+          .mapToInt(e -> ClientDiplomacy.avantArrivee(ville, e)).min().orElse(-1);
+        return secondes < 0 ? null : secondes / 60 + ":" + String.format("%02d", secondes % 60);
     }
 
     private static boolean atWar(final Minecraft minecraft)

@@ -66,20 +66,29 @@ public final class WarRecapScreen extends ParchmentScreen
         // The figures read from the side of the war: the winner may be the defender
         final boolean atk = recap.attacking();
         final LongFunction<String> plain = Long::toString;
-        tiles.add(new Tile(COIN, atk ? "Butin" : "Couronnes pillées", recap.loot(), Wallet::format, atk ? Tone.GOOD : Tone.BAD));
+        // Given up on the road: no battle, so none of its figures
+        final boolean bataille = recap.destroyed() + recap.loot() + recap.lost() + recap.fallen() > 0
+          || recap.outcome() == WarRecapPayload.CONQUETE || recap.outcome() == WarRecapPayload.REPOUSSEE;
+        if (bataille)
+        {
+            tiles.add(new Tile(COIN, atk ? "Butin" : "Couronnes pillées", recap.loot(), Wallet::format, atk ? Tone.GOOD : Tone.BAD));
+        }
         if (recap.shieldTicks() != WarRecapPayload.TUTO && recap.outcome() != WarRecapPayload.CONQUETE)
         {
             tiles.add(new Tile(COIN, won ? "Tribut" : "Tribut payé", recap.tribute(), Wallet::format, won ? Tone.GOOD : Tone.BAD));
         }
-        tiles.add(new Tile(item(Items.TNT), atk ? "Bâtiments rasés" : "Bâtiments perdus", recap.destroyed(), plain, atk ? Tone.GOOD : Tone.BAD));
-        tiles.add(new Tile(item(Items.IRON_SWORD), atk ? "Soldats engagés" : "Assaillants", recap.sent(), plain, Tone.NEUTRAL));
-        tiles.add(new Tile(item(Items.SKELETON_SKULL), atk ? "Soldats perdus" : "Assaillants abattus", recap.lost(), plain, atk ? Tone.BAD : Tone.GOOD));
-        tiles.add(new Tile(item(Items.BONE), atk ? "Défenseurs tombés" : "Habitants tombés", recap.fallen(), plain, atk ? Tone.GOOD : Tone.BAD));
-        if (!atk && recap.aidReceived() > 0)
+        if (bataille)
         {
-            // One tile for both figures: a tenth tile pushes the shield line under « Fermer » at GUI scale 4
-            final int aidFallen = recap.aidFallen();
-            tiles.add(new Tile(item(Items.SHIELD), "Renforts alliés", recap.aidReceived(), v -> v + " · " + aidFallen + " tombés", Tone.GOOD));
+            tiles.add(new Tile(item(Items.TNT), atk ? "Bâtiments rasés" : "Bâtiments perdus", recap.destroyed(), plain, atk ? Tone.GOOD : Tone.BAD));
+            tiles.add(new Tile(item(Items.IRON_SWORD), atk ? "Soldats engagés" : "Assaillants", recap.sent(), plain, Tone.NEUTRAL));
+            tiles.add(new Tile(item(Items.SKELETON_SKULL), atk ? "Soldats perdus" : "Assaillants abattus", recap.lost(), plain, atk ? Tone.BAD : Tone.GOOD));
+            tiles.add(new Tile(item(Items.BONE), atk ? "Défenseurs tombés" : "Habitants tombés", recap.fallen(), plain, atk ? Tone.GOOD : Tone.BAD));
+            if (!atk && recap.aidReceived() > 0)
+            {
+                // One tile for both figures: a tenth would leave the tiles too low in a small window
+                final int aidFallen = recap.aidFallen();
+                tiles.add(new Tile(item(Items.SHIELD), "Renforts alliés", recap.aidReceived(), v -> v + " · " + aidFallen + " tombés", Tone.GOOD));
+            }
         }
         tiles.add(new Tile(item(Items.CLOCK), "Durée", recap.durationTicks(), WarRecapScreen::duration, Tone.NEUTRAL));
         if (won && recap.influence() > 0)
@@ -184,8 +193,9 @@ public final class WarRecapScreen extends ParchmentScreen
 
         final String cause = switch (recap.outcome())
         {
-            case WarRecapPayload.REPOUSSEE -> won ? "Assaut repoussé" : "Assaut repoussé par " + theirs;
-            case WarRecapPayload.REDDITION_ATTAQUANTE, WarRecapPayload.REDDITION_DEFENSEURE -> won ? theirs + " s'est rendue" : "Tu t'es rendu";
+            case WarRecapPayload.REPOUSSEE -> won || font.width("Assaut repoussé par " + theirs) > w - 100 ? "Assaut repoussé" : "Assaut repoussé par " + theirs;
+            case WarRecapPayload.REDDITION_ATTAQUANTE, WarRecapPayload.REDDITION_DEFENSEURE -> !won ? "Ta ville s'est rendue"
+              : font.width(theirs + " s'est rendue") > w - 100 ? "Elle s'est rendue" : theirs + " s'est rendue";
             case WarRecapPayload.BREAK -> won ? "Tu as rompu l'alliance" : theirs + " a rompu l'alliance";
             default -> won ? "Hôtel de ville pris" : "Hôtel de ville perdu";
         };
@@ -211,44 +221,51 @@ public final class WarRecapScreen extends ParchmentScreen
         final int avail = w - 16;
         final int cols = Math.max(1, Math.min(tiles.size(), Math.max(2, (avail + GAP) / (TILE_MIN_W + GAP))));
         final int tileW = (avail - (cols - 1) * GAP) / cols;
+        final int rows = (tiles.size() + cols - 1) / cols;
+        // In a low window the tiles close up, their label beside the icon, so that the shield line stays above « Fermer »
+        final String suite = suite(won, theirs);
+        final int suiteH = suite == null ? 0 : Math.max(18, 9 * font.split(Component.literal(suite), w - 36).size() + 2);
+        final int pas = Math.min(TILE_H + GAP, (actionY() - 4 - y - suiteH) / Math.max(1, rows));
+        final boolean serre = pas < TILE_H + GAP;
+        final int tileH = serre ? pas - 1 : TILE_H;
         for (int i = 0; i < tiles.size(); i++)
         {
             final Tile tile = tiles.get(i);
             final int tx = x0 + 8 + (i % cols) * (tileW + GAP);
-            final int ty = y + (i / cols) * (TILE_H + GAP);
-            Ui.plate(g, tx, ty, tx + tileW, ty + TILE_H, Palette.PAPER_LIGHT, Palette.RULE, Palette.PAPER_LIGHT);
-            tile.icon().draw(g, tx + 4, ty + 3);
+            final int ty = y + (i / cols) * pas;
+            Ui.plate(g, tx, ty, tx + tileW, ty + tileH, Palette.PAPER_LIGHT, Palette.RULE, Palette.PAPER_LIGHT);
+            tile.icon().draw(g, tx + 4, serre ? ty + (tileH - 16) / 2 : ty + 3);
             final float t = Math.max(0f, Math.min(1f, (elapsed - TITLE_MS - i * STAGGER_MS) / (float) COUNT_MS));
             final float eased = 1f - (1f - t) * (1f - t) * (1f - t);
             final long shown = t >= 1f ? tile.value() : Math.round(tile.value() * eased);
-            g.drawString(font, tile.format().apply(shown), tx + 24, ty + 7, color(tile, shown), false);
-            g.drawString(font, Ui.fit(font, tile.label(), tileW - 8), tx + 4, ty + 20, Palette.MUTED, false);
+            g.drawString(font, tile.format().apply(shown), tx + 24, serre ? ty + tileH / 2 - 8 : ty + 7, color(tile, shown), false);
+            g.drawString(font, Ui.fit(font, tile.label(), tileW - (serre ? 27 : 8)), tx + (serre ? 24 : 4), serre ? ty + tileH / 2 + 1 : ty + 20, Palette.MUTED, false);
         }
-        final int rows = (tiles.size() + cols - 1) / cols;
-        y += rows * (TILE_H + GAP) + 2;
-
-        if (recap.shieldTicks() == WarRecapPayload.TUTO)
+        y += rows * pas + 2;
+        if (suite != null)
         {
             Icon.of(Items.WHITE_BANNER).draw(g, x0 + 8, y, 16);
-            Ui.wrapped(g, font, Component.literal(recap.attacking()
-              ? "Tes couronnes et ta ville sont intactes. Attaque-la de nouveau, et bats-toi avec tes troupes."
-              : "Ta ville se relève sans frais. Remplace tes soldats tombés, puis reparle au messager."), x0 + 28, y, w - 36, Palette.INK, 9);
-        }
-        // The loser's shield, under a white flag of truce
-        if (recap.shieldTicks() > 0)
-        {
-            Icon.of(Items.WHITE_BANNER).draw(g, x0 + 8, y, 16);
-            final String text = !won
-              ? "Ta ville est à l'abri de toute guerre pendant " + duration(recap.shieldTicks()) + "."
-              : theirs + " ne peut plus être attaquée pendant " + duration(recap.shieldTicks()) + ".";
-            final int lines = font.split(Component.literal(text), w - 36).size();
-            Ui.wrapped(g, font, Component.literal(text), x0 + 28, y + (lines > 1 ? 0 : 4), w - 36, Palette.INK, 9);
+            final int lines = font.split(Component.literal(suite), w - 36).size();
+            Ui.wrapped(g, font, Component.literal(suite), x0 + 28, y + (lines > 1 ? 0 : 4), w - 36, Palette.INK, 9);
         }
 
         final int bw = 90;
         final int bx = x0 + (w - bw) / 2;
         Ui.button(g, font, bx, actionY(), bw, Ui.BUTTON_H, "Fermer", Ui.ButtonStyle.PRIMARY, true,
           Ui.inside(mouseX, mouseY, bx, actionY(), bw, Ui.BUTTON_H));
+    }
+
+    /** What comes after the war, beside a white flag of truce: the loser's shield, or how the tutorial goes on. */
+    @org.jetbrains.annotations.Nullable
+    private String suite(final boolean won, final String theirs)
+    {
+        if (recap.shieldTicks() == WarRecapPayload.TUTO)
+        {
+            return recap.attacking() ? "Tes couronnes et ta ville sont intactes. Attaque-la de nouveau, et bats-toi avec tes troupes."
+                     : "Ta ville se relève sans frais. Remplace tes soldats tombés, puis reparle au messager.";
+        }
+        return recap.shieldTicks() <= 0 ? null : !won ? "Ta ville est à l'abri de toute guerre pendant " + duration(recap.shieldTicks()) + "."
+                 : theirs + " ne peut plus être attaquée pendant " + duration(recap.shieldTicks()) + ".";
     }
 
     private void drawBanner(final GuiGraphics g, final int x, final int y, final BannerPatternLayers flag, final boolean framed, final boolean dimmed)

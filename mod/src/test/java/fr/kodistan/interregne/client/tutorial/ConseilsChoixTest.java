@@ -420,7 +420,7 @@ class ConseilsChoixTest
     }
 
     @Test
-    void guerreDiplomatieGuerreEtAssaut()
+    void guerreListePuisAttaquer()
     {
         final String phase = fr.kodistan.interregne.client.tutorial.conseils.Cartes.RIVALE_PHASE;
         // Lost: the town rises by itself, nothing to click
@@ -433,17 +433,21 @@ class ConseilsChoixTest
         final Contexte declarer = avec(repousse.ctx(true), phase, "4", "page", "OVERVIEW");
         assertEquals(Anchors.hubPage("DIPLOMACY"), Batiments.hub(visibles(declarer, Anchors.hubPage("DIPLOMACY"))).ancre());
         final Contexte surLaPage = avec(repousse.ctx(true), phase, "4", "page", "DIPLOMACY");
-        assertEquals(Anchors.DIPLO_WAR, Batiments.hub(visibles(surLaPage, Anchors.DIPLO_WAR, Anchors.hubPage("DIPLOMACY"))).ancre());
+        assertEquals(Anchors.DIPLO_ATTAQUER, Batiments.hub(visibles(surLaPage, Anchors.DIPLO_ATTAQUER, Anchors.hubPage("DIPLOMACY"))).ancre());
         // On its own page, its tab is never framed again
         assertNull(Batiments.hub(visibles(surLaPage, Anchors.hubPage("DIPLOMACY"))));
+        // Then the window « Attaquer », whose button sends the troops; not while another town is the one shown
+        assertEquals(Anchors.ATTAQUER_VALIDER, Batiments.attaquer(visibles(repousse.ctx(true), Anchors.ATTAQUER_VALIDER)).ancre());
+        assertNull(Batiments.attaquer(repousse.ctx(true)));
 
-        final Contexte lancer = avec(repousse.action(Parcours.GUERRE).ctx(true), phase, "4", "page", "DIPLOMACY");
-        assertEquals(Anchors.DIPLO_ASSAULT, Batiments.hub(visibles(lancer, Anchors.DIPLO_ASSAULT)).ancre());
-        // Troops out: no frame; fallen without the town hall taken: « Lancer l'assaut » again
-        final E prendre = repousse.action(Parcours.ASSAUT);
-        assertNull(Batiments.hub(visibles(avec(prendre.ctx(true), phase, "4", "page", "DIPLOMACY", "relancer", "non"), Anchors.DIPLO_ASSAULT)));
-        assertEquals(Anchors.DIPLO_ASSAULT,
-          Batiments.hub(visibles(avec(prendre.ctx(true), phase, "4", "page", "DIPLOMACY", "relancer", "oui"), Anchors.DIPLO_ASSAULT)).ancre());
+        // Troops out: no frame; the attack lost: the whole of it again
+        final E prendre = repousse.action(Parcours.GUERRE).action(Parcours.ASSAUT);
+        final Contexte dehors = avec(prendre.ctx(true), phase, "4", "page", "DIPLOMACY", "relancer", "non");
+        assertNull(Batiments.hub(visibles(dehors, Anchors.DIPLO_ATTAQUER)));
+        assertNull(Batiments.attaquer(visibles(dehors, Anchors.ATTAQUER_VALIDER)));
+        final Contexte perdue = avec(prendre.ctx(true), phase, "4", "page", "DIPLOMACY", "relancer", "oui");
+        assertEquals(Anchors.DIPLO_ATTAQUER, Batiments.hub(visibles(perdue, Anchors.DIPLO_ATTAQUER)).ancre());
+        assertEquals(Anchors.ATTAQUER_VALIDER, Batiments.attaquer(visibles(perdue, Anchors.ATTAQUER_VALIDER)).ancre());
     }
 
     @Test

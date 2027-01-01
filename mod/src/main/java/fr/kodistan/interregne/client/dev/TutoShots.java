@@ -514,17 +514,37 @@ public final class TutoShots
                 apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE, Parcours.DECORE), Parcours.FIN);
                 ColonyHubScreen.open(hall);
             });
-            // The war act on the Diplomatie page: the rival's war button, at 0/0 soldiers
+            // The war act: the rival's « Attaquer » on the Diplomatie page, then on its window without a soldier, and its war
             target(targets, "tuto-diplo-onglet", "hub.page.diplomatie", List.of(), () -> {
                 guerre(key, Set.of(Parcours.REPOUSSE), fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE);
                 rivale(rivaleForce, diplomatie(colony, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.NEUTRE));
                 ColonyHubScreen.openOn(hall, ColonyHubScreen.Page.OVERVIEW);
             });
-            target(targets, "tuto-diplo-guerre", "diplomatie.guerre", List.of(), () -> {
+            target(targets, "tuto-diplo-attaquer", "diplomatie.attaquer", List.of(), () -> {
                 guerre(key, Set.of(Parcours.REPOUSSE), fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE);
                 rivale(rivaleForce, diplomatie(colony, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.NEUTRE));
                 ColonyHubScreen.openOn(hall, ColonyHubScreen.Page.DIPLOMACY);
             });
+            target(targets, "tuto-attaquer-valider", "attaquer.valider", List.of(), () -> {
+                guerre(key, Set.of(Parcours.REPOUSSE), fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE);
+                rivale(rivaleForce, diplomatie(colony, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.NEUTRE));
+                fr.kodistan.interregne.client.hut.guerre.AttaquerScreen.ouvrir(colony, diploForce.entries().get(1), null);
+            });
+            for (final boolean attaque : new boolean[] {true, false})
+            {
+                target(targets, attaque ? "tuto-marche-rivale" : "tuto-marche-defense", null, List.of(), () -> {
+                    guerre(key, attaque ? Set.of(Parcours.REPOUSSE, Parcours.GUERRE, Parcours.ASSAUT) : Set.of(), attaque
+                      ? fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE : fr.kodistan.interregne.network.RivaleSyncPayload.APPROCHE);
+                    final var liste = diplomatie(colony, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.MARCHE);
+                    final var ligne = liste.entries().get(1).enGuerre(fr.kodistan.interregne.network.DiplomacySyncPayload.ATTEND_LE_JOUEUR, attaque, 9, 0);
+                    rivale(rivaleForce, new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 0, 0, 1240L, 150L, 10, List.of(liste.entries().get(0), ligne), 200L, 0L));
+                    fr.kodistan.interregne.client.hut.guerre.MarcheScreen.ouvrir(colony, ligne, null);
+                    if (attaque && mc.screen instanceof fr.kodistan.interregne.client.hut.guerre.MarcheScreen marche)
+                    {
+                        marche.devConfirmer();
+                    }
+                });
+            }
             // The page the pauses are read again from, all their buttons there
             targets.add(new UiScenarios.Target("tuto-page-revoir", SETTLE, () -> {
                 explication(key, "ble", 2);
