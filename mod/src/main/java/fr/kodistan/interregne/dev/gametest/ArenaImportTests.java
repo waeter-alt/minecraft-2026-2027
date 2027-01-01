@@ -2,6 +2,7 @@ package fr.kodistan.interregne.dev.gametest;
 
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.admin.Pause;
 import fr.kodistan.interregne.arena.ArenaDefinition;
 import fr.kodistan.interregne.arena.ArenaImporter;
 import fr.kodistan.interregne.arena.ArenaLayouts;
@@ -365,7 +366,7 @@ public final class ArenaImportTests
      * An arena already being placed by hand is asked for while the one before it closes over several ticks (players inside,
      * automatic placing on): it opens once placed, and only once. It used to stay « en préparation » for good.
      */
-    @GameTest(template = "empty", batch = JOINED_BATCH, timeoutTicks = IMPORT_TICKS * 2)
+    @GameTest(template = "empty", batch = JOINED_BATCH, timeoutTicks = IMPORT_TICKS * 4)
     public static void anArenaAlreadyBeingPlacedOpensAfterTheOldOneCloses(final GameTestHelper helper)
     {
         final MinecraftServer server = helper.getLevel().getServer();
@@ -419,6 +420,72 @@ public final class ArenaImportTests
         INSIDE.clear();
     }
 
+    private static final String CANCELLED_BATCH = "arene_pose_annulee";
+
+    /**
+     * Closed or paused while it is being placed, an arena does not open once placed; asked for again, it opens, once. Open,
+     * it keeps its chunks with nobody in it, so that whoever enters waits for none; closed, it lets them go.
+     */
+    @GameTest(template = "empty", batch = CANCELLED_BATCH, timeoutTicks = IMPORT_TICKS * 3)
+    public static void closingDuringThePlacingCancelsTheOpening(final GameTestHelper helper)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        final ArenaDefinition arena = arena(helper, "abysses");
+        final ServerLevel level = level(helper, arena);
+        final int[] openings = new int[1];
+        HOOKS.add((where, opened) -> openings[0] += opened.id().equals("abysses") ? 1 : 0);
+        ArenaRuntime.addOpenHook(HOOKS.getFirst());
+        force(server, ArenaRotation.Forcing.CLOSED);
+
+        System.setProperty(AUTO_IMPORT, "true");
+        force(server, ArenaRotation.Forcing.open("abysses"));
+        helper.assertTrue("abysses".equals(ArenaRuntime.preparing()), "en préparation : " + ArenaRuntime.preparing());
+        force(server, ArenaRotation.Forcing.CLOSED);
+        helper.assertTrue(ArenaRuntime.status() == ArenaRuntime.Status.CLOSED, "fermée pendant la pose : " + ArenaRuntime.status());
+        force(server, ArenaRotation.Forcing.open("abysses"));
+        helper.assertTrue("abysses".equals(ArenaRuntime.preparing()), "redemandée pendant la pose : " + ArenaRuntime.status());
+        helper.assertTrue(Pause.pause(server, "test") == null, "pause refusée");
+        helper.assertTrue(ArenaRuntime.status() == ArenaRuntime.Status.CLOSED, "en pause pendant la pose : " + ArenaRuntime.status());
+        helper.assertTrue(ArenaImporter.busy("abysses"), "la pose est déjà finie : le test ne prouve rien");
+
+        helper.startSequence().thenWaitUntil(() -> helper.assertFalse(ArenaImporter.busy("abysses"), "pose en cours")).thenIdle(40).thenExecute(() -> {
+            helper.assertTrue(ArenaRuntime.open() == null && openings[0] == 0, "ouverte pendant la pause : " + ArenaRuntime.open());
+            Pause.resume(server, "test");
+        }).thenWaitUntil(() -> helper.assertTrue("abysses".equals(ArenaRuntime.open()), "pas ouverte à la reprise : " + ArenaRuntime.status()))
+          .thenIdle(100).thenExecute(() -> {
+              helper.assertTrue(openings[0] == 1, openings[0] + " ouvertures au lieu d'une");
+              helper.assertTrue(unloaded(level, arena) == 0, unloaded(level, arena) + " chunks de l'arène ouverte déchargés");
+              force(server, ArenaRotation.Forcing.CLOSED);
+          }).thenWaitUntil(() -> helper.assertTrue(unloaded(level, arena) > 0, "l'arène fermée garde tous ses chunks")).thenSucceed();
+    }
+
+    private static void force(final MinecraftServer server, final ArenaRotation.Forcing forcing)
+    {
+        ArenaState.get(server).setForcing(forcing);
+        ArenaRuntime.apply(server);
+    }
+
+    private static int unloaded(final ServerLevel level, final ArenaDefinition arena)
+    {
+        return (int) chunks(arena).stream().filter(chunk -> level.getChunkSource().getChunkNow(chunk.x, chunk.z) == null).count();
+    }
+
+    private static List<ChunkPos> chunks(final ArenaDefinition arena)
+    {
+        final BoundingBox box = arena.box();
+        return ChunkPos.rangeClosed(new ChunkPos(box.minX() >> 4, box.minZ() >> 4), new ChunkPos(box.maxX() >> 4, box.maxZ() >> 4)).toList();
+    }
+
+    @AfterBatch(batch = CANCELLED_BATCH)
+    public static void afterTheCancelledPlacing(final ServerLevel level)
+    {
+        if (Pause.active())
+        {
+            Pause.resume(level.getServer(), "test");
+        }
+        afterTheJoinedPlacing(level);
+    }
+
     private static int hangingSigns(final ServerLevel level, final BoundingBox box)
     {
         int count = 0;
@@ -434,8 +501,8 @@ public final class ArenaImportTests
 
     /**
      * The measuring run of a dedicated server (tools/arene_pose_ticks.sh, environment variable INTERREGNE_POSE = its output
-     * folder): opens the seven arenas twice, a player in the overworld, then changes arena with players inside, and stops
-     * the server. ReleveTicks writes how long each tick took; the phases are in the log ({@link ArenaImporter#mark}).
+     * folder): opens the seven arenas twice, a player in the overworld, then sends players in one by one, then changes arena
+     * with players inside, and stops the server. INTERREGNE_POSE_QUOI=entree: only the entries. ReleveTicks writes how long each tick took; the phases are in the log ({@link ArenaImporter#mark}).
      * The players are on the server's list with nobody behind them: no client takes the processor from the server.
      */
     @EventBusSubscriber(modid = InterregneMod.MODID)
@@ -445,6 +512,7 @@ public final class ArenaImportTests
         private static final String OUT = System.getenv("INTERREGNE_POSE");
         private static final List<String> ARENAS = List.of("croissant", "feu", "jungle", "piege", "abysses", "tenebres", "portes");
         private static final TicketType<ChunkPos> AWAKE = TicketType.create("interregne_mesure_pose", Comparator.comparingLong(ChunkPos::toLong));
+        private static final boolean ENTRIES_ONLY = "entree".equals(System.getenv("INTERREGNE_POSE_QUOI"));
         private static final int AFTER_TICKS = 200;
         private static final int AWAKE_MIN_TICKS = 60;
         private static final int AWAKE_MAX_TICKS = 900;
@@ -477,6 +545,12 @@ public final class ArenaImportTests
             });
             idle(200);
             during("repos", "repos", AFTER_TICKS);
+            if (ENTRIES_ONLY)
+            {
+                entries(server);
+                end(server);
+                return;
+            }
             for (int pass = 1; pass <= 2; pass++)
             {
                 for (final String id : ARENAS)
@@ -486,6 +560,7 @@ public final class ArenaImportTests
                     awake(server, id, "vie", pass == 1 ? id + ".1" : id);
                 }
             }
+            entries(server);
             // Pairs of heavy arenas, one then ten players inside
             for (final int count : new int[] {1, 10})
             {
@@ -509,6 +584,50 @@ public final class ArenaImportTests
                     change(server, id, "dedans" + count);
                 }
             }
+            end(server);
+        }
+
+        /** Two players, one after the other, in three arenas: only the very first entry finds the game's classes not loaded yet. */
+        private static void entries(final MinecraftServer server)
+        {
+            act(() -> {
+                join(server, "entrant1");
+                join(server, "entrant2");
+            });
+            idle(100);
+            // Les Portes last: the open arena the rest of the run starts from
+            for (final String id : List.of("feu", "abysses", "portes"))
+            {
+                change(server, id, "avantentree");
+                for (int i = 1; i <= 2; i++)
+                {
+                    final int which = i;
+                    act(() -> {
+                        final ServerPlayer player = PLAYERS.get(which);
+                        ArenaImporter.mark(id, "entree" + which, true);
+                        final int missing = unloaded(ArenaImporter.level(server, Arenas.get(id)), Arenas.get(id));
+                        final long start = System.nanoTime();
+                        final String refusal = ArenaSessions.enter(player);
+                        InterregneMod.LOGGER.info("[pose] {} entree{} : {} chunks sur {} à charger, {} ms, {}", id, which, missing, chunks(id).size(),
+                          (System.nanoTime() - start) / 1_000_000, refusal == null ? "dedans" : "REFUS " + refusal);
+                    });
+                    idle(100);
+                    act(() -> ArenaImporter.mark(id, "entree" + which, false));
+                }
+            }
+            act(() -> {
+                while (PLAYERS.size() > 1)
+                {
+                    final ServerPlayer player = PLAYERS.removeLast();
+                    ArenaSessions.leave(player);
+                    server.getPlayerList().remove(player);
+                }
+            });
+            idle(100);
+        }
+
+        private static void end(final MinecraftServer server)
+        {
             act(() -> {
                 InterregneMod.LOGGER.info("[pose] {} - mesure fin", System.currentTimeMillis());
                 server.halt(false);
@@ -613,8 +732,7 @@ public final class ArenaImportTests
 
         private static List<ChunkPos> chunks(final String id)
         {
-            final BoundingBox box = Arenas.get(id).box();
-            return ChunkPos.rangeClosed(new ChunkPos(box.minX() >> 4, box.minZ() >> 4), new ChunkPos(box.maxX() >> 4, box.maxZ() >> 4)).toList();
+            return ArenaImportTests.chunks(Arenas.get(id));
         }
 
         private static boolean quiet(final ServerLevel level, final ChunkPos pos)

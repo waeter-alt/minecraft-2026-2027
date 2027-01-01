@@ -73,6 +73,15 @@ public final class ArenaRuntime
     private static final Deque<UUID> LEAVING = new ArrayDeque<>();
     @Nullable
     private static ArenaImporter.Hold closingChunks;
+    /**
+     * The chunks of the open arena, loaded (no more: nothing in them lives without a player) as long as it is open. Whoever
+     * enters would wait for them otherwise, and the whole server with them: up to 160 ms late.
+     */
+    @Nullable
+    private static ArenaImporter.Hold openChunks;
+    /** The next player is sent home after this many ticks even if the server never has time to spare. */
+    private static final int LONGEST_EXIT_WAIT_TICKS = 10;
+    private static int exitWait;
     private static boolean started;
     /** Imports started by the server itself at startup: none in the GameTest server. */
     private static int startupImports;
@@ -141,6 +150,8 @@ public final class ArenaRuntime
         {
             return;
         }
+        openChunks = new ArenaImporter.Hold(arena, level);
+        openChunks.asleep();
         run(OPEN_HOOKS, level, arena, "ouverture");
         ensureFixtures(level, arena);
     }
@@ -293,6 +304,7 @@ public final class ArenaRuntime
         opening = null;
         closing = null;
         closingChunks = null;
+        openChunks = null;
         LEAVING.clear();
         failed = null;
         startupImports = 0;
@@ -301,21 +313,22 @@ public final class ArenaRuntime
     }
 
     /**
-     * Before the levels are saved: the gimmick of the open arena puts back what it changed (rising lava, trapdoor
-     * floors), or the save would keep it. The closing at {@link #onServerStopped} comes too late for that.
+     * Before the levels are saved: the gimmick of the arena, open or still closing, puts back what it changed (rising lava,
+     * trapdoor floors), or the save would keep it. The closing at {@link #onServerStopped} comes too late for that.
      */
     @SubscribeEvent
     public static void onServerStopping(final ServerStoppingEvent event)
     {
-        if (open != null)
+        final String arena = open != null ? open : closing;
+        if (arena != null)
         {
             try
             {
-                ArenaEvents.stopping(event.getServer(), open);
+                ArenaEvents.stopping(event.getServer(), arena);
             }
             catch (final RuntimeException e)
             {
-                InterregneMod.LOGGER.error("Arène {} : fermeture du gimmick à l'arrêt en échec", open, e);
+                InterregneMod.LOGGER.error("Arène {} : fermeture du gimmick à l'arrêt en échec", arena, e);
             }
         }
     }
@@ -330,6 +343,11 @@ public final class ArenaRuntime
             onClosed(event.getServer(), open);
         }
         finishClosing(event.getServer());
+        if (openChunks != null)
+        {
+            openChunks.release();
+            openChunks = null;
+        }
         open = null;
         opening = null;
         ArenaImporter.stopAll();
@@ -344,7 +362,7 @@ public final class ArenaRuntime
         }
         if (closing != null)
         {
-            tickClosing(event.getServer());
+            tickClosing(event.getServer(), event.hasTime());
             if (closing == null && opening != null)
             {
                 // Even if it is being placed already (/arene importer, the giant's clearance): this joins it, and nobody else opens it
@@ -520,6 +538,11 @@ public final class ArenaRuntime
         // The admin pause closes the arena (portal included); it reopens at the resume (Pause calls apply)
         final String target = Pause.active() ? null : wanted.orElse(null);
         failed = failedFor(failed, target);
+        if (target == null)
+        {
+            // Closed or paused while it is being placed: the placing goes on to its end, but opens nothing
+            opening = null;
+        }
         if (Objects.equals(target, open) || (target != null && (target.equals(opening) || target.equals(failed))))
         {
             return;
@@ -583,28 +606,24 @@ public final class ArenaRuntime
         ArenaImporter.mark(closing, "fermeture", true);
         open = null;
         ArenaSessions.playersIn(server, closing).forEach(player -> LEAVING.add(player.getUUID()));
-        sendNextOut(server);
-        final ArenaDefinition arena = Arenas.get(closing);
-        final ServerLevel level = arena == null ? null : ArenaImporter.level(server, arena);
-        if (level != null)
-        {
-            closingChunks = new ArenaImporter.Hold(arena, level);
-        }
+        exitWait = 0;
+        closingChunks = openChunks;
+        openChunks = null;
         // Without the automatic placing an arena opens in the very tick it is asked for: the closing before it cannot wait
-        if (!ArenaImporter.autoImport() || LEAVING.isEmpty() && (level == null || server.getPlayerCount() == 0 || closingChunks.complete()))
+        if (!ArenaImporter.autoImport() || LEAVING.isEmpty() && (closingChunks == null || server.getPlayerCount() == 0 || closingChunks.complete()))
         {
             finishClosing(server);
-            return;
-        }
-        if (closingChunks != null)
-        {
-            closingChunks.asleep();
         }
     }
 
-    private static void tickClosing(final MinecraftServer server)
+    /** An exit takes more than ten milliseconds: only in a tick with time left, so that nobody elsewhere waits for it. */
+    private static void tickClosing(final MinecraftServer server, final boolean hasTime)
     {
-        sendNextOut(server);
+        if (hasTime || ++exitWait >= LONGEST_EXIT_WAIT_TICKS)
+        {
+            exitWait = 0;
+            sendNextOut(server);
+        }
         if (LEAVING.isEmpty() && (closingChunks == null || closingChunks.ready()))
         {
             finishClosing(server);

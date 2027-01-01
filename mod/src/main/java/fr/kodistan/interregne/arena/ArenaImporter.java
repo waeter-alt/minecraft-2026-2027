@@ -87,12 +87,7 @@ public final class ArenaImporter
     private static final long REPORT_MAX_BYTES = 2_000_000;
     private static final String REPORT = "interregne-arenes-import.txt";
 
-    /** Every chunk let go is written to disk, some milliseconds each: a few per tick. */
-    private static final int LET_GO_PER_TICK = 2;
-
     private static final Map<String, Job> JOBS = new LinkedHashMap<>();
-    /** What is not needed any more, being let go. */
-    private static final List<Hold> LEAVING = new ArrayList<>();
     private static int holds;
 
     /** Measuring run (tools/arene_pose_ticks.sh): the log says when each phase begins and ends. */
@@ -142,7 +137,6 @@ public final class ArenaImporter
         @Nullable
         private Integer held;
         private final int number = holds++;
-        private int letGo;
 
         Hold(final ArenaDefinition arena, final ServerLevel level)
         {
@@ -166,30 +160,21 @@ public final class ArenaImporter
         private void hold(final int distance)
         {
             chunks.forEach(chunk -> level.getChunkSource().addRegionTicket(TICKET, chunk, distance, number));
-            release(Integer.MAX_VALUE);
+            release();
             held = distance;
-            letGo = 0;
         }
 
-        /** Lets them go, over some ticks. */
+        /**
+         * All at once: a chunk stays loaded as long as one around it is held, so letting them go a few per tick unloads
+         * nothing before the last. The game writes them to disk in the time its ticks have left.
+         */
         void release()
         {
-            LEAVING.add(this);
-        }
-
-        /** @return whether none is held any more */
-        private boolean release(final int count)
-        {
-            for (int i = 0; held != null && i < count; i++)
+            if (held != null)
             {
-                if (letGo == chunks.size())
-                {
-                    held = null;
-                    break;
-                }
-                level.getChunkSource().removeRegionTicket(TICKET, chunks.get(letGo++), held, number);
+                chunks.forEach(chunk -> level.getChunkSource().removeRegionTicket(TICKET, chunk, held, number));
+                held = null;
             }
-            return held == null;
         }
 
         private int missingBlocks()
@@ -317,7 +302,6 @@ public final class ArenaImporter
                 InterregneMod.LOGGER.error("Arène {} : la pose a échoué", arena.id(), cause);
                 result = Result.failure(cause instanceof MissingStructure ? cause.getMessage() : "la pose a échoué : " + cause);
             }
-            hold.release();
             return true;
         }
 
@@ -649,7 +633,6 @@ public final class ArenaImporter
     static void tick(final MinecraftServer server)
     {
         final long end = server.getPlayerCount() == 0 ? NO_LIMIT : System.nanoTime() + Config.ARENA_PLACE_BUDGET_MS.get() * 1_000_000L;
-        LEAVING.removeIf(hold -> hold.release(end == NO_LIMIT ? Integer.MAX_VALUE : LET_GO_PER_TICK));
         int left = JOBS.size();
         for (final Job job : List.copyOf(JOBS.values()))
         {
@@ -658,16 +641,22 @@ public final class ArenaImporter
             {
                 // Out of the list first: what it calls may start another one, of the same arena too
                 JOBS.remove(job.arena.id());
-                job.conclude();
+                try
+                {
+                    job.conclude();
+                }
+                finally
+                {
+                    // After the opening, which holds them in its turn: nothing unloads in between
+                    job.hold.release();
+                }
             }
         }
     }
 
     static void stopAll()
     {
-        JOBS.values().forEach(job -> job.hold.release(Integer.MAX_VALUE));
-        LEAVING.forEach(hold -> hold.release(Integer.MAX_VALUE));
-        LEAVING.clear();
+        JOBS.values().forEach(job -> job.hold.release());
         JOBS.clear();
     }
 
