@@ -81,7 +81,12 @@ import java.util.zip.GZIPOutputStream;
 @PrefixGameTestTemplate(false)
 public final class ArenaImportTests
 {
-    private static final int IMPORT_TICKS = 900;
+    /**
+     * For a test that waits for a placing. Reading the structures, loading and waking the chunks take real time, on other
+     * threads, while the GameTest server runs its ticks without waiting, a thousand a second and more: this only ends a
+     * placing that never does.
+     */
+    static final int IMPORT_TICKS = 40_000;
 
     private ArenaImportTests()
     {
@@ -280,7 +285,7 @@ public final class ArenaImportTests
         return count;
     }
 
-    @GameTest(template = "empty", timeoutTicks = IMPORT_TICKS * 2)
+    @GameTest(template = "empty", timeoutTicks = IMPORT_TICKS)
     public static void aSecondPlacementDuplicatesNoEntity(final GameTestHelper helper)
     {
         // Le Piège: item frames, armour stands, a painting and a Create glue, placed with the structure
@@ -310,7 +315,7 @@ public final class ArenaImportTests
      * A world whose arena was placed with the « GUICHET » signs over the counters, whatever version it remembers: the
      * arena opening by the game's own path (automatic placing on, as for a player) takes them away.
      */
-    @GameTest(template = "empty", batch = OLD_SIGNS_BATCH, timeoutTicks = IMPORT_TICKS * 2)
+    @GameTest(template = "empty", batch = OLD_SIGNS_BATCH, timeoutTicks = IMPORT_TICKS)
     public static void anOldArenaLosesItsCounterSignsWhenItOpens(final GameTestHelper helper)
     {
         final MinecraftServer server = helper.getLevel().getServer();
@@ -366,7 +371,7 @@ public final class ArenaImportTests
      * An arena already being placed by hand is asked for while the one before it closes over several ticks (players inside,
      * automatic placing on): it opens once placed, and only once. It used to stay « en préparation » for good.
      */
-    @GameTest(template = "empty", batch = JOINED_BATCH, timeoutTicks = IMPORT_TICKS * 4)
+    @GameTest(template = "empty", batch = JOINED_BATCH, timeoutTicks = IMPORT_TICKS)
     public static void anArenaAlreadyBeingPlacedOpensAfterTheOldOneCloses(final GameTestHelper helper)
     {
         final MinecraftServer server = helper.getLevel().getServer();
@@ -423,17 +428,24 @@ public final class ArenaImportTests
     private static final String CANCELLED_BATCH = "arene_pose_annulee";
 
     /**
-     * Closed or paused while it is being placed, an arena does not open once placed; asked for again, it opens, once. Open,
-     * it keeps its chunks with nobody in it, so that whoever enters waits for none; closed, it lets them go.
+     * Closed or paused while it is being placed, an arena does not open once placed; asked for again, it opens, once, its
+     * water still. Open, it keeps its chunks with nobody in it, so that whoever enters waits for none; closed, it lets them go.
      */
-    @GameTest(template = "empty", batch = CANCELLED_BATCH, timeoutTicks = IMPORT_TICKS * 3)
+    @GameTest(template = "empty", batch = CANCELLED_BATCH, timeoutTicks = IMPORT_TICKS)
     public static void closingDuringThePlacingCancelsTheOpening(final GameTestHelper helper)
     {
         final MinecraftServer server = helper.getLevel().getServer();
         final ArenaDefinition arena = arena(helper, "abysses");
         final ServerLevel level = level(helper, arena);
         final int[] openings = new int[1];
-        HOOKS.add((where, opened) -> openings[0] += opened.id().equals("abysses") ? 1 : 0);
+        final int[] waiting = new int[1];
+        HOOKS.add((where, opened) -> {
+            if (opened.id().equals("abysses"))
+            {
+                openings[0]++;
+                waiting[0] = chunks(opened).stream().mapToInt(chunk -> where.getChunk(chunk.x, chunk.z).getFluidTicks().count()).sum();
+            }
+        });
         ArenaRuntime.addOpenHook(HOOKS.getFirst());
         force(server, ArenaRotation.Forcing.CLOSED);
 
@@ -454,6 +466,7 @@ public final class ArenaImportTests
         }).thenWaitUntil(() -> helper.assertTrue("abysses".equals(ArenaRuntime.open()), "pas ouverte à la reprise : " + ArenaRuntime.status()))
           .thenIdle(100).thenExecute(() -> {
               helper.assertTrue(openings[0] == 1, openings[0] + " ouvertures au lieu d'une");
+              helper.assertTrue(waiting[0] == 0, "ouverte avant que son eau soit posée : " + waiting[0] + " écoulements en attente");
               helper.assertTrue(unloaded(level, arena) == 0, unloaded(level, arena) + " chunks de l'arène ouverte déchargés");
               force(server, ArenaRotation.Forcing.CLOSED);
           }).thenWaitUntil(() -> helper.assertTrue(unloaded(level, arena) > 0, "l'arène fermée garde tous ses chunks")).thenSucceed();

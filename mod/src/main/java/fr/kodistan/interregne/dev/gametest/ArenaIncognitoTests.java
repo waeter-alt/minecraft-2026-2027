@@ -334,7 +334,7 @@ public final class ArenaIncognitoTests
     }
 
     /** An arena being placed: the admin inside is sent out first, with his things, and nobody comes in before the end. */
-    @GameTest(template = "empty", batch = BATCH + "_pose", timeoutTicks = 1200)
+    @GameTest(template = "empty", batch = BATCH + "_pose", timeoutTicks = ArenaImportTests.IMPORT_TICKS)
     public static void nobodyInAnArenaBeingPlaced(final GameTestHelper helper)
     {
         final MinecraftServer server = helper.getLevel().getServer();

@@ -246,6 +246,8 @@ public final class ArenaImporter
         private long wake;
         private int fluidTicks;
         private int blockTicks;
+        private final DonjonInstances.Loading waking = new DonjonInstances.Loading();
+        private boolean awake;
         private long settledBy;
         @Nullable
         private Result result;
@@ -491,7 +493,8 @@ public final class ArenaImporter
                 }
             }
             hold.awake();
-            settledBy = wake + (alone ? 0 : Math.max(fluidTicks / FLUIDS_PER_TICK, blockTicks / BLOCKS_PER_TICK)) + MAX_SETTLE_TICKS;
+            settledBy = (alone ? 0 : Math.max(fluidTicks / FLUIDS_PER_TICK, blockTicks / BLOCKS_PER_TICK)) + MAX_SETTLE_TICKS;
+            mark(arena.id(), "reveil", true);
             return true;
         }
 
@@ -500,6 +503,23 @@ public final class ArenaImporter
         {
             // Without a player, a level stops its entities after a while: the sand would hang in the air
             level.resetEmptyTime();
+            if (!awake)
+            {
+                // A chunk runs its ticks once those around it are there, made on other threads: counted from before, the
+                // arena could open with all its water still waiting, which would flow under the first player
+                final int asleep = (int) chunks.stream().filter(chunk -> !level.getChunkSource().isPositionTicking(chunk.toLong())).count();
+                if (!waking.over(asleep, 0, Util.getMillis()))
+                {
+                    return false;
+                }
+                if (asleep > 0)
+                {
+                    InterregneMod.LOGGER.warn("Arène {} : {} chunks ne s'éveillent pas, on continue sans", arena.id(), asleep);
+                }
+                awake = true;
+                settledBy += Math.max(wake, level.getGameTime());
+                mark(arena.id(), "reveil", false);
+            }
             if (level.getGameTime() < settledBy && chunks.stream().anyMatch(chunk -> pending(level.getChunk(chunk.x, chunk.z))))
             {
                 return false;

@@ -92,7 +92,7 @@ def retard(a, b):
     """Le plus grand retard d'un tick commencé après un tick qui touche à la période, et combien dépassent 15 ms (le réveil de Windows)."""
     rs = [retards[i + 1] for i, (d, f, _) in enumerate(ticks[:-1]) if f > a and d < b]
     return "%d ms (%d)" % (max(rs, default=0), sum(r > 15 for r in rs))
-PH = ["fermeture", "lecture", "chunks", "pose", "ecoulement", "apres", "vie"]
+PH = ["fermeture", "lecture", "chunks", "pose", "ecoulement", "reveil", "apres", "vie"]
 print("| situation | arène | durée avant ouverture | tick le plus long | ticks > 50 ms | pire retard du tick suivant (nb > 15 ms) | " + " | ".join(PH) + " |")
 print("|" + "---|" * (6 + len(PH)))
 for s, arene, a, b, phases, sort in situations:
