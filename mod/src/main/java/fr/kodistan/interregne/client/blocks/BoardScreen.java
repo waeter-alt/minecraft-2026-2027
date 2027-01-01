@@ -66,7 +66,7 @@ public final class BoardScreen extends CounterScreen
     {
         y = hero(graphics, x, y, width, null, "TRÉSOR IMPÉRIAL", couronnes(state.empireTreasury()),
           state.colonies().size() + (state.colonies().size() > 1 ? " villes" : " ville") + " · " + state.online() + " en ligne");
-        final List<String> tabs = state.intendant() ? List.of("Villes", "Banques", "Or porté") : List.of("Villes", "Banques");
+        final List<String> tabs = state.intendant() ? List.of("Villes", "Banques", "Bourses") : List.of("Villes", "Banques");
         segmented(graphics, mouseX, mouseY, x, y, tabs, Math.min(tab, tabs.size() - 1), index -> {
             tab = index;
             resetScroll();

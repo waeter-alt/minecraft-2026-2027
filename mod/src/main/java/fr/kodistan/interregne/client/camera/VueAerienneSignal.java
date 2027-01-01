@@ -6,6 +6,7 @@ import fr.kodistan.interregne.network.VueAeriennePayload;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.level.ChunkPos;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -14,13 +15,15 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * Tells the server the view from above is open, every second while it is, and once when it closes. A blow that still gets
+ * Tells the server the view from above is open and over which chunk, every second while it is, as it moves, and once when it closes. A blow that still gets
  * through (a war, or the catalogue, which stops no monster) reddens the edges of the screen: the player's own body is out of the picture.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class VueAerienneSignal
 {
     private static final int RYTHME = 20;
+    /** Between two signals while the view moves. */
+    private static final int EN_MARCHE = 4;
     private static final int BORD = 6;
 
     /** How long the edges stay red after a blow: one flash of half a second goes unnoticed. */
@@ -28,6 +31,7 @@ public final class VueAerienneSignal
 
     private static long frappeA = -ROUGE_MS;
     private static boolean dite;
+    private static ChunkPos ditSur = ChunkPos.ZERO;
     private static int ticks;
 
     private VueAerienneSignal()
@@ -46,12 +50,20 @@ public final class VueAerienneSignal
         if (minecraft.player.hurtTime > 0)
         {
             frappeA = Util.getMillis();
+            // Seen from far across the town, the ground under him is not on his client and his body no longer ticks
+            // (LocalPlayer.tick): the blow would never fade, nor its red edges
+            if (!minecraft.level.hasChunkAt(minecraft.player.blockPosition()))
+            {
+                minecraft.player.hurtTime--;
+            }
         }
         final boolean ouverte = AerialCamera.active();
-        if (ouverte ? !dite || ++ticks >= RYTHME : dite)
+        final ChunkPos sur = AerialCamera.foyer();
+        if (ouverte ? !dite || ++ticks >= (sur.equals(ditSur) ? RYTHME : EN_MARCHE) : dite)
         {
             ticks = 0;
-            PacketDistributor.sendToServer(new VueAeriennePayload(ouverte));
+            ditSur = sur;
+            PacketDistributor.sendToServer(new VueAeriennePayload(ouverte, sur.x, sur.z));
         }
         dite = ouverte;
     }

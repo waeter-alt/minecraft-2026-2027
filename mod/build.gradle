@@ -164,6 +164,8 @@ neoForge {
             gameDirectory = project.file('run/gametest')
             systemProperty 'interregne.depot', project.rootDir.absolutePath
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            // -Ptests=<regex> : ces tests-là seulement (GameTestServerMixin)
+            systemProperty 'interregne.gametests', (project.findProperty('tests') ?: '').toString()
             // No arena placed at the start of every test run: the arena GameTests place what they need themselves
             systemProperty 'interregne.arena.autoImport', 'false'
         }
@@ -327,6 +329,10 @@ dependencies {
     compileOnly "maven.modrinth:diorama-map:L56dlAam"
     // Its English texts, to check that ours (assets/diorama/lang/fr_fr.json) miss none
     testRuntimeOnly("maven.modrinth:diorama-map:L56dlAam") { transitive = false }
+
+    // Simple Voice Chat 2.6.7, the pack's version: its setup guide, opened on the first connection. Compile-only; only
+    // client/voix/VoixMod touches its types, once ModList says the mod is there.
+    compileOnly "maven.modrinth:simple-voice-chat:mBIGDJAR"
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

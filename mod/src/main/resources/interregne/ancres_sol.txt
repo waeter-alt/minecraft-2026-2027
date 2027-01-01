@@ -10,6 +10,7 @@ Cavern|megahall/rabbithutch	7
 Cavern|megahall/sawmill	8
 Cavern|megahall/shepherd	7
 Cavern|megahall/swineherder	7
+Cavern|small_deco/cornerknight	0
 Colonial|fundamentals/althouse	3
 Colonial|luxury/altbakery	5
 Colonial|luxury/cookery	3
@@ -49,7 +50,12 @@ Dark Oak Treehouse|mystic/mysticalsite	5
 Dark Oak Treehouse|storage/deliveryman	5
 Dark Oak Treehouse|storage/warehouse	5
 Desert Oasis|masonry/sifter	5
+Fortress|fields/fortressfield	0
+Fortress|fields/melonfarm	0
+Fortress|fields/treefarm	0
 Fortress|fundamentals/mineguard	2
+Fortress|misc/market	0
+Fortress|misc/mausoleum	0
 Incan|education/university	8
 Incan|husbandry/rabbithutch	0
 Jungle Treehouse|carpentry/sawmill	9

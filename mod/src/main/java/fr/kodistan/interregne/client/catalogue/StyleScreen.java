@@ -11,6 +11,7 @@ import fr.kodistan.interregne.client.ui.Ui;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -54,6 +55,9 @@ public final class StyleScreen extends ParchmentScreen
     /** The first choice: what follows it (the catalogue, or the hut set by hand), null from the catalogue's Style button. */
     @Nullable
     private final Runnable apres;
+    /** Another style for a town or a starting camp: the one it has now; null for the first choice and from the catalogue. */
+    @Nullable
+    private final String actuel;
     private final List<StructurePackMeta> packs;
     private final ScrollGrid grid = new ScrollGrid(COLUMNS, GAP);
     @Nullable
@@ -61,17 +65,19 @@ public final class StyleScreen extends ParchmentScreen
 
     StyleScreen(final CatalogueScreen catalogue)
     {
-        this(Component.literal("Choisis le style de ta ville"), catalogue, null);
+        this(Component.literal("Choisis le style de ta ville"), catalogue, null, null, catalogue);
     }
 
-    private StyleScreen(final Component title, @Nullable final CatalogueScreen catalogue, @Nullable final Runnable apres)
+    private StyleScreen(final Component title, @Nullable final CatalogueScreen catalogue, @Nullable final Runnable apres, @Nullable final String actuel,
+      @Nullable final Screen parent)
     {
-        super(title, catalogue);
+        super(title, parent);
         this.catalogue = catalogue;
         this.apres = apres;
+        this.actuel = actuel;
         StylePacks.ensureOfferedSelection();
         this.packs = styles();
-        this.selected = apres == null ? StructurePacks.getSelectedPack() : null;
+        this.selected = premier() ? null : enPlace();
         markSeen();
     }
 
@@ -81,7 +87,24 @@ public final class StyleScreen extends ParchmentScreen
      */
     public static StyleScreen premierChoix(final Runnable apres)
     {
-        return new StyleScreen(Component.literal("À quoi ressemblera ta ville ?"), null, apres);
+        return new StyleScreen(Component.literal("À quoi ressemblera ta ville ?"), null, apres, null, null);
+    }
+
+    /**
+     * Another style for what already has one (the town, the starting camp being placed): {@code apres} runs once he picked,
+     * the closing goes back to {@code parent}.
+     */
+    public static StyleScreen changer(final String titre, final String actuel, @Nullable final Screen parent, final Runnable apres)
+    {
+        return new StyleScreen(Component.literal(titre), null, apres, actuel, parent);
+    }
+
+    /** The style ticked: the town's or the camp's, else the one selected; null before the first choice. */
+    @Nullable
+    private StructurePackMeta enPlace()
+    {
+        return premier() ? null : actuel == null ? StructurePacks.getSelectedPack()
+                 : packs.stream().filter(pack -> pack.getName().equals(actuel)).findFirst().orElse(null);
     }
 
     private static List<StructurePackMeta> styles()
@@ -99,7 +122,7 @@ public final class StyleScreen extends ParchmentScreen
 
     private boolean premier()
     {
-        return apres != null;
+        return apres != null && actuel == null;
     }
 
     @Override
@@ -180,7 +203,7 @@ public final class StyleScreen extends ParchmentScreen
         grid.clamp(packs.size());
         plusBas = null;
         // Nothing ticked before his first choice: the style Structurize drew is not his
-        final StructurePackMeta current = premier() ? null : StructurePacks.getSelectedPack();
+        final StructurePackMeta current = enPlace();
         final int cardW = grid.cardWidth();
         fr.kodistan.interregne.client.tutorial.Anchors.mark(fr.kodistan.interregne.client.tutorial.Anchors.STYLE_CARDS, x0 + 6, y0 + 25,
           w - RIGHT_W - 14, y0 + h - 6 - (y0 + 25));

@@ -58,6 +58,7 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.politics.Alliances;
 import fr.kodistan.interregne.politics.Diplomacy;
+import fr.kodistan.interregne.politics.Membership;
 import fr.kodistan.interregne.politics.Wars;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
@@ -637,18 +638,73 @@ public final class WarAssaults
         return best;
     }
 
-    /**
-     * Whether this player is storming the tutorial's rival right now: its guards and he may hurt each other, which MineColonies
-     * forbids between a town's citizens and any player while that town is raided.
-     */
-    public static boolean affronteLaRivale(@Nullable final Player player, final IColony defender)
+    /** The side a player fights on in an assault: a member of either town, or of one of its allies come to help. */
+    private enum Camp
+    {
+        ATTAQUE, DEFENSE
+    }
+
+    /** This player's side in the assault on {@code defender}; null when there is none, or when he is a stranger to it. */
+    @Nullable
+    private static Camp camp(@Nullable final Player player, final IColony defender)
     {
         final Assault assault = BY_DEFENDER.isEmpty() || player == null ? null : BY_DEFENDER.get(defender.getID());
         // The assault's own server, not the player's: in solo the client's copy of the player comes here too and has none, and a
         // refusal on that side fills the chat with « Tu n'as pas le droit »
-        return assault != null && assault.defender.getWorld() instanceof ServerLevel level && assault.defender.getDimension() == defender.getDimension()
-                 && fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(level.getServer(), assault.attacker.getID(), defender.getID())
-                 && assault.attacker.getPermissions().isColonyMember(player);
+        if (assault == null || assault.over || assault.attacker.getID() == assault.defender.getID() || !(assault.defender.getWorld() instanceof ServerLevel level)
+              || assault.defender.getDimension() != defender.getDimension())
+        {
+            return null;
+        }
+        if (Membership.isMember(assault.defender, player))
+        {
+            return Camp.DEFENSE;
+        }
+        if (Membership.isMember(assault.attacker, player))
+        {
+            return Camp.ATTAQUE;
+        }
+        final IColony sienne = Membership.colonyOf(level.getServer(), player.getUUID());
+        if (sienne == null)
+        {
+            return null;
+        }
+        final Alliances alliances = Alliances.get(level.getServer());
+        final boolean attaque = alliances.areAllied(assault.attacker.getID(), sienne.getID());
+        final boolean defense = alliances.areAllied(assault.defender.getID(), sienne.getID());
+        // The ally of both stays out of it
+        return attaque == defense ? null : attaque ? Camp.ATTAQUE : Camp.DEFENSE;
+    }
+
+    /**
+     * Whether this player is storming this town right now: its guards and he may hurt each other, which MineColonies forbids
+     * between a town's citizens and a stranger. Only opened for the tutorial's rival at first: between two players' towns, the
+     * attacker's blows did nothing (retour S16 de Duncan).
+     */
+    public static boolean affronte(@Nullable final Player player, final IColony defender)
+    {
+        return camp(player, defender) == Camp.ATTAQUE;
+    }
+
+    /** Same, against the tutorial's rival, whose citizens are all fair game: nobody plays there. */
+    public static boolean affronteLaRivale(@Nullable final Player player, final IColony defender)
+    {
+        return affronte(player, defender) && defender.getWorld() instanceof ServerLevel level
+                 && fr.kodistan.interregne.tutorial.Rivale.estRivale(level.getServer(), defender.getID());
+    }
+
+    /** Whether this player fights in the assault on this town, for it or against it: he may draw his bow there. */
+    public static boolean combat(@Nullable final Player player, final IColony defender)
+    {
+        return camp(player, defender) != null;
+    }
+
+    /** Whether these two players fight each other in the assault on this town. */
+    public static boolean adversaires(final Player from, final Player to, final IColony defender)
+    {
+        final Camp camp = camp(from, defender);
+        final Camp autre = camp == null ? null : camp(to, defender);
+        return autre != null && autre != camp;
     }
 
     /**
@@ -676,20 +732,20 @@ public final class WarAssaults
             return false;
         }
         return other instanceof AssaultTroop second ? colonyOf(second) == colonyOf(troop)
-                 : other instanceof Player player && (assault.attacker.getPermissions().isColonyMember(player) || allie(assault, player));
+                 : other instanceof Player player && (Membership.isMember(assault.attacker, player) || allie(assault, player));
     }
 
     /** A member of a town allied to the attacker, come to help. */
     private static boolean allie(final Assault assault, final Player player)
     {
         final net.minecraft.server.MinecraftServer server = player.getServer();
-        if (server == null || assault.defender.getPermissions().isColonyMember(player))
+        if (server == null || Membership.isMember(assault.defender, player))
         {
             return false;
         }
         final fr.kodistan.interregne.politics.Alliances alliances = fr.kodistan.interregne.politics.Alliances.get(server);
         return com.minecolonies.api.colony.IColonyManager.getInstance().getAllColonies().stream()
-                 .anyMatch(each -> each.getPermissions().isColonyMember(player) && alliances.areAllied(assault.attacker.getID(), each.getID()));
+                 .anyMatch(each -> Membership.isMember(each, player) && alliances.areAllied(assault.attacker.getID(), each.getID()));
     }
 
     /**
@@ -740,11 +796,11 @@ public final class WarAssaults
      */
     private static boolean isEnemyPlayer(final Assault assault, final Player player)
     {
-        if (!player.isAlive() || player.isCreative() || player.isSpectator() || assault.attacker.getPermissions().isColonyMember(player))
+        if (!player.isAlive() || player.isCreative() || player.isSpectator() || Membership.isMember(assault.attacker, player))
         {
             return false;
         }
-        if (assault.defender.getPermissions().isColonyMember(player))
+        if (Membership.isMember(assault.defender, player))
         {
             return true;
         }
@@ -755,7 +811,7 @@ public final class WarAssaults
         }
         for (final IColony colony : IColonyManager.getInstance().getAllColonies())
         {
-            if (colony.getPermissions().isColonyMember(player)
+            if (Membership.isMember(colony, player)
                   && (Diplomacy.mayAssault(server, assault.attacker.getID(), colony.getID()) || Diplomacy.mayAssault(server, colony.getID(), assault.attacker.getID())))
             {
                 return true;
@@ -1422,7 +1478,7 @@ public final class WarAssaults
             final boolean tuto = sansPillage || fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(level.getServer(), assault.attacker.getID(), assault.defender.getID());
             final Component suite = Component.literal("§r en ruines" + (loot > 0 ? " — butin " + loot + " couronnes"
                 : tuto || pillaged > 0 || !depotLine.isEmpty() ? "" : " — rien à piller")
-                + (pillaged > 0 ? " — or de la mine pillé : " + pillaged + " couronnes" : "")
+                + (pillaged > 0 ? " — pillé dans la mine : " + pillaged + " couronnes" : "")
                 + (depotLine.isEmpty() ? "" : " — " + depotLine) + ".");
             final Component nom = Component.translatableEscape(building.getBuildingDisplayName());
             announceParCamp(assault, Component.literal("§a").append(nom).append(suite), Component.literal("§c").append(nom).append(suite));

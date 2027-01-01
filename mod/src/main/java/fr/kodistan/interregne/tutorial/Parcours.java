@@ -229,9 +229,9 @@ public final class Parcours
         add(new Objectif(CHEMINS, Acte.NIVEAU_2, "Trace un chemin", "Même court, il compte.",
           List.of(action(CHEMIN, "Trace un chemin")), List.of(TERRAFORMATION), false));
         // The bank first: the Mine's Ramasser is greyed without one
-        add(new Objectif(OR, Acte.NIVEAU_2, "Fais rentrer de l'or", "",
+        add(new Objectif(OR, Acte.NIVEAU_2, "Gagne des couronnes", "",
           List.of(batir("banque_regionale", 1, 1, "Construis la banque"), batir("mine_couronnes", 1, 1, "Construis la mine"),
-            action(FILONS, "Ramasse l'or de la mine")), List.of(STOCK), false));
+            action(FILONS, "Ramasse les couronnes")), List.of(STOCK), false));
         add(new Objectif(NOURRIR, Acte.NIVEAU_2, "Nourris tes habitants", "",
           List.of(batir("chickenherder", 1, 1, "Construis le poulailler"), batir("cook", 1, 1, "Construis le restaurant")), List.of(STOCK), false));
         // Doable as soon as the crates are there; listed after the three, so the card proposes it last

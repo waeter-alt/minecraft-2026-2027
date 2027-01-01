@@ -10,6 +10,7 @@
 #   MONDE=<dossier>       monde de départ (« depart monde ») ; défaut : le monde livré par M2 (pretest-monde)
 #   CLIENTS=2             2 : exception validée par Duncan, la nuit et quand il ne joue pas (11 Go libres exigés) ;
 #                         1 : un seul client (7 Go)
+#   VUE=6                 distance d'affichage du serveur et des clients, en chunks (à deux clients)
 #   XMX_SERVEUR=4G XMX_CLIENT=3G   mémoire maximale des JVM du jeu
 # Avant de lancer : aucun jeu (jeux.txt de heavy.sh, jeu Steam/Epic/Xbox, Minecraft de Duncan, processus inconnu de plus
 # de 2,5 Go comme Polaris) et assez de RAM libre. Pendant la partie, le même garde tourne toutes les 20 s : si un jeu
@@ -32,7 +33,7 @@ esac
 CLIENTS="${CLIENTS:-2}"; export CLIENTS
 # Copie locale du monde livré par M2 (pretest-monde/mod/run/monde-travail/Couronne_vacante), prise une fois qu'il est figé
 MONDE="${MONDE:-run/partie-finale/monde-livre}"
-if [ "$CLIENTS" = 2 ]; then RAM_MIN=11264; VUE=6
+if [ "$CLIENTS" = 2 ]; then RAM_MIN=11264; VUE="${VUE:-6}"
 else
   # repli à un client, souvent pendant que Duncan joue : JVM plus petites, vue courte
   RAM_MIN=4608; VUE=4

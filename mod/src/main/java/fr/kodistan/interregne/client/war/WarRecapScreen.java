@@ -66,7 +66,7 @@ public final class WarRecapScreen extends ParchmentScreen
         // The figures read from the side of the war: after an abandon the winner is the defender
         final boolean atk = recap.attacking();
         final LongFunction<String> plain = Long::toString;
-        tiles.add(new Tile(COIN, atk ? "Butin" : "Or pillé", recap.loot(), Wallet::format, atk ? Tone.GOOD : Tone.BAD));
+        tiles.add(new Tile(COIN, atk ? "Butin" : "Couronnes pillées", recap.loot(), Wallet::format, atk ? Tone.GOOD : Tone.BAD));
         if (recap.shieldTicks() != WarRecapPayload.TUTO
               && (recap.outcome() == WarRecapPayload.CAPITULATION || recap.outcome() == WarRecapPayload.REDDITION || recap.outcome() == WarRecapPayload.REPOUSSE))
         {
@@ -235,7 +235,7 @@ public final class WarRecapScreen extends ParchmentScreen
         {
             Icon.of(Items.WHITE_BANNER).draw(g, x0 + 8, y, 16);
             Ui.wrapped(g, font, Component.literal(recap.attacking()
-              ? "Ton or et ta ville sont intacts. Déclare-lui à nouveau la guerre, et bats-toi avec tes troupes."
+              ? "Tes couronnes et ta ville sont intactes. Déclare-lui à nouveau la guerre, et bats-toi avec tes troupes."
               : "Ta ville se relève sans frais. Remplace tes soldats tombés, puis reparle au messager."), x0 + 28, y, w - 36, Palette.INK, 9);
         }
         // The defender's shield, under a white flag of truce

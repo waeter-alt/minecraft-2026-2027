@@ -144,9 +144,7 @@ public class InterregneMod
       "com.minecolonies.core.network.messages.client.OpenBuildWindowMessage",
       "com.minecolonies.api.blocks.AbstractBlockHut",
       "com.minecolonies.core.blocks.huts.BlockHutTownHall",
-      "com.minecolonies.core.client.gui.AbstractWindowModuleBuilding",
-      "com.minecolonies.core.client.gui.WindowBuildBuilding",
-      "com.minecolonies.core.client.gui.WindowBuildDecoration");
+      "com.minecolonies.core.client.gui.AbstractWindowModuleBuilding");
 
     private void commonSetup(final FMLCommonSetupEvent event)
     {

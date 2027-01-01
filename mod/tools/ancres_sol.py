@@ -99,6 +99,27 @@ def cout(tour, ancre):
     return n
 
 
+def suspendus(noms):
+    """Decors et champs dont la rangee du bas est toute « tel quel » : leur sol est cette rangee. Sans ca, le jeu prend celle
+    d'en dessous et le decor flotte un bloc au-dessus de l'herbe (marche, mausolee et champs de Fortress)."""
+    lignes = []
+    with zipfile.ZipFile(JAR) as z:
+        for n in sorted(z.namelist()):
+            m = re.fullmatch(r"blueprints/minecolonies/([^/]+)/((?:decorations|infrastructure)/.+?)[1-5]?\.blueprint", n)
+            if not m or m[1] not in noms:
+                continue
+            r = nbtlib.File.parse(io.BytesIO(gzip.decompress(z.read(n))))
+            sx, sy, sz = (int(r["size_" + a]) for a in "xyz")
+            a = np.asarray(r["blocks"], dtype=np.int64) & 0xFFFFFFFF
+            b = np.stack((a >> 16, a & 0xFFFF), 1).ravel()[: sx * sy * sz].reshape(sy, sz, sx)
+            g = np.array([genre(str(p["Name"]).split(":")[1]) for p in r["palette"]])[b]
+            bas = int(r["optional_data"]["structurize"]["primary_offset"]["y"])
+            if bas == 0 and sy > 1 and (g[0] == TEL_QUEL).all() and np.isin(g[1], (TERRE, BATI)).mean() > 0.5:
+                lignes.append("%s|%s\t0" % (noms[m[1]], "/".join(m[2].split("/")[-2:])))
+                print(lignes[-1], "(suspendu)")
+    return lignes
+
+
 def main():
     sources = {}
     with zipfile.ZipFile(JAR) as z:
@@ -138,6 +159,8 @@ def main():
         if mieux != actuel and avant - choix[mieux] >= 0.35 * cases and choix[mieux] <= 0.35 * cases:
             lignes.append("%s\t%d" % (cle, mieux))
             print(cle, actuel, "->", mieux, "marches par case %.2f -> %.2f" % (avant / cases, choix[mieux] / cases))
+    lignes += suspendus(noms)
+    lignes.sort()
     SORTIE.parent.mkdir(parents=True, exist_ok=True)
     SORTIE.write_text("\n".join(lignes) + "\n", "utf8", newline="\n")
     print(len(batiments), "batiments,", len(lignes), "corriges")

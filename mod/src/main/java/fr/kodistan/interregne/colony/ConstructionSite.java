@@ -424,7 +424,8 @@ public final class ConstructionSite implements Site
 
     private void launch(final BlockPos pos, final BlockState state)
     {
-        level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        // Its neighbours are not told: a torch or a door it carries fell to the ground, and the block is back a second later
+        level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
 
         final Display.BlockDisplay display = new Display.BlockDisplay(EntityType.BLOCK_DISPLAY, level);
         display.setBlockState(state);

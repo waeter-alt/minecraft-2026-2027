@@ -52,6 +52,10 @@ public final class ReglesTouches
 
     /** Actions that lost a key to a more useful one and get a free one. */
     public static final Map<String, String> DEPLACEES = Map.of(
+      // Talking has the key everyone tries first; the ballast cape and the horse's gait, never used together, leave it
+      "key.push_to_talk", "key.keyboard.v",
+      "key.donjon.lest", "key.keyboard.x",
+      "key.icys-better-horses.gear", "key.keyboard.x",
       "key.mute_microphone", "key.keyboard.comma",
       "key.curios.open.desc", "key.keyboard.j",
       "key.icys-better-horses.cart_menu", "key.keyboard.n");
@@ -124,10 +128,9 @@ public final class ReglesTouches
       Set.of("key.attack", "key.donjon.dash"),
       Set.of("key.pickItem", "keybind.sophisticatedcore.sort"),
       Set.of("key.saveToolbarActivator", "keybind.sophisticatedbackpacks.inventory_interaction", "key.plane_drop_payload.desc"),
-      Set.of("key.loadToolbarActivator", "key.plane_inventory_open.desc"),
+      Set.of("key.loadToolbarActivator", "key.plane_inventory_open.desc", "key.donjon.lest", "key.icys-better-horses.gear"),
       Set.of("keybind.sophisticatedbackpacks.open_backpack", "key.interregne.coffre_cheval"),
       Set.of("key.smallships.ship_sail", "key.icys-better-horses.radial"),
-      Set.of("key.donjon.lest", "key.icys-better-horses.gear"),
       Set.of("accessories.key.open_accessories_screen", "key.icys-better-horses.rear"),
       Set.of("key.structurize.mirror", "key.interregne.carte"),
       Set.of("key.structurize.move_forward", "key.plane_throttle_up.desc", "key.interregne.pnj.avant"),

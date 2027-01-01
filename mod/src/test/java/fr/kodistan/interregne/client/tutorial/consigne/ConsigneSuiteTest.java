@@ -196,7 +196,7 @@ class ConsigneSuiteTest
     void orReussitePuisVisitePuisConsigne()
     {
         final ConsigneSuite s = posee(OUVRIR);
-        s.reussite("or", "Ramasse l'or de la mine", "+15 Couronnes");
+        s.reussite("or", "Ramasse les couronnes", "+15 Couronnes");
         final ConsigneSuite.Vue reussite = s.image(0, BINOME, true, true, "or");
         assertNull(reussite.sequence().nouvelle());
         final long fin = Changement.duree(reussite.sequence());
@@ -216,7 +216,7 @@ class ConsigneSuiteTest
     void laVisiteQuiNeVientPasNeRetientPasLaConsigne()
     {
         final ConsigneSuite s = posee(OUVRIR);
-        s.reussite("or", "Ramasse l'or de la mine", "+15 Couronnes");
+        s.reussite("or", "Ramasse les couronnes", "+15 Couronnes");
         final long fin = Changement.duree(s.image(0, BINOME, true, true, "or").sequence());
         assertNull(s.image(fin, BINOME, true, true, "or").sequence());
         assertNotNull(s.image(fin + ConsigneSuite.VISITE_MS, BINOME, true, true, "or").sequence());

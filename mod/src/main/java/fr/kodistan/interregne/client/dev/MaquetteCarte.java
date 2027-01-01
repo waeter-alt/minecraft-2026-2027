@@ -143,7 +143,7 @@ public final class MaquetteCarte
           null, ACTE2, 2, 7, false, false), false, false));
         out.add(new Cas("or2", new Consigne("Construis la Mine à couronnes", "Tout se paie en Couronnes.", null, mine, null,
           List.of(new Pas("Construis la Banque régionale", Etat.FAIT), new Pas("Construis la Mine à couronnes", Etat.EN_COURS),
-            new Pas("Ramasse l'or de la mine", Etat.A_VENIR)), null, new Ou(FONDAMENTAUX, "FUNDAMENTALS"), null, ACTE2, 4, 7, false, false), false, false));
+            new Pas("Ramasse les couronnes", Etat.A_VENIR)), null, new Ou(FONDAMENTAUX, "FUNDAMENTALS"), null, ACTE2, 4, 7, false, false), false, false));
         out.add(new Cas("toutpret", new Consigne("Améliore ton hôtel de ville", "Débloque l'armée, le commerce et les murailles.", null, mairie, null, List.of(),
           null, new Ou("Hôtel de ville › Améliorer", null), null, ACTE2, 6, 7, false, true), false, false));
         out.add(new Cas("garnison3", new Consigne("Recrute un légionnaire", "Des soldats protègent tes habitants.", null, academie, null,

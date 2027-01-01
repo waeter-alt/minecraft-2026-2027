@@ -1,0 +1,16 @@
+# Vue aérienne promenée d'un bout à l'autre de la ville (retour S23), en survie : MONDE=Essai_creatif DISTANCE=10
+mode survival
+tp -372 72 215 180 20
+attendre 200
+ouvrir residence
+attendre 20
+camera 180 58 60
+attendre 60
+image vue_depart
+mesure vue_immobile 5 fixe
+mesure vue_ouest 8 avancer 0 -1
+image vue_ouest
+mesure vue_est 12 avancer 0 1
+image vue_est
+mesure vue_nord 8 avancer 1 0
+image vue_nord

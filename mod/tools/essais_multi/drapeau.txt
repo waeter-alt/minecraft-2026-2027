@@ -1,0 +1,19 @@
+# S2, exception provisoire : bash tools/pilote_essai.sh SandboxV2 tools/essais_multi/drapeau.txt <images>
+wait 40
+tuto off
+say /minecolonies colony setowner 1 Duncan
+say /tp @s 70 43 33
+wait 60
+use 70 42 30 south
+wait 20
+clickat 31 250
+wait 20
+screen
+click Dessiner
+wait 20
+screen
+shot s2-8-drapeau-ancien-ecran
+wait 20
+screen
+close
+quit

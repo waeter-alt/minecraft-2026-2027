@@ -53,6 +53,8 @@ public final class NomVilleScreen extends ParchmentScreen
     private ParchmentField champ;
     private String saisie = "";
     private boolean envoye;
+    /** The town hall stands in ruins and is taken over, instead of a new one. */
+    private boolean reprise;
 
     private NomVilleScreen(final Component title, final BlockPos pos, final String voisin, final int distanceVoisin, @Nullable final String refus)
     {
@@ -76,6 +78,25 @@ public final class NomVilleScreen extends ParchmentScreen
             return;
         }
         Minecraft.getInstance().setScreen(new NomVilleScreen(Component.literal("Fonde ta ville"), pos, voisin, distanceVoisin, null));
+    }
+
+    /**
+     * The ruined town hall at {@code pos} becomes the player's: the same window, the ruins keep their style.
+     */
+    public static void reprise(final BlockPos pos, final String voisin, final int distanceVoisin)
+    {
+        final NomVilleScreen screen = new NomVilleScreen(Component.literal("Reprends cette ville"), pos, voisin, distanceVoisin, null);
+        screen.reprise = true;
+        Minecraft.getInstance().setScreen(screen);
+    }
+
+    /**
+     * A second town hall set down by a player who already has a town: he takes the block back.
+     */
+    public static void dejaUneVille(final BlockPos pos, final String ville)
+    {
+        Minecraft.getInstance().setScreen(new QuestionScreen("Pas ici", "Tu as déjà une ville : " + ville + ".", "Reprendre le bloc",
+          () -> new PickupBlockMessage(pos).sendToServer()));
     }
 
     /**
@@ -177,13 +198,13 @@ public final class NomVilleScreen extends ParchmentScreen
         {
             return "Choisir un autre endroit";
         }
-        return nom().isEmpty() ? "Écris un nom" : "Fonder la ville";
+        return nom().isEmpty() ? "Écris un nom" : reprise ? "Reprendre la ville" : "Fonder la ville";
     }
 
     /** {x, y, width}: the one button, centred at the bottom. */
     private int[] bouton()
     {
-        final int bw = Math.min(w - 24, Math.max(font.width("Fonder la ville"), font.width(boutonTexte())) + 32);
+        final int bw = Math.min(w - 24, Math.max(font.width("Reprendre la ville"), font.width(boutonTexte())) + 32);
         return new int[] {x0 + (w - bw) / 2, y0 + h - 10 - Ui.BUTTON_H, bw};
     }
 
@@ -273,7 +294,7 @@ public final class NomVilleScreen extends ParchmentScreen
         final String pack = ChoixStyle.packDeFondation();
         final String chemin = minecraft.level.getBlockEntity(pos) instanceof AbstractTileEntityColonyBuilding hut && hut.getBlueprintPath() != null ? hut.getBlueprintPath() : "";
         envoye = true;
-        new CreateColonyMessage(pos, false, nom, pack == null ? "" : pack, chemin).sendToServer();
+        new CreateColonyMessage(pos, reprise, nom, pack == null ? "" : pack, chemin).sendToServer();
         minecraft.level.playSound(minecraft.player, minecraft.player.blockPosition(), SoundEvents.CAMPFIRE_CRACKLE, SoundSource.AMBIENT, 2.5F, 0.8F);
         BuildMode.fermerFenetre();
     }

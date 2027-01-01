@@ -13,9 +13,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -271,5 +274,223 @@ class CaserneTest
                 }
             }
         }
+    }
+
+    /** Same thresholds as mod/tools/check_flottants.py, which explains them. */
+    private static final int PIECE = 8;
+    private static final int VIDE = 3;
+    private static final int PORTEE = 2;
+    private static final int RAYON = 6;
+    private static final Pattern LEGER = Pattern.compile("leaves|fence|_wall$|wall_compat|lantern|chain|torch|banner|carpet|vine|ladder|trapdoor|_pane|panel|glass|rope"
+      + "|flower|grass$|sign|button|lever|rail|candle|cobweb|bars|light|barrier|scaffolding|post|water|mushroom|coral|moss|log_|roots|head|skull|pot");
+    /** Built inside a cavern whose rock carries everything; neither style is offered to the players. */
+    private static final Set<String> IN_THE_ROCK = Set.of("cavern", "truedwarven");
+
+    private record Cell(int x, int y, int z)
+    {
+    }
+
+    /**
+     * Playtest 2026-12-30, the Japanese barracks: at levels 1 to 3 the towers hung in the air beside the body MineColonies only
+     * draws later. They touched the next roof, so looking for detached pieces is not enough: a floor must also lie on, or
+     * near, what stands under it. mod/tools/check_flottants.py --casernes prints where.
+     */
+    @Test
+    void nothingFloats() throws Exception
+    {
+        final List<String> floating = new ArrayList<>();
+        for (final String variant : Caserne.VARIANTS)
+        {
+            if (IN_THE_ROCK.contains(variant.substring(0, variant.indexOf('/'))))
+            {
+                continue;
+            }
+            for (int level = 1; level <= 5; level++)
+            {
+                final CompoundTag tag = load(variant, level);
+                final String[] blocks = blocks(tag);
+                final int sx = tag.getShort("size_x");
+                final int sy = tag.getShort("size_y");
+                final int sz = tag.getShort("size_z");
+                final int[] o = anchor(tag);
+                final int tagged = ground(tag);
+                // No groundlevel tag: the row under the hut
+                final int ground = o[1] + (tagged == -o[1] ? -1 : tagged);
+                final Set<Cell> solid = new HashSet<>();
+                final Set<Cell> heavy = new HashSet<>();
+                for (int i = 0; i < blocks.length; i++)
+                {
+                    if (blocks[i].endsWith("air") || blocks[i].equals("structurize:blocksubstitution") || blocks[i].equals("minecraft:structure_void"))
+                    {
+                        continue;
+                    }
+                    final Cell c = new Cell(i % sx, i / (sx * sz), (i / sx) % sz);
+                    solid.add(c);
+                    if (!LEGER.matcher(blocks[i]).find())
+                    {
+                        heavy.add(c);
+                    }
+                }
+                for (final List<Cell> part : groups(solid, 1))
+                {
+                    if (part.size() >= PIECE && part.stream().mapToInt(Cell::y).min().orElseThrow() > ground + 1)
+                    {
+                        floating.add(variant + level + ": " + part.size() + " detached blocks near " + fromHut(part.getFirst(), o));
+                    }
+                }
+                for (final List<Cell> part : groups(overhanging(solid, heavy, ground, sx, sy, sz), 2))
+                {
+                    if (part.size() >= PIECE)
+                    {
+                        floating.add(variant + level + ": " + part.size() + " blocks hanging in the air near " + fromHut(part.getFirst(), o));
+                    }
+                }
+            }
+        }
+        assertEquals(List.of(), floating, "pieces of barracks float (positions from the hut)");
+    }
+
+    private static String fromHut(final Cell c, final int[] o)
+    {
+        return (c.x() - o[0]) + " " + (c.y() - o[1]) + " " + (c.z() - o[2]);
+    }
+
+    /** Neighbouring cells together, corners included; {@code rise}: how far apart two cells may be in height. */
+    private static List<List<Cell>> groups(final Set<Cell> cells, final int rise)
+    {
+        final Set<Cell> left = new HashSet<>(cells);
+        final List<List<Cell>> out = new ArrayList<>();
+        while (!left.isEmpty())
+        {
+            final Cell start = left.iterator().next();
+            left.remove(start);
+            final List<Cell> part = new ArrayList<>(List.of(start));
+            for (int i = 0; i < part.size(); i++)
+            {
+                final Cell c = part.get(i);
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    for (int dy = -rise; dy <= rise; dy++)
+                    {
+                        for (int dz = -1; dz <= 1; dz++)
+                        {
+                            final Cell next = new Cell(c.x() + dx, c.y() + dy, c.z() + dz);
+                            if (left.remove(next))
+                            {
+                                part.add(next);
+                            }
+                        }
+                    }
+                }
+            }
+            out.add(part);
+        }
+        return out;
+    }
+
+    /** Heavy blocks over a void and too far from what is held, going up floor by floor from the ground. */
+    private static Set<Cell> overhanging(final Set<Cell> solid, final Set<Cell> heavy, final int ground, final int sx, final int sy, final int sz)
+    {
+        final Set<Cell> far = new HashSet<>();
+        boolean[][] held = new boolean[sx][sz];
+        for (final boolean[] row : held)
+        {
+            Arrays.fill(row, true);
+        }
+        for (int y = ground + 1; y < sy; y++)
+        {
+            final boolean[][] now = new boolean[sx][sz];
+            final boolean[][] under = new boolean[sx][sz];
+            for (int x = 0; x < sx; x++)
+            {
+                for (int z = 0; z < sz; z++)
+                {
+                    now[x][z] = held[x][z] && solid.contains(new Cell(x, y, z));
+                    under[x][z] = now[x][z] || held[x][z] && (y == ground + 1 || solid.contains(new Cell(x, y - 1, z)));
+                }
+            }
+            for (int x = 0; x < sx; x++)
+            {
+                for (int z = 0; z < sz; z++)
+                {
+                    final Cell c = new Cell(x, y, z);
+                    if (now[x][z] || !solid.contains(c))
+                    {
+                        continue;
+                    }
+                    if (hullDistance(under, x, z) <= PORTEE)
+                    {
+                        now[x][z] = true;
+                    }
+                    else if (heavy.contains(c) && y > ground + VIDE
+                      && IntStream.rangeClosed(1, VIDE).noneMatch(d -> solid.contains(new Cell(c.x(), c.y() - d, c.z()))))
+                    {
+                        far.add(c);
+                    }
+                }
+            }
+            held = now;
+        }
+        return far;
+    }
+
+    /** Distance from (x, z) to the convex hull of the cells of {@code under} at most RAYON away, 0 inside. */
+    private static double hullDistance(final boolean[][] under, final int x, final int z)
+    {
+        final List<int[]> near = new ArrayList<>();
+        for (int i = Math.max(0, x - RAYON); i <= Math.min(under.length - 1, x + RAYON); i++)
+        {
+            for (int k = Math.max(0, z - RAYON); k <= Math.min(under[0].length - 1, z + RAYON); k++)
+            {
+                if (under[i][k])
+                {
+                    near.add(new int[] {i, k});
+                }
+            }
+        }
+        if (near.isEmpty())
+        {
+            return Double.MAX_VALUE;
+        }
+        final List<int[]> ring = new ArrayList<>(near.size() == 1 ? near : half(near));
+        if (near.size() > 1)
+        {
+            ring.addAll(half(near.reversed()));
+        }
+        boolean inside = ring.size() > 2;
+        double best = Double.MAX_VALUE;
+        for (int i = 0; i < ring.size(); i++)
+        {
+            final int[] a = ring.get(i);
+            final int[] b = ring.get((i + 1) % ring.size());
+            final int ux = b[0] - a[0];
+            final int uz = b[1] - a[1];
+            inside &= ux * (z - a[1]) - uz * (x - a[0]) >= 0;
+            final int n = ux * ux + uz * uz;
+            final double t = n == 0 ? 0 : Math.clamp((double) ((x - a[0]) * ux + (z - a[1]) * uz) / n, 0, 1);
+            best = Math.min(best, Math.hypot(a[0] + t * ux - x, a[1] + t * uz - z));
+        }
+        return inside ? 0 : best;
+    }
+
+    /** One side of the convex hull of sorted points, without its last point. */
+    private static List<int[]> half(final List<int[]> points)
+    {
+        final List<int[]> out = new ArrayList<>();
+        for (final int[] p : points)
+        {
+            while (out.size() > 1)
+            {
+                final int[] a = out.get(out.size() - 2);
+                final int[] b = out.getLast();
+                if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0)
+                {
+                    break;
+                }
+                out.removeLast();
+            }
+            out.add(p);
+        }
+        return out.subList(0, out.size() - 1);
     }
 }

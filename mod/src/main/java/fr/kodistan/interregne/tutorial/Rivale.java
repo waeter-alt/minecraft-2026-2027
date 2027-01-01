@@ -1111,7 +1111,6 @@ public final class Rivale
     {
         final BlockState state = plan.type().getBuildingBlock().defaultBlockState();
         level.setBlock(pos, state, Block.UPDATE_ALL);
-        state.getBlock().setPlacedBy(level, pos, state, null, ItemStack.EMPTY);
         if (!(level.getBlockEntity(pos) instanceof AbstractTileEntityColonyBuilding hut))
         {
             return null;
@@ -1119,6 +1118,8 @@ public final class Rivale
         hut.setStructurePack(StructurePacks.getStructurePack(STYLE));
         hut.setBlueprintPath(plan.chemin());
         hut.setRotationMirror(RotationMirror.NONE);
+        // After its plan: this registers the building, which reads the plan at once ("Error loading blueprint" without one)
+        state.getBlock().setPlacedBy(level, pos, state, null, ItemStack.EMPTY);
         IBuilding building = rival.getBuildingManager().getBuilding(pos);
         if (building == null)
         {

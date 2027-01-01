@@ -108,7 +108,7 @@ class ConsigneMiseTest
         final Mise b = ConsigneMise.calculer(POLICE, Style.B, or.consigne(), place(ECRANS[0], false), false);
         final List<String> faits = b.blocs().stream().filter(x -> x.genre() == Genre.FAIT).map(Bloc::source).toList();
         assertEquals(List.of("Construis la Banque régionale"), faits);
-        assertTrue(b.blocs().stream().noneMatch(x -> x.source().equals("Ramasse l'or de la mine")));
+        assertTrue(b.blocs().stream().noneMatch(x -> x.source().equals("Ramasse les couronnes")));
         assertNull(b.piluleTexte(), "B lists its steps: no step counter");
         // A says the same with a counter, and lists nothing
         final Mise a = ConsigneMise.calculer(POLICE, Style.A, or.consigne(), place(ECRANS[0], false), false);

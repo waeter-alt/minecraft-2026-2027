@@ -10,7 +10,6 @@ import com.minecolonies.api.colony.buildings.workerbuildings.ITownHallView;
 import com.minecolonies.core.colony.buildings.moduleviews.CourierAssignmentModuleView;
 import com.minecolonies.core.colony.buildings.moduleviews.WarehouseRequestTaskModuleView;
 import com.minecolonies.core.colony.buildings.workerbuildings.BuildingFarmer;
-import com.minecolonies.core.client.gui.WindowHutNameEntry;
 import com.minecolonies.core.network.messages.server.colony.OpenInventoryMessage;
 import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.Palette;
@@ -105,7 +104,7 @@ public final class HutNav
         final boolean over = Ui.inside(mouseX, mouseY, x - 2, y0 + 4, 12, 12);
         graphics.drawString(font, "✎", x, y0 + 7, over ? Palette.SELECTED : textColor, false);
         fr.kodistan.interregne.client.tutorial.Anchors.mark(fr.kodistan.interregne.client.tutorial.Anchors.PREFIX_VOISIN + "crayon", x - 2, y0 + 4, 12, 12);
-        hits.add(x - 2, y0 + 4, 12, 12, () -> new WindowHutNameEntry(building).open());
+        hits.add(x - 2, y0 + 4, 12, 12, () -> RenommerScreen.batiment(building, Minecraft.getInstance().screen));
     }
 
     /**
@@ -153,7 +152,9 @@ public final class HutNav
               && !(composter && (view instanceof com.minecolonies.core.colony.buildings.moduleviews.ItemListModuleView
                                    || view instanceof com.minecolonies.core.colony.buildings.moduleviews.SettingsModuleView))
               // The farm's field is part of its own plan: no scarecrow fields to manage
-              && !(view instanceof BuildingFarmer.FarmerFieldsModuleView))
+              && !(view instanceof BuildingFarmer.FarmerFieldsModuleView)
+              // A page we have no screen for (the university's research, a builder's materials…): no button leading nowhere
+              && ModuleScreens.aUnePage(view))
             {
                 pages.add(view);
             }

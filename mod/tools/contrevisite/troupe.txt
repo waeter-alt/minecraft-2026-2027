@@ -1,0 +1,74 @@
+# S16 : arc puis sort d'un défenseur contre une troupe d'assaut, à un seul client. Depuis mod/ :
+#   CLIENTS=1 MONDE=run/client/saves/SandboxV2 bash ~/.claude/skills/oneshot/heavy.sh "troupe" -- bash tools/partie_finale.sh fichier tools/contrevisite/troupe.txt
+== Deux villes
+depart monde
+serveur-start
+rcon setworldspawn 700 40 30
+rcon playtest fonder Valombre
+client-start 1
+1: connect localhost:$PORT
+ok connecté :: Duncan rejoint le serveur
+1: wait 60
+1: tuto off
+rcon minecolonies colony list
+ok-rcon Valombre :: la seconde ville existe
+rcon minecolonies colony setowner 2 Duncan
+rcon gamemode survival @a
+rcon gamerule naturalRegeneration false
+rcon gamerule doMobSpawning false
+rcon time set noon
+rcon gamerule doDaylightCycle false
+rcon effect clear @a
+rcon clear @a
+rcon difficulty normal
+rcon item replace entity Duncan hotbar.0 with minecraft:bow
+rcon item replace entity Duncan hotbar.1 with wizards:wand_fire
+rcon item replace entity Duncan hotbar.7 with minecraft:stone_sword
+rcon item replace entity Duncan hotbar.2 with minecraft:arrow 64
+rcon item replace entity Duncan hotbar.3 with runes:fire_stone 64
+rcon attribute Duncan ranged_weapon:haste base set 1000
+rcon attribute Duncan spell_power:haste base set 1000
+== Assaut de Sandbox (Duncan) sur Valombre (Luca)
+rcon diplomatie guerre 1 2 true
+rcon war assaut-de 1 2 2 0
+ok-rcon Assaut lancé :: assaut engagé
+1: wait 20
+# Sans défenseur, deux soldats prennent l'hôtel de ville en une demi-minute et la guerre finit avant les tirs : ils attendent
+rcon execute as @e[type=interregne:legionnaire] run data merge entity @s {NoAI:1b}
+1: wait 40
+rcon execute as @e[type=interregne:legionnaire] run data merge entity @s {NoAI:1b}
+rcon execute as @e[type=interregne:legionnaire] run data get entity @s Pos
+== Duncan contre une troupe d'assaut (les deux premières secondes près d'un joueur, elle est intouchable)
+rcon effect give @a minecraft:instant_health 1 5
+rcon execute as @e[type=interregne:legionnaire] run data merge entity @s {NoAI:1b}
+rcon execute at @e[type=interregne:legionnaire,limit=1] run tp Duncan ~ ~ ~4 180 4
+1: slot 0
+1: look 180 4
+1: wait 70
+rcon execute as @e[type=interregne:legionnaire] run data get entity @s Health
+1: press key.use
+1: wait 6
+1: inv
+capture 1 troupe-arc
+1: wait 10
+rcon execute as @e[type=interregne:legionnaire] run data get entity @s Health
+1: wait 30
+rcon effect give @a minecraft:instant_health 1 5
+rcon execute as @e[type=interregne:legionnaire] run data merge entity @s {NoAI:1b}
+rcon execute at @e[type=interregne:legionnaire,limit=1] run tp Duncan ~ ~ ~4 180 4
+1: slot 1
+1: look 180 4
+1: wait 70
+rcon execute as @e[type=interregne:legionnaire] run data get entity @s Health
+1: press key.use
+1: wait 8
+1: press key.use
+1: wait 6
+1: inv
+capture 1 troupe-sort
+1: wait 10
+rcon execute as @e[type=interregne:legionnaire] run data get entity @s Health
+1: wait 30
+== Fin
+client-quit 1
+serveur-stop

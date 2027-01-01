@@ -1,0 +1,32 @@
+# S23, FPS à pied, vue ouverte, vue à 5 chunks (à portée de l'ancienne vue aussi) : bash tools/pilote_essai.sh Essai_creatif tools/essais_multi/vue_fps.txt <images>
+wait 40
+tuto off
+say /time set noon
+say /gamerule doDaylightCycle false
+say /weather clear
+say /minecolonies colony setowner 1 Duncan
+say /commerce tresor 1 50000
+say /gamemode survival
+say /effect give @s minecraft:resistance infinite 4 true
+say /effect give @s minecraft:water_breathing infinite 0 true
+say /clear @s
+say /give @s structurize:sceptergold
+say /tp @s -290 80 262
+wait 300
+look 0 -70
+slot 0
+fps 200
+useitem
+wait 40
+clickat 260 125
+wait 10
+click Placer
+wait 100
+fps 200
+survoler 0 -1 45
+wait 200
+survoler 0 0 5
+shot fps-5-chunks
+fps 200
+fps 200
+quit

@@ -11,6 +11,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.UseAnim;
 import net.neoforged.neoforge.common.util.TriState;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -56,12 +57,23 @@ public abstract class ProtectionEnGuerreMixin
         }
     }
 
-    /** Storming the tutorial's rival, a blow that misses a guard hits the scenery: refused, but not told at each swing. */
+    /** The players of both sides of an assault strike each other: MineColonies saw a stranger hitting « an entity » in the town. */
+    @Inject(method = "on(Lnet/neoforged/neoforge/event/entity/player/AttackEntityEvent;)V", at = @At("HEAD"), cancellable = true)
+    private void interregne$coupsEntreJoueurs(final AttackEntityEvent event, final CallbackInfo ci)
+    {
+        final Player vise = event.getTarget() instanceof Player joueur ? joueur : event.getTarget().getFirstPassenger() instanceof Player cavalier ? cavalier : null;
+        if (vise != null && fr.kodistan.interregne.war.WarAssaults.adversaires(event.getEntity(), vise, colony))
+        {
+            ci.cancel();
+        }
+    }
+
+    /** Storming a town, a blow that misses a guard hits the scenery: refused, but not told at each swing. */
     @WrapWithCondition(method = "cancelEvent(Lnet/neoforged/bus/api/Event;Lnet/minecraft/world/entity/Entity;Lcom/minecolonies/core/colony/Colony;Lcom/minecolonies/api/colony/permissions/Action;Lnet/minecraft/core/BlockPos;Ljava/util/function/Consumer;)V",
       at = @At(value = "INVOKE", target = "Lcom/minecolonies/api/util/MessageUtils$MessageBuilder;sendTo([Lnet/minecraft/world/entity/player/Player;)V"))
     private boolean interregne$refusMuetEnAssaut(final com.minecolonies.api.util.MessageUtils.MessageBuilder message, final Player[] players)
     {
-        return players.length == 0 || !fr.kodistan.interregne.war.WarAssaults.affronteLaRivale(players[0], colony);
+        return players.length == 0 || !fr.kodistan.interregne.war.WarAssaults.affronte(players[0], colony);
     }
 
     /** Every right MineColonies asks for before a right-click on some block: a hut, a chest, any other. */

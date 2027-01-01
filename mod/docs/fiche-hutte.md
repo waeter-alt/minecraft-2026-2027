@@ -9,11 +9,11 @@ Tout ce qui suit doit exister dans la nouvelle fiche.
 | # | Fonction | Contrôle d'origine | Effet (message ou fenêtre) |
 |---|---|---|---|
 | 1 | Voir le nom et le niveau | `name` (texte rouge) | `getBuildingDisplayName()` + `getBuildingLevel()` |
-| 2 | Renommer la hutte | `editName` (crayon) | ouvre `WindowHutNameEntry` |
+| 2 | Renommer la hutte | `editName` (crayon) | `RenommerScreen` |
 | 3 | Voir les ouvriers affectés | liste `workers`, « métier : nom » | tous les `WorkerBuildingModuleView` : une hutte peut avoir plusieurs métiers |
 | 4 | Embaucher / gérer les ouvriers | `hire` (« Gérer ») | ouvre `WindowHireWorker` ; refusé au niveau 0 (`allowsAssignment`) avec un message dans le chat |
 | 5 | Rappeler les ouvriers à la hutte | `recall` | `RecallCitizenMessage` |
-| 6 | Construire, améliorer, réparer | `build` | ouvre `WindowBuildBuilding` (déjà rhabillée par `WindowBuildBuildingMixin` : nos prix) |
+| 6 | Construire, améliorer, réparer | `build` | colonne d'amélioration ; « Réparer, démolir… » ouvre `TravauxScreen` |
 | 7 | Annuler un chantier en cours | `build` (libellé changé) | `BuildRequestMessage` en mode BUILD (construction ou amélioration), REPAIR ou REMOVE (démolition) selon `isBuilding` / `isRepairing` / `isDeconstructing` |
 | 8 | Priorité de collecte par les livreurs, de 0 (jamais) à 10 | `deliveryPrioDown` / `deliveryPrioUp` + `prioValue` | `ChangeDeliveryPriorityMessage(building, up)` |
 | 9 | Faire collecter maintenant | `forcePickup` | `ForcePickupMessage` |
@@ -38,13 +38,13 @@ Les bâtisseurs ne sont plus utilisés : construction, amélioration, réparatio
 | Élément | Décision |
 |---|---|
 | Le bâtisseur affecté au chantier | **Retiré** (décidé par l'utilisateur le 2026-11-04) |
-| Le choix du bâtisseur dans `WindowBuildBuilding` | À retirer quand on refera cette fenêtre |
+| Le choix du bâtisseur dans `WindowBuildBuilding` | Retiré avec elle (2026-12-31) |
 | Réparer, démolir | **Gardés** : nos chantiers les gèrent, avec un prix |
 | Annuler un chantier (#7) | **Retiré** : un chantier payé va jusqu'au bout (décidé le 2026-11-04) |
 | Priorité de collecte et « Faire collecter » (#8, #9) | **Retirés** : `MagicNetwork` vide les huttes vers l'entrepôt toutes les `SWEEP_SECONDS` (10 s), et livre les demandes sans livreur |
 | La cabane du bâtisseur dans le catalogue | **Retirée** (`CatalogueIndex.HIDDEN`, 2026-11-04) |
 | Le bloc de hutte dans l'inventaire pour poser une construction | **Retiré** (2026-11-04) : les constructions coûtent seulement de l'or. `SurvivalHandlerMixin` ne l'exige plus et ne le consomme plus ; `client/AbstractBlockHutMixin` retire « Besoin de 1 bloc… » |
-| « Ramasser » la hutte (rend le bloc) dans `WindowBuildBuilding` | **À demander** : reste du concept de bloc de hutte |
+| « Ramasser » la hutte (rend le bloc) dans `WindowBuildBuilding` | Retiré avec elle (2026-12-31) |
 | La cabane du livreur dans le catalogue | **Retirée** : plus aucun rôle avec le réseau magique (2026-11-04) |
 
 ## Icônes
@@ -67,7 +67,7 @@ Règle : une icône du jeu quand elle a du sens, sinon du pixel art. Les icônes
 - **L'état du bâtiment en une ligne**, en haut (vert / ambre / rouge) : il travaille, il attend quelque chose, il est bloqué.
 - **Les ouvriers en cartes** : nom, métier, ce qu'il fait (travaille, dort, attend une demande), avec ses doléances (lien avec `client/hud/Grievances`).
 - **Les demandes en cours** de la hutte : objet, quantité, depuis quand, et qui va la remplir (entrepôt, Intendance avec son délai et son prix, ou un joueur pour les caisses). Aujourd'hui c'est caché dans un module.
-- **La production** par minute, avec nos chiffres (`BuildWindowPricing.addProductionRows`).
+- **La production** par minute, avec nos chiffres (`UpgradeOffer`).
 - **L'amélioration dans notre économie** : prix en Couronnes et caisses (`CrateRows.forCrates`), durée, ce que le niveau suivant débloque. En chantier : une barre de progression et « Annuler ».
 - **Les modules deviennent la navigation de gauche** (icône + mot), comme les catégories du catalogue, au lieu des onglets anonymes sur le bord.
 - **Mode hub** : un fil d'Ariane « Colonie › Bâtiments › … » quand la fiche est ouverte depuis le hub ; Échap y revient.

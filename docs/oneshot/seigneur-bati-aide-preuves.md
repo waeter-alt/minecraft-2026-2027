@@ -19,11 +19,11 @@ Sans aide (`false`) : **townhall** (sa fiche est le centre de la ville, sans ent
 | depot_regional | Ce qu'il lui faut | Encaisse avant un assaut : pendant, c'est impossible, et s'il tombe, sa réserve est pillée. | `region/DepotCollect.java:117` ; `region/DepotTuning.java:74` |
 | depot_regional | Au niveau suivant | Plus de caisses à chaque visite, pour tes améliorations ou à vendre par caravane. | `region/Regions.java:113` ; `client/hut/RelaisBody.java:268` |
 | banque_regionale | À quoi ça sert | Le Trésor paie les constructions de la ville. Tous les membres peuvent y verser leurs couronnes. | `economy/RegionalTreasury.java:26` ; `economy/RegionalBank.java:162` |
-| banque_regionale | Ce qu'il lui faut | Rien. Mais sans elle, l'or de la Mine à couronnes reste au fond de la mine. | `economy/mine/MineCollect.java:202` |
-| banque_regionale | Au niveau suivant | Un coffre plein refuse les dépôts et l'or de la mine : améliore la banque avant d'en arriver là. | `economy/RegionalBank.java:178` ; `economy/mine/MineCollect.java:209` ; `economy/RegionalTreasury.java:90` |
+| banque_regionale | Ce qu'il lui faut | Rien. Mais sans elle, les couronnes de la Mine à couronnes restent au fond. | `economy/mine/MineCollect.java:202` |
+| banque_regionale | Au niveau suivant | Un coffre plein refuse les dépôts et les couronnes de la mine : améliore la banque avant d'en arriver là. | `economy/RegionalBank.java:178` ; `economy/mine/MineCollect.java:209` ; `economy/RegionalTreasury.java:90` |
 | mine_couronnes | À quoi ça sert | Elle rapporte même quand il n'y a personne dans la ville. | `economy/mine/MineProduction.java:19` |
 | mine_couronnes | Ce qu'il lui faut | Un mineur nourri et en bonne santé, et une Banque régionale pour encaisser. | `economy/mine/MineProduction.java:17` ; `economy/mine/MineTuning.java:29` |
-| mine_couronnes | Ce qu'il lui faut | Vide-la avant un assaut : si elle tombe, l'or resté dedans est pillé. | `economy/mine/MineTuning.java:49` ; `economy/mine/MineTuning.java:42` |
+| mine_couronnes | Ce qu'il lui faut | Vide-la avant un assaut : si elle tombe, les couronnes restées dedans sont pillées. | `economy/mine/MineTuning.java:49` ; `economy/mine/MineTuning.java:42` |
 | mine_couronnes | Au niveau suivant | Elle met plus longtemps à se remplir : tu peux passer moins souvent. | `economy/mine/MineTuning.java:17` ; `economy/mine/MineTuning.java:23` |
 | residence | À quoi ça sert | Un habitant sans lit y est logé d'office. | jar MineColonies 1.1.1041, `core/colony/buildings/modules/LivingBuildingModule.java:64` (décompilé Vineflower) |
 | residence | À quoi ça sert | Tant qu'il reste un lit libre, de nouveaux habitants arrivent. | `colony/Immigration.java:69` |

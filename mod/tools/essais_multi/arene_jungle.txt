@@ -1,0 +1,52 @@
+# S29 et S30 : ORDRES=tools/essais_multi/arene_jungle.txt bash ../atelier/scripts/pilote-arene.sh
+# S29 : /admin dans la zone d'apparition, puis clic droit avec la tablette. S30 : même endroit, sans toit puis sous un toit
+wait 40
+say /execute in minecraft:overworld run tp @s 0.5 200 0.5
+say /gamemode creative
+say /essai arene jungle
+waitchat 7000 à l'abri
+wait 40
+say /admin
+wait 20
+screen
+close
+wait 5
+inv
+slot 2
+state
+useitem
+wait 20
+screen
+shot s29-tablette-dans-la-zone
+close
+say /gamemode adventure
+say /tp @s 0.5 311 0.5
+wait 60
+say /spreadplayers 0.5 0.5 0 1 false @s
+wait 60
+look 20 10
+state
+say /arene dev gimmick eclair
+wait 4
+shot s30-1-decouvert
+wait 10
+state
+wait 200
+say /effect give @s minecraft:instant_health 1 10
+say /spreadplayers 0.5 0.5 0 1 false @s
+wait 20
+say /execute at @s run fill ~-3 ~4 ~-3 ~3 ~4 ~3 minecraft:oak_planks
+wait 40
+state
+say /arene dev gimmick eclair
+wait 4
+shot s30-2-sous-un-toit
+wait 10
+state
+say /admin
+wait 20
+shot s28-1-tablette
+click Cité impériale
+wait 12
+shot s28-2-apres-le-clic
+quit

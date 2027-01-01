@@ -79,6 +79,18 @@ public final class ItemPickerScreen extends ModuleScreen
         Minecraft.getInstance().setScreen(screen);
     }
 
+    /**
+     * One item among those that pass, without a quantity.
+     */
+    static void choisir(final String title, final IBuildingView building, final Screen parent, final String confirm, final java.util.function.Predicate<ItemStack> passe,
+      final java.util.function.Consumer<ItemStack> picked)
+    {
+        final ItemPickerScreen screen = new ItemPickerScreen(title, building, parent, "", (stack, quantity) -> picked.accept(stack));
+        screen.confirm = confirm;
+        screen.all.removeIf(passe.negate());
+        Minecraft.getInstance().setScreen(screen);
+    }
+
     @Override
     protected void init()
     {
@@ -118,6 +130,10 @@ public final class ItemPickerScreen extends ModuleScreen
             picked.accept(chosen.copy(), quantity);
             minecraft.setScreen(parent);
         });
+        if (unit.isEmpty())
+        {
+            return y + 26;
+        }
         // − quantity +
         final int sx = confirmX - 8 - 70 - font.width(unit) - 4;
         button(graphics, mouseX, mouseY, sx, y + 4, "−", Ui.ButtonStyle.SECONDARY, quantity > 1, "Maj : par 10", () -> quantity = Math.max(1, quantity - step()));

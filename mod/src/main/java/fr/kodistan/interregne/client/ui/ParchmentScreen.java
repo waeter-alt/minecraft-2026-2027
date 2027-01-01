@@ -114,7 +114,7 @@ public abstract class ParchmentScreen extends Screen
     {
         final String influence = InterregneHud.influenceColony() < 0 ? "Sans ville, pas d'Influence."
                                  : "Influence de ta ville : " + Wallet.format(InterregneHud.influence()) + ".";
-        return influence + "\nOr : " + Wallet.format(walletGold()) + " couronnes, dont "
+        return influence + "\nCouronnes : " + Wallet.format(walletGold()) + ", dont "
           + Wallet.format(InterregneHud.carried()) + " sur toi, " + Wallet.format(InterregneHud.bank()) + " à la Banque impériale et "
           + Wallet.format(InterregneHud.regional()) + " au Trésor.";
     }
