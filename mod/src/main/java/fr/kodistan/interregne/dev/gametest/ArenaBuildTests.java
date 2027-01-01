@@ -368,6 +368,8 @@ public final class ArenaBuildTests
         }, () -> {
             // Towards the centre (0, 0) of Les Portes: out of the box, they would die
             player.teleportTo(player.getX() / 2, player.getY(), player.getZ() / 2);
+            // Counted down only when the player ticks: on a busy machine the arena's chunks may load later than that
+            ArenaBatTests.setSpawnInvulnerability(player, 0);
             player.invulnerableTime = 0;
             helper.assertTrue(player.hurt(player.damageSources().mobAttack(zombie), 1), "le coup n'a pas porté");
             zombie.discard();

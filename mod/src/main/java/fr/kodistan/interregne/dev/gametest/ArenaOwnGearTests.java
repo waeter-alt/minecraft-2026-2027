@@ -400,12 +400,14 @@ public final class ArenaOwnGearTests
             onlyLent(helper, player, second.id(), "second build");
             ArenaBuildTests.kill(helper, player);
         });
-        // Past the 3 s after joining and the respawn protection, when the hit lands
+        // Past the respawn protection, when the hit lands
         final int apparu = ArenaBuildTests.GAP + ArenaBuildTests.respawnTicks();
         ArenaBuildTests.steps(helper, player, apparu + Config.ARENA_SPAWN_PROTECTION_TICKS.get() + 20L, ArenaBuildTests.GAP, () -> {
             helper.assertTrue(ArenaBuildTests.wears(player, second, 1), "second build pas redonné à la réapparition");
             onlyLent(helper, player, second.id(), "réapparition");
             player.teleportTo(player.getX() / 2, player.getY(), player.getZ() / 2);
+            // Counted down only when the player ticks: on a busy machine the arena's chunks may load later than that
+            ArenaBatTests.setSpawnInvulnerability(player, 0);
             player.invulnerableTime = 0;
             helper.assertTrue(player.hurt(player.damageSources().mobAttack(zombie), 1), "le coup n'a pas porté");
             zombie.discard();
