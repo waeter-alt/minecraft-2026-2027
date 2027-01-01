@@ -33,7 +33,7 @@ Puis, pour travailler : `git checkout -b feature/nom-court`, et une PR vers `mai
 | Dossier | Contenu |
 |---|---|
 | `mod/` | le mod NeoForge (build : `./gradlew build` depuis `mod/`, en Git Bash) |
-| `atelier/` | générateurs de donjons/arènes et mondes de test prêts à copier (`atelier/mondes/*.zip`) |
+| `atelier/` | générateurs de donjons/arènes ; pour jouer un donjon à jour dans son propre monde, lancer le sien (`atelier/scripts/donjon_*.py`, voir sa fiche dans `atelier/docs/`) : `atelier/mondes/` ne garde que les anciens donjons et deux mondes d'essai |
 | `docs/` | dossier de projet, design (arène PvP, progression) |
 | `launcher/`, `art/` | launcher du serveur, visuels |
 

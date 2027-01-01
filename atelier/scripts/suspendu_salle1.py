@@ -109,7 +109,11 @@ def mur(x, y, z):
 
 CADRE = S("chiseled_stone_bricks")                                            # l'arc qui encadre la dalle
 # la couleur de chaque porte : (dalle, spirale gravee au centre, nom de la couleur) ; la cle qui l'ouvre porte la meme couleur
-COULEURS_PORTES = {"1": ("blue_concrete", "white_concrete", "bleue"), "2": ("yellow_concrete", "black_concrete", "jaune"), "3": ("red_concrete", "gold_block", "rouge")}
+# Portes en vrai modele 3D (Luca, 2026-11-18) : l'entite donjon:porte_donjon (mod grappin 3.7.0+), une dalle en arche qui monte, porte la
+# couleur ; dans l'arche, tant qu'elle est fermee, des barrieres invisibles empechent de passer (meme forme d'arche qu'avant).
+COULEURS_PORTES = {"1": ("minecraft:barrier", "minecraft:barrier", "bleue"), "2": ("minecraft:barrier", "minecraft:barrier", "jaune"),
+                   "3": ("minecraft:barrier", "minecraft:barrier", "rouge")}
+INDICE_COULEUR = {"bleue": 0, "jaune": 1, "rouge": 2}             # donnee Couleur de donjon:porte_donjon
 MATERIAUX_PORTES = {nom: (S(d), S(s)) for nom, (d, s, _) in COULEURS_PORTES.items()}
 
 

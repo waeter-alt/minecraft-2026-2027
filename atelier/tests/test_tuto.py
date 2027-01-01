@@ -13,6 +13,7 @@ RACINE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RACINE / "atelier/scripts"))
 import donjon_tuto  # noqa: E402
 import tuto_salles  # noqa: E402
+from tuto_decor import PETITS, SANS_COLLISION  # noqa: E402
 
 PARTS, INFOS = donjon_tuto.construire()
 F = donjon_tuto.fonctions(PARTS, INFOS)
@@ -23,7 +24,6 @@ OY = donjon_tuto.ORIGINE[1]
 ASSETS = RACINE / "atelier/donjon/arene/src/main/resources/assets/donjon"
 DATA = RACINE / "atelier/donjon/arene/src/main/resources/data/donjon"
 AIR = "minecraft:air"
-VIDE = (AIR, "minecraft:water", "donjon:courant_air")
 
 
 def nom(p):
@@ -31,8 +31,7 @@ def nom(p):
 
 
 def plein(p):
-    return nom(p) not in VIDE and not nom(p).endswith(("lantern", "chain", "carpet", "racines_pendantes", "lierre_rideau", "short_grass", "fern",
-                                                         "cornflower", "allium", "azure_bluet"))
+    return nom(p) not in SANS_COLLISION and nom(p) not in PETITS
 
 
 def debout(x, y, z):
@@ -292,6 +291,8 @@ class TestMiseAJourSansPerdreLaPartie(unittest.TestCase):
             self.assertEqual(len(poses), 12)
             self.assertIn(f"execute if block -52 {OY + 1} 0 minecraft:mossy_stone_bricks run setblock -52 {OY + 1} 0 minecraft:air", poses)
             self.assertNotIn("tuto_reset", neufs["tuto_retouche"] + neufs["tuto_retouche_2"])
+            # le terrain arrive d'abord chez le joueur : change trop tot, il garderait l'ancienne lumiere jusqu'a la prochaine ouverture
+            self.assertGreaterEqual(int(re.search(r"schedule function atelier:tuto_retouche_2 (\d+)t", neufs["tuto_retouche"])[1]), 200)
             fichiers = Path(save, "datapacks/atelier/data/atelier/function")
             self.assertTrue((fichiers / "tuto_retouche_2.mcfunction").exists())
             again = donjon_tuto.ecrire(save, PARTS, INFOS, exports=exports)  # rien n'a change depuis : pas de retouche
