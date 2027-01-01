@@ -44,6 +44,11 @@ public final class TerritoireLisseTests
 {
     /** Demi-côté du terrain fabriqué. */
     private static final int R = 26;
+    /**
+     * Celui de la ville fondée. Le sol rejoint ce qui est bâti à moins de 16 blocs (Lissage.abords) : les restes des tests voisins
+     * tiraient vers eux, selon la place du test dans la suite, le sol contrôlé à 22 blocs.
+     */
+    private static final int R_VILLE = 42;
     private static final int BAS = 12;
     private static final int HAUT = 30;
     private static final int DRAPEAUX = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
@@ -379,7 +384,7 @@ public final class TerritoireLisseTests
         final ServerLevel level = helper.getLevel();
         final BlockPos o = helper.absolutePos(new BlockPos(1, BAS, 1));
         final int h = o.getY();
-        terrain(level, o, (dx, dz) -> dx > 14 ? h - 8 : dx < -8 ? h + 6 : h);
+        terrain(level, o, R_VILLE, (dx, dz) -> dx > 14 ? h - 8 : dx < -8 ? h + 6 : h);
         garder(level, o, true);
         final ServerPlayer proprio = ArenaSessionTests.join(helper, new GameProfile(UUID.randomUUID(), "territoire"));
         proprio.teleportTo(level, o.getX() + 0.5, h + 1, o.getZ() + 0.5, 0, 0);
@@ -392,7 +397,7 @@ public final class TerritoireLisseTests
         {
             ArenaSessionTests.leave(proprio);
             garder(level, o, false);
-            vider(level, o);
+            vider(level, o, R_VILLE);
             throw e;
         }
         TerritoireLisse.forcer(true);
@@ -402,7 +407,7 @@ public final class TerritoireLisseTests
             IColonyManager.getInstance().deleteColonyByWorld(ville.getID(), false, level);
             ArenaSessionTests.leave(proprio);
             garder(level, o, false);
-            vider(level, o);
+            vider(level, o, R_VILLE);
         };
         final boolean[] arrete = {false};
         final java.util.concurrent.CompletableFuture<?>[] lumiere = {null};
@@ -434,8 +439,7 @@ public final class TerritoireLisseTests
             arrete[0] = true;
             try
             {
-                // Plus loin à l'ouest, le sol du monde de test, 13 blocs plus bas et qui n'est pas naturel, attire le terrain à lui
-                for (final int dx : new int[] {-14, -11, 18, 22})
+                for (final int dx : new int[] {-22, -18, -14, -11, 18, 22})
                 {
                     check(sol(level, o, dx, 0) == h, "pas plat à " + dx + " blocs de l'hôtel de ville : " + (sol(level, o, dx, 0) - h) + " ; " + c.ligne());
                 }
@@ -465,9 +469,9 @@ public final class TerritoireLisseTests
     /** Les chunks du carré restent chargés pendant le test (le lissage abandonne un chunk non chargé). */
     private static void garder(final ServerLevel level, final BlockPos carre, final boolean oui)
     {
-        for (int cx = (carre.getX() - R) >> 4; cx <= (carre.getX() + R) >> 4; cx++)
+        for (int cx = (carre.getX() - R_VILLE) >> 4; cx <= (carre.getX() + R_VILLE) >> 4; cx++)
         {
-            for (int cz = (carre.getZ() - R) >> 4; cz <= (carre.getZ() + R) >> 4; cz++)
+            for (int cz = (carre.getZ() - R_VILLE) >> 4; cz <= (carre.getZ() + R_VILLE) >> 4; cz++)
             {
                 level.setChunkForced(cx, cz, oui);
             }
