@@ -1,0 +1,81 @@
+# Foule de la cité selon l'heure, rien à mesurer : hauteur de joueur, le temps s'écoule normalement pendant le soir et l'aube
+mode spectator
+heure 6000
+tp 56 81 1995 180 5
+attendre 400
+image midi_place
+tp 55 74.7 2096 180 0
+attendre 100
+image midi_rue
+tp -14 81 1957 35 5
+attendre 100
+image midi_taverne
+tp 10 81 1966 0 5
+attendre 100
+image midi_casino
+dire gamerule doDaylightCycle true
+heure 11700
+tp 56 81 1995 180 5
+attendre 1000
+image soir_1_place_12700
+tp 55 74.7 2096 180 0
+attendre 60
+image soir_1_rue_12760
+tp -45 76 2045 180 8
+attendre 30
+image soir_porte_a
+attendre 20
+image soir_porte_b
+attendre 20
+image soir_porte_c
+attendre 20
+image soir_porte_d
+attendre 20
+image soir_porte_e
+tp 55 74.7 2096 180 0
+attendre 500
+image soir_2_rue_13450
+tp 56 81 1995 180 5
+attendre 60
+image soir_2_place_13500
+heure 18000
+attendre 300
+tp -14 81 1957 35 5
+attendre 100
+image nuit_taverne
+tp 10 81 1966 0 5
+attendre 100
+image nuit_casino
+tp 56 81 1995 180 5
+attendre 100
+image nuit_place
+tp 55 74.7 2096 180 0
+attendre 100
+image nuit_rue
+heure 22700
+tp 56 81 1995 180 5
+attendre 1250
+image aube_1_place_23950
+tp 55 74.7 2096 180 0
+attendre 60
+image aube_1_rue_24010
+attendre 1200
+image aube_2_rue_25200
+tp 56 81 1995 180 5
+attendre 60
+image aube_2_place_25300
+# Nuit sautée devant une porte de la place : personne ne surgit en pleine rue
+heure 18000
+attendre 3600
+tp 10 81 1966 0 5
+attendre 60
+image saut_avant
+heure 1000
+attendre 40
+image saut_2s
+attendre 100
+image saut_7s
+attendre 300
+image saut_22s
+attendre 800
+image saut_62s

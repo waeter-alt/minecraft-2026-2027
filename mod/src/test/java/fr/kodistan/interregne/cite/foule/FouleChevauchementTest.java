@@ -45,15 +45,21 @@ class FouleChevauchementTest
         // Where blocks shorten the side steps, the simulation does not see them (it reads no block): only halved there
         assertTrue(apresDur.rencontres * 2 <= avantDur.rencontres, "narrow streets: still " + apresDur.rencontres + " (were " + avantDur.rencontres + ")");
         assertTrue(apres.bifurcations >= 300, "the crowd stood still to avoid itself: " + apres.bifurcations + " turns");
-        final double part = apres.attentes / (double) (FouleDensiteTest.client(FouleDensiteTest.voies()) * (long) TICKS);
+        final double part = apres.attentes / (double) (passants() * (long) TICKS);
         assertTrue(part < 0.25, String.format(Locale.ROOT, "%.0f %% of the ticks spent waiting: a crowd that stands about", part * 100));
+    }
+
+    /** The crowd of before 2027-01-01 (30 % more): with today's, too few cross each other to compare the two walks. */
+    private static int passants()
+    {
+        return (int) Math.round(FouleDensiteTest.client(FouleDensiteTest.voies()) / 0.7);
     }
 
     private static Mesure mesurer(final boolean evite, final boolean etroit)
     {
         final FouleGraphe voies = FouleDensiteTest.voies();
         final FouleZones zones = FouleDensiteTest.zones();
-        final FouleSim sim = new FouleSim(voies, zones, FouleDensiteTest.GRAINE_CLIENT, FouleDensiteTest.client(voies));
+        final FouleSim sim = new FouleSim(voies, zones, FouleDensiteTest.GRAINE_CLIENT, passants());
         sim.evite = evite;
         final FouleLissage lissage = new FouleLissage(sim);
         final FouleLissage.Libre libre = etroit

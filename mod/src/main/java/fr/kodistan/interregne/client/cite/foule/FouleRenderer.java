@@ -120,7 +120,7 @@ public final class FouleRenderer
             pz[i] = z;
             final double d2 = Mth.lengthSquared(x - cam.x, y + 0.9 - cam.y, z - cam.z);
             distance2[i] = d2;
-            visible[i] = d2 <= loin2 && frustum.isVisible(new AABB(x - 0.5, y, z - 0.5, x + 0.5, y + 2.0, z + 0.5));
+            visible[i] = !FouleClient.dedans(i) && d2 <= loin2 && frustum.isVisible(new AABB(x - 0.5, y, z - 0.5, x + 0.5, y + 2.0, z + 0.5));
         }
         final int modeles = reglage.choisir(distance2, visible, n, niveau);
 

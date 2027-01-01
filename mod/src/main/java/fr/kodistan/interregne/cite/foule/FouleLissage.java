@@ -114,6 +114,16 @@ public final class FouleLissage
             final FouleSim.Passant p = list.get(i);
             final double nx = p.x();
             final double nz = p.z();
+            if (p.dedans())
+            {
+                // Not drawn: waits, without any side step left, exactly where it will be seen again
+                decalX[i] = decalZ[i] = coteX[i] = coteZ[i] = visX[i] = visZ[i] = marche[i] = 0;
+                saut[i] = false;
+                x0[i] = x1[i] = nx;
+                y0[i] = y1[i] = p.y();
+                z0[i] = z1[i] = nz;
+                continue;
+            }
             final double m = Math.hypot(nx - (x1[i] - decalX[i] - coteX[i]), nz - (z1[i] - decalZ[i] - coteZ[i]));
             saut[i] = m > SAUT;
             marche[i] = saut[i] ? 0 : m;
@@ -149,7 +159,7 @@ public final class FouleLissage
      */
     private void cote(final int i, final FouleSim.Passant p, final boolean proche, final boolean revoir, final Libre libre)
     {
-        if (!proche)
+        if (!proche || sim.centre(p))
         {
             visX[i] = visZ[i] = 0;
         }

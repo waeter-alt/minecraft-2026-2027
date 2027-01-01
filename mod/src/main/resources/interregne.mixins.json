@@ -163,6 +163,7 @@
     "client.ColonyBlueprintRendererMixin",
     "client.ColonyBorderRendererMixin",
     "client.CameraMixin",
+    "client.ClientLevelPortesMixin",
     "client.GameRendererMixin",
     "client.GuiGraphicsProbeMixin",
     "client.GuiSubtitlesAccessor",

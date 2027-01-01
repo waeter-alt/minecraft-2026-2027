@@ -1,0 +1,16 @@
+# Foule de la cité : mêmes vues à midi et à minuit, avant et après un changement de la foule
+mode spectator
+heure 6000
+tp 56 81 1995 180 5
+attendre 400
+mesure place_midi 8 fixe
+tp 55 74.7 2096 180 0
+attendre 200
+mesure rue_midi 8 fixe
+heure 18000
+tp 56 81 1995 180 5
+attendre 3600
+mesure place_nuit 8 fixe
+tp -18 81 1958 150 5
+attendre 200
+mesure taverne_nuit 8 fixe
