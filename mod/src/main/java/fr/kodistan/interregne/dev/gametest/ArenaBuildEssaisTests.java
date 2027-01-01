@@ -187,6 +187,8 @@ public final class ArenaBuildEssaisTests
         final Map<String, Double> avant = new HashMap<>();
         final Map<String, double[]> bornes = new HashMap<>();
         double recul;
+        /** The strongest push along the ground, whatever its direction. */
+        Vec3 poussee = Vec3.ZERO;
         double attire;
         double monte;
         int feu;
@@ -204,6 +206,7 @@ public final class ArenaBuildEssaisTests
           "spell_engine:damage_taken", "spell_engine:healing_taken", "spell_engine:evasion_chance", "combat_roll:recharge", "critical_strike:chance");
         private static final String VITESSE = "minecraft:generic.movement_speed";
         private static final String DEGATS = "minecraft:generic.attack_damage";
+        private static final Vec3[] COTES = {new Vec3(0, 0, 1), new Vec3(1, 0, 0), new Vec3(0, 0, -1), new Vec3(-1, 0, 0)};
         private static final Vec3 LOIN = new Vec3(30, 0, 0);
 
         private final ArenaBuild build;
@@ -400,6 +403,7 @@ public final class ArenaBuildEssaisTests
                 final Vec3 pousse = joueur.getDeltaMovement();
                 final Vec3 vers = new Vec3(joueur.getX() - centre.x, 0, joueur.getZ() - centre.z).normalize();
                 s.recul = Math.max(s.recul, pousse.dot(vers));
+                s.poussee = pousse.horizontalDistance() > s.poussee.horizontalDistance() ? pousse : s.poussee;
                 s.attire = Math.max(s.attire, -pousse.dot(vers));
                 s.monte = Math.max(s.monte, pousse.y);
             }
@@ -1228,12 +1232,28 @@ public final class ArenaBuildEssaisTests
                 case "archers:barrage" ->
                 {
                     debut(8);
-                    lancer(d.id);
-                    attendre(40);
+                    // Each arrow is a point or two off and may miss at eight blocks: twenty volleys
+                    final List<Integer> parSalve = new ArrayList<>();
+                    final List<Double> degats = new ArrayList<>();
+                    for (int i = 0; i < 20; i++)
+                    {
+                        faire(() -> {
+                            recharger();
+                            touches.clear();
+                            attaquant.getInventory().items.stream().filter(stack -> stack.is(Items.ARROW)).forEach(stack -> stack.setCount(64));
+                        });
+                        lancer(d.id);
+                        attendre(25);
+                        faire(() -> {
+                            parSalve.add(coups(cible).size());
+                            degats.addAll(coups(cible));
+                        });
+                    }
                     faire(() -> {
-                        d.egal("flèches", d.v("tirs"), coups(cible).size());
-                        d.egal("dégâts par flèche, en moyenne", d.v("d:fleche"), somme(cible) / Math.max(1, coups(cible).size()), 1.5);
-                        d.constat("chaque flèche", coupsDits(cible));
+                        d.egal("flèches", d.v("tirs"), parSalve.stream().mapToInt(x -> x).max().orElse(0));
+                        d.egal("dégâts par flèche, en moyenne", d.v("d:fleche"), degats.stream().mapToDouble(x -> x).average().orElse(0), 1.5);
+                        d.constat("flèches qui touchent à 8 blocs, par salve", parSalve.toString());
+                        d.constat("chaque flèche", degats.stream().collect(java.util.stream.Collectors.groupingBy(x -> x, java.util.TreeMap::new, java.util.stream.Collectors.counting())).toString());
                     });
                 }
                 case "archers:magic_arrow" ->
@@ -1531,14 +1551,19 @@ public final class ArenaBuildEssaisTests
                     // Oneself first: the camps of an arena make allies, whom the well may not see
                     debut(30);
                     lancer(d.id);
-                    final double[] premier = new double[1];
+                    final List<Double> rendus = new ArrayList<>();
                     etapes.add(t -> {
-                        premier[0] = premier[0] == 0 ? de(attaquant).rendu : premier[0];
+                        final double deja = rendus.stream().mapToDouble(x -> x).sum();
+                        if (de(attaquant).rendu > deja + 0.01)
+                        {
+                            rendus.add(de(attaquant).rendu - deja);
+                        }
                         attaquant.setHealth(5);
                         return t > 320;
                     });
                     faire(() -> {
-                        d.egal("points rendus à la fois au lanceur blessé", d.v("h:invoc"), premier[0]);
+                        // One in ten or so is a critical
+                        d.egal("points rendus à la fois au lanceur blessé", d.v("h:invoc"), rendus.stream().mapToDouble(x -> x).min().orElse(0));
                         d.vrai("plusieurs soins au lanceur", de(attaquant).soins >= 3, de(attaquant).soins);
                         recharger();
                     });
@@ -2129,21 +2154,47 @@ public final class ArenaBuildEssaisTests
             lancer(d.id);
             attendre(3);
             faire(() -> d.egal("dôme", 1, nombre("paladins:barrier")));
-            // From a little further each time: an arrow moves two and a half blocks at a time
-            final int[] passees = new int[1];
+            // From the four sides and a little further each time: an arrow moves two and a half blocks at a time
+            final int[][] passees = new int[4][1];
+            final List<Arrow> tirees = new ArrayList<>();
             etapes.add(t -> {
+                final int cote = t / 8 % 4;
                 if (t % 8 == 0)
                 {
                     touches.clear();
-                    distance = 7 + t / 8 * 0.2;
-                    placer();
-                    fleche(cible, attaquant);
+                    final Vec3 dir = COTES[cote];
+                    final Arrow fleche = new Arrow(level, cible, new ItemStack(Items.ARROW), new ItemStack(Items.BOW));
+                    final Vec3 depart = dir.scale(7 + t / 32 * 0.4);
+                    fleche.setPos(attaquant.getX() + depart.x, attaquant.getEyeY() - 0.3, attaquant.getZ() + depart.z);
+                    fleche.shoot(-depart.x, 0, -depart.z, 2.5F, 0);
+                    attaquant.invulnerableTime = 0;
+                    level.addFreshEntity(fleche);
+                    tirees.add(fleche);
                 }
-                passees[0] += t % 8 == 7 && !coups(attaquant).isEmpty() ? 1 : 0;
-                return t >= 127;
+                if (t % 8 == 7)
+                {
+                    passees[cote][0] += coups(attaquant).isEmpty() ? 0 : 1;
+                    tirees.forEach(Entity::discard);
+                    tirees.clear();
+                }
+                return t >= 159;
             });
             faire(() -> {
-                d.egal("flèches qui passent, sur 16", 0, passees[0]);
+                // The game looks for what an arrow meets two blocks around it, by cubes of sixteen, each thing in the cube
+                // of its centre: a dome whose centre is just past the edge of its cube is not seen from that side
+                final List<String> dits = new ArrayList<>();
+                int loinDuBord = 0;
+                for (int cote = 0; cote < 4; cote++)
+                {
+                    final Vec3 dir = COTES[cote];
+                    final double place = dir.x != 0 ? centre.x : centre.z;
+                    final double dansCube = place - 16 * Math.floor(place / 16);
+                    final double bord = dir.x + dir.z > 0 ? 16 - dansCube : dansCube;
+                    dits.add(passees[cote][0] + " à " + dire(bord) + " blocs du bord");
+                    loinDuBord += bord >= 2 ? passees[cote][0] : 0;
+                }
+                d.constat("flèches qui passent sur cinq, par côté", dits.toString());
+                d.egal("flèches qui passent, dôme posé à deux blocs au moins du bord d'un cube de 16", 0, loinDuBord);
                 distance = 9;
                 touches.clear();
             });
@@ -2170,6 +2221,54 @@ public final class ArenaBuildEssaisTests
             });
             finir(20);
             faire(() -> d.egal("durée (s)", d.v("temps:0|s"), vie("paladins:barrier") / 20.0, 1.2));
+            // The same dome and the same twelve arrows from the east, twice: just before the edge of a cube, then in its middle
+            for (final double bord : new double[] {0.1, 8})
+            {
+                domeA(d, bord);
+            }
+        }
+
+        private void domeA(final Dite d, final double bord)
+        {
+            final int[] passees = new int[1];
+            debut(20);
+            lancer(d.id);
+            attendre(3);
+            faire(() -> libre = true);
+            etapes.add(t -> {
+                final double x = 16 * Math.floor(centre.x / 16) + 16 - bord;
+                attaquant.teleportTo(x, centre.y, centre.z);
+                attaquant.setDeltaMovement(Vec3.ZERO);
+                level.getEntities((Entity) null, new AABB(centre, centre).inflate(30), e -> EntityType.getKey(e.getType()).toString().equals("paladins:barrier"))
+                  .forEach(e -> e.setPos(x, centre.y, centre.z));
+                if (t % 8 == 2)
+                {
+                    touches.clear();
+                    final Arrow fleche = new Arrow(level, cible, new ItemStack(Items.ARROW), new ItemStack(Items.BOW));
+                    fleche.setPos(x + 7 + t / 8 * 0.2, attaquant.getEyeY() - 0.3, centre.z);
+                    fleche.shoot(-1, 0, 0, 2.5F, 0);
+                    attaquant.invulnerableTime = 0;
+                    level.addFreshEntity(fleche);
+                }
+                if (t % 8 == 1 && t > 8)
+                {
+                    passees[0] += coups(attaquant).isEmpty() ? 0 : 1;
+                }
+                return t >= 97;
+            });
+            faire(() -> {
+                final String quoi = "flèches de l'est qui passent sur douze, dôme à " + dire(bord) + " bloc du bord d'un cube de 16";
+                if (bord < 2)
+                {
+                    d.constat(quoi, passees[0] + " (dôme encore là : " + nombre("paladins:barrier") + ")");
+                }
+                else
+                {
+                    d.egal(quoi, 0, passees[0]);
+                }
+                libre = false;
+                touches.clear();
+            });
         }
 
         private boolean vise(final ServerPlayer qui)
@@ -2425,6 +2524,7 @@ public final class ArenaBuildEssaisTests
                     });
                     // The same bow, without then with: the arrow's own spread is one point either way
                     final double[] avec = new double[2];
+                    final List<String> reculs = new ArrayList<>();
                     etapes.add(t -> t >= 100);
                     faire(() -> touches.clear());
                     tirer(6);
@@ -2436,11 +2536,17 @@ public final class ArenaBuildEssaisTests
                     });
                     for (int i = 0; i < 4; i++)
                     {
-                        faire(() -> attaquant.addEffect(new MobEffectInstance(effet("skill_tree_rpgs:supercharge"), 400)));
+                        faire(() -> {
+                            attaquant.addEffect(new MobEffectInstance(effet("skill_tree_rpgs:supercharge"), 400));
+                            suivis.get(cible).poussee = Vec3.ZERO;
+                        });
                         tirer(1);
+                        // The push is read on the tick after the blow
+                        attendre(2);
                         faire(() -> {
                             avec[0] += premier(cible);
-                            avec[1] = Math.max(avec[1], de(cible).recul);
+                            avec[1] += de(cible).poussee.horizontalDistance() > 0.1 ? 1 : 0;
+                            reculs.add(dire(de(cible).poussee.z) + " vers l'arrière, " + dire(de(cible).poussee.x) + " de côté");
                             touches.clear();
                         });
                     }
@@ -2461,7 +2567,8 @@ public final class ArenaBuildEssaisTests
                     }
                     faire(() -> {
                         d.egal("dégâts de la flèche surchargée (%)", d.v("fleche|%"), 100 * avec[0] / sans[0], 45);
-                        d.vrai("repousse", avec[1] > 0.1, dire(avec[1]));
+                        d.egal("repousse : flèches sur quatre", 4, avec[1]);
+                        d.constat("recul après chaque flèche", reculs.toString());
                     });
                 }
                 case "archer_tier_2_passive_2" ->
