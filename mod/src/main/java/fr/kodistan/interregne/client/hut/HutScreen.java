@@ -611,7 +611,8 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         {
             y = renderResidents(graphics, mouseX, my, x, y, width, home);
         }
-        else if (body == null)
+        // Guards produce nothing, and the level of their building does not make them any faster
+        else if (body == null && !HutNav.isGuardTower(building))
         {
             y = renderProduction(graphics, mouseX, my, x, y, width, workers);
         }
@@ -838,6 +839,12 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         }
     }
 
+    /** Guard places each level of this barracks or tower adds. */
+    private String placesParNiveau()
+    {
+        return fr.kodistan.interregne.garrison.Caserne.is(building) ? fr.kodistan.interregne.garrison.Caserne.PLACES_PAR_NIVEAU + " places" : "1 place";
+    }
+
     private int renderWorkers(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, int y, final int width,
       final List<Worker> workers)
     {
@@ -888,7 +895,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         if (tower)
         {
             final boolean barracks = fr.kodistan.interregne.garrison.Caserne.is(building);
-            y = Ui.wrapped(graphics, font, Component.literal((barracks ? fr.kodistan.interregne.garrison.Caserne.PLACES_PAR_NIVEAU + " places" : "1 place")
+            y = Ui.wrapped(graphics, font, Component.literal(placesParNiveau()
               + " par niveau de " + (barracks ? "la caserne" : "la tour")), x + 2, y, width - 4, Palette.MUTED, 10) + 2;
         }
 
@@ -1374,7 +1381,8 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         {
             y = Ui.wrapped(graphics, font, Component.literal(offer.refusal()), x, y, width, Palette.RED, 9) + 3;
         }
-        else if (level > 0)
+        // The academy and the archery add no place: nothing to list
+        else if (level > 0 && !HutNav.isGuardSchool(building))
         {
             Ui.label(graphics, font, "DÉBLOQUE", x, y);
             y += 11;
@@ -1392,6 +1400,11 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             {
                 // No one works here: the level is the number of beds (MineColonies), and a work speed said nothing
                 graphics.drawString(font, fit("+ 1 lit", width), x, y, Palette.GREEN, false);
+                y += 12;
+            }
+            else if (HutNav.isGuardTower(building))
+            {
+                graphics.drawString(font, fit("+ " + placesParNiveau(), width), x, y, Palette.GREEN, false);
                 y += 12;
             }
             else
