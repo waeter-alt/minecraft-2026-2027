@@ -68,7 +68,7 @@ import java.util.regex.Pattern;
  * <li>{@code temps:0}, {@code temps:nuage}, {@code temps:reserve}: seconds. {@code cumuls:0}, {@code cumuls:reserve},
  * {@code cumuls:canal}: how many times.</li>
  * <li>{@code effet:0}, {@code effet:0:haste}: what one stack of an effect changes, in %. {@code faiblesse:0}: the same for
- * the damage of one school.</li>
+ * the damage of one school. {@code fois:0}: how many times faster the effect makes what it speeds up.</li>
  * </ul>
  * The others are named in {@link Moteur#valeur}. No kind but those two may start with d or h: the screen paints by that
  * letter.
@@ -350,6 +350,7 @@ public final class ArenaBuildFiches
                 case "effet" -> ou.equals("reserve")
                   ? pourcent(effet(sort.deliver.stash_effect.id), detail)
                   : pourcent(effet(touche(holder, base, ou).impact().action.status_effect.effect_id), detail);
+                case "fois" -> 1 + pourcent(effet(touche(holder, base, ou).impact().action.status_effect.effect_id), detail) / 100;
                 case "faiblesse" -> faiblesse(holder, touche(holder, base, ou));
                 // Of the trigger, or of an impact lent by level 2
                 case "chance" -> 100 * (ou.isEmpty() ? sort.passive.triggers.get(0).chance

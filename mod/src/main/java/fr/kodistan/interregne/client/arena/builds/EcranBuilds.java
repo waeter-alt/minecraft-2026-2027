@@ -66,7 +66,14 @@ public final class EcranBuilds extends Screen
     private static final int VIOLET_CLAIR = 0xFF9A6BE0;
     private static final int VIOLET_SURVOL = 0xFF7B49C9;
     private static final int BOUTON = 18;
+    /** The header of the sheet's panel: an icon of 24, or of 16 where the panel is short. */
     private static final int H_TITRE = 38;
+    private static final int H_TITRE_COURT = 28;
+    private static final int PANNEAU_COURT = 200;
+    /** The named list and its panel need this much room; with less, the list is icons only and the text takes the rest. */
+    private static final int LISTE_L = 285;
+    private static final int LISTE_H = 170;
+    private static final int VIOLET_NIVEAU_2 = 0xFF6A3FB5;
     private static final double ANNONCE = 1.6;
     private static final long REFUS_MS = 4000;
     /** A request the server left unanswered: the buttons work again after this long. */
@@ -429,13 +436,19 @@ public final class EcranBuilds extends Screen
         return sur;
     }
 
-    /** The price in the button: purple when it can be paid, grey with « 32/50 » in red otherwise, grey without a town. */
+    /** The price in the button: purple when it can be paid, grey with « 32/50 » in red otherwise; without a town, what is missing. */
     private void achat(final GuiGraphics g, final int x, final int y, final int w, final String verbe, final int prix, final Action action,
       final String build)
     {
         final boolean gratuit = prix <= 0;
-        final boolean payable = gratuit || etat.ville() && etat.influence() >= prix;
-        final String montant = gratuit ? "" : payable || !etat.ville() ? Integer.toString(prix) : etat.influence() + "/" + prix;
+        if (!gratuit && !etat.ville())
+        {
+            bouton(g, x, y, w, t("join"), Ui.ButtonStyle.SECONDARY, false, () -> {
+            });
+            return;
+        }
+        final boolean payable = gratuit || etat.influence() >= prix;
+        final String montant = gratuit ? "" : payable ? Integer.toString(prix) : etat.influence() + "/" + prix;
         final int lm = gratuit ? 0 : 11 + larg(montant);
         final boolean court = !gratuit && larg(verbe) + 6 + lm > w - 6;
         final int l = (court ? 0 : larg(verbe) + (gratuit ? 0 : 6)) + lm;
@@ -469,15 +482,8 @@ public final class EcranBuilds extends Screen
         if (!gratuit)
         {
             Ui.influence(g, tx, ty - 1, 10);
-            texte(g, montant, tx + 11, ty, payable ? Palette.WHITE : etat.ville() ? Palette.RED : Palette.MUTED, false, payable);
+            texte(g, montant, tx + 11, ty, payable ? Palette.WHITE : Palette.RED, false, payable);
         }
-    }
-
-    /** Why no price can be paid, null when the player has a town or nothing costs. */
-    @Nullable
-    private String sansVille(final int prix)
-    {
-        return etat.ville() || prix <= 0 ? null : t("refused.town");
     }
 
     private static void etoiles(final GuiGraphics g, final int x, final int y, final int n)
@@ -563,7 +569,8 @@ public final class EcranBuilds extends Screen
         fenetre(g, x, y, w, h, titre, n != Niveau.CLASSES);
 
         final boolean kit = !etat.porte().isEmpty();
-        final int sw = fiche && w < 340 ? 70 : (int) Math.round(Mth.clamp(w * 0.29, 104, 150));
+        // On the sheet the character gives way to the named list and its text
+        final int sw = !fiche ? (int) Math.round(Mth.clamp(w * 0.29, 104, 150)) : w < 400 ? 70 : (int) Mth.clamp(Math.min(Math.round(w * 0.29), w - 332), 96, 150);
         final int sx = x + 6;
         final int sy = y + 24;
         final int bas = y + h - 6;
@@ -572,13 +579,11 @@ public final class EcranBuilds extends Screen
         final boolean sortie = n == Niveau.CLASSES;
         final int sh = bas - sy - (kit ? BOUTON + 3 : 0) - (sortie ? BOUTON + 3 : 0);
 
-        final String raison = fiche ? sansVille(etat.niveau(ouvert.id()) == 0 ? etat.prixDebloquer() : etat.niveau(ouvert.id()) == 1 ? etat.prixAmeliorer() : 0) : null;
-        final int hRaison = raison == null ? 0 : 2 + 10 * coupe(raison, rw, false).size();
         switch (n)
         {
             case CLASSES -> classes(g, rx, sy, rw, bas - sy);
             case BUILDS -> builds(g, rx, sy, rw, bas - sy);
-            case FICHE -> fiche(g, ouvert, rx, sy, rw, bas - sy - BOUTON - 6 - hRaison);
+            case FICHE -> fiche(g, ouvert, rx, sy, rw, bas - sy - BOUTON - 6);
         }
         int by = bas - BOUTON;
         Runnable boutons = () -> {
@@ -589,7 +594,7 @@ public final class EcranBuilds extends Screen
             by -= BOUTON + 3;
             boutons = () -> {
                 final int attend = sortie();
-                if (bouton(g, sx, ly, sw, t("leave"), Ui.ButtonStyle.SECONDARY, attend == 0, this::quitter) && attend > 0)
+                if (bouton(g, sx, ly, sw, attend == 0 ? t("leave") : t("leave.wait", (attend + 19) / 20), Ui.ButtonStyle.SECONDARY, attend == 0, this::quitter) && attend > 0)
                 {
                     infobulle = ArenaLeavePayload.leaveLocked((attend + 19) / 20);
                 }
@@ -607,7 +612,7 @@ public final class EcranBuilds extends Screen
         {
             final int bw = Math.min(118, (rw - 6) >> 1);
             apercu = pose != null ? (t("upgrade") + " " + ouvert.id()).equals(pose.survol)
-              : Ui.inside(mx, my, rx + rw - 2 * bw - 6, bas - BOUTON - hRaison, bw, BOUTON);
+              : Ui.inside(mx, my, rx + rw - 2 * bw - 6, bas - BOUTON, bw, BOUTON);
         }
         personnage(g, n, ouvert, sx, sy, sw, sh);
         if (fiche)
@@ -617,16 +622,7 @@ public final class EcranBuilds extends Screen
                 Terne.terne(g, x + 2, y + 20, w - 4, h - 22, 0.82, 0.2);
                 cadenas(g, sx + sw / 2F - 15, sy + (sh >> 1) - 18, 3);
             }
-            actions(g, ouvert, rx, bas - BOUTON - hRaison, rw);
-            if (raison != null)
-            {
-                int ry = bas - hRaison + 3;
-                for (final String l : coupe(raison, rw, false))
-                {
-                    texte(g, l, rx + rw - larg(l), ry, Palette.INK);
-                    ry += 10;
-                }
-            }
+            actions(g, ouvert, rx, bas - BOUTON, rw);
         }
 
         g.pose().pushPose();
@@ -658,7 +654,7 @@ public final class EcranBuilds extends Screen
             onClose();
         });
         texte(g, "✕", x + w - 13, y + 7, s ? Palette.WHITE : Palette.GOLD_TEXT, false, true);
-        // Without a town there is no Influence to show: the reason is under the buttons
+        // Without a town there is no Influence to show: the buttons say so
         if (etat.ville())
         {
             final String v = Long.toString(etat.influence());
@@ -781,20 +777,22 @@ public final class EcranBuilds extends Screen
             perso.eclairer(0);
         }
         g.disableScissor();
-        g.fill(sx + 2, sy + sh - 16, sx + sw - 2, sy + sh - 2, Effets.mix(BRUN, couleur, 0.4));
+        // « Améliorer » under the mouse: the outfit shown is level 2's, and so is its name
+        final boolean futur = fiche && apercu;
+        g.fill(sx + 2, sy + sh - 16, sx + sw - 2, sy + sh - 2, futur ? VIOLET_NIVEAU_2 : Effets.mix(BRUN, couleur, 0.4));
         if (ferme && !fiche)
         {
             Terne.terne(g, sx + 1, sy + 1, sw - 2, sh - 2, 1, 0.32);
             cadenas(g, sx + sw / 2F - 15, sy + (sh >> 1) - 18, 3);
         }
         final String nom = v == null ? t("own") : !fiche ? classe(v).court + " " + TextesFiche.nom(v).toLowerCase(java.util.Locale.ROOT)
-          : nv > 0 ? t("level", nv) : t("locked");
+          : nv > 0 ? t("level", vetu) : t("locked");
         // The longest names leave no room for the stars: the stars go, the name stays whole
         final boolean etoile = nv > 0 && larg(nom) + 20 <= sw - 6;
         centre(g, nom, sx + sw / 2 - (etoile ? 10 : 0), sy + sh - 13, ferme ? 0xFFB5AEA4 : Palette.WHITE, false);
         if (etoile)
         {
-            etoiles(g, Math.round(sx + sw / 2F + larg(nom) / 2F - 5), sy + sh - 13, nv);
+            etoiles(g, Math.round(sx + sw / 2F + larg(nom) / 2F - 5), sy + sh - 13, fiche ? vetu : nv);
         }
     }
 
@@ -878,9 +876,7 @@ public final class EcranBuilds extends Screen
         final int ecart = 6;
         final int cw = (w - ecart) / 2;
         final int lt = cw - 14;
-        final String raison = deux.stream().allMatch(b -> etat.niveau(b.id()) > 0) ? null : sansVille(etat.prixDebloquer());
-        final List<String> pourquoi = raison == null ? List.of() : coupe(raison, cw - 12, false);
-        final int pied = deux.stream().anyMatch(b -> etat.niveau(b.id()) == 0) ? BOUTON + 4 + 10 * pourquoi.size()
+        final int pied = deux.stream().anyMatch(b -> etat.niveau(b.id()) == 0) ? BOUTON + 4
           : deux.stream().anyMatch(b -> b.id().equals(etat.porte())) ? 14 : 0;
         // Both cards keep their lines level: each block is as tall as the taller of the two
         int hTags = 0;
@@ -974,13 +970,7 @@ public final class EcranBuilds extends Screen
             }
             else
             {
-                achat(g, px + 6, y + h - 6 - BOUTON - 10 * pourquoi.size(), cw - 12, t("unlock"), etat.prixDebloquer(), Action.DEBLOQUER, b.id());
-                int ry = y + h - 4 - 10 * pourquoi.size();
-                for (final String l : pourquoi)
-                {
-                    centre(g, l, px + cw / 2, ry, 0xFFF1EDE6, false);
-                    ry += 10;
-                }
+                achat(g, px + 6, y + h - 6 - BOUTON, cw - 12, t("unlock"), etat.prixDebloquer(), Action.DEBLOQUER, b.id());
             }
             if (porte)
             {
@@ -1005,8 +995,8 @@ public final class EcranBuilds extends Screen
         {
             return;
         }
-        final boolean large = w >= 300;
-        final int lw = large ? 124 : 22;
+        final boolean large = w >= LISTE_L && h >= LISTE_H;
+        final int lw = !large ? 22 : w >= 310 ? 124 : w >= 295 ? 105 : 100;
         final int pas = Math.min(23, (h - (large ? 26 : 8)) / entrees.size());
         int cy = y;
         for (int i = 0; i < entrees.size(); i++)
@@ -1060,7 +1050,7 @@ public final class EcranBuilds extends Screen
             verifie = width;
             verifier(w - lw - 6, h);
         }
-        panneau(g, e, ameliore, x + lw + 6, y, w - lw - 6, h);
+        panneau(g, b, e, ameliore, x + lw + 6, y, w - lw - 6, h);
     }
 
     private void choisir(final int i)
@@ -1071,18 +1061,19 @@ public final class EcranBuilds extends Screen
     }
 
     /** What the panel says of a line, and the height it takes. */
-    private record Contenu(List<String[]> stats, String corps, List<TextesFiche.Gain> gains, String plus, int hCadre, int total)
+    private record Contenu(int hTitre, List<String[]> stats, String corps, List<TextesFiche.Gain> gains, String plus, int hCadre, int total)
     {
     }
 
-    private Contenu contenu(final Entree e, final boolean ameliore, final int pw)
+    private Contenu contenu(final ArenaBuildsPayload.Build b, final Entree e, final boolean ameliore, final int pw, final int h)
     {
+        final int hTitre = h < PANNEAU_COURT ? H_TITRE_COURT : H_TITRE;
         final int lt = pw - 16;
         final boolean ajoute = e.genre() == Genre.BONUS_AJOUTE;
         final int niveauTexte = ameliore || ajoute ? 2 : 1;
         final List<TextesFiche.Gain> gains = ameliore || ajoute ? List.of() : TextesFiche.gains(e);
         final String plus = ajoute ? ameliore ? "" : t("improvement.bonus") : TextesFiche.amelioration(e);
-        final String corps = TextesFiche.texte(e, niveauTexte);
+        final String corps = TextesFiche.texte(b, e, niveauTexte);
         final List<String[]> stats = TextesFiche.bandeau(e, niveauTexte);
         int hStats = 0;
         int tx = 0;
@@ -1099,7 +1090,7 @@ public final class EcranBuilds extends Screen
         final int hCorps = (stats.isEmpty() ? 0 : hStats + 2) + 6 + TexteRiche.hauteur(font, corps, lt);
         final int hCadre = gains.isEmpty() && plus.isEmpty() ? 0
           : 19 + gains.size() * 12 + (plus.isEmpty() ? 0 : TexteRiche.hauteur(font, plus, pw - 24) + 1);
-        return new Contenu(stats, corps, gains, plus, hCadre, H_TITRE + hCorps + (hCadre == 0 ? 4 : hCadre + 9));
+        return new Contenu(hTitre, stats, corps, gains, plus, hCadre, hTitre + hCorps + (hCadre == 0 ? 4 : hCadre + 9));
     }
 
     /** UiShot: one capture shows one line; the log says which of the others would have to scroll at this size. */
@@ -1112,7 +1103,7 @@ public final class EcranBuilds extends Screen
             {
                 for (final boolean ameliore : new boolean[] {false, true})
                 {
-                    final int total = contenu(e, ameliore, pw).total;
+                    final int total = contenu(b, e, ameliore, pw, h).total;
                     if (total > h)
                     {
                         trop++;
@@ -1127,10 +1118,11 @@ public final class EcranBuilds extends Screen
     }
 
     /** The chosen spell: its header, what it does, and what level 2 adds, apart, purple like the button that buys it. */
-    private void panneau(final GuiGraphics g, final Entree e, final boolean ameliore, final int px, final int y, final int pw, final int h)
+    private void panneau(final GuiGraphics g, final ArenaBuildsPayload.Build b, final Entree e, final boolean ameliore, final int px, final int y, final int pw,
+      final int h)
     {
         final int lt = pw - 16;
-        final Contenu c = contenu(e, ameliore, pw);
+        final Contenu c = contenu(b, e, ameliore, pw, h);
         final boolean ajoute = e.genre() == Genre.BONUS_AJOUTE;
         final int total = c.total;
         defileMax = Math.max(0, total - h);
@@ -1139,17 +1131,19 @@ public final class EcranBuilds extends Screen
         Ui.plate(g, px, y, px + pw, y + h, Palette.PAPER_LIGHT, Palette.RULE, Palette.PAPER_LIGHT);
         g.enableScissor(px + 1, y + 1, px + pw - 1, y + h - 1);
         final int y0 = y - (int) Math.round(defile);
-        icone(g, e.sort(), px + 8, y0 + 8, 24);
+        final int ti = c.hTitre == H_TITRE ? 24 : 16;
+        final int iy = y0 + (c.hTitre - ti) / 2 + (ti == 24 ? 1 : -1);
+        icone(g, e.sort(), px + 8, iy, ti);
         if (ajoute && !ameliore && defile == 0)
         {
-            Terne.terne(g, px + 8, y0 + 8, 24, 24, 1, 0.3);
+            Terne.terne(g, px + 8, iy, ti, ti, 1, 0.3);
         }
-        final List<String> nom = coupe(TextesFiche.nom(e), lt - 31, true);
+        final List<String> nom = coupe(TextesFiche.nom(e), lt - ti - 7, true);
         for (int i = 0; i < nom.size(); i++)
         {
-            texte(g, nom.get(i), px + 39, y0 + (nom.size() > 1 ? 9 : 15) + i * 11, Palette.INK, true, false);
+            texte(g, nom.get(i), px + 15 + ti, iy + ti / 2 - (nom.size() > 1 ? 11 : 5) + i * 11, Palette.INK, true, false);
         }
-        int ty = y0 + H_TITRE;
+        int ty = y0 + c.hTitre;
         int tx = 0;
         boolean premier = true;
         for (final String[] s : c.stats)

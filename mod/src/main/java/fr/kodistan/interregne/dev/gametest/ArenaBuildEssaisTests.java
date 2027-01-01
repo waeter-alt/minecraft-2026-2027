@@ -892,9 +892,10 @@ public final class ArenaBuildEssaisTests
                             enRecharge(d.id);
                             touche(d.id, false);
                             fois[0] += recharge(d.id) ? 0 : 1;
-                            return t >= 20 * (int) d.v("recharge:m|s") - 10;
+                            // Its inner limit is as long as the spell's own cooldown: « jamais d'affilée »
+                            return t >= 20 * (int) d.v("recharge") - 10;
                         });
-                        faire(() -> d.egal("recharges pendant " + (int) d.v("recharge:m|s") + " s de coups sans arrêt", 1, fois[0]));
+                        faire(() -> d.egal("recharges pendant " + (int) d.v("recharge") + " s de coups sans arrêt", 1, fois[0]));
                     }
                 }
                 case "wizards:arcane_beam" ->
@@ -1866,7 +1867,7 @@ public final class ArenaBuildEssaisTests
                     lancer(d.id);
                     finir(20);
                     faire(() -> {
-                        d.egal("dégâts à pleine charge", d.v("d:0"), premier(cible));
+                        d.constat("dégâts à pleine charge (tus par la fiche)", dire(premier(cible)));
                         d.egal("immobilise pendant (s)", d.v("temps:1|s"), de(cible).fige / 20.0, 0.2);
                     });
                     if (deux)
@@ -1890,7 +1891,7 @@ public final class ArenaBuildEssaisTests
                     lancer(d.id);
                     finir(10);
                     faire(() -> {
-                        d.egal("dégâts", d.v("d:1"), premier(cible));
+                        d.constat("dégâts (tus par la fiche)", dire(premier(cible)));
                         d.egal("dégâts d'attaque de l'ennemi en moins (%)", d.v("effet:0|%"), moins(cible, DEGATS), 0.5);
                         d.duree("pendant", d.v("temps:0|s"), vu(cible, "rogues:demoralize").duree);
                         if (deux)
@@ -2651,7 +2652,7 @@ public final class ArenaBuildEssaisTests
                     jusqua(d, "accélère", 2, 60, pas -> roulade(), () -> porte(attaquant, "skill_tree_rpgs:tactical_maneuver"));
                     finir(5);
                     faire(() -> {
-                        d.egal("recharge de la roulade (%)", d.v("effet:0|%"), plus(attaquant, "combat_roll:recharge"), 1);
+                        d.egal("recharge de la roulade (fois plus vite)", d.v("fois:0"), 1 + plus(attaquant, "combat_roll:recharge") / 100, 0.01);
                         d.duree("pendant", d.v("temps:0|s"), vu(attaquant, "skill_tree_rpgs:tactical_maneuver").duree);
                     });
                 }

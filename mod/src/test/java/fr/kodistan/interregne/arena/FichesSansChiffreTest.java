@@ -155,12 +155,26 @@ class FichesSansChiffreTest
         final JsonObject fr = langue("fr_fr");
         final Set<String> attendues = new TreeSet<>();
         final Set<String> sorts = new TreeSet<>();
+        final Set<String> propres = new TreeSet<>();
         for (final ArenaBuild build : builds())
         {
             List.of("nom", "etiquettes", "fort", "faible").forEach(s -> attendues.add(build.cle(s)));
             sorts.addAll(build.sorts());
             sorts.addAll(build.bonus());
             sorts.add(build.bonusAjoute());
+            // A text of its own for this build, or the one of every build that lends it
+            for (final String sort : build.identifiants())
+            {
+                final String texte = PREFIXE + "sort." + sort.substring(sort.indexOf(':') + 1) + ".texte";
+                if (fr.has(texte + "." + build.id()))
+                {
+                    propres.add(texte);
+                }
+                else if (propres.contains(texte))
+                {
+                    attendues.add(texte);
+                }
+            }
         }
         final Set<String> chemins = new TreeSet<>();
         for (final String sort : sorts)
@@ -168,7 +182,10 @@ class FichesSansChiffreTest
             final String chemin = sort.substring(sort.indexOf(':') + 1);
             assertTrue(chemins.add(chemin), "deux sorts partagent la clé " + chemin);
             attendues.add(PREFIXE + "sort." + chemin + ".nom");
-            attendues.add(PREFIXE + "sort." + chemin + ".texte");
+            if (!propres.contains(PREFIXE + "sort." + chemin + ".texte"))
+            {
+                attendues.add(PREFIXE + "sort." + chemin + ".texte");
+            }
             assertEquals(attendus(fr, chemin), new TreeSet<>(ArenaBuildFiches.jetons(sort)), sort);
         }
         attendues.removeIf(fr::has);

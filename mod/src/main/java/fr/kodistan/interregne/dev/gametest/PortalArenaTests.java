@@ -377,7 +377,7 @@ public final class PortalArenaTests
         });
     }
 
-    private static IPayloadContext from(final ServerPlayer player)
+    static IPayloadContext from(final ServerPlayer player)
     {
         return (IPayloadContext) Proxy.newProxyInstance(PortalArenaTests.class.getClassLoader(), new Class<?>[] {IPayloadContext.class}, (proxy, method, args) -> {
             if (method.getName().equals("player"))

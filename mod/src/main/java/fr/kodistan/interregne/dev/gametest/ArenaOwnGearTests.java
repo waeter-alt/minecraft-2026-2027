@@ -8,6 +8,7 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaAccessories;
 import fr.kodistan.interregne.arena.ArenaCamps;
 import fr.kodistan.interregne.arena.ArenaCurios;
+import fr.kodistan.interregne.arena.ArenaKitParts;
 import fr.kodistan.interregne.arena.ArenaLoadout;
 import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.arena.ArenaStash;
@@ -19,6 +20,7 @@ import fr.kodistan.interregne.arena.build.ArenaBuildLoan;
 import fr.kodistan.interregne.arena.build.ArenaBuildsData;
 import fr.kodistan.interregne.arena.build.ArenaOwnGear;
 import fr.kodistan.interregne.network.ArenaBuildActionPayload.Action;
+import fr.kodistan.interregne.network.ArenaLeavePayload;
 import fr.kodistan.interregne.rpg.classes.ClasseRpg;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
@@ -249,6 +251,39 @@ public final class ArenaOwnGearTests
             ArenaBuildTests.ok(player, Action.EQUIPER, build);
             helper.assertTrue(ArenaSessions.exit(player, true), "sortie refusée");
             avant.same(helper, player, "sortie");
+            helper.assertTrue(ArenaOwnGear.fuites() == fuites, "objets prêtés trouvés hors de l'arène");
+            ArenaSessionTests.leave(player);
+            helper.succeed();
+        });
+    }
+
+    /** « Quitter l'arène » at the counter with a kit on: refused just after a hit, then the kit goes by itself and everything is back. */
+    @GameTest(template = "empty", batch = BATCH, timeoutTicks = 600)
+    public static void theLeaveButtonWithABuildOnGivesEverythingBack(final GameTestHelper helper)
+    {
+        final ServerPlayer player = ArenaSessionTests.player(helper);
+        final int fuites = ArenaOwnGear.fuites();
+        final ArenaBuild build = owned(player);
+        survival(helper, player);
+        final Affaires avant = Affaires.de(player);
+        final Zombie zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(2, 2, 2));
+        // Longer than the seconds without a hit at the entry, and than those without a way out after one
+        ArenaBuildTests.steps(helper, player, 210, () -> {
+            enter(helper, player);
+            ArenaBuildTests.ok(player, Action.EQUIPER, build);
+            helper.assertTrue(ArenaLoadout.etat(player).sortieTicks() == 0, "sortie grisée par le kit");
+        }, () -> {
+            helper.assertTrue(player.hurt(player.damageSources().mobAttack(zombie), 1), "le coup n'a pas porté");
+            zombie.discard();
+            final int attente = ArenaLoadout.etat(player).sortieTicks();
+            helper.assertTrue(attente > 0 && attente < 210, "sortie dans " + attente + " ticks juste après un coup");
+            ArenaKitParts.onLeave(new ArenaLeavePayload(), PortalArenaTests.from(player));
+            helper.assertTrue(ArenaSessions.inGame(player) && ArenaBuildTests.wears(player, build, 1), "sorti, ou kit perdu, juste après un coup");
+        }, () -> {
+            ArenaKitParts.onLeave(new ArenaLeavePayload(), PortalArenaTests.from(player));
+            helper.assertFalse(ArenaSessions.inGame(player), "le bouton ne fait pas sortir avec un kit");
+            helper.assertTrue(ArenaBuildLoan.worn(player) == null, "kit encore porté dehors");
+            avant.same(helper, player, "sortie par le bouton");
             helper.assertTrue(ArenaOwnGear.fuites() == fuites, "objets prêtés trouvés hors de l'arène");
             ArenaSessionTests.leave(player);
             helper.succeed();

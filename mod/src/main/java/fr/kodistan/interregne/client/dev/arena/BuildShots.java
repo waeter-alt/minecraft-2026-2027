@@ -26,7 +26,8 @@ import java.util.Map;
  * and {@code -fiche-amelioree-sort}, on a spell level 2 added something to;</li>
  * <li>{@code -classe-verrouillee}, {@code -fiche-verrouillee}; {@code -pauvre}, 32 Influence; {@code -sans-ville} and
  * {@code -sans-ville-classe};</li>
- * <li>{@code -mon-equipement}, a build worn, « Retirer le kit » hovered, just hit; {@code -debloque}, the burst;</li>
+ * <li>{@code -sans-ville-ameliorer}, level 2 without a town; {@code -mon-equipement}, a build worn, « Retirer le kit » hovered;
+ * {@code -frappe}, the same just hit: no way out yet; {@code -debloque}, the burst;</li>
  * <li>{@code -inventaire}, « Reprendre mon équipement ».</li>
  * </ul>
  * {@code arene-builds-tous}: the sheet of every line of every build at both levels, to read the texts.
@@ -70,7 +71,9 @@ public final class BuildShots
         toutes.add(cible("pauvre", BuildsDemo.etat(rien, "", true, 32, 0), Niveau.FICHE, ClasseRpg.VOLEUR, 0, ""));
         toutes.add(cible("sans-ville", sansVille, Niveau.FICHE, ClasseRpg.VOLEUR, 0, ""));
         toutes.add(cible("sans-ville-classe", sansVille, Niveau.BUILDS, ClasseRpg.VOLEUR, 0, ""));
-        toutes.add(cible("mon-equipement", BuildsDemo.etat(rien, "feu_meteore", true, 320, 7 * 20), Niveau.CLASSES, ClasseRpg.FEU, 0, "Retirer le kit"));
+        toutes.add(cible("sans-ville-ameliorer", BuildsDemo.etat(rien, "feu_meteore", false, 0, 0), Niveau.FICHE, ClasseRpg.FEU, 2, ""));
+        toutes.add(cible("mon-equipement", porte, Niveau.CLASSES, ClasseRpg.FEU, 0, "Retirer le kit"));
+        toutes.add(cible("frappe", BuildsDemo.etat(rien, "feu_meteore", true, 320, 7 * 20), Niveau.CLASSES, ClasseRpg.FEU, 0, ""));
         toutes.add(cible("debloque", BuildsDemo.etat(Map.of("voleur_assassin", 1), "", true, 270, 0), Niveau.FICHE, ClasseRpg.VOLEUR, 2, "", Resultat.DEBLOQUE));
         toutes.add(new UiScenarios.Target(SPEC + "-inventaire", 10, () -> inventaire(porte), InventoryScreen.class::isInstance));
         for (final UiScenarios.Target cible : toutes)
@@ -92,8 +95,16 @@ public final class BuildShots
     private static UiScenarios.Target cible(final String nom, final ArenaBuildStatePayload etat, final Niveau niveau, final ClasseRpg classe, final int ligne,
       final String survol, final Resultat annonce)
     {
-        return new UiScenarios.Target(SPEC + "-" + nom, POSE, () -> EcranBuilds.figer(new ArenaBuildsPayload(BuildsDemo.builds(), etat), niveau, classe, 0,
-          ligne, new EcranBuilds.Pose(4200, survol, annonce)), EcranBuilds.class::isInstance);
+        return new UiScenarios.Target(SPEC + "-" + nom, POSE, () -> figer(etat, niveau, classe, 0, ligne, new EcranBuilds.Pose(4200, survol, annonce)),
+          EcranBuilds.class::isInstance);
+    }
+
+    /** The town's counters go: an arena never shows them (InterregneHud), the captures' world would. */
+    private static void figer(final ArenaBuildStatePayload etat, final Niveau niveau, final ClasseRpg classe, final int rang, final int ligne,
+      final EcranBuilds.Pose pose)
+    {
+        Minecraft.getInstance().options.hideGui = true;
+        EcranBuilds.figer(new ArenaBuildsPayload(BuildsDemo.builds(), etat), niveau, classe, rang, ligne, pose);
     }
 
     private static void tous(final List<UiScenarios.Target> targets)
@@ -107,8 +118,8 @@ public final class BuildShots
                 {
                     final int ligne = i;
                     targets.add(new UiScenarios.Target(SPEC + "-tous-" + b.id() + "-" + niveau + "-" + (i + 1), 0,
-                      () -> EcranBuilds.figer(new ArenaBuildsPayload(BuildsDemo.builds(), etat), Niveau.FICHE, ClasseRpg.parId(b.classe()), b.rang(), ligne,
-                        new EcranBuilds.Pose(4200, "", null)), EcranBuilds.class::isInstance));
+                      () -> figer(etat, Niveau.FICHE, ClasseRpg.parId(b.classe()), b.rang(), ligne, new EcranBuilds.Pose(4200, "", null)),
+                      EcranBuilds.class::isInstance));
                 }
             }
         }
@@ -132,5 +143,6 @@ public final class BuildShots
     static void reset()
     {
         BuildClientParts.demo(ArenaBuildStatePayload.VIDE);
+        Minecraft.getInstance().options.hideGui = false;
     }
 }

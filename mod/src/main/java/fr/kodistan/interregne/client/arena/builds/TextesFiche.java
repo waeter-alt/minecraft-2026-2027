@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
  * <li>A build: {@code interregne.arena.build.<id>.nom}, {@code .etiquettes}, {@code .fort}, {@code .faible}.</li>
  * <li>A spell or a bonus, by the path of its id: {@code interregne.arena.build.sort.<path>.nom}, {@code .texte} (and
  * {@code .texte_2} when the sentence itself changes at level 2), {@code .amelioration} (what level 2 adds that is not a
- * figure).</li>
+ * figure). {@code .texte.<build>} instead, for a bonus that two builds of a class use differently.</li>
  * <li>A token in a text, <code>{d:0}</code>, is a {@link Valeur#jeton()} between braces. It may end with a unit,
  * <code>{n:chance|%}</code>, <code>|s</code> or <code>|blocs</code>: written after the figure, which the server sends in
  * that unit (20, not 0.2).</li>
@@ -34,12 +34,18 @@ final class TextesFiche
     /** Instead of {@link ArenaBuildsPayload#INCANTATION}, for a spell held or charged. */
     static final String CANALISATION = "canalisation";
     static final String CHARGE = "charge";
+    /** What level 2 changes by less than this is the outfit's haste: nobody plays on it, the sheet says nothing of it. */
+    private static final double GAIN_MIN = 0.05;
+    /** A bonus waits this long or less between two effects: an inner limit of the engine, not a cooldown to play with. */
+    private static final double RECHARGE_MIN = 2;
+    /** Distances, in blocks: half a block counts, whatever the distance. */
+    private static final Set<String> DISTANCES = Set.of(ArenaBuildsPayload.PORTEE, "rayon", "zone", "allonge", "saut");
 
     private static final String BUILD = "interregne.arena.build.";
     private static final Pattern JETON = Pattern.compile("\\{([^{}]+)}");
     private static final Set<String> SIGNALES = new HashSet<>();
 
-    /** One line of the « Amélioration » frame. */
+    /** One line of the « Amélioration » frame, its unit written once, at the end. */
     record Gain(String libelle, String avant, String apres)
     {
     }
@@ -74,8 +80,13 @@ final class TextesFiche
     }
 
     /** Ready for {@link TexteRiche}. */
-    static String texte(final Entree e, final int niveau)
+    static String texte(final ArenaBuildsPayload.Build b, final Entree e, final int niveau)
     {
+        final String propre = cle(e) + ".texte." + b.id();
+        if (Language.getInstance().has(propre))
+        {
+            return remplir(e, lire(propre), niveau);
+        }
         final String deux = cle(e) + ".texte_2";
         return remplir(e, niveau >= 2 && Language.getInstance().has(deux) ? lire(deux) : lire(cle(e) + ".texte"), niveau);
     }
@@ -122,11 +133,12 @@ final class TextesFiche
         return "?";
     }
 
-    private static boolean change(final Valeur v)
+    static boolean change(final Valeur v)
     {
         // The same bonus weighs a little less on a stronger outfit: nothing that level 2 gives
         final boolean dilue = v.jeton().startsWith("effet:") && v.niveau2() < v.niveau1();
-        return !dilue && !nombre(v.jeton(), v.niveau1()).equals(nombre(v.jeton(), v.niveau2()));
+        final boolean infime = v.niveau1() > 0 && Math.abs(v.niveau2() - v.niveau1()) < GAIN_MIN * v.niveau1();
+        return !dilue && !infime && !nombre(v.jeton(), v.niveau1()).equals(nombre(v.jeton(), v.niveau2()));
     }
 
     private static String unite(final String jeton)
@@ -135,16 +147,23 @@ final class TextesFiche
         return barre < 0 ? "" : "\u00A0" + jeton.substring(barre + 1);
     }
 
-    /** Damage, healing and the share of an effect to the nearest point from 2 up, the rest as it is, two decimals at most. */
-    private static String nombre(final String jeton, final double v)
+    /**
+     * Damage, healing and the share of an effect to the nearest point from 2 up; the rest with one decimal under 10 and
+     * none above, except the distances.
+     */
+    static String nombre(final String jeton, final double v)
     {
-        final boolean points = jeton.startsWith("d:") || jeton.startsWith("h:");
-        if ((points || jeton.startsWith("effet:")) && v >= 2)
+        final boolean points = jeton.startsWith("d:") || jeton.startsWith("h:") || jeton.startsWith("effet:");
+        if (v >= (points ? 2 : 10) && !distance(jeton))
         {
             return Long.toString(Math.round(v));
         }
-        final String s = String.format(Locale.ROOT, points ? "%.1f" : "%.2f", v);
-        return s.replaceAll("\\.?0+$", "").replace('.', ',');
+        return String.format(Locale.ROOT, "%.1f", v).replaceAll("\\.0$", "").replace('.', ',');
+    }
+
+    private static boolean distance(final String jeton)
+    {
+        return DISTANCES.contains(jeton.split("[:|]", 2)[0]);
     }
 
     static List<Gain> gains(final Entree e)
@@ -162,7 +181,7 @@ final class TextesFiche
                 signaler(e.sort() + " : pas de libellé pour « " + v.jeton() + " », qui change au niveau 2");
                 continue;
             }
-            final Gain gain = new Gain(libelle, nombre(v.jeton(), v.niveau1()) + mesure(v.jeton()), nombre(v.jeton(), v.niveau2()) + mesure(v.jeton()));
+            final Gain gain = new Gain(libelle, nombre(v.jeton(), v.niveau1()), nombre(v.jeton(), v.niveau2()) + mesure(v.jeton()));
             // Two impacts of the same spell often have the same figure
             if (!gains.contains(gain))
             {
@@ -177,8 +196,7 @@ final class TextesFiche
         return switch (jeton)
         {
             case ArenaBuildsPayload.RECHARGE, ArenaBuildsPayload.INCANTATION, CANALISATION, CHARGE -> "\u00A0s";
-            case ArenaBuildsPayload.PORTEE -> "\u00A0blocs";
-            default -> unite(jeton);
+            default -> distance(jeton) ? lireEcran("blocks").replace("%s", "").replace(' ', '\u00A0') : unite(jeton);
         };
     }
 
@@ -211,12 +229,17 @@ final class TextesFiche
                     continue;
                 }
                 final double valeur = v.a(niveau);
-                // A spell without a cooldown or a cast is told so; a bonus has neither, and no range is no information
+                final boolean recharge = champ[0].equals(ArenaBuildsPayload.RECHARGE);
+                if (recharge && e.genre() != Genre.SORT && valeur < RECHARGE_MIN)
+                {
+                    continue;
+                }
+                // A spell without a cooldown is told so: it is the one to repeat. No range and no cast are no information
                 if (valeur > 0)
                 {
                     bandeau.add(new String[] {lireEcran(champ[1]), lireEcran(champ[2]).replace("%s", nombre(champ[0], valeur))});
                 }
-                else if (e.genre() == Genre.SORT && !champ[0].equals(ArenaBuildsPayload.PORTEE))
+                else if (recharge)
                 {
                     bandeau.add(new String[] {lireEcran(champ[1]), lireEcran("none")});
                 }
