@@ -16,11 +16,17 @@ ok connecté :: Luca rejoint le serveur
 2: tuto off
 rcon minecolonies colony setowner $A Duncan
 rcon minecolonies colony setowner $D Luca
+rcon war banc charger $CHARGER
+dors 30
+rcon war banc terrain $D
+ok-rcon ^Terrain $TERRAIN :: terrain $TERRAIN avant l'attaque
 calme 60 sans_bataille
 marque
+heure LANCE
 rcon diplomatie guerre $A $D true
-rcon war assaut-de $A $D $LEG $ARC
-attends 30 \[bataille\] début .*heure=(?P<DEBUT>\d+) :: bataille commencée
+rcon war banc attaque $A $D $LEG $ARC
+ok-rcon ^Troupes en marche :: troupes envoyées
+attends 150 \[bataille\] début .*heure=(?P<DEBUT>\d+) :: bataille commencée
 cadre 1 Duncan rassemblement
 cadre 2 Luca repli defense-avant
 attends 600 \[bataille\] brèche :: mur ouvert
@@ -31,7 +37,8 @@ cadre 1 Duncan repli
 cadre 2 Luca repli
 attends 780 \[bataille\] fin .*heure=(?P<FIN>\d+) :: bataille finie d'elle-même
 attends 10 \[bataille\] résumé :: relevé des positions écrit
-fenetre bataille $DEBUT $FIN
+fenetre lancement $LANCE $DEBUT
+fenetre bataille $LANCE $FIN
 client-quit 2
 client-quit 1
 serveur-stop

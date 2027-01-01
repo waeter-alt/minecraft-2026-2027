@@ -6,7 +6,9 @@
 #                               deviennent des variables ; FAIL si rien n'est venu
 #   calme <s> <nom>             laisse tourner et retient ces secondes comme fenêtre de ticks
 #   fenetre <nom> <a> <b>       fenêtre de ticks entre deux heures en millisecondes (variables captées par « attends »)
-#   ticks                       médiane, 99e centile et pire de chaque fenêtre, écrits dans ticks.txt
+#   heure <NOM>                 garde l'heure, en millisecondes, dans la variable $NOM
+#   ticks                       pour chaque fenêtre, écrits dans ticks.txt : durée des ticks, et temps réel entre deux fins de
+#                               tick (ce que le serveur fait entre deux ticks n'est dans la durée d'aucun), puis les arrêts
 #   montre <fichier>            recopie un fichier du dossier du passage dans le compte rendu
 #   cadre N <joueur> <moment> [nom]   place le client N devant le rassemblement, la brèche ou le repli, puis en garde l'image
 # Lancé par guerre_simple.sh, jamais seul (verrou, drapeau, ménage).
@@ -17,6 +19,8 @@ sys.path.insert(0, os.path.dirname(ICI))
 import partie_finale as pf
 
 MONDE = "guerre_simple"
+# Entre deux fins de tick, 50 ms quand tout va bien : au double, un tick a manqué
+ARRET_MS = 100
 
 
 def centile(valeurs, part):
@@ -50,7 +54,7 @@ class Guerre(pf.Partie):
                     json.dump(self.vars, f, indent=1)
                 self.note_resultat(True, "%s   [%s]" % (label or motif, m.group(0)[:300]))
                 return
-            rate = re.search(r"\[(banc|mesure|bataille)\] ÉCHEC.*", depuis)
+            rate = re.search(r"\[(banc|mesure|bataille)\] ÉCHEC.*|\[war\] terrain de .* est annulée", depuis)
             if rate:
                 self.note_resultat(False, "%s   [%s]" % (label or motif, rate.group(0)[:300]))
                 return
@@ -66,15 +70,27 @@ class Guerre(pf.Partie):
             for ligne in f:
                 t = ligne.split(";")
                 if len(t) >= 3 and t[1].isdigit():
-                    lus.append((int(t[1]), float(t[2].replace(",", "."))))
-        sortie = ["%-12s %7s %9s %9s %9s %8s" % ("fenêtre", "ticks", "médiane", "99e", "pire", "> 50 ms")]
+                    h = int(t[1])
+                    # (heure de fin, durée, temps depuis la fin du tick d'avant, numéro)
+                    lus.append((h, float(t[2].replace(",", ".")), h - lus[-1][0] if lus else 0, t[0]))
+        sortie = ["%-14s %6s  %9s %9s %9s %8s  %9s %9s %9s" % ("fenêtre", "ticks", "médiane", "99e", "pire", "> 50 ms", "écart 99e", "pire", "> %d ms" % ARRET_MS)]
+        arrets = []
         for nom, (a, b) in self.fenetres.items():
-            v = sorted(ms for h, ms in lus if a <= h <= b)
-            if len(v) < 200:
-                self.note_resultat(False, "ticks « %s » : %d ticks seulement" % (nom, len(v)))
+            dedans = [t for t in lus if a <= t[0] <= b]
+            v = sorted(t[1] for t in dedans)
+            e = sorted(t[2] for t in dedans)
+            if len(v) < max(1, (b - a) / 1000 * 4):
+                self.note_resultat(False, "ticks « %s » : %d ticks seulement en %.1f s" % (nom, len(v), (b - a) / 1000))
+            if not v:
                 continue
-            sortie.append("%-12s %7d %6.2f ms %6.2f ms %6.1f ms %8d" % (nom, len(v), centile(v, 0.5), centile(v, 0.99), v[-1], sum(x > 50 for x in v)))
+            sortie.append("%-14s %6d  %6.2f ms %6.2f ms %6.1f ms %8d  %6d ms %6d ms %9d" % (
+                nom, len(v), centile(v, 0.5), centile(v, 0.99), v[-1], sum(x > 50 for x in v), centile(e, 0.99), e[-1], sum(x > ARRET_MS for x in e)))
+            arrets += [(nom,) + t for t in dedans if t[2] > ARRET_MS]
             self.results.append((True, "ticks " + nom))
+        if arrets:
+            sortie += ["", "Plus de %d ms entre deux fins de tick :" % ARRET_MS]
+            sortie += ["  %-14s %s.%03d  tick %s : %d ms, dont %.1f dans le tick" % (nom, time.strftime("%H:%M:%S", time.localtime(h / 1000)), h % 1000, n, ecart, ms)
+                       for nom, h, ms, ecart, n in arrets]
         with open(os.path.join(self.R, "ticks.txt"), "w", encoding="utf-8") as f:
             f.write("\n".join(sortie) + "\n")
         for l in sortie:
@@ -83,7 +99,7 @@ class Guerre(pf.Partie):
     def run(self, line):
         nu = line.strip()
         verbe = nu.split(" ", 1)[0]
-        if self.arret is not None or self.sauter > 0 or verbe not in ("monde", "garde-monde", "attends", "calme", "fenetre", "ticks", "montre", "cadre"):
+        if self.arret is not None or self.sauter > 0 or verbe not in ("monde", "garde-monde", "attends", "calme", "fenetre", "heure", "ticks", "montre", "cadre"):
             return super().run(line)
         for k in sorted(self.vars, key=len, reverse=True):
             nu = nu.replace("$" + k, str(self.vars[k]))
@@ -108,6 +124,8 @@ class Guerre(pf.Partie):
                 self.fenetres[nom] = (int(a), int(b))
             else:
                 self.note_resultat(False, "fenêtre « %s » sans début ou sans fin" % nom)
+        elif verbe == "heure":
+            super().run("set %s %d" % (arg, time.time() * 1000))
         elif verbe == "ticks":
             self.ticks()
         elif verbe == "montre":

@@ -10,11 +10,17 @@ ok connecté :: Duncan rejoint le serveur
 1: wait 100
 1: tuto off
 rcon minecolonies colony setowner $A Duncan
+rcon war banc charger $CHARGER
+dors 30
+rcon war banc terrain $D
+ok-rcon ^Terrain $TERRAIN :: terrain $TERRAIN avant l'attaque
 calme 60 sans_bataille
 marque
+heure LANCE
 rcon diplomatie guerre $A $D true
-rcon war assaut-de $A $D $LEG $ARC
-attends 30 \[bataille\] début .*heure=(?P<DEBUT>\d+) :: bataille commencée
+rcon war banc attaque $A $D $LEG $ARC
+ok-rcon ^Troupes en marche :: troupes envoyées
+attends 150 \[bataille\] début .*heure=(?P<DEBUT>\d+) :: bataille commencée
 cadre 1 Duncan rassemblement
 attends 600 \[bataille\] brèche :: mur ouvert
 cadre 1 Duncan breche
@@ -22,7 +28,8 @@ attends 300 \[bataille\] repli :: troupes dans la ville
 cadre 1 Duncan repli
 attends 780 \[bataille\] fin .*heure=(?P<FIN>\d+) :: bataille finie d'elle-même
 attends 10 \[bataille\] résumé :: relevé des positions écrit
-fenetre bataille $DEBUT $FIN
+fenetre lancement $LANCE $DEBUT
+fenetre bataille $LANCE $FIN
 client-quit 1
 serveur-stop
 ticks

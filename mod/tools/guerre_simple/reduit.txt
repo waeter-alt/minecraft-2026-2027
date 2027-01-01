@@ -9,15 +9,21 @@ attends 900 \[mesure\] finie :: table des forces complète
 montre ../../server/releves/mesure-troupes.txt
 rcon war banc garnison $D $GARDES_LEG $GARDES_ARC $NIVEAU
 ok-rcon ^Garnison :: garnison complète
-dors 20
+rcon war banc charger $CHARGER
+dors 30
+rcon war banc terrain $D
+ok-rcon ^Terrain $TERRAIN :: terrain $TERRAIN avant l'attaque
 calme 60 sans_bataille
 marque
+heure LANCE
 rcon diplomatie guerre $A $D true
-rcon war assaut-de $A $D $LEG $ARC
-attends 30 \[bataille\] début .*heure=(?P<DEBUT>\d+) :: bataille commencée
+rcon war banc attaque $A $D $LEG $ARC
+ok-rcon ^Troupes en marche :: troupes envoyées
+attends 150 \[bataille\] début .*heure=(?P<DEBUT>\d+) :: bataille commencée
 attends 780 \[bataille\] fin .*heure=(?P<FIN>\d+) :: bataille finie d'elle-même
 attends 10 \[bataille\] résumé :: relevé des positions écrit
 ok-log \[bataille\] brèche :: mur ouvert
-fenetre bataille $DEBUT $FIN
+fenetre lancement $LANCE $DEBUT
+fenetre bataille $LANCE $FIN
 serveur-stop
 ticks

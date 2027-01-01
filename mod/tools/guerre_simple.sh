@@ -6,7 +6,8 @@
 #       un ou deux clients cachés : images du rassemblement, de la brèche et du repli, positions, ticks
 # Tout est créé ici : monde neuf (graine fixe), deux villes, mur, écoles, garnison. Le monde bâti est gardé d'un passage à l'autre
 # dans run/guerre-simple/monde ; NEUF=1 le refait.
-# Variables : GRAINE=<n>, LEG=12 ARC=8 (troupes de l'attaque), GARDES_LEG=8 GARDES_ARC=6 NIVEAU=1 (garnison), XMX_SERVEUR, XMX_CLIENT.
+# Le terrain est relâché avant la mesure : la bataille paie ce que le jeu paie pour le charger. TERRAIN=gardé le tient chargé d'avance.
+# Variables : TERRAIN=froid|gardé, GRAINE=<n>, LEG=12 ARC=8 (troupes de l'attaque), GARDES_LEG=8 GARDES_ARC=6 NIVEAU=1 (garnison), XMX_SERVEUR, XMX_CLIENT.
 # Sorties, refaites à chaque passage : run/guerre-simple/<mode>/ (deroule.log, resultat.txt, mesure-troupes.txt et .csv,
 # bataille-*.csv et -resume.txt, ticks.csv, ticks.txt, images/). Code 0 : tout est PASS ; 1 : un FAIL ; 3 : arrêté (jeu, mémoire).
 set -u
@@ -20,6 +21,7 @@ case "$MODE" in
   *) echo "usage : guerre_simple.sh reduit, ou guerre_simple/clients.sh 1|2" >&2; exit 2 ;;
 esac
 [ -n "${CLIENTS:-}" ] || { echo "Avec des clients, passer par tools/guerre_simple/clients.sh (il prend le verrou client)." >&2; exit 2; }
+case "${TERRAIN:=froid}" in froid) CHARGER=false ;; gardé) CHARGER=true ;; *) echo "TERRAIN=froid ou TERRAIN=gardé" >&2; exit 2 ;; esac
 export CLIENTS XMX_SERVEUR="${XMX_SERVEUR:-3G}" XMX_CLIENT="${XMX_CLIENT:-2500M}"
 SERVER=run/server
 BASE=run/guerre-simple
@@ -94,7 +96,7 @@ passage() {  # $1 = déroulé, $2 = dossier de sortie
   return $c
 }
 
-echo "commit $(git rev-parse --short HEAD), mode $MODE, $(date '+%Y-%m-%d %H:%M:%S')"
+echo "commit $(git rev-parse --short HEAD), mode $MODE, terrain $TERRAIN, $(date '+%Y-%m-%d %H:%M:%S')"
 if [ "${NEUF:-0}" = 1 ] || [ "$(cat "$BASE/graine.txt" 2>/dev/null)" != "$GRAINE" ] || [ ! -f "$BASE/monde/level.dat" ]; then
   rm -rf "$BASE/monde" "$BASE/graine.txt" "${SERVER:?}/$NOM"
   mkdir -p "$SERVER/$NOM/data"
@@ -109,7 +111,7 @@ gzip.open(sys.argv[1], 'wb').write(data)
   echo "$GRAINE" > "$BASE/graine.txt"
 fi
 # Lus par le déroulé comme des variables
-python -I - "$BASE/vars.json" "LEG=${LEG:-12}" "ARC=${ARC:-8}" "GARDES_LEG=${GARDES_LEG:-8}" "GARDES_ARC=${GARDES_ARC:-6}" "NIVEAU=${NIVEAU:-1}" <<'PY'
+python -I -X utf8 - "$BASE/vars.json" "LEG=${LEG:-12}" "ARC=${ARC:-8}" "GARDES_LEG=${GARDES_LEG:-8}" "GARDES_ARC=${GARDES_ARC:-6}" "NIVEAU=${NIVEAU:-1}" "TERRAIN=$TERRAIN" "CHARGER=$CHARGER" <<'PY'
 import json, sys
 v = json.load(open(sys.argv[1], encoding="utf-8"))
 v.update(a.split("=", 1) for a in sys.argv[2:])

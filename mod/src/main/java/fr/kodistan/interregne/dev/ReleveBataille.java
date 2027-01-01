@@ -36,6 +36,7 @@ import fr.kodistan.interregne.walls.WallRegistry;
 import fr.kodistan.interregne.walls.WallTrace;
 import fr.kodistan.interregne.war.AssaultTroop;
 import fr.kodistan.interregne.war.WarAssaults;
+import fr.kodistan.interregne.war.WarMarches;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
@@ -88,7 +89,7 @@ import java.util.UUID;
  * troupe et de chaque garde, une ligne par seconde, puis un résumé : immobiles de plus de {@value #IMMOBILE_MAX} s sans raison,
  * éparpillés à plus de {@value #FRONT_MAX} blocs du front. Le journal du serveur reçoit les moments ({@code [bataille] …}).
  * <p>
- * Banc : {@code /war banc fonder | charger | garnison | cadre}. Dev seulement.
+ * Banc : {@code /war banc fonder | charger | terrain | garnison | attaque | cadre}. Dev seulement.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class ReleveBataille
@@ -185,6 +186,12 @@ public final class ReleveBataille
           .then(Commands.literal("fonder").executes(ctx -> fonder(ctx.getSource())))
           .then(Commands.literal("charger").then(Commands.argument("oui", BoolArgumentType.bool())
             .executes(ctx -> charger(ctx.getSource(), BoolArgumentType.getBool(ctx, "oui")))))
+          .then(Commands.literal("terrain").then(Commands.argument("ville", IntegerArgumentType.integer(1))
+            .executes(ctx -> terrain(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "ville")))))
+          .then(Commands.literal("attaque").then(Commands.argument("attaquante", IntegerArgumentType.integer(1)).then(Commands.argument("defenseure", IntegerArgumentType.integer(1))
+            .then(Commands.argument("legionnaires", IntegerArgumentType.integer(0, 12)).then(Commands.argument("archeres", IntegerArgumentType.integer(0, 12))
+              .executes(ctx -> attaque(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "attaquante"), IntegerArgumentType.getInteger(ctx, "defenseure"),
+                IntegerArgumentType.getInteger(ctx, "legionnaires"), IntegerArgumentType.getInteger(ctx, "archeres"))))))))
           .then(Commands.literal("garnison").then(Commands.argument("ville", IntegerArgumentType.integer(1))
             .then(Commands.argument("legionnaires", IntegerArgumentType.integer(0, 40)).then(Commands.argument("archeres", IntegerArgumentType.integer(0, 40))
               .then(Commands.argument("niveau", IntegerArgumentType.integer(1, 5)).executes(ctx -> garnison(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "ville"),
@@ -801,6 +808,42 @@ public final class ReleveBataille
                 }
             }
         }
+    }
+
+    /** Dit si le terrain de cette ville vit encore : « gardé », ou « froid » quand plus rien ne le tient. */
+    private static int terrain(final CommandSourceStack source, final int id)
+    {
+        final ServerLevel level = source.getServer().overworld();
+        final IColony ville = IColonyManager.getInstance().getColonyByWorld(id, level);
+        if (ville == null)
+        {
+            source.sendFailure(Component.literal("Ville inconnue."));
+            return 0;
+        }
+        final net.minecraft.world.level.ChunkPos c = new net.minecraft.world.level.ChunkPos(ville.getCenter());
+        final long charges = net.minecraft.world.level.ChunkPos.rangeClosed(c, 6).filter(p -> level.getChunkSource().getChunkNow(p.x, p.z) != null).count();
+        source.sendSystemMessage(Component.literal("Terrain " + (charges == 0 ? "froid" : level.isPositionEntityTicking(ville.getCenter()) ? "gardé" : "en partie chargé") + " : " + charges
+                                                     + " chunks sur 169 chargés autour de " + ville.getName() + ", " + level.getChunkSource().getLoadedChunksCount() + " en tout."));
+        return 1;
+    }
+
+    /**
+     * L'attaque par le chemin du jeu : une marche qui arrive, son terrain chargé peu à peu, son départ cherché par tranches.
+     * {@code /war assaut-de} fait tout cela d'un coup, et refuse sur un terrain froid. La guerre doit être ouverte.
+     */
+    private static int attaque(final CommandSourceStack source, final int a, final int d, final int legionnaires, final int archeres)
+    {
+        final ServerLevel level = source.getServer().overworld();
+        final IColony attaquante = IColonyManager.getInstance().getColonyByWorld(a, level);
+        final IColony defenseure = IColonyManager.getInstance().getColonyByWorld(d, level);
+        if (attaquante == null || defenseure == null || a == d)
+        {
+            source.sendFailure(Component.literal("Deux villes différentes, par leur numéro."));
+            return 0;
+        }
+        WarMarches.lancerEssai(attaquante, defenseure, java.util.Collections.nCopies(legionnaires, 1), java.util.Collections.nCopies(archeres, 1));
+        source.sendSystemMessage(Component.literal("Troupes en marche : " + legionnaires + " légionnaires et " + archeres + " archères."));
+        return 1;
     }
 
     private static int garnison(final CommandSourceStack source, final int id, final int legionnaires, final int archeres, final int niveau)
