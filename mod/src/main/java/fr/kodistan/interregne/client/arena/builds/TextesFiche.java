@@ -36,7 +36,7 @@ final class TextesFiche
     static final String CHARGE = "charge";
 
     private static final String BUILD = "interregne.arena.build.";
-    static final Pattern JETON = Pattern.compile("\\{([^{}]+)}");
+    private static final Pattern JETON = Pattern.compile("\\{([^{}]+)}");
     private static final Set<String> SIGNALES = new HashSet<>();
 
     /** One line of the « Amélioration » frame. */

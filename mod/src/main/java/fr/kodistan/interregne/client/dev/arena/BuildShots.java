@@ -21,7 +21,7 @@ import java.util.Map;
  * UiShot captures of the builds' screen (docs/oneshot/arenes-combat-conception.md, 6.4), for a fire mage whose town has
  * 320 Influence. {@code arene-builds}: all of them.
  * <ul>
- * <li>{@code arene-builds-classes}; {@code arene-builds-builds}, his two builds;</li>
+ * <li>{@code arene-builds-classes}; {@code arene-builds-builds}, his two builds, {@code -builds-equipe}, one worn;</li>
  * <li>{@code arene-builds-fiche}, Météore worn; {@code -fiche-apercu}, « Améliorer » hovered; {@code -fiche-amelioree}, level 2,
  * and {@code -fiche-amelioree-sort}, on a spell level 2 added something to;</li>
  * <li>{@code -classe-verrouillee}, {@code -fiche-verrouillee}; {@code -pauvre}, 32 Influence; {@code -sans-ville} and
@@ -60,6 +60,7 @@ public final class BuildShots
         final List<UiScenarios.Target> toutes = new ArrayList<>();
         toutes.add(cible("classes", neuf, Niveau.CLASSES, ClasseRpg.FEU, 0, ""));
         toutes.add(cible("builds", neuf, Niveau.BUILDS, ClasseRpg.FEU, 0, ""));
+        toutes.add(cible("builds-equipe", porte, Niveau.BUILDS, ClasseRpg.FEU, 0, ""));
         toutes.add(cible("fiche", porte, Niveau.FICHE, ClasseRpg.FEU, 2, ""));
         toutes.add(cible("fiche-apercu", porte, Niveau.FICHE, ClasseRpg.FEU, 2, "Améliorer feu_meteore"));
         toutes.add(cible("fiche-amelioree", ameliore, Niveau.FICHE, ClasseRpg.FEU, 2, ""));

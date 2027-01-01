@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.client.arena.builds;
 
+import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.build.ArenaBuild;
 import fr.kodistan.interregne.arena.build.ArenaBuildItems;
 import fr.kodistan.interregne.client.arena.ClientArena;
@@ -65,6 +66,7 @@ public final class EcranBuilds extends Screen
     private static final int VIOLET_CLAIR = 0xFF9A6BE0;
     private static final int VIOLET_SURVOL = 0xFF7B49C9;
     private static final int BOUTON = 18;
+    private static final int H_TITRE = 38;
     private static final double ANNONCE = 1.6;
     private static final long REFUS_MS = 4000;
     /** A request the server left unanswered: the buttons work again after this long. */
@@ -95,6 +97,8 @@ public final class EcranBuilds extends Screen
     private int ligne;
     private double defile;
     private double defileMax;
+    /** UiShot: the width the panel's texts were last checked at. */
+    private int verifie;
 
     private long attente;
     private long debloqueA = Long.MIN_VALUE / 2;
@@ -875,7 +879,8 @@ public final class EcranBuilds extends Screen
         final int lt = cw - 14;
         final String raison = deux.stream().allMatch(b -> etat.niveau(b.id()) > 0) ? null : sansVille(etat.prixDebloquer());
         final List<String> pourquoi = raison == null ? List.of() : coupe(raison, cw - 12, false);
-        final int pied = deux.stream().allMatch(b -> etat.niveau(b.id()) > 0) ? 0 : BOUTON + 4 + 10 * pourquoi.size();
+        final int pied = deux.stream().anyMatch(b -> etat.niveau(b.id()) == 0) ? BOUTON + 4 + 10 * pourquoi.size()
+          : deux.stream().anyMatch(b -> b.id().equals(etat.porte())) ? 14 : 0;
         // Both cards keep their lines level: each block is as tall as the taller of the two
         int hTags = 0;
         int hFort = 0;
@@ -896,13 +901,18 @@ public final class EcranBuilds extends Screen
         {
             pas = Math.min(pas, (y + h - 6 - pied - ySorts) / Math.max(1, sorts(b).size()));
         }
-        final int ti = Math.min(16, pas - 2);
-        for (final ArenaBuildsPayload.Build b : deux)
+        int ti = Math.min(16, pas - 2);
+        // Lines too close for a name on two rows: the icons shrink first, and only then the names go
+        if (pas < 18)
         {
-            for (final Entree e : sorts(b))
+            for (final ArenaBuildsPayload.Build b : deux)
             {
-                serre |= pas < 18 && (pas < 11 || larg(TextesFiche.nom(e)) > lt - ti - 6);
+                for (final Entree e : sorts(b))
+                {
+                    ti = Math.min(ti, lt - 6 - larg(TextesFiche.nom(e)));
+                }
             }
+            serre |= pas < 11 || ti < 8;
         }
         for (int i = 0; i < deux.size(); i++)
         {
@@ -1044,6 +1054,11 @@ public final class EcranBuilds extends Screen
             cy += pas;
         }
         final Entree e = entrees.get(Math.min(ligne, entrees.size() - 1));
+        if (pose != null && verifie != width)
+        {
+            verifie = width;
+            verifier(w - lw - 6, h);
+        }
         panneau(g, e, ameliore, x + lw + 6, y, w - lw - 6, h);
     }
 
@@ -1054,8 +1069,12 @@ public final class EcranBuilds extends Screen
         defile = 0;
     }
 
-    /** The chosen spell: its header, what it does, and what level 2 adds, apart, purple like the button that buys it. */
-    private void panneau(final GuiGraphics g, final Entree e, final boolean ameliore, final int px, final int y, final int pw, final int h)
+    /** What the panel says of a line, and the height it takes. */
+    private record Contenu(List<String[]> stats, String corps, List<TextesFiche.Gain> gains, String plus, int hCadre, int total)
+    {
+    }
+
+    private Contenu contenu(final Entree e, final boolean ameliore, final int pw)
     {
         final int lt = pw - 16;
         final boolean ajoute = e.genre() == Genre.BONUS_AJOUTE;
@@ -1064,7 +1083,6 @@ public final class EcranBuilds extends Screen
         final String plus = ajoute ? ameliore ? "" : t("improvement.bonus") : TextesFiche.amelioration(e);
         final String corps = TextesFiche.texte(e, niveauTexte);
         final List<String[]> stats = TextesFiche.bandeau(e, niveauTexte);
-
         int hStats = 0;
         int tx = 0;
         for (final String[] s : stats)
@@ -1077,11 +1095,43 @@ public final class EcranBuilds extends Screen
             }
             tx += l + 12;
         }
-        final int hTitre = 38;
         final int hCorps = (stats.isEmpty() ? 0 : hStats + 2) + 6 + TexteRiche.hauteur(font, corps, lt);
-        final int lp = pw - 24;
-        final int hCadre = gains.isEmpty() && plus.isEmpty() ? 0 : 19 + gains.size() * 12 + (plus.isEmpty() ? 0 : TexteRiche.hauteur(font, plus, lp) + 1);
-        final int total = hTitre + hCorps + (hCadre == 0 ? 4 : hCadre + 9);
+        final int hCadre = gains.isEmpty() && plus.isEmpty() ? 0
+          : 19 + gains.size() * 12 + (plus.isEmpty() ? 0 : TexteRiche.hauteur(font, plus, pw - 24) + 1);
+        return new Contenu(stats, corps, gains, plus, hCadre, H_TITRE + hCorps + (hCadre == 0 ? 4 : hCadre + 9));
+    }
+
+    /** UiShot: one capture shows one line; the log says which of the others would have to scroll at this size. */
+    private void verifier(final int pw, final int h)
+    {
+        int trop = 0;
+        for (final ArenaBuildsPayload.Build b : builds)
+        {
+            for (final Entree e : b.entrees())
+            {
+                for (final boolean ameliore : new boolean[] {false, true})
+                {
+                    final int total = contenu(e, ameliore, pw).total;
+                    if (total > h)
+                    {
+                        trop++;
+                        InterregneMod.LOGGER.warn("[builds] {} {} niveau {} : {} px dans un panneau de {} x {}", b.id(), TextesFiche.nom(e), ameliore ? 2 : 1, total,
+                          pw, h);
+                    }
+                }
+            }
+        }
+        InterregneMod.LOGGER.info("[builds] écran {}x{}, panneau {}x{} : {} textes à faire défiler sur {}", width, height, pw, h, trop,
+          builds.stream().mapToInt(b -> b.entrees().size() * 2).sum());
+    }
+
+    /** The chosen spell: its header, what it does, and what level 2 adds, apart, purple like the button that buys it. */
+    private void panneau(final GuiGraphics g, final Entree e, final boolean ameliore, final int px, final int y, final int pw, final int h)
+    {
+        final int lt = pw - 16;
+        final Contenu c = contenu(e, ameliore, pw);
+        final boolean ajoute = e.genre() == Genre.BONUS_AJOUTE;
+        final int total = c.total;
         defileMax = Math.max(0, total - h);
         defile = Mth.clamp(defile, 0, defileMax);
 
@@ -1098,10 +1148,10 @@ public final class EcranBuilds extends Screen
         {
             texte(g, nom.get(i), px + 39, y0 + (nom.size() > 1 ? 9 : 15) + i * 11, Palette.INK, true, false);
         }
-        int ty = y0 + hTitre;
-        tx = 0;
+        int ty = y0 + H_TITRE;
+        int tx = 0;
         boolean premier = true;
-        for (final String[] s : stats)
+        for (final String[] s : c.stats)
         {
             final int l = larg(s[0]) + 4 + larg(s[1]);
             if (!premier && tx + l > lt)
@@ -1114,12 +1164,12 @@ public final class EcranBuilds extends Screen
             texte(g, s[1], px + 8 + tx + larg(s[0]) + 4, ty, Palette.INK);
             tx += l + 12;
         }
-        ty += stats.isEmpty() ? 0 : 13;
+        ty += c.stats.isEmpty() ? 0 : 13;
         g.fill(px + 8, ty, px + pw - 8, ty + 1, Palette.RULE);
-        ty = TexteRiche.dessiner(g, font, corps, px + 8, ty + 6, lt, Palette.INK);
-        if (hCadre > 0)
+        ty = TexteRiche.dessiner(g, font, c.corps, px + 8, ty + 6, lt, Palette.INK);
+        if (c.hCadre > 0)
         {
-            cadre(g, gains, plus, ameliore, px + 5, Math.max(ty + 4, y0 + Math.max(h, total) - 5 - hCadre), pw - 10, hCadre);
+            cadre(g, c.gains, c.plus, ameliore, px + 5, Math.max(ty + 4, y0 + Math.max(h, total) - 5 - c.hCadre), pw - 10, c.hCadre);
         }
         g.disableScissor();
         if (defileMax > 0)
