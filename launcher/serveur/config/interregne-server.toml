@@ -23,18 +23,14 @@
 	warTributePercent = 25
 	# Caravanes (défaut 3 blocs/s)
 	caravanBlocksPerSecond = 10
-	# Guerre : préavis avant ouverture (défaut 180)
-	warNoticeSeconds = 30
+	# Guerre : durée de la marche, de l'attaque à la bataille (défaut 180)
+	warMarchSeconds = 30
 	# Délai avant que la route de guerre s'efface (défaut 300)
 	roadDecaySeconds = 30
 	# Durée de construction de la route de guerre (défaut 60)
 	warRoadSeconds = 15
 	# Protection d'une ville vaincue (défaut 7200)
 	warShieldSeconds = 120
-	# Délai entre deux assauts (défaut 120 minutes)
-	warAssaultLockMinutes = 5
-	# Reddition automatique d'une guerre inactive : 0 = désactivée (défaut 6 heures)
-	warIdleSurrenderHours = 0
 	# Capture d'une ruine (défaut 60)
 	warRuinCaptureSeconds = 20
 
