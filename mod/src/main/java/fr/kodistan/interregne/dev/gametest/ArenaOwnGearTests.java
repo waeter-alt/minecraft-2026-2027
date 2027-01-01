@@ -406,8 +406,14 @@ public final class ArenaOwnGearTests
             helper.assertTrue(ArenaBuildTests.wears(player, second, 1), "second build pas redonné à la réapparition");
             onlyLent(helper, player, second.id(), "réapparition");
             player.teleportTo(player.getX() / 2, player.getY(), player.getZ() / 2);
-            player.invulnerableTime = 0;
-            helper.assertTrue(player.hurt(player.damageSources().mobAttack(zombie), 1), "le coup n'a pas porté");
+            // The Archer's outfit dodges now and then: several blows, until one lands
+            boolean porte = false;
+            for (int i = 0; i < 30 && !porte; i++)
+            {
+                player.invulnerableTime = 0;
+                porte = player.hurt(player.damageSources().mobAttack(zombie), 1);
+            }
+            helper.assertTrue(porte, "aucun coup n'a porté");
             zombie.discard();
             ArenaBuildTests.ok(player, Action.RETIRER, null);
             wearsOwn(helper, player, "retrait en combat");
