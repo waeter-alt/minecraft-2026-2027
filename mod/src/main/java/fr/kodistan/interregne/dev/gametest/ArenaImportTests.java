@@ -357,6 +357,68 @@ public final class ArenaImportTests
         ArenaRuntime.apply(level.getServer());
     }
 
+    private static final String JOINED_BATCH = "arene_pose_rejointe";
+    private static final List<ServerPlayer> INSIDE = new ArrayList<>();
+    private static final List<ArenaRuntime.ArenaHook> HOOKS = new ArrayList<>();
+
+    /**
+     * An arena already being placed by hand is asked for while the one before it closes over several ticks (players inside,
+     * automatic placing on): it opens once placed, and only once. It used to stay « en préparation » for good.
+     */
+    @GameTest(template = "empty", batch = JOINED_BATCH, timeoutTicks = IMPORT_TICKS * 2)
+    public static void anArenaAlreadyBeingPlacedOpensAfterTheOldOneCloses(final GameTestHelper helper)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        ArenaSessionTests.openPlain(helper);
+        // Two: one goes home in the tick of the closing, the other in the next one
+        for (int i = 0; i < 2; i++)
+        {
+            final ServerPlayer player = ArenaSessionTests.player(helper);
+            INSIDE.add(player);
+            ArenaSessionTests.enter(helper, player);
+        }
+        final List<Boolean> busyAtClosing = new ArrayList<>();
+        final int[] openings = new int[1];
+        HOOKS.add((level, arena) -> {
+            if (arena.id().equals("portes"))
+            {
+                busyAtClosing.add(ArenaImporter.busy("abysses"));
+            }
+        });
+        HOOKS.add((level, arena) -> openings[0] += arena.id().equals("abysses") ? 1 : 0);
+        ArenaRuntime.addCloseHook(HOOKS.get(0));
+        ArenaRuntime.addOpenHook(HOOKS.get(1));
+
+        System.setProperty(AUTO_IMPORT, "true");
+        // Les Abysses: their water takes seconds to settle, far longer than the closing
+        final ArenaImporter.Job job = ArenaRuntime.reimport(server, arena(helper, "abysses"), result -> {
+        });
+        ArenaState.get(server).setForcing(ArenaRotation.Forcing.open("abysses"));
+        ArenaRuntime.apply(server);
+        helper.assertTrue(busyAtClosing.isEmpty(), "Les Portes se sont fermées en un seul tick : le test ne prouve rien");
+        helper.assertTrue("abysses".equals(ArenaRuntime.preparing()), "en préparation : " + ArenaRuntime.preparing());
+        helper.startSequence().thenWaitUntil(() -> placed(job)).thenIdle(40).thenExecute(() -> {
+            helper.assertTrue(busyAtClosing.equals(List.of(true)), "pose en cours à la fin de la fermeture : " + busyAtClosing);
+            helper.assertTrue("abysses".equals(ArenaRuntime.open()), "posée mais pas ouverte : ouverte " + ArenaRuntime.open()
+              + ", en préparation " + ArenaRuntime.preparing());
+            helper.assertTrue(openings[0] == 1, openings[0] + " ouvertures au lieu d'une");
+            for (final ServerPlayer player : INSIDE)
+            {
+                helper.assertFalse(ArenaSessions.inGame(player), "un joueur est resté dans l'arène fermée");
+            }
+        }).thenSucceed();
+    }
+
+    @AfterBatch(batch = JOINED_BATCH)
+    public static void afterTheJoinedPlacing(final ServerLevel level)
+    {
+        HOOKS.forEach(ArenaRuntime::removeHook);
+        HOOKS.clear();
+        afterTheOldSigns(level);
+        INSIDE.forEach(ArenaSessionTests::leave);
+        INSIDE.clear();
+    }
+
     private static int hangingSigns(final ServerLevel level, final BoundingBox box)
     {
         int count = 0;

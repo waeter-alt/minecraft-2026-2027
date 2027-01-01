@@ -345,8 +345,9 @@ public final class ArenaRuntime
         if (closing != null)
         {
             tickClosing(event.getServer());
-            if (closing == null && opening != null && !ArenaImporter.busy(opening))
+            if (closing == null && opening != null)
             {
+                // Even if it is being placed already (/arene importer, the giant's clearance): this joins it, and nobody else opens it
                 place(event.getServer(), opening);
             }
         }
