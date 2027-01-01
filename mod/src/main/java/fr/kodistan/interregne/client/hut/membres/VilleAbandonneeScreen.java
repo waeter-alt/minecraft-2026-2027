@@ -30,7 +30,7 @@ import java.util.List;
 /**
  * What a player sees when he clicks the town hall of an abandoned town (lot 4 of tuto-suite), instead of MineColonies'
  * refusal in the chat: the town's name, « Ville abandonnée », what anyone may do there, and « Revendiquer la ville »,
- * greyed with its reason when he already has a town or is in his 24 h of waiting. A parchment like the members' modals.
+ * greyed with its reason when he already has a town. A parchment like the members' modals.
  */
 public final class VilleAbandonneeScreen extends Screen
 {

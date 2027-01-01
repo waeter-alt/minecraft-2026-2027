@@ -88,10 +88,9 @@ public enum AdminAction
     JOUEUR_FAIRE_VENIR(42, 0, 0, false),
     /** cible = UUID of a player online: the starter kit again. */
     JOUEUR_KIT(43, 0, 0, false),
-    /** cible = UUID: out of his town at once, with no notice and no wait. */
+    /** cible = UUID: out of his town at once, with no notice. */
     JOUEUR_RETIRER(44, 0, 0, false),
-    /** cible = UUID: the 24 h wait after leaving a town is over. */
-    JOUEUR_ATTENTE(45, 0, 0, false),
+    // id 45 retired (it lifted the wait after leaving a town): never reused
     /** cible = town id, arg = UUID of a player without a town, who joins it. */
     JOUEUR_AJOUTER(46, 0, 0, true),
     /** cible = town id, n = the town hall's level. */

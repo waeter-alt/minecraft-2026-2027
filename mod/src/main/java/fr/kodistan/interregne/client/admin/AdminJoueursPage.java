@@ -90,7 +90,7 @@ final class AdminJoueursPage extends AdminPage
         {
             final String label = "Retirer de sa ville";
             s.confirm(g, mx, my, flow.place(s.confirmW(label, "Confirmer")), flow.y(), "retirer-" + who, label, "Confirmer", Ui.ButtonStyle.DANGER, true,
-              "Quitte " + chosen.ville() + " tout de suite, sans préavis ni attente de 24 h. Refusé s'il en est le seul membre.",
+              "Quitte " + chosen.ville() + " tout de suite, sans préavis. Refusé s'il en est le seul membre.",
               () -> ClientAdmin.act(AdminAction.JOUEUR_RETIRER, who, "", 0));
         }
         else
@@ -101,12 +101,6 @@ final class AdminJoueursPage extends AdminPage
             s.confirm(g, mx, my, flow.place(s.confirmW(label, "Confirmer")), flow.y(), "ajouter-" + who, label, "Confirmer", Ui.ButtonStyle.SECONDARY,
               town != null, town == null ? "Aucune ville sur ce serveur." : "Rejoint " + town.nom() + " comme par une invitation acceptée. La ville se choisit dans l'onglet Villes.",
               () -> ClientAdmin.act(AdminAction.JOUEUR_AJOUTER, String.valueOf(town.id()), who, 0));
-        }
-        if (chosen.attenteS() > 0)
-        {
-            final String label = "Lever l'attente · " + duree(chosen.attenteS());
-            s.button(g, mx, my, flow.place(s.buttonW(label)), flow.y(), label, Ui.ButtonStyle.SECONDARY, true,
-              name + " a quitté une ville : il peut tout de suite en fonder ou en rejoindre une.", () -> ClientAdmin.act(AdminAction.JOUEUR_ATTENTE, who, "", 0));
         }
         return flow.bottom();
     }

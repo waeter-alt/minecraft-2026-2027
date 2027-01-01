@@ -67,6 +67,8 @@ public final class CatalogueScreen extends ParchmentScreen
     private static final int RIGHT_W = 138;
     private static final int CARD_H = 32;
     private static final int CARD_MIN_W = 100;
+    /** What a card keeps beside its name: the picture, the margin, and the star's corner (kept starred or not, so a click on it moves nothing). */
+    private static final int CARD_NAME_PAD = 40;
     private static final int GAP = 4;
     /** Between the amenities' two big cards and their list: plainly more than between two cards. */
     private static final int HEAD_GAP = 16;
@@ -91,6 +93,8 @@ public final class CatalogueScreen extends ParchmentScreen
     private CatalogueIndex.Entry selected;
     private int variant;
     private final ScrollGrid grid = new ScrollGrid(2, GAP);
+    /** The height of the shown category's cards, set by {@link #grid()}. */
+    private int cardH = CARD_H;
     private final Map<CatalogueIndex.Entry, List<MutableComponent>> requirements = new HashMap<>();
     private final List<int[]> variantSquares = new ArrayList<>();
     private final List<Ui.Slot> flowSlots = new ArrayList<>();
@@ -863,11 +867,26 @@ public final class CatalogueScreen extends ParchmentScreen
 
     private ScrollGrid grid()
     {
-        // Two columns only when each card still has room for a building's name
-        grid.setColumns(centerWidth() >= 2 * CARD_MIN_W + GAP ? 2 : 1);
+        // A name is never cut: it takes as many lines as it needs and the category's cards grow with it. Two columns only
+        // while every name holds in two lines there
+        final List<CatalogueIndex.Entry> list = visible();
+        final boolean two = centerWidth() >= 2 * CARD_MIN_W + GAP && nameLines(list, (centerWidth() - GAP) / 2) <= 2;
+        grid.setColumns(two ? 2 : 1);
+        cardH = CARD_H + 9 * (nameLines(list, two ? (centerWidth() - GAP) / 2 : centerWidth()) - 1);
         grid.setHead(pathCardShown() ? headTotal(headHeight()) + HEAD_GAP : 0);
-        grid.layout(centerLeft(), headTop(), centerWidth(), y0 + h - 6, CARD_H);
+        grid.layout(centerLeft(), headTop(), centerWidth(), y0 + h - 6, cardH);
         return grid;
+    }
+
+    /** The lines the longest name of the list takes on cards this wide. */
+    private int nameLines(final List<CatalogueIndex.Entry> list, final int cardW)
+    {
+        int lines = 1;
+        for (final CatalogueIndex.Entry entry : list)
+        {
+            lines = Math.max(lines, font.split(Component.literal(entry.name()), cardW - CARD_NAME_PAD).size());
+        }
+        return lines;
     }
 
     /**
@@ -876,7 +895,7 @@ public final class CatalogueScreen extends ParchmentScreen
      */
     private int[] cardRect(final int index)
     {
-        return new int[] {grid.x(index), grid.y(index), grid.cardWidth(), CARD_H};
+        return new int[] {grid.x(index), grid.y(index), grid.cardWidth(), cardH};
     }
 
     /**
@@ -913,8 +932,8 @@ public final class CatalogueScreen extends ParchmentScreen
         grid();
         final int top = cardsTop();
         // The grid of cards (large zone): its core is the first row
-        Anchors.mark(Anchors.CATALOGUE_LIST, left, top, centerWidth(), Math.max(CARD_H, y0 + h - 6 - top), left, top, centerWidth(),
-          Math.min(CARD_H + GAP, Math.max(CARD_H, y0 + h - 6 - top)));
+        Anchors.mark(Anchors.CATALOGUE_LIST, left, top, centerWidth(), Math.max(cardH, y0 + h - 6 - top), left, top, centerWidth(),
+          Math.min(cardH + GAP, Math.max(cardH, y0 + h - 6 - top)));
         if (fresh)
         {
             return;
@@ -1014,7 +1033,6 @@ public final class CatalogueScreen extends ParchmentScreen
                 }
             }
         }
-        String cutName = null;
         for (int i = grid.first(); i < grid.end(list.size()); i++)
         {
             final CatalogueIndex.Entry entry = list.get(i);
@@ -1029,32 +1047,33 @@ public final class CatalogueScreen extends ParchmentScreen
             final boolean byLevel = state == CarteEtat.VERROUILLE && levelLocked(entry);
             final boolean capped = done && built == null && atQuota(entry);
             final boolean locked = state != CarteEtat.POSABLE;
-            Ui.card(graphics, cx, cy, cardW, CARD_H, entry == selected, inside(mouseX, mouseY, cx, cy, cardW, CARD_H), locked);
+            Ui.card(graphics, cx, cy, cardW, cardH, entry == selected, inside(mouseX, mouseY, cx, cy, cardW, cardH), locked);
             if (entry.icon().isItem())
             {
-                entry.icon().draw(graphics, cx + 5, cy + 8, 16);
+                entry.icon().draw(graphics, cx + 5, cy + (cardH - 16) / 2, 16);
             }
             else
             {
-                entry.icon().draw(graphics, cx + 3, cy + 6, 20);
+                entry.icon().draw(graphics, cx + 3, cy + (cardH - 20) / 2, 20);
             }
             if (byLevel || done)
             {
                 // Greyed: a veil of the card's own paper over the picture
-                graphics.fill(cx + 2, cy + 4, cx + 25, cy + 28, 0xA0DCC48E);
+                graphics.fill(cx + 2, cy + 4, cx + 25, cy + cardH - 4, 0xA0DCC48E);
             }
-            final int nameY = capped && quotaLines(entry, cardW).size() > 1 ? cy + 3 : cy + 6;
+            final List<FormattedCharSequence> name = font.split(Component.literal(entry.name()), cardW - CARD_NAME_PAD);
             final boolean starredCard = starred(entry, stars);
-            final int nameW = cardW - 30 - (starredCard ? 10 : 0);
-            if (font.width(entry.name()) > nameW && inside(mouseX, mouseY, cx, cy, cardW, CARD_H))
+            final int nameY = capped && quotaLines(entry, cardW).size() > 1 ? cy + 3 : cy + 6;
+            for (int line = 0; line < name.size(); line++)
             {
-                cutName = entry.name();
+                graphics.drawString(font, name.get(line), cx + 25, nameY + 9 * line, locked ? Palette.MUTED : Palette.INK, false);
             }
-            graphics.drawString(font, fit(entry.name(), nameW), cx + 25, nameY, locked ? Palette.MUTED : Palette.INK, false);
             if (starredCard)
             {
                 star(graphics, font, cx + cardW - 12, cy + 4, !starred(entry, suivies()));
             }
+            // What is under the name moves down with it
+            final int below = cy + cardH - CARD_H;
             if (built != null)
             {
                 final int level = built.getBuildingLevel();
@@ -1064,18 +1083,18 @@ public final class CatalogueScreen extends ParchmentScreen
                     final String full = status + " · " + HutQuotas.cardShort(entry.buildingId(), countBuilt(entry), townHallLevel);
                     status = font.width(full) <= cardW - 25 - 4 ? full : status;
                 }
-                graphics.drawString(font, status, cx + 25, cy + 18, level > 0 ? Palette.GREEN_LIGHT : Palette.AMBER_TEXT, false);
+                graphics.drawString(font, status, cx + 25, below + 18, level > 0 ? Palette.GREEN_LIGHT : Palette.AMBER_TEXT, false);
             }
             else if (byLevel)
             {
-                Ui.lock(graphics, cx + 25, cy + 17, Palette.AMBER_TEXT);
-                graphics.drawString(font, fit("Niveau " + entry.unlockLevel(), cardW - 25 - Ui.LOCK_W - 8), cx + 25 + Ui.LOCK_W + 3, cy + 18, Palette.AMBER_TEXT, false);
+                Ui.lock(graphics, cx + 25, below + 17, Palette.AMBER_TEXT);
+                graphics.drawString(font, fit("Niveau " + entry.unlockLevel(), cardW - 25 - Ui.LOCK_W - 8), cx + 25 + Ui.LOCK_W + 3, below + 18, Palette.AMBER_TEXT, false);
             }
             else if (capped)
             {
                 final boolean more = HutQuotas.nextLevel(entry.buildingId(), townHallLevel) > 0;
                 final List<String> lines = quotaLines(entry, cardW);
-                int ly = lines.size() > 1 ? cy + 12 : cy + 18;
+                int ly = lines.size() > 1 ? below + 12 : below + 18;
                 if (more)
                 {
                     Ui.lock(graphics, cx + 25, ly - 1, Palette.AMBER_TEXT);
@@ -1088,26 +1107,22 @@ public final class CatalogueScreen extends ParchmentScreen
             }
             else if (locked)
             {
-                graphics.drawString(font, "Verrouillé", cx + 25, cy + 18, Palette.RED, false);
+                graphics.drawString(font, "Verrouillé", cx + 25, below + 18, Palette.RED, false);
             }
             else
             {
                 final int cost = cost(entry);
-                Ui.coin(graphics, cx + 25, cy + 18, 8);
-                graphics.drawString(font, free || cost == 0 ? "gratuit" : Integer.toString(cost), cx + 35, cy + 18, free || owned >= cost ? Palette.INK : Palette.RED, false);
+                Ui.coin(graphics, cx + 25, below + 18, 8);
+                graphics.drawString(font, free || cost == 0 ? "gratuit" : Integer.toString(cost), cx + 35, below + 18, free || owned >= cost ? Palette.INK : Palette.RED, false);
                 final int crates = crates(entry).values().stream().mapToInt(Integer::intValue).sum();
                 if (crates > 0)
                 {
                     final String text = crates + (crates > 1 ? " caisses" : " caisse");
-                    graphics.drawString(font, text, cx + cardW - 5 - font.width(text), cy + 18, Palette.MUTED, false);
+                    graphics.drawString(font, text, cx + cardW - 5 - font.width(text), below + 18, Palette.MUTED, false);
                 }
             }
         }
         grid.renderScrollbar(graphics, list.size(), 1);
-        if (cutName != null)
-        {
-            graphics.renderTooltip(font, Component.literal(cutName), mouseX, mouseY);
-        }
     }
 
     /**

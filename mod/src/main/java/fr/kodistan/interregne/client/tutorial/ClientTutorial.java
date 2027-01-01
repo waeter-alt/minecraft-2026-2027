@@ -649,7 +649,7 @@ public final class ClientTutorial
     static BlockPos terrain()
     {
         final Parcours.Objectif suivi = actif() && !villeFondee() ? suivi() : null;
-        return suivi == null || !suivi.id().equals(Parcours.FONDER) || dansLesMurs() || fr.kodistan.interregne.client.hut.membres.ClientMembres.attente() > 0
+        return suivi == null || !suivi.id().equals(Parcours.FONDER) || dansLesMurs()
                  ? null : TerrainLibre.cible();
     }
 
@@ -894,7 +894,7 @@ public final class ClientTutorial
         final Parcours.Objectif suivi = actif() && !villeFondee() ? suivi() : null;
         return suivi != null && suivi.id().equals(Parcours.FONDER) && minecraft.player != null && minecraft.level != null
                  && PremierChevalClient.etape() == fr.kodistan.interregne.ecurie.PremierCheval.RIEN
-                 && fr.kodistan.interregne.client.hut.membres.ClientMembres.attente() <= 0 && sortieCite() <= 0
+                 && sortieCite() <= 0
                  && ClientFondation.refus(minecraft.level, minecraft.player.getBlockX(), minecraft.player.getBlockZ()) == null && terrain() == null;
     }
 

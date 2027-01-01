@@ -52,7 +52,7 @@ import java.util.function.LongSupplier;
 
 /**
  * Server side of the town members (lot 2 of tuto-suite): invite, accept, decline, answer later, leave, send away with
- * 24 h notice, waiting time after leaving. A town has at most its player places of members ({@link MembresData#places}, {@link Membership#MAX} unless an admin changed it), MineColonies' Owner and
+ * 24 h notice. A town has at most its player places of members ({@link MembresData#places}, {@link Membership#MAX} unless an admin changed it), MineColonies' Owner and
  * Officer, all leaders; the technical owner passes to the other member when he goes, unseen.
  * <p>
  * Nothing here writes in the chat: every answer is a {@link MembresReponsePayload}, every news a
@@ -203,7 +203,7 @@ public final class Membres
         final IColony ville = trouvee != null && Abandon.abandonnee(trouvee) ? null : trouvee;
         final String refus = Regles.refusAccepter(invitation.expireA, ville != null, invitation.villeNom, ville == null ? 0 : Membership.members(ville).size(),
           ville == null ? 0 : data.places(ville.getID()),
-          Membership.colonyOf(server, joueur.getUUID()) != null, data.attenteFin(joueur.getUUID()), now);
+          Membership.colonyOf(server, joueur.getUUID()) != null, now);
         if (refus != null)
         {
             if (Regles.EXPIREE.equals(refus) || Regles.VILLE_DISPARUE.equals(refus))
@@ -320,7 +320,6 @@ public final class Membres
         }
         retirerMembre(server, ville, joueur.getUUID());
         data.preavis(ville.getID(), null);
-        data.attendre(joueur.getUUID(), now + Regles.ATTENTE);
         final String nom = joueur.getGameProfile().getName();
         final JoueursVus.Vu vu = JoueursVus.get(server).de(joueur.getUUID());
         avis(server, joueur.getUUID(), new MembresAvisPayload(MembresAvisPayload.T_QUITTE, null, "", "Tu as quitté " + ville.getName(),
@@ -363,7 +362,7 @@ public final class Membres
     }
 
     /**
-     * /admin: takes a player out of his town at once, with no notice and no 24 h wait. Refused for the last member (the
+     * /admin: takes a player out of his town at once, with no notice. Refused for the last member (the
      * town would be abandoned, open to looting) and during a war of the town.
      */
     @Nullable
@@ -392,7 +391,7 @@ public final class Membres
         }
         retirerMembre(server, ville, cible);
         avis(server, cible, new MembresAvisPayload(MembresAvisPayload.T_RENVOYE, null, "", "Tu ne fais plus partie de " + ville.getName(),
-          "Tu peux rejoindre une autre ville sans attendre.", false, "", ""));
+          "", false, "", ""));
         final JoueursVus.Vu vu = JoueursVus.get(server).de(cible);
         for (final ColonyPlayer reste : restants)
         {
@@ -434,8 +433,6 @@ public final class Membres
             perms.addPlayer(cible, cibleNom, perms.getRankOfficer());
         }
         fr.kodistan.interregne.colony.StylesJoueurs.rejointVille(server, cible);
-        data.attendre(cible, 0);
-        data.purgerAttentes(now());
         final Set<Integer> villesTouchees = new LinkedHashSet<>();
         for (final MembresData.Invitation autre : data.retirerToutes(cible))
         {
@@ -482,7 +479,7 @@ public final class Membres
         retirerMembre(server, ville, preavis.cible());
         final JoueursVus.Vu vu = JoueursVus.get(server).de(preavis.cible());
         avis(server, preavis.cible(), new MembresAvisPayload(MembresAvisPayload.T_RENVOYE, null, "", "Tu ne fais plus partie de " + ville.getName(),
-          "Tu peux rejoindre une autre ville sans attendre.", false, "", ""));
+          "", false, "", ""));
         for (final ColonyPlayer reste : restants)
         {
             avis(server, reste.getID(), new MembresAvisPayload(MembresAvisPayload.T_PARTI, preavis.cible(), preavis.cibleNom(),
@@ -520,7 +517,7 @@ public final class Membres
     // ---------------------------------------------------------------------------------------------------------------
     // Founding (doors of colony founding)
 
-    /** Why this player may not found a town now (member of one, or waiting after leaving); null = allowed. */
+    /** Why this player may not found a town now (member of one); null = allowed. */
     @Nullable
     public static String refusFondation(final Player player)
     {
@@ -529,7 +526,7 @@ public final class Membres
         {
             return null;
         }
-        return Regles.refusFondation(Membership.colonyOf(server, player.getUUID()) != null, MembresData.get(server).attenteFin(player.getUUID()), now());
+        return Regles.refusFondation(Membership.colonyOf(server, player.getUUID()) != null);
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -539,11 +536,10 @@ public final class Membres
     {
         final long now = now();
         final MembresData data = MembresData.get(server);
-        final long attente = Regles.reste(data.attenteFin(joueur), now);
         final IColony ville = Membership.colonyOf(server, joueur);
         if (ville == null)
         {
-            return new MembresEtatPayload(-1, "", List.of(), List.of(), null, 0, false, attente, ABANDON_ACTIF, 0);
+            return new MembresEtatPayload(-1, "", List.of(), List.of(), null, 0, false, ABANDON_ACTIF, 0);
         }
         final JoueursVus vus = JoueursVus.get(server);
         final List<MembresEtatPayload.Membre> membres = new ArrayList<>();
@@ -560,7 +556,7 @@ public final class Membres
         }
         final MembresData.Preavis preavis = data.preavis(ville.getID());
         return new MembresEtatPayload(ville.getID(), ville.getName(), membres, sorties, preavis == null ? null : preavis.cible(),
-          preavis == null ? 0 : Regles.reste(preavis.fin(), now), guerre(server, ville.getID()), attente, ABANDON_ACTIF, data.places(ville.getID()));
+          preavis == null ? 0 : Regles.reste(preavis.fin(), now), guerre(server, ville.getID()), ABANDON_ACTIF, data.places(ville.getID()));
     }
 
     /** Every player seen by the server except the asker, for the « choose a player » list. */
@@ -646,25 +642,6 @@ public final class Membres
                 fr.kodistan.interregne.politics.Politics.syncInfluence(p, true);
             }
         }
-    }
-
-    /**
-     * Admin (tablette) : lève tout de suite les 24 h d'attente d'un joueur qui a quitté ou abandonné une ville, pour qu'il
-     * puisse fonder ou accepter une invitation. La règle reste pour les joueurs. Faux s'il n'attendait pas.
-     */
-    public static boolean leverAttente(final MinecraftServer server, final UUID joueur)
-    {
-        if (!MembresData.get(server).leverAttente(joueur))
-        {
-            return false;
-        }
-        final ServerPlayer p = server.getPlayerList().getPlayer(joueur);
-        if (p != null)
-        {
-            envoyer(p, etat(server, joueur));
-        }
-        rafraichirInvitations(server, joueur);
-        return true;
     }
 
     static void rafraichirInvitations(final MinecraftServer server, final UUID joueur)
@@ -766,7 +743,7 @@ public final class Membres
     // Time
 
     /**
-     * Expired invitations go silently, notices that ran out apply (in peace), waiting times end, and pending
+     * Expired invitations go silently, notices that ran out apply (in peace), and pending
      * letters are pushed to whoever is at a safe moment. Public for GameTests, which call it after moving the clock.
      */
     public static void avancer(final MinecraftServer server)
@@ -796,7 +773,6 @@ public final class Membres
                     appliquerPreavis(server, ville, e.getValue());
                 }
             }
-            data.purgerAttentes(now);
         }
         for (final ServerPlayer p : server.getPlayerList().getPlayers())
         {
