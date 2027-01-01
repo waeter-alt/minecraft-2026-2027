@@ -124,7 +124,7 @@ L'arène annule la vraie mort. *Frénésie meurtrière* exige une cible à 0 % d
 
 ### 3.6 Changer de build ne laisse rien du précédent
 Sans délai entre deux changements, un joueur à l'abri pourrait lancer bouclier, bannière et loup avec un build, en prendre un autre, recommencer, puis sortir avec tout. `ArenaBuildLoan.clear`, appelé à tout changement et à tout retrait :
-- **Effets** : ceux que peuvent donner les sorts, modificateurs et bonus des 16 builds. La liste se calcule dans les données des sorts (identifiants d'effet des impacts), elle n'est pas écrite à la main. Un effet donné en ce moment par l'arène (bonus, prime, objectif) est gardé.
+- **Effets** : ceux que peuvent donner **tous les sorts du registre**, pas seulement ceux des 16 builds : sous « Mon équipement » le joueur lance ses propres sorts, qui resteraient sur lui en prenant un build. La liste se calcule dans les données des sorts (identifiants d'effet des impacts), elle n'est pas écrite à la main. Un effet donné en ce moment par l'arène (bonus, prime, objectif) est gardé.
 - **Charges, incantation en cours** : annulées.
 - **Invocations et pièges posés** dont il est le propriétaire, dans l'arène : loup, élémentaire, hydre, bannière, puits de lumière, barrière, piège à ours, murs. T1 établit la liste des classes d'entités.
 - Les recharges des sorts ne sont **pas** remises à zéro. La vie n'est pas rendue.
