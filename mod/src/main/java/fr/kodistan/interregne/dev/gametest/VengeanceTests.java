@@ -105,6 +105,7 @@ public final class VengeanceTests
         });
         final long[] assaut = {-1};
         final boolean[] parti = {false};
+        final boolean[] venu = {false};
         final boolean[] fini = {false};
         helper.onEachTick(() -> {
             if (fini[0])
@@ -114,7 +115,7 @@ public final class VengeanceTests
             etape(helper, m, () -> {
                 try
                 {
-                    fini[0] = pas(helper, m, e, parti, assaut);
+                    fini[0] = pas(helper, m, e, parti, venu, assaut);
                 }
                 catch (final RuntimeException ex)
                 {
@@ -133,7 +134,7 @@ public final class VengeanceTests
     }
 
     /** @return whether the guards are beaten */
-    private static boolean pas(final GameTestHelper helper, final Monde m, final RivaleData.Entree e, final boolean[] parti, final long[] assaut)
+    private static boolean pas(final GameTestHelper helper, final Monde m, final RivaleData.Entree e, final boolean[] parti, final boolean[] venu, final long[] assaut)
     {
         final long t = helper.getTick();
         final ServerLevel level = m.level();
@@ -153,7 +154,19 @@ public final class VengeanceTests
             final String refus = GuerreEssai.attaquer(m.joueur(), m.ville(), rival, 0, 0);
             helper.assertTrue(refus == null, "attaque refusée : " + refus);
             m.joueur().setGameMode(GameType.CREATIVE);
-            m.joueur().teleportTo(level, rival.getCenter().getX() + 0.5, rival.getCenter().getY() + 40, rival.getCenter().getZ() + 0.5, 0, 0);
+            return false;
+        }
+        // The player takes his time. The guards come from 90 blocks away behind their wall, drawn by the game, and wait there for hours without a meal
+        if (!venu[0])
+        {
+            helper.assertTrue(t < 3900, "les gardes de la rivale ne prennent pas leur poste avant la venue du joueur");
+            if (DefenseVille.postes(rival.getID()).stream().filter(DefenseVille.Poste::arrive).count() == Rivale.DEFENSEURS)
+            {
+                venu[0] = true;
+                helper.assertTrue(!WarAssaults.hasAssault(rival), "l'assaut n'a pas attendu le joueur");
+                rival.getCitizenManager().getCitizens().forEach(c -> c.setSaturation(0));
+                m.joueur().teleportTo(level, rival.getCenter().getX() + 0.5, rival.getCenter().getY() + 40, rival.getCenter().getZ() + 0.5, 0, 0);
+            }
             return false;
         }
         if (assaut[0] < 0)
@@ -164,7 +177,7 @@ public final class VengeanceTests
                 assaut[0] = t;
                 m.joueur().teleportTo(level, m.ville().getCenter().getX() + 0.5, m.ville().getCenter().getY() + 5, m.ville().getCenter().getZ() + 0.5, 0, 0);
             }
-            helper.assertTrue(t < 3500, "l'assaut ne part pas");
+            helper.assertTrue(t < 4200, "l'assaut ne part pas");
             return false;
         }
         final List<AbstractEntityCitizen> gardes = gardes(rival);
@@ -174,6 +187,8 @@ public final class VengeanceTests
         {
             helper.assertTrue(gardes.size() == Rivale.DEFENSEURS && gardes.stream().allMatch(g -> g.getHealth() == Force.VIE_DEFENSEUR_RIVALE),
               "gardes : " + gardes.stream().map(AbstractEntityCitizen::getHealth).toList());
+            helper.assertTrue(gardes.stream().allMatch(g -> g.getCitizenData().getSaturation() > 19), "des gardes se battent affamés : "
+              + gardes.stream().map(g -> g.getCitizenData().getSaturation()).toList());
             helper.assertTrue(troupes.size() == Rivale.RENFORTS_LEGION.size() + Rivale.RENFORTS_ARCHERES.size(), troupes.size() + " renforts");
             for (final AssaultTroop troupe : troupes)
             {
@@ -182,12 +197,6 @@ public final class VengeanceTests
             }
         }
         final long duree = t - assaut[0];
-        // The rival's own wall, drawn by the game: its guards come from 90 blocks away and stand behind it before it falls
-        if (duree == 420)
-        {
-            helper.assertTrue(DefenseVille.postes(rival.getID()).stream().filter(DefenseVille.Poste::arrive).count() == Rivale.DEFENSEURS, "la rivale a "
-              + DefenseVille.postes(rival.getID()).stream().filter(DefenseVille.Poste::arrive).count() + " gardes derrière son mur");
-        }
         if (gardes.isEmpty())
         {
             InterregneMod.LOGGER.info("Venge-toi : gardes battus en {} s, {} renforts debout", duree / 20, troupes.size());
