@@ -4,9 +4,11 @@ wait 40
 tuto off
 say /gamerule doMobSpawning false
 say /gamerule sendCommandFeedback false
-say /gamemode survival
+# Créatif jusqu'à l'entrée : en survie, il meurt sur place pendant la pose de l'arène
+say /gamemode creative
 say /arene ouvrir feu
 wait 400
+say /gamemode survival
 say /arene rejoindre
 waitscreen 300 AccueilScreen
 key 256
@@ -255,6 +257,17 @@ wait 4
 sorts
 wait 36
 relache 69
+wait 8
+sorts
+say /kill @e[tag=h]
+say /tp @s 18.5 87 0.5 -90 0
+say /summon minecraft:husk 23.5 87 0.5 {NoAI:1b,PersistenceRequired:1b,Tags:["h"],attributes:[{id:"minecraft:generic.max_health",base:1000}],Health:1000f}
+wait 10
+enfonce 82
+wait 4
+sorts
+wait 36
+relache 82
 wait 8
 sorts
 quit
