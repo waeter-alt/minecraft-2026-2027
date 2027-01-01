@@ -29,6 +29,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
@@ -118,7 +119,7 @@ public final class ArenaBuildDamageTests
     }
 
     /** One blow: when, by what, its strength before armour, and what it takes from the life of the one it hits. */
-    private record Coup(int tick, DamageSource source, float brut, float net)
+    record Coup(int tick, DamageSource source, float brut, float net)
     {
         String type()
         {
@@ -137,54 +138,65 @@ public final class ArenaBuildDamageTests
         }
     }
 
-    private interface Etape
+    interface Etape
     {
         /** @return true when over */
         boolean tick(int t);
     }
 
-    private static final class Banc
+    /** Two players who fight and a third who stands by, on a platform of their own: {@link ArenaBuildEssaisTests} works on it too. */
+    static class Banc
     {
-        private static final double[] DISTANCES = {2, 4.5, 8};
-        private static final int LIMITE = 1000;
-        private static final double[] FORCES = {0.75, 0.8, 0.9, 1, 1.2, 1.25, 1.4};
-        private static final ResourceLocation SANS_HASARD = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "essai_sans_hasard");
-        private static final List<String> HASARD = List.of("critical_strike:chance", "spell_power:critical_chance", "spell_engine:evasion_chance");
+        static final double[] DISTANCES = {2, 4.5, 8};
+        static final int LIMITE = 1000;
+        static final double[] FORCES = {0.75, 0.8, 0.9, 1, 1.2, 1.25, 1.4};
+        static final ResourceLocation SANS_HASARD = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "essai_sans_hasard");
+        static final List<String> HASARD = List.of("critical_strike:chance", "spell_power:critical_chance", "spell_engine:evasion_chance");
         /** Spells that act through the blows or the arrows that follow. */
-        private static final Set<String> SUITE = Set.of("archers:power_shot", "paladins:blessed_strikes", "paladins:battle_banner", "rogues:slice_and_dice", "rogues:shadow_step",
+        static final Set<String> SUITE = Set.of("archers:power_shot", "paladins:blessed_strikes", "paladins:battle_banner", "rogues:slice_and_dice", "rogues:shadow_step",
           "rogues:vanish", "rogues:charge", "rogues:shout", "rogues:throw", "rogues:last_stand");
-        private static final Set<String> PROTECTIONS = Set.of("wizards:frost_shield", "paladins:divine_protection", "rogues:last_stand", "paladins:levitate",
+        static final Set<String> PROTECTIONS = Set.of("wizards:frost_shield", "paladins:divine_protection", "rogues:last_stand", "paladins:levitate",
           "paladins:penance", "paladins:barrier");
 
-        private final GameTestHelper helper;
-        private final MinecraftServer server;
-        private final ServerLevel level;
-        private final Deque<Etape> etapes = new ArrayDeque<>();
-        private final List<String> lignes = new ArrayList<>();
-        private final List<Coup> coups = new ArrayList<>();
-        private final List<String> soins = new ArrayList<>();
+        final GameTestHelper helper;
+        final MinecraftServer server;
+        final ServerLevel level;
+        final Deque<Etape> etapes = new ArrayDeque<>();
+        final List<String> lignes = new ArrayList<>();
+        final List<Coup> coups = new ArrayList<>();
+        final List<String> soins = new ArrayList<>();
         /** attacker, level, gesture → the distance that hurts most. */
-        private final Map<String, Mesure> meilleures = new LinkedHashMap<>();
-        private final Consumer<LivingIncomingDamageEvent> arrivee = this::arrivee;
-        private final Consumer<LivingDamageEvent.Pre> blessure = this::blessure;
-        private final Consumer<LivingHealEvent> soin = this::soin;
-        private final Consumer<ServerTickEvent.Post> tick = event -> avancer();
-        private final Vec3 centre;
-        private final ServerPlayer attaquant;
-        private final ServerPlayer cible;
-        private final ServerPlayer porteur;
-        private ServerPlayer visee;
-        private double distance = 4.5;
-        private float arrive;
-        private int horloge;
-        private int t;
+        final Map<String, Mesure> meilleures = new LinkedHashMap<>();
+        final Consumer<LivingIncomingDamageEvent> arrivee = this::arrivee;
+        final Consumer<LivingDamageEvent.Pre> blessure = this::blessure;
+        final Consumer<LivingHealEvent> soin = this::soin;
+        final Consumer<ServerTickEvent.Post> tick = event -> avancer();
+        final Vec3 centre;
+        final ServerPlayer attaquant;
+        final ServerPlayer cible;
+        final ServerPlayer porteur;
+        ServerPlayer visee;
+        double distance = 4.5;
+        float arrive;
+        int horloge;
+        int t;
+
+        /** The names of the two teams: no two benches at work together may share them. */
+        final String equipes;
 
         Banc(final GameTestHelper helper)
         {
+            this(helper, "essai", 0);
+        }
+
+        /** @param ecart how far east of the test's place the platform stands */
+        Banc(final GameTestHelper helper, final String equipes, final int ecart)
+        {
             this.helper = helper;
+            this.equipes = equipes;
             level = helper.getLevel();
             server = level.getServer();
-            final BlockPos sol = helper.absolutePos(BlockPos.ZERO).atY(level.getMinBuildHeight() + 150);
+            final BlockPos sol = helper.absolutePos(BlockPos.ZERO).atY(level.getMinBuildHeight() + 150).east(ecart);
             for (final BlockPos pos : BlockPos.betweenClosed(sol.offset(-34, 0, -34), sol.offset(34, 0, 34)))
             {
                 level.setBlock(pos, Blocks.STONE.defaultBlockState(), 2);
@@ -194,16 +206,21 @@ public final class ArenaBuildDamageTests
             cible = player(helper);
             porteur = player(helper);
             visee = cible;
-            equipe("essai_a", attaquant);
-            equipe("essai_b", cible, porteur);
+            // Held awake: a few chunks away from the tests, arrows, traps and summons would stand still
+            animer(true);
+            List.of(attaquant, cible, porteur).forEach(joueur -> joueur.teleportTo(level, centre.x, centre.y, centre.z, 0, 0));
+            equipe(equipes + "_a", attaquant);
+            equipe(equipes + "_b", cible, porteur);
             server.setPvpAllowed(true);
             level.getGameRules().getRule(GameRules.RULE_NATURAL_REGENERATION).set(false, server);
         }
 
-        private void equipe(final String nom, final ServerPlayer... joueurs)
+        void equipe(final String nom, final ServerPlayer... joueurs)
         {
             final ServerScoreboard scores = server.getScoreboard();
             final PlayerTeam equipe = scores.getPlayerTeam(nom) != null ? scores.getPlayerTeam(nom) : scores.addPlayerTeam(nom);
+            // As the camps of an arena: Spell Engine treats them as allies, not only as friends
+            equipe.setAllowFriendlyFire(false);
             for (final ServerPlayer joueur : joueurs)
             {
                 scores.addPlayerToTeam(joueur.getScoreboardName(), equipe);
@@ -211,7 +228,7 @@ public final class ArenaBuildDamageTests
             }
         }
 
-        private static void champ(final Class<?> classe, final String nom, final Object objet, final int valeur)
+        static void champ(final Class<?> classe, final String nom, final Object objet, final int valeur)
         {
             try
             {
@@ -230,10 +247,36 @@ public final class ArenaBuildDamageTests
 
         void partir()
         {
+            brancher();
+            attaques();
+        }
+
+        /** Null while at work, empty when all went well. Said to the test at its own tick: thrown from an event it stops the server. */
+        String fin;
+
+        private void animer(final boolean oui)
+        {
+            final ChunkPos milieu = new ChunkPos(BlockPos.containing(centre));
+            ChunkPos.rangeClosed(milieu, 4).forEach(pos -> level.setChunkForced(pos.x, pos.z, oui));
+        }
+
+        private boolean anime()
+        {
+            final ChunkPos milieu = new ChunkPos(BlockPos.containing(centre));
+            return ChunkPos.rangeClosed(milieu, 3).allMatch(pos -> level.isPositionEntityTicking(pos.getMiddleBlockPosition(0)));
+        }
+
+        void brancher()
+        {
+            helper.startSequence().thenWaitUntil(() -> helper.assertTrue(fin != null, "pas fini")).thenExecute(() -> helper.assertTrue(fin.isEmpty(), fin)).thenSucceed();
             NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, LivingIncomingDamageEvent.class, arrivee);
             NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, LivingDamageEvent.Pre.class, blessure);
             NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, LivingHealEvent.class, soin);
             NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, tick);
+        }
+
+        void attaques()
+        {
             for (int niveau = 1; niveau <= ArenaBuild.NIVEAU_MAX; niveau++)
             {
                 for (final ArenaBuild build : ArenaBuilds.all())
@@ -261,11 +304,21 @@ public final class ArenaBuildDamageTests
             }
         }
 
-        private void avancer()
+        /** What the last tick of the server left, before everyone is put back in their place. */
+        void observer()
         {
+        }
+
+        void avancer()
+        {
+            if (horloge == 0 && !anime())
+            {
+                return;
+            }
             try
             {
                 horloge++;
+                observer();
                 placer();
                 for (final ServerPlayer joueur : List.of(attaquant, cible, porteur))
                 {
@@ -286,32 +339,38 @@ public final class ArenaBuildDamageTests
                     t = 0;
                 }
                 finir();
-                helper.succeed();
+                fin = "";
             }
             catch (final Exception | AssertionError e)
             {
                 InterregneMod.LOGGER.error("Banc des builds", e);
                 finir();
-                helper.fail("banc arrêté : " + e);
+                fin = e.toString();
             }
         }
 
-        private void finir()
+        void finir()
         {
             NeoForge.EVENT_BUS.unregister(arrivee);
             NeoForge.EVENT_BUS.unregister(blessure);
             NeoForge.EVENT_BUS.unregister(soin);
             NeoForge.EVENT_BUS.unregister(tick);
+            animer(false);
             level.getGameRules().getRule(GameRules.RULE_NATURAL_REGENERATION).set(true, server);
             for (final ServerPlayer joueur : List.of(attaquant, cible, porteur))
             {
                 ArenaBuildLoan.clear(joueur);
                 leave(joueur);
             }
-            for (final String nom : List.of("essai_a", "essai_b"))
+            for (final String nom : List.of(equipes + "_a", equipes + "_b"))
             {
                 server.getScoreboard().removePlayerTeam(server.getScoreboard().getPlayerTeam(nom));
             }
+            ecrire();
+        }
+
+        void ecrire()
+        {
             try
             {
                 Files.write(SORTIE, lignes);
@@ -323,7 +382,7 @@ public final class ArenaBuildDamageTests
             }
         }
 
-        private void noter(final Object... valeurs)
+        void noter(final Object... valeurs)
         {
             lignes.add(Arrays.stream(valeurs).map(v -> v instanceof Double || v instanceof Float ? String.format(Locale.ROOT, "%.3f", ((Number) v).doubleValue())
               : String.valueOf(v)).collect(Collectors.joining("\t")));
@@ -332,12 +391,12 @@ public final class ArenaBuildDamageTests
         // -----------------------------------------------------------------------------------------------------------
         // What happens to the players
 
-        private boolean suivi(final Entity entity)
+        boolean suivi(final Entity entity)
         {
             return entity == attaquant || entity == cible || entity == porteur;
         }
 
-        private void arrivee(final LivingIncomingDamageEvent event)
+        void arrivee(final LivingIncomingDamageEvent event)
         {
             if (suivi(event.getEntity()))
             {
@@ -346,7 +405,7 @@ public final class ArenaBuildDamageTests
         }
 
         /** After armour, before the absorption hearts: noted, and no life taken. */
-        private void blessure(final LivingDamageEvent.Pre event)
+        void blessure(final LivingDamageEvent.Pre event)
         {
             if (suivi(event.getEntity()))
             {
@@ -356,7 +415,7 @@ public final class ArenaBuildDamageTests
             }
         }
 
-        private void soin(final LivingHealEvent event)
+        void soin(final LivingHealEvent event)
         {
             if (suivi(event.getEntity()))
             {
@@ -366,14 +425,14 @@ public final class ArenaBuildDamageTests
         }
 
         /** Nobody moves: a mock player would fall, be pushed or teleported, with no client to answer. */
-        private void placer()
+        void placer()
         {
             poser(attaquant, 0, 0, 0);
             poser(visee, 0, distance, 180);
             poser(visee == cible ? porteur : cible, 30, 0, 180);
         }
 
-        private void poser(final ServerPlayer joueur, final double x, final double z, final float angle)
+        void poser(final ServerPlayer joueur, final double x, final double z, final float angle)
         {
             joueur.absMoveTo(centre.x + x, centre.y, centre.z + z, angle, 0);
             joueur.setYHeadRot(angle);
@@ -384,7 +443,7 @@ public final class ArenaBuildDamageTests
             joueur.getFoodData().setFoodLevel(20);
         }
 
-        private void faire(final Runnable geste)
+        void faire(final Runnable geste)
         {
             etapes.add(t -> {
                 geste.run();
@@ -392,13 +451,13 @@ public final class ArenaBuildDamageTests
             });
         }
 
-        private void attendre(final int ticks)
+        void attendre(final int ticks)
         {
             etapes.add(t -> t >= ticks);
         }
 
         /** Nothing left of what came before: entities, effects, fire, cooldowns, cast in progress. */
-        private void nettoyer()
+        void nettoyer()
         {
             level.getEntitiesOfClass(Entity.class, new AABB(centre, centre).inflate(64), entity -> !(entity instanceof Player)).forEach(Entity::discard);
             for (final ServerPlayer joueur : List.of(attaquant, cible, porteur))
@@ -419,14 +478,14 @@ public final class ArenaBuildDamageTests
             soins.clear();
         }
 
-        private static double valeur(final LivingEntity joueur, final String id)
+        static double valeur(final LivingEntity joueur, final String id)
         {
             final Holder<Attribute> attribut = BuiltInRegistries.ATTRIBUTE.getHolder(ResourceLocation.parse(id)).orElse(null);
             return attribut == null || joueur.getAttribute(attribut) == null ? Double.NaN : joueur.getAttributeValue(attribut);
         }
 
         /** The build worn with these passives only, and chance put aside. */
-        private void habiller(final ServerPlayer joueur, final ArenaBuild build, final int niveau, final List<String> passifs)
+        void habiller(final ServerPlayer joueur, final ArenaBuild build, final int niveau, final List<String> passifs)
         {
             faire(() -> {
                 ArenaBuildLoan.apply(joueur, build, niveau);
@@ -444,7 +503,7 @@ public final class ArenaBuildDamageTests
         }
 
         /** Critical hits and evasion back to none, whatever the outfit gives. */
-        private static void sansHasard(final ServerPlayer joueur)
+        static void sansHasard(final ServerPlayer joueur)
         {
             for (final String id : HASARD)
             {
@@ -455,25 +514,25 @@ public final class ArenaBuildDamageTests
             }
         }
 
-        private static AttributeInstance instance(final ServerPlayer joueur, final String id)
+        static AttributeInstance instance(final ServerPlayer joueur, final String id)
         {
             return joueur.getAttribute(BuiltInRegistries.ATTRIBUTE.getHolder(ResourceLocation.parse(id)).orElseThrow(() -> new GameTestAssertException("attribut absent : " + id)));
         }
 
         /** The improvements of the spells, without the bonuses. */
-        private static List<String> modificateurs(final ArenaBuild build, final int niveau)
+        static List<String> modificateurs(final ArenaBuild build, final int niveau)
         {
             final List<String> prets = new ArrayList<>(build.prets(niveau));
             prets.removeAll(passifs(build, niveau));
             return prets;
         }
 
-        private static List<String> passifs(final ArenaBuild build, final int niveau)
+        static List<String> passifs(final ArenaBuild build, final int niveau)
         {
             return build.prets(niveau).stream().filter(id -> id.contains("_passive_")).toList();
         }
 
-        private Holder<Spell> sort(final String id)
+        Holder<Spell> sort(final String id)
         {
             return SpellRegistry.from(level).getHolder(ResourceLocation.parse(id)).orElseThrow(() -> new GameTestAssertException("sort absent : " + id));
         }
@@ -481,7 +540,7 @@ public final class ArenaBuildDamageTests
         // -----------------------------------------------------------------------------------------------------------
         // Blows, arrows, spells
 
-        private void frapper()
+        void frapper()
         {
             champ(LivingEntity.class, "attackStrengthTicker", attaquant, 100);
             visee.invulnerableTime = 0;
@@ -489,10 +548,16 @@ public final class ArenaBuildDamageTests
         }
 
         /** {@code fois} arrows at full draw, or blows at full strength; true when the last one has landed. */
-        private IntPredicate gestes(final ArenaBuild build, final int fois)
+        IntPredicate gestes(final ArenaBuild build, final int fois)
+        {
+            return gestes(build, fois, 60);
+        }
+
+        /** @param bande how long the bow is drawn */
+        IntPredicate gestes(final ArenaBuild build, final int fois, final int bande)
         {
             final boolean arc = build.classe().fleches > 0;
-            final int pas = arc ? 80 : 12;
+            final int pas = arc ? bande + 20 : 12;
             return t -> {
                 if (t / pas >= fois)
                 {
@@ -507,7 +572,7 @@ public final class ArenaBuildDamageTests
                     attaquant.getInventory().items.stream().filter(stack -> stack.is(Items.ARROW)).forEach(stack -> stack.setCount(64));
                     attaquant.startUsingItem(InteractionHand.MAIN_HAND);
                 }
-                else if (arc && t % pas == 60)
+                else if (arc && t % pas == bande)
                 {
                     attaquant.releaseUsingItem();
                 }
@@ -519,7 +584,7 @@ public final class ArenaBuildDamageTests
             };
         }
 
-        private void attaquer(final ArenaBuild build, final int niveau)
+        void attaquer(final ArenaBuild build, final int niveau)
         {
             faire(() -> {
                 visee = cible;
@@ -562,7 +627,7 @@ public final class ArenaBuildDamageTests
             }
         }
 
-        private void garder(final Mesure mesure)
+        void garder(final Mesure mesure)
         {
             final String cle = mesure.build().id() + " " + mesure.niveau() + " " + mesure.quoi();
             if (!meilleures.containsKey(cle) || mesure.brut() > meilleures.get(cle).brut() + 1e-3)
@@ -571,14 +636,16 @@ public final class ArenaBuildDamageTests
             }
         }
 
-        private static String liste(final List<Coup> coups)
+        static String liste(final List<Coup> coups)
         {
             return coups.stream().map(coup -> String.format(Locale.ROOT, "%d:%s:%.3f:%.3f", coup.tick(), coup.type(), coup.brut(), coup.net())).collect(Collectors.joining(" "));
         }
 
-        private static final class Lance
+        static final class Lance
         {
             boolean parti;
+            /** How full a charged spell is when let go. */
+            double relache = 1;
             /** Tick when the cast was over. */
             int fin = -1;
             double recharge;
@@ -588,7 +655,7 @@ public final class ArenaBuildDamageTests
         }
 
         /** Casts a spell as its key does, at a target that stands still, and waits until nothing of it is left. */
-        private void lancer(final ArenaBuild build, final String id, final double loin, final Supplier<ServerPlayer> qui, final Consumer<Lance> apres)
+        void lancer(final ArenaBuild build, final String id, final double loin, final Supplier<ServerPlayer> qui, final Consumer<Lance> apres)
         {
             final Lance lance = new Lance();
             faire(() -> {
@@ -605,7 +672,7 @@ public final class ArenaBuildDamageTests
         }
 
         /** @return true once the cast itself is over */
-        private boolean incanter(final String id, final Lance lance, final int t)
+        boolean incanter(final String id, final Lance lance, final int t)
         {
             final Holder<Spell> sort = sort(id);
             final ResourceLocation nom = ResourceLocation.parse(id);
@@ -623,7 +690,7 @@ public final class ArenaBuildDamageTests
             {
                 // The client says at each tick whom it aims at, and lets a charged spell go when it is full
                 geste.submitTargets(nom, vise(sort));
-                if (SpellCast.Mode.from(sort.value()) == SpellCast.Mode.CHARGED && process.progress(level.getGameTime()).ratio() >= 1)
+                if (SpellCast.Mode.from(sort.value()) == SpellCast.Mode.CHARGED && process.progress(level.getGameTime()).ratio() >= lance.relache)
                 {
                     geste.requestEnd(nom, vise(sort));
                 }
@@ -648,13 +715,13 @@ public final class ArenaBuildDamageTests
             return true;
         }
 
-        private SpellCast.TargetSnapshot vise(final Holder<Spell> sort)
+        SpellCast.TargetSnapshot vise(final Holder<Spell> sort)
         {
             return SpellCast.TargetSnapshot.of(SpellTarget.findTargets(attaquant, sort, SpellTarget.SearchResult.empty(), true));
         }
 
         /** Every strike of a melee spell, channel included, in order. */
-        private List<Melee.AttackContext> frappes(final Holder<Spell> sort)
+        List<Melee.AttackContext> frappes(final Holder<Spell> sort)
         {
             final Spell spell = sort.value();
             if (spell.deliver == null || spell.deliver.type != Spell.Delivery.Type.MELEE)
@@ -678,14 +745,14 @@ public final class ArenaBuildDamageTests
             return frappes;
         }
 
-        private static String effets(final LivingEntity joueur)
+        static String effets(final LivingEntity joueur)
         {
             return joueur.getActiveEffects().stream().map(effet -> effet.getEffect().getRegisteredName() + "×" + (effet.getAmplifier() + 1) + "/" + effet.getDuration())
                      .sorted().collect(Collectors.joining(","));
         }
 
         /** Three seconds without a blow, no projectile, cloud nor summon left, nobody burning. */
-        private boolean calme(final Lance lance, final int t)
+        boolean calme(final Lance lance, final int t)
         {
             if (!coups.isEmpty())
             {
@@ -696,17 +763,22 @@ public final class ArenaBuildDamageTests
                 lance.effets += " | LIMITE ATTEINTE";
                 return true;
             }
-            return t > lance.dernier + 60 && !visee.isOnFire() && visee.getActiveEffects().stream().noneMatch(Banc::blesse)
-              && level.getEntitiesOfClass(Entity.class, new AABB(centre, centre).inflate(48), entity -> !(entity instanceof Player) && !(entity instanceof AbstractArrow)).isEmpty();
+            return t > lance.dernier + repos() && !visee.isOnFire() && visee.getActiveEffects().stream().noneMatch(Banc::blesse)
+              && level.getEntitiesOfClass(Entity.class, new AABB(centre, centre).inflate(48), entity -> !(entity instanceof Player) && !(entity instanceof AbstractArrow) && !suivi(entity)).isEmpty();
         }
 
-        private static boolean blesse(final MobEffectInstance effet)
+        int repos()
+        {
+            return 60;
+        }
+
+        static boolean blesse(final MobEffectInstance effet)
         {
             return List.of("spell_engine:bleed", "minecraft:poison").contains(effet.getEffect().getRegisteredName());
         }
 
         /** The blows or arrows that follow a spell which strengthens them. */
-        private void suite(final ArenaBuild build, final int niveau, final String id)
+        void suite(final ArenaBuild build, final int niveau, final String id)
         {
             final Lance lance = new Lance();
             faire(() -> {
@@ -731,7 +803,7 @@ public final class ArenaBuildDamageTests
         // -----------------------------------------------------------------------------------------------------------
         // The same blows on every outfit
 
-        private void rejouer(final ArenaBuild build, final int niveau)
+        void rejouer(final ArenaBuild build, final int niveau)
         {
             sansHasard(porteur);
             for (final Mesure mesure : List.copyOf(meilleures.values()))
@@ -749,7 +821,7 @@ public final class ArenaBuildDamageTests
         }
 
         /** Each arrow as it was; for the other weapons one blow at every strength Better Combat gives the blows of a combo. */
-        private void arme(final Mesure mesure, final ArenaBuild build, final int niveau)
+        void arme(final Mesure mesure, final ArenaBuild build, final int niveau)
         {
             final boolean arc = mesure.build().classe().fleches > 0;
             final List<Coup> donnes = arc ? mesure.coups() : Arrays.stream(FORCES)
@@ -766,9 +838,9 @@ public final class ArenaBuildDamageTests
         }
 
         /** The blow of the cast and its tick at which a target with all its life, not healed, falls; "-" if one cast is not enough. */
-        private String mortel = "-";
+        String mortel = "-";
 
-        private double recus(final Mesure mesure)
+        double recus(final Mesure mesure)
         {
             coups.clear();
             for (final Coup coup : mesure.coups())
@@ -796,7 +868,7 @@ public final class ArenaBuildDamageTests
         }
 
         /** The strongest spell of each attacker cast for real at a dressed target: what it takes must be what was dealt again. */
-        private void controler()
+        void controler()
         {
             final List<ArenaBuild> builds = List.copyOf(ArenaBuilds.all());
             for (int i = 0; i < builds.size(); i++)
@@ -834,7 +906,7 @@ public final class ArenaBuildDamageTests
         // Protections and bonuses, apart
 
         /** Ten blows of 10 before armour on the build's player, a blow or a spell, one every 11 ticks. */
-        private IntPredicate encaisser(final boolean magie, final int fois)
+        IntPredicate encaisser(final boolean magie, final int fois)
         {
             return t -> {
                 if (t % 11 == 1)
@@ -846,7 +918,7 @@ public final class ArenaBuildDamageTests
             };
         }
 
-        private void proteger(final ArenaBuild build, final int niveau)
+        void proteger(final ArenaBuild build, final int niveau)
         {
             habiller(attaquant, build, niveau, modificateurs(build, niveau));
             final List<String> essais = new ArrayList<>(List.of("sans"));
@@ -880,7 +952,7 @@ public final class ArenaBuildDamageTests
         }
 
         /** Each bonus fired once, alone: what it does by itself, then to the next blow given and to the next three taken. */
-        private void bonus(final ArenaBuild build, final int niveau)
+        void bonus(final ArenaBuild build, final int niveau)
         {
             for (final String id : passifs(build, niveau))
             {
