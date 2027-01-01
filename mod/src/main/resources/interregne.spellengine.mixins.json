@@ -9,7 +9,8 @@
     "SpellBindingClickMixin",
     "CuriosSortsPortesMixin",
     "SpellBindingSansParcheminMixin",
-    "SortsEnPaixMixin"
+    "SortsEnPaixMixin",
+    "BarriereEntiereMixin"
   ],
   "client": [
     "BarreSortsTouchesMixin",

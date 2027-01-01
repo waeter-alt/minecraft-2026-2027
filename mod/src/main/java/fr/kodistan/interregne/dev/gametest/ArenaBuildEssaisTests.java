@@ -1548,7 +1548,7 @@ public final class ArenaBuildEssaisTests
                 }
                 case "paladins:lightwell" ->
                 {
-                    // Oneself first: the camps of an arena make allies, whom the well may not see
+                    // Oneself first
                     debut(30);
                     lancer(d.id);
                     final List<Double> rendus = new ArrayList<>();
@@ -1590,24 +1590,43 @@ public final class ArenaBuildEssaisTests
                     faire(() -> {
                         d.egal("puits", 1, nombre("paladins:lightwell"));
                         d.egal("durée (s)", d.v("temps:0|s"), vie("paladins:lightwell") / 20.0, 2.6);
-                        d.constat("soins à un coéquipier blessé (équipe d'arène)", de(porteur).soins + (de(porteur).soins == 0 ? "" : " de " + dire(moindre[0])));
+                        d.egal("points rendus à la fois à un coéquipier blessé", d.v("h:invoc"), moindre[0]);
+                        d.vrai("plusieurs soins au coéquipier", de(porteur).soins >= 3, de(porteur).soins);
+                        d.vrai("rien au lanceur en pleine forme", de(attaquant).soins == 0, de(attaquant).soins);
+                        recharger();
                     });
-                    debut(30, () -> {
-                        allie(true);
-                        autre = new Vec3(0, 0, 8);
-                        ((PlayerTeam) attaquant.getTeam()).setAllowFriendlyFire(true);
-                    });
-                    final Lance seconde = new Lance();
-                    etapes.add(t -> {
-                        final boolean fini = incanter(d.id, seconde, t);
-                        attaquant.setHealth(attaquant.getMaxHealth());
-                        porteur.setHealth(5);
-                        return fini && t > 320;
-                    });
-                    faire(() -> {
-                        d.constat("les mêmes, si l'équipe permettait les coups entre alliés", String.valueOf(de(porteur).soins));
-                        ((PlayerTeam) attaquant.getTeam()).setAllowFriendlyFire(false);
-                    });
+                    // A wounded enemy closer to the well than the wounded ally, then alone with it, then right in front of the ally
+                    for (int i = 0; i < 3; i++)
+                    {
+                        final int essai = i;
+                        debut(4, () -> {
+                            allie(true);
+                            autre = essai == 2 ? new Vec3(0, 0, 8) : new Vec3(6, 0, 4);
+                        });
+                        final Lance avecEnnemi = new Lance();
+                        etapes.add(t -> {
+                            final boolean fini = incanter(d.id, avecEnnemi, t);
+                            attaquant.setHealth(attaquant.getMaxHealth());
+                            porteur.setHealth(essai == 1 ? porteur.getMaxHealth() : 5);
+                            cible.setHealth(5);
+                            return fini && t > 320;
+                        });
+                        faire(() -> {
+                            final String ou = List.of("plus près du puits qu'un allié blessé", "seul blessé", "entre le puits et un allié blessé").get(essai);
+                            d.egal("puits, un ennemi " + ou, 1, nombre("paladins:lightwell"));
+                            d.vrai("aucun soin à un ennemi " + ou, de(cible).soins == 0, de(cible).soins);
+                            if (essai == 0)
+                            {
+                                d.vrai("l'allié plus loin que l'ennemi est soigné", de(porteur).soins >= 3, de(porteur).soins);
+                            }
+                            else if (essai == 2)
+                            {
+                                // The heal is a ray: whoever stands in its way takes it, for nothing if an enemy
+                                d.constat("soins à l'allié caché derrière un ennemi", String.valueOf(de(porteur).soins));
+                            }
+                            recharger();
+                        });
+                    }
                 }
                 case "paladins:holy_beam" ->
                 {
@@ -2110,6 +2129,27 @@ public final class ArenaBuildEssaisTests
             finir(20);
             faire(() -> d.vrai("traverse", mannequins.stream().anyMatch(m -> !coups(m).isEmpty()), mannequins.stream().map(m -> coups(m).size()).toList() + " coups derrière la cible"));
             mur(d);
+            // The distance where the last turn of a bolt ends within the margin of its target
+            debut(4.5);
+            lancer(d.id);
+            attendre(60);
+            faire(() -> {
+                final int tires = nombre("spell_engine:spell_projectile");
+                d.vrai("les projectiles touchent à 4,5 blocs", coups(cible).size() == tires, coups(cible).size() + " sur " + tires);
+                d.egal("dégâts par projectile à 4,5 blocs", d.v("d:0") * secondes(d) / 12, premier(cible));
+            });
+            debut(4.5, () -> {
+                allie(true);
+                autre = new Vec3(1, 0, 4.5);
+            });
+            lancer(d.id);
+            attendre(60);
+            faire(() -> {
+                d.vrai("aucun coup à l'allié collé à la cible", coups(porteur).isEmpty(), coupsDits(porteur));
+                // A bolt that brushes an ally on its way stops following its target: Spell Engine's rule, at any distance
+                d.constat("projectiles qui touchent à 4,5 blocs, un allié collé à la cible", coups(cible).size() + " sur " + nombre("spell_engine:spell_projectile"));
+            });
+            abri(d);
             for (double loin = 2; defauts && loin <= 12; loin += 0.5)
             {
                 final double x = loin;
@@ -2132,6 +2172,31 @@ public final class ArenaBuildEssaisTests
                 });
                 faire(() -> d.constat("trajet des projectiles à 4,5 blocs", String.join(" ", trajet)));
             }
+        }
+
+        /** A wall raised in front of the target once it is aimed at: still a shelter at 4.5 blocks. */
+        private void abri(final Dite d)
+        {
+            final List<BlockPos> blocs = new ArrayList<>();
+            debut(4.5);
+            final Lance lance = new Lance();
+            etapes.add(t -> {
+                final boolean fini = incanter(d.id, lance, t);
+                if (t == 2)
+                {
+                    final BlockPos pied = BlockPos.containing(centre.x, centre.y, centre.z + 3);
+                    for (final BlockPos pos : BlockPos.betweenClosed(pied.offset(-9, 0, 0), pied.offset(9, 9, 0)))
+                    {
+                        blocs.add(pos.immutable());
+                        level.setBlock(pos, Blocks.STONE.defaultBlockState(), 2);
+                    }
+                }
+                return fini && t > lance.fin + 30;
+            });
+            faire(() -> {
+                d.vrai("un mur protège la cible à 4,5 blocs", coups(cible).isEmpty(), coups(cible).size() + " sur " + nombre("spell_engine:spell_projectile"));
+                blocs.forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2));
+            });
         }
 
         private void dome(final Dite d)
@@ -2180,21 +2245,7 @@ public final class ArenaBuildEssaisTests
                 return t >= 159;
             });
             faire(() -> {
-                // The game looks for what an arrow meets two blocks around it, by cubes of sixteen, each thing in the cube
-                // of its centre: a dome whose centre is just past the edge of its cube is not seen from that side
-                final List<String> dits = new ArrayList<>();
-                int loinDuBord = 0;
-                for (int cote = 0; cote < 4; cote++)
-                {
-                    final Vec3 dir = COTES[cote];
-                    final double place = dir.x != 0 ? centre.x : centre.z;
-                    final double dansCube = place - 16 * Math.floor(place / 16);
-                    final double bord = dir.x + dir.z > 0 ? 16 - dansCube : dansCube;
-                    dits.add(passees[cote][0] + " à " + dire(bord) + " blocs du bord");
-                    loinDuBord += bord >= 2 ? passees[cote][0] : 0;
-                }
-                d.constat("flèches qui passent sur cinq, par côté", dits.toString());
-                d.egal("flèches qui passent, dôme posé à deux blocs au moins du bord d'un cube de 16", 0, loinDuBord);
+                d.egal("flèches qui passent sur vingt, des quatre côtés", 0, Arrays.stream(passees).mapToInt(p -> p[0]).sum());
                 distance = 9;
                 touches.clear();
             });
@@ -2221,56 +2272,68 @@ public final class ArenaBuildEssaisTests
             });
             finir(20);
             faire(() -> d.egal("durée (s)", d.v("temps:0|s"), vie("paladins:barrier") / 20.0, 1.2));
-            // The same dome and the same twelve arrows from the east, twice: just before the edge of a cube, then in its middle
-            for (final double bord : new double[] {0.1, 8})
+            // The game keeps each thing in the cube of sixteen where its centre is, and looks for it two blocks further only:
+            // just before the edge of a cube, or in its middle, the dome must stop the same
+            for (final double bord : new double[] {0.1, 0.5, 8})
             {
-                domeA(d, bord);
+                domeA(d, bord, 1);
+                domeA(d, bord, -1);
             }
         }
 
-        private void domeA(final Dite d, final double bord)
+        /** @param cote the side everything comes from, and that edge of the cube: 1 the east, -1 the west */
+        private void domeA(final Dite d, final double bord, final int cote)
         {
-            final int[] passees = new int[1];
+            final String ou = (cote > 0 ? " de l'est" : " de l'ouest") + ", dôme à " + dire(bord) + " bloc du bord d'un cube de 16";
+            final int[] passees = new int[2];
             debut(20);
             lancer(d.id);
             attendre(3);
             faire(() -> libre = true);
             etapes.add(t -> {
-                final double x = 16 * Math.floor(centre.x / 16) + 16 - bord;
+                final double x = 16 * Math.floor(centre.x / 16) + (cote > 0 ? 16 - bord : bord);
                 attaquant.teleportTo(x, centre.y, centre.z);
                 attaquant.setDeltaMovement(Vec3.ZERO);
                 level.getEntities((Entity) null, new AABB(centre, centre).inflate(30), e -> EntityType.getKey(e.getType()).toString().equals("paladins:barrier"))
                   .forEach(e -> e.setPos(x, centre.y, centre.z));
-                if (t % 8 == 2)
+                // A ball of fire takes longer than an arrow to get there
+                final boolean fleches = t < 97;
+                if (fleches ? t % 8 == 2 : t % 24 == 2)
                 {
                     touches.clear();
-                    final Arrow fleche = new Arrow(level, cible, new ItemStack(Items.ARROW), new ItemStack(Items.BOW));
-                    fleche.setPos(x + 7 + t / 8 * 0.2, attaquant.getEyeY() - 0.3, centre.z);
-                    fleche.shoot(-1, 0, 0, 2.5F, 0);
                     attaquant.invulnerableTime = 0;
-                    level.addFreshEntity(fleche);
+                    if (fleches)
+                    {
+                        final Arrow fleche = new Arrow(level, cible, new ItemStack(Items.ARROW), new ItemStack(Items.BOW));
+                        fleche.setPos(x + cote * (7 + t / 8 * 0.2), attaquant.getEyeY() - 0.3, centre.z);
+                        fleche.shoot(-cote, 0, 0, 2.5F, 0);
+                        level.addFreshEntity(fleche);
+                    }
+                    else
+                    {
+                        // The enemy is put back in its place by the bench after this tick: cast from where it stands now
+                        cible.absMoveTo(x + cote * 9, centre.y, centre.z, cote > 0 ? 90 : -90, 0);
+                        final Holder<Spell> boule = sort("wizards:fire_blast");
+                        SpellExecution.performSpell(level, cible, boule, SpellTarget.SearchResult.of(List.of(attaquant)), SpellCast.Action.RELEASE, 1);
+                    }
                 }
-                if (t % 8 == 1 && t > 8)
+                if (t > 8 && (t < 98 ? t % 8 == 1 : t % 24 == 1))
                 {
-                    passees[0] += coups(attaquant).isEmpty() ? 0 : 1;
+                    passees[t < 98 ? 0 : 1] += coups(attaquant).isEmpty() ? 0 : 1;
                 }
-                return t >= 97;
+                return t >= 169;
             });
             faire(() -> {
-                final String quoi = "flèches de l'est qui passent sur douze, dôme à " + dire(bord) + " bloc du bord d'un cube de 16";
-                final boolean dedans = entre(cible, attaquant.getX(), 1);
+                d.egal("flèches qui passent sur douze" + ou, 0, passees[0]);
+                d.egal("boules de feu qui blessent sur trois" + ou, 0, passees[1]);
+                d.egal("dôme toujours seul" + ou, 1, nombre("paladins:barrier"));
+                final boolean ennemi = entre(cible, attaquant.getX(), cote);
+                d.vrai("un ennemi ne passe pas" + ou, !ennemi, ennemi ? "entre" : "arrêté");
+                allie(true);
+                final boolean ami = entre(porteur, attaquant.getX(), cote);
+                d.vrai("un allié passe" + ou, ami, ami ? "entre" : "arrêté");
+                allie(false);
                 placer();
-                final String marche = "un ennemi venu de l'est entre à pied, dôme à " + dire(bord) + " bloc du bord d'un cube de 16";
-                if (bord < 2)
-                {
-                    d.constat(marche, dedans ? "oui" : "non");
-                    d.constat(quoi, passees[0] + " (dôme encore là : " + nombre("paladins:barrier") + ")");
-                }
-                else
-                {
-                    d.vrai("arrêté : " + marche, !dedans, dedans ? "entre" : "arrêté");
-                    d.egal(quoi, 0, passees[0]);
-                }
                 libre = false;
                 touches.clear();
             });
@@ -2284,9 +2347,7 @@ public final class ArenaBuildEssaisTests
         /** Walks straight at the caster from nine blocks away: does it get within two? */
         private boolean entre(final ServerPlayer qui)
         {
-            // From the side where the cube of sixteen goes on the furthest: see domeA
-            final double dansCube = centre.x - 16 * Math.floor(centre.x / 16);
-            final boolean dedans = entre(qui, centre.x, dansCube < 8 ? 1 : -1);
+            final boolean dedans = entre(qui, centre.x, 1);
             placer();
             return dedans;
         }

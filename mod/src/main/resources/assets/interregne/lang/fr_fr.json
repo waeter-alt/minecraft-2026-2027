@@ -933,7 +933,7 @@
   "interregne.arena.build.sort.circle_of_healing.texte": "Rend {h:0} points de vie à toi et à tes alliés autour de toi.",
   "interregne.arena.build.sort.circle_of_healing.amelioration": "Ajoute un bouclier qui absorbe {absorption:m.0} dégâts, pendant {temps:m.0|s}.",
   "interregne.arena.build.sort.lightwell.nom": "Puits de lumière",
-  "interregne.arena.build.sort.lightwell.texte": "Pose un puits pendant {temps:0|s}. Il te rend {h:invoc} points de vie à la fois quand tu es blessé et à portée.",
+  "interregne.arena.build.sort.lightwell.texte": "Pose un puits pendant {temps:0|s}. Il soigne seul les alliés blessés à portée : {h:invoc} points de vie à la fois.",
   "interregne.arena.build.sort.holy_beam.nom": "Lumière sacrée",
   "interregne.arena.build.sort.holy_beam.texte": "Rayon continu. Chaque seconde : {d:1} dégâts aux ennemis, {h:0} points de vie aux alliés.",
   "interregne.arena.build.sort.holy_beam.amelioration": "Enflamme les ennemis.",

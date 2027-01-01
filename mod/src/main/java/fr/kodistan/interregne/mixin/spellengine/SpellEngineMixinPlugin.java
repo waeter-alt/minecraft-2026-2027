@@ -16,12 +16,15 @@ import java.util.Set;
 public final class SpellEngineMixinPlugin implements IMixinConfigPlugin
 {
     private boolean present;
+    /** Priests and Paladins, of the same family: one of the mixins is on its barrier. */
+    private boolean paladins;
 
     @Override
     public void onLoad(final String mixinPackage)
     {
         final LoadingModList mods = LoadingModList.get();
         present = mods != null && mods.getModFileById("spell_engine") != null;
+        paladins = present && mods.getModFileById("paladins") != null;
     }
 
     @Override
@@ -33,7 +36,7 @@ public final class SpellEngineMixinPlugin implements IMixinConfigPlugin
     @Override
     public boolean shouldApplyMixin(final String targetClassName, final String mixinClassName)
     {
-        return present;
+        return targetClassName.startsWith("net.paladins.") ? paladins : present;
     }
 
     @Override

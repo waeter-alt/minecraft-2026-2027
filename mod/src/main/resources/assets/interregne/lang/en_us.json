@@ -758,7 +758,7 @@
   "interregne.arena.build.sort.circle_of_healing.texte": "Restores {h:0} health to you and the allies around you.",
   "interregne.arena.build.sort.circle_of_healing.amelioration": "Adds a shield that absorbs {absorption:m.0} damage, for {temps:m.0|s}.",
   "interregne.arena.build.sort.lightwell.nom": "Lightwell",
-  "interregne.arena.build.sort.lightwell.texte": "Places a well for {temps:0|s}. While you are wounded and in range, it restores {h:invoc} health at a time.",
+  "interregne.arena.build.sort.lightwell.texte": "Places a well for {temps:0|s}. It heals wounded allies in range on its own: {h:invoc} health at a time.",
   "interregne.arena.build.sort.holy_beam.nom": "Holy Light",
   "interregne.arena.build.sort.holy_beam.texte": "Continuous beam. Every second: {d:1} damage to enemies, {h:0} health to allies.",
   "interregne.arena.build.sort.holy_beam.amelioration": "Sets enemies on fire.",
