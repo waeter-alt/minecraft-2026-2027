@@ -151,6 +151,8 @@ public final class ReleveBataille
         int partis;
         int restants;
         int gardes;
+        /** Les gardes appelés au repli, et la seconde où chacun est arrivé à l'hôtel de ville (-1 : pas encore). */
+        final Map<Integer, Integer> replis = new LinkedHashMap<>();
         String dernier = "";
 
         Bataille(final IColony attaquante, final IColony defenseure, final long debut, final Path csv) throws IOException
@@ -368,7 +370,12 @@ public final class ReleveBataille
         }
         if (DefenseVille.phase(b.defenseure.getID()) == DefenseVille.Phase.REPLI)
         {
+            if (b.replis.isEmpty())
+            {
+                gardes.forEach(g -> b.replis.put(g.getId(), -1));
+            }
             dire(level, b, "repli", gardes.size() + " gardes debout se replient sur l'hôtel de ville");
+            gardes.stream().filter(DefenseVille::abrite).forEach(g -> b.replis.replace(g.getId(), -1, (int) ((level.getGameTime() - b.debut) / 20)));
         }
         final WallRegistry.Wall mur = WallRegistry.get(level.getServer()).of(b.defenseure);
         if (mur == null)
@@ -411,6 +418,12 @@ public final class ReleveBataille
                   + b.restants + " à la dernière seconde, " + b.gardes + " gardes debout.");
         out.add("");
         out.addAll(b.moments);
+        if (!b.replis.isEmpty())
+        {
+            final List<Integer> arrives = b.replis.values().stream().filter(s -> s >= 0).sorted().toList();
+            out.add("");
+            out.add("Repli : " + b.replis.size() + " gardes partis, " + arrives.size() + " arrivés à l'hôtel de ville (secondes " + arrives + ")");
+        }
         final List<Suivi> figes = b.suivis.values().stream().filter(s -> s.immobileMax > IMMOBILE_MAX).sorted((x, y) -> y.immobileMax - x.immobileMax).toList();
         final List<Suivi> epars = b.suivis.values().stream().filter(s -> s.secondesLoin > 0).sorted((x, y) -> Double.compare(y.loinMax, x.loinMax)).toList();
         out.add("");
@@ -429,7 +442,7 @@ public final class ReleveBataille
         {
             InterregneMod.LOGGER.error("[bataille] résumé non écrit", e);
         }
-        InterregneMod.LOGGER.info("[bataille] résumé : immobiles {} ; éparpillés {} ; {}", parCamp(figes), parCamp(epars), resume);
+        InterregneMod.LOGGER.info("[bataille] résumé : immobiles {} ; éparpillés {} ; repli {} ; {}", parCamp(figes), parCamp(epars), b.replis, resume);
     }
 
     private static String parCamp(final List<Suivi> suivis)

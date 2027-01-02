@@ -220,8 +220,8 @@ public final class HerseHint
         public static void onRegisterLayers(final RegisterGuiLayersEvent event)
         {
             event.registerAbove(VanillaGuiLayers.CROSSHAIR, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "herse_indication"), HerseHint::render);
-            event.registerAbove(VanillaGuiLayers.BOSS_OVERLAY, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "herse_bandeau"), HerseBandeau::render);
-            Bandeaux.attendre(HerseBandeau::visible);
+            event.registerAbove(VanillaGuiLayers.BOSS_OVERLAY, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "bandeau_guerre"), fr.kodistan.interregne.client.war.BandeauGuerre::render);
+            Bandeaux.attendre(fr.kodistan.interregne.client.war.BandeauGuerre::visible);
             Herses.clientPorte = pos -> {
                 final Minecraft minecraft = Minecraft.getInstance();
                 return minecraft.level != null && ClientWalls.porte(minecraft.level, pos) != null;

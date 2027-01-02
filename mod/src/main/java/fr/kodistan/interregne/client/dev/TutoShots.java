@@ -315,6 +315,11 @@ public final class TutoShots
         // --- The war act (tuto n°2): each task of the card, the rival 300 blocks away ---
         carte(targets, "tuto-carte-repousse", () -> guerre(key, Set.of(), fr.kodistan.interregne.network.RivaleSyncPayload.APPROCHE));
         carte(targets, "tuto-carte-repousse-assaut", () -> guerre(key, Set.of(), fr.kodistan.interregne.network.RivaleSyncPayload.ASSAUT));
+        carte(targets, "tuto-carte-signal", () -> {
+            guerre(key, Set.of(), fr.kodistan.interregne.network.RivaleSyncPayload.ASSAUT);
+            SignalShots.figer(fr.kodistan.interregne.network.SignalDefensePayload.Genre.REPLI, fr.kodistan.interregne.network.SignalDefensePayload.Camp.SIEN);
+            UiScenarios.apresCapture(() -> fr.kodistan.interregne.client.war.BandeauGuerre.figer(null));
+        });
         carte(targets, "tuto-carte-reconstruire", () -> guerre(key, Set.of(), fr.kodistan.interregne.network.RivaleSyncPayload.RECONSTRUIRE));
         carte(targets, "tuto-carte-attaquer", () -> guerre(key, Set.of(Parcours.REPOUSSE), fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE));
         carte(targets, "tuto-carte-prendre",

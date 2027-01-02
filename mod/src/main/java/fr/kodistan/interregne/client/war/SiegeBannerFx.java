@@ -71,7 +71,7 @@ public final class SiegeBannerFx
      * The lightning's shader, laid over the sky instead of added to it: red light added to a blue sky comes out white, and
      * the enemy's beam must read red. The others keep the added light: a blue beam laid over the sky would vanish in it.
      */
-    private static final RenderType RAYON = RenderType.create("interregne_siege_beam", DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1536,
+    static final RenderType RAYON = RenderType.create("interregne_siege_beam", DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1536,
       false, true, RenderType.CompositeState.builder()
         .setShaderState(RenderStateShard.RENDERTYPE_LIGHTNING_SHADER)
         .setWriteMaskState(RenderStateShard.COLOR_WRITE)
@@ -174,7 +174,7 @@ public final class SiegeBannerFx
         return etendard == null ? e.color() : etendard.couleur;
     }
 
-    private static float[] rgb(final int color)
+    static float[] rgb(final int color)
     {
         return new float[] {((color >> 16) & 0xFF) / 255F, ((color >> 8) & 0xFF) / 255F, (color & 0xFF) / 255F};
     }
@@ -306,7 +306,7 @@ public final class SiegeBannerFx
     }
 
     /** A vertical quad across the beam from offset {@code u0} to {@code u1}; alphas: bottom-left, bottom-right, top-right, top-left. */
-    private static void strip(final VertexConsumer out, final Matrix4f m, final float x, final float z, final float rx, final float rz,
+    static void strip(final VertexConsumer out, final Matrix4f m, final float x, final float z, final float rx, final float rz,
       final float u0, final float u1, final float ya, final float yb, final float[] c, final float a0, final float a1, final float a2, final float a3)
     {
         vertex(out, m, x + rx * u0, ya, z + rz * u0, c, a0);
@@ -319,12 +319,12 @@ public final class SiegeBannerFx
         vertex(out, m, x + rx * u0, ya, z + rz * u0, c, a0);
     }
 
-    private static void vertex(final VertexConsumer out, final Matrix4f m, final float x, final float y, final float z, final float[] c, final float a)
+    static void vertex(final VertexConsumer out, final Matrix4f m, final float x, final float y, final float z, final float[] c, final float a)
     {
         out.addVertex(m, x, y, z).setColor(c[0], c[1], c[2], Mth.clamp(a, 0F, 1F));
     }
 
-    private static float[] mix(final float[] a, final float[] b, final float k)
+    static float[] mix(final float[] a, final float[] b, final float k)
     {
         return new float[] {a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k};
     }

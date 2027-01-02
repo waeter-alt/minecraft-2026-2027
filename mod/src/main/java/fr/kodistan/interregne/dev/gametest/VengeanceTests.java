@@ -5,6 +5,7 @@ import com.minecolonies.api.colony.IColony;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.dev.gametest.RivaleTests.Monde;
 import fr.kodistan.interregne.garrison.Garrison;
+import fr.kodistan.interregne.network.SignalDefensePayload;
 import fr.kodistan.interregne.tutorial.Rivale;
 import fr.kodistan.interregne.tutorial.RivaleData;
 import fr.kodistan.interregne.war.AssaultTroop;
@@ -175,7 +176,6 @@ public final class VengeanceTests
             {
                 PointDeDepartTests.memeDepart(helper, rival, "rivale");
                 assaut[0] = t;
-                m.joueur().teleportTo(level, m.ville().getCenter().getX() + 0.5, m.ville().getCenter().getY() + 5, m.ville().getCenter().getZ() + 0.5, 0, 0);
             }
             helper.assertTrue(t < 4200, "l'assaut ne part pas");
             return false;
@@ -195,6 +195,13 @@ public final class VengeanceTests
                 final int arme = troupe instanceof EntArcher ? Garrison.ARCHERE : Garrison.LEGIONNAIRE;
                 helper.assertTrue(troupe.getHealth() == (float) Garrison.health(arme, 2), "un renfort a " + troupe.getHealth() + " de vie");
             }
+        }
+        if (t == assaut[0] + 25)
+        {
+            final List<SignalDefensePayload> lus = DefenseTests.signaux(m.joueur());
+            helper.assertTrue(lus.size() == 1 && lus.getFirst().genre() == SignalDefensePayload.Genre.FORMATION && lus.getFirst().camp() == SignalDefensePayload.Camp.ENNEMI,
+              "le joueur venu voir la rivale a reçu " + lus);
+            m.joueur().teleportTo(level, m.ville().getCenter().getX() + 0.5, m.ville().getCenter().getY() + 5, m.ville().getCenter().getZ() + 0.5, 0, 0);
         }
         final long duree = t - assaut[0];
         if (gardes.isEmpty())

@@ -17,6 +17,7 @@ import fr.kodistan.interregne.colony.ConstructionManager;
 import fr.kodistan.interregne.garrison.Caserne;
 import fr.kodistan.interregne.garrison.Garrison;
 import fr.kodistan.interregne.garrison.GarrisonStats;
+import fr.kodistan.interregne.network.SignalDefensePayload;
 import fr.kodistan.interregne.network.WallBuildPayload;
 import fr.kodistan.interregne.politics.Alliances;
 import fr.kodistan.interregne.politics.AllyAid;
@@ -32,10 +33,12 @@ import fr.kodistan.interregne.war.WarAssaults;
 import fr.kodistan.interregne.war.WarEntities;
 import fr.kodistan.interregne.war.WarMarches;
 import fr.kodistan.interregne.war.ZoneDeBataille;
+import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -887,6 +890,135 @@ public final class DefenseTests
               }
               return DefenseVille.phase(s.d.getID()) == DefenseVille.Phase.BRECHE;
           }, () -> helper.assertTrue(WarAssaults.troopsOf(s.d).size() >= 10, WarAssaults.troopsOf(s.d).size() + " troupes debout à la brèche")).lancer();
+    }
+
+    private static void tuer(final Siege s, final List<AbstractEntityCitizen> gardes, final int combien)
+    {
+        for (int i = 0; i < combien; i++)
+        {
+            final AbstractEntityCitizen garde = gardes.removeFirst();
+            garde.setHealth(0.5F);
+            garde.hurt(s.banc.level.damageSources().mobAttack(WarAssaults.troopsOf(s.d).getFirst()), 50);
+            s.helper.assertTrue(!garde.isAlive(), "le garde a survécu");
+        }
+    }
+
+    /** Half of those who were there, rounded up: 2 of 4, 3 of 5, 2 of 3, 1 of 2; a lone guard has nobody left to fall back. All the others get there. */
+    @GameTest(template = "empty", batch = "defense_moitie", timeoutTicks = 12000)
+    public static void repliALaMoitieDesGardes(final GameTestHelper helper)
+    {
+        final Siege s = new Siege(helper, "Moitié");
+        final List<AbstractEntityCitizen> gardes = new ArrayList<>();
+        for (final int[] cas : new int[][] {{4, 2}, {5, 3}, {3, 2}, {2, 1}, {1, 1}})
+        {
+            final int n = cas[0];
+            final int seuil = cas[1];
+            helper.assertTrue(!DefenseVille.cede(n, n - seuil + 1) && DefenseVille.cede(n, n - seuil), "seuil de " + n + " gardes");
+            s.apres(40, n + " gardes", () -> gardes.addAll(s.garder(s.d, n - n / 2, n / 2)))
+              .apres(20, "l'assaut contre " + n, () -> s.assaut(4, 0, true))
+              .quand("le rassemblement de " + n, 20 * 40, () -> DefenseVille.phase(s.d.getID()) == DefenseVille.Phase.TENIR && s.tousArrives(n), () -> tuer(s, gardes, seuil - 1))
+              .apres(60, (seuil - 1) + " tombés sur " + n, () -> {
+                  helper.assertTrue(DefenseVille.phase(s.d.getID()) == DefenseVille.Phase.TENIR, "repli trop tôt : " + (seuil - 1) + " tombés sur " + n);
+                  tuer(s, gardes, 1);
+              });
+            if (n == 1)
+            {
+                s.apres(60, "le seul garde tombé", () -> helper.assertTrue(DefenseVille.phase(s.d.getID()) == DefenseVille.Phase.TENIR, "personne ne peut se replier"));
+            }
+            else
+            {
+                s.quand("le repli de " + (n - seuil) + " sur " + n, 20, () -> DefenseVille.phase(s.d.getID()) == DefenseVille.Phase.REPLI, () -> {
+                }).quand("les survivants à l'hôtel de ville", 20 * 40, () -> s.tousArrives(n - seuil), () ->
+                  helper.assertTrue(gardes.stream().allMatch(DefenseVille::abrite), "un survivant loin de l'hôtel de ville ; " + s.etat()));
+            }
+            s.apres(5, "la fin contre " + n, () -> {
+                tuer(s, gardes, gardes.size());
+                WarAssaults.recall(s.a, s.d.getID());
+            });
+        }
+        s.lancer();
+    }
+
+    static List<SignalDefensePayload> signaux(final ServerPlayer joueur)
+    {
+        return ((EmbeddedChannel) joueur.connection.getConnection().channel()).outboundMessages().stream()
+                 .filter(p -> p instanceof ClientboundCustomPayloadPacket c && c.payload() instanceof SignalDefensePayload)
+                 .map(p -> (SignalDefensePayload) ((ClientboundCustomPayloadPacket) p).payload()).toList();
+    }
+
+    /** What this player was told from the start: as many words, in this order, all of this side. */
+    private static void lu(final Siege s, final String qui, final ServerPlayer joueur, final SignalDefensePayload.Camp camp, final SignalDefensePayload.Genre... genres)
+    {
+        final List<SignalDefensePayload> recus = signaux(joueur);
+        s.helper.assertTrue(recus.stream().map(SignalDefensePayload::genre).toList().equals(List.of(genres)) && recus.stream().allMatch(p -> p.camp() == camp && p.ville().equals(s.d.getName())),
+          qui + " a reçu " + recus);
+    }
+
+    /** Each call once for each player it concerns, with his side, even if he logs back in; the far attacker and the stranger hear nothing. */
+    @GameTest(template = "empty", batch = "defense_signaux", timeoutTicks = 6000)
+    public static void chaqueSignalUneFoisAQuiDeDroit(final GameTestHelper helper)
+    {
+        final SignalDefensePayload.Genre formation = SignalDefensePayload.Genre.FORMATION;
+        final SignalDefensePayload.Genre repli = SignalDefensePayload.Genre.REPLI;
+        final Siege s = new Siege(helper, "Signaux");
+        final IColony c = s.banc.ville("Signaux C", 200, 16, 0);
+        final var serveur = s.banc.level.getServer();
+        final ServerPlayer attaquant = s.banc.joueurs.get(0);
+        final ServerPlayer[] maire = {s.banc.joueurs.get(1)};
+        final ServerPlayer allie = s.banc.joueurs.get(2);
+        final ServerPlayer passant = s.banc.joueur("passant_", D + 20, MILIEU + 30);
+        final List<AbstractEntityCitizen> gardes = new ArrayList<>();
+        s.apres(20, "la ville prête", () -> {
+            for (final ServerPlayer each : List.of(allie, passant))
+            {
+                each.setGameMode(GameType.CREATIVE);
+                s.banc.placer(each, D + 20, MILIEU + 30);
+            }
+            gardes.addAll(s.garder(s.d, 4, 2));
+            Alliances.get(serveur).doPropose(c.getID(), s.d.getID());
+            Alliances.get(serveur).doAccept(s.d.getID(), c.getID());
+            WarMarches.lancerEssai(s.a, s.d, Collections.nCopies(4, 1), List.of(1, 1));
+        }).quand("l'assaut", 1200, () -> WarAssaults.hasAssault(s.d), () -> {
+            WarAssaults.troopsOf(s.d).forEach(t -> {
+                t.setNoAi(true);
+                s.piquets.put(t, t.position());
+            });
+            helper.assertTrue(signaux(maire[0]).isEmpty(), "signal avant les postes");
+        }).quand("les postes", 200, () -> DefenseVille.postes(s.d.getID()).size() == 6, () -> {
+        }).apres(45, "le signal de la formation", () -> {
+            lu(s, "le maire, au loin,", maire[0], SignalDefensePayload.Camp.SIEN, formation);
+            lu(s, "l'allié", allie, SignalDefensePayload.Camp.ALLIE, formation);
+            lu(s, "l'attaquant", attaquant, SignalDefensePayload.Camp.ENNEMI);
+        }).quand("les gardes en formation", 20 * 40, () -> s.tousArrives(6), () -> {
+            lu(s, "l'attaquant, au loin,", attaquant, SignalDefensePayload.Camp.ENNEMI);
+            s.banc.placer(attaquant, ETENDARD, MILIEU);
+        }).apres(25, "l'attaquant sur place", () -> {
+            lu(s, "l'attaquant", attaquant, SignalDefensePayload.Camp.ENNEMI, formation);
+            ArenaSessionTests.leave(maire[0]);
+            maire[0] = ArenaSessionTests.join(helper, maire[0].getGameProfile());
+            s.banc.joueurs.set(1, maire[0]);
+            maire[0].setGameMode(GameType.CREATIVE);
+            maire[0].teleportTo(s.banc.level, s.banc.x0 + 128, 300, s.banc.z0 - 900, 0, 0);
+        }).quand("les troupes en route", 400, () -> DefenseVille.phase(s.d.getID()) == DefenseVille.Phase.TENIR, () -> tuer(s, gardes, 3))
+          .quand("le repli", 20, () -> DefenseVille.phase(s.d.getID()) == DefenseVille.Phase.REPLI, () -> {
+          })
+          .apres(280, "quatorze secondes après", () -> {
+              lu(s, "le maire revenu", maire[0], SignalDefensePayload.Camp.SIEN, repli);
+              lu(s, "l'allié", allie, SignalDefensePayload.Camp.ALLIE, formation, repli);
+              lu(s, "l'attaquant", attaquant, SignalDefensePayload.Camp.ENNEMI, formation, repli);
+              lu(s, "le passant", passant, SignalDefensePayload.Camp.ENNEMI);
+              helper.assertTrue(signaux(attaquant).get(1).gardes().size() == 3 && signaux(attaquant).get(1).ou().equals(s.d.getCenter()), "signal du repli : " + signaux(attaquant).get(1));
+              WarAssaults.recall(s.a, s.d.getID());
+          })
+          .apres(20, "un second assaut aussitôt", () -> s.assaut(4, 0, true))
+          .quand("les postes du second", 20 * 20, () -> DefenseVille.postes(s.d.getID()).size() == 3, () -> {
+          })
+          .apres(60, "trois secondes après", () -> {
+              lu(s, "le maire revenu", maire[0], SignalDefensePayload.Camp.SIEN, repli, formation);
+              lu(s, "l'attaquant", attaquant, SignalDefensePayload.Camp.ENNEMI, formation, repli, formation);
+              lu(s, "le passant", passant, SignalDefensePayload.Camp.ENNEMI);
+              Alliances.get(serveur).doBreak(c.getID(), s.d.getID());
+          }).lancer();
     }
 
     /** A war on the road: the guards gather a minute before the troops are there, and these do not wait. */

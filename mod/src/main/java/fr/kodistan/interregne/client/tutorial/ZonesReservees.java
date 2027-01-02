@@ -62,7 +62,7 @@ public final class ZonesReservees
             }
         }
         for (final int[] each : new int[][] {InterregneHud.onglets(), Bandeaux.boitePetit(), Bandeaux.boiteGrand(), LimiteHud.boite(), GesteHud.boite(),
-          PanneauZone.boite(), ColonyBanner.boite(), fr.kodistan.interregne.client.rpg.barre.BoiteSorts.lire(), fr.kodistan.interregne.client.walls.HerseBandeau.boite(),
+          PanneauZone.boite(), ColonyBanner.boite(), fr.kodistan.interregne.client.rpg.barre.BoiteSorts.lire(), fr.kodistan.interregne.client.war.BandeauGuerre.boite(),
           InterregneHud.effets(minecraft, width)})
         {
             if (each != null)

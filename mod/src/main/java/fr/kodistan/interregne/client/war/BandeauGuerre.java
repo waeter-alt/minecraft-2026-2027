@@ -1,0 +1,254 @@
+package fr.kodistan.interregne.client.war;
+
+import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.hud.ColonyBanner;
+import fr.kodistan.interregne.client.hud.InterregneHud;
+import fr.kodistan.interregne.client.tutorial.Bandeaux;
+import fr.kodistan.interregne.client.tutorial.CarteHud;
+import fr.kodistan.interregne.client.tutorial.Dessin;
+import fr.kodistan.interregne.client.tutorial.ZonesReservees;
+import fr.kodistan.interregne.client.ui.Palette;
+import fr.kodistan.interregne.client.zone.PanneauZone;
+import fr.kodistan.interregne.network.SignalDefensePayload;
+import fr.kodistan.interregne.war.Camps;
+import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+
+/**
+ * The war's banner at the top of the screen: « Tes portes se ferment ! » when a war shuts the town's gates, and the two calls
+ * of a town's guards ({@link SignalDefenseFx}). It takes its turn with the tutorial's banners: never two at once.
+ */
+@EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
+public final class BandeauGuerre
+{
+    private static final long DUREE_MS = 5500;
+    private static final long ENTREE_MS = 260;
+    private static final long SORTIE_MS = 450;
+    /** Kept waiting longer than this, it is no longer news. */
+    private static final long PERIME_MS = 30_000;
+    private static final long PERIME_SIGNAL_MS = 15_000;
+    private static final int LISERE = 0xFFC03A2A;
+    private static final int ICONE = 24;
+    /** Lower than this part of the screen it would sit on the crosshair. */
+    private static final float LIMITE = 0.45f;
+
+    /** @param signal a call of the guards: the newest drives out the one before, which is no longer true */
+    record Annonce(boolean signal, String titre, String ligne, ItemStack icone, int lisere, long recue)
+    {
+    }
+
+    private static final Deque<Annonce> FILE = new ArrayDeque<>();
+    @Nullable
+    private static Annonce courante;
+    /** UiShot: this one, at rest. */
+    @Nullable
+    private static Annonce figee;
+    private static long debut;
+    /** Its top row: under the boss bars. The tutorial's arrows and card give way to it (ZonesReservees). */
+    private static int bas;
+    @Nullable
+    private static int[] boite;
+
+    private BandeauGuerre()
+    {
+    }
+
+    public static void portes(final String ennemi)
+    {
+        FILE.removeIf(each -> !each.signal());
+        FILE.add(new Annonce(false, "Tes portes se ferment !", ennemi + " est en guerre contre toi.", new ItemStack(Items.IRON_SWORD), LISERE, Util.getMillis()));
+    }
+
+    static void signal(final SignalDefensePayload signal)
+    {
+        FILE.removeIf(Annonce::signal);
+        if (courante != null && courante.signal())
+        {
+            courante = null;
+        }
+        FILE.addFirst(annonce(signal));
+    }
+
+    private static Annonce annonce(final SignalDefensePayload signal)
+    {
+        return new Annonce(true, titre(signal), "", new ItemStack(signal.genre() == SignalDefensePayload.Genre.REPLI ? Items.GOAT_HORN : Items.SHIELD),
+          0xFF000000 | SignalDefenseFx.couleur(signal), Util.getMillis());
+    }
+
+    /** True for the one who reads it: an attacker never reads that his own troops fall back. */
+    static String titre(final SignalDefensePayload signal)
+    {
+        final boolean repli = signal.genre() == SignalDefensePayload.Genre.REPLI;
+        final boolean seul = signal.gardes().size() == 1;
+        if (repli && signal.camp() != SignalDefensePayload.Camp.ENNEMI)
+        {
+            return "Repli des troupes en défense de l'hôtel de ville";
+        }
+        if (signal.camp() == SignalDefensePayload.Camp.SIEN)
+        {
+            return seul ? "Ton garde prend position" : "Tes gardes se mettent en formation";
+        }
+        final String qui = (seul ? "Le garde de " : "Les gardes de ") + signal.ville();
+        return repli ? qui + (seul ? " se replie sur l'hôtel de ville" : " se replient sur l'hôtel de ville") : qui + (seul ? " est en position" : " sont en formation");
+    }
+
+    public static boolean visible()
+    {
+        return courante != null || figee != null;
+    }
+
+    /** {left, top, right, bottom} while it is on screen, null otherwise. */
+    @Nullable
+    public static int[] boite()
+    {
+        return visible() ? boite : null;
+    }
+
+    /** UiShot: this call at rest, or nothing any more. */
+    public static void figer(@Nullable final SignalDefensePayload signal)
+    {
+        figee = signal == null ? null : annonce(signal);
+        bas = 6;
+        boite = null;
+    }
+
+    @SubscribeEvent
+    public static void onLogout(final ClientPlayerNetworkEvent.LoggingOut event)
+    {
+        FILE.clear();
+        courante = null;
+    }
+
+    public static void render(final GuiGraphics g, final DeltaTracker delta)
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || minecraft.options.hideGui)
+        {
+            return;
+        }
+        if (figee != null)
+        {
+            bas = 6;
+            dessiner(g, minecraft, figee, 1, 0);
+            return;
+        }
+        final long now = Util.getMillis();
+        if (courante == null)
+        {
+            FILE.removeIf(each -> now - each.recue() > (each.signal() ? PERIME_SIGNAL_MS : PERIME_MS));
+            if (FILE.isEmpty() || minecraft.screen != null || Bandeaux.occupe() || Bandeaux.autreVisible() || ColonyBanner.enCours() || PanneauZone.enCours())
+            {
+                return;
+            }
+            courante = FILE.poll();
+            debut = now;
+            bas = 6;
+            boite = null;
+            if (!courante.signal())
+            {
+                // A call was heard when it came: its horn does not wait for the banner's turn
+                minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.BELL_BLOCK, 0.8f, 0.6f));
+            }
+        }
+        final long t = now - debut;
+        if (t >= DUREE_MS)
+        {
+            courante = null;
+            return;
+        }
+        if (minecraft.screen != null)
+        {
+            // A screen opened meanwhile: the banner waits under it, its clock too
+            debut = now - Math.min(t, ENTREE_MS);
+            return;
+        }
+        final float entree = Dessin.doux(Math.min(1f, t / (float) ENTREE_MS));
+        final float sortie = t > DUREE_MS - SORTIE_MS ? (DUREE_MS - t) / (float) SORTIE_MS : 1f;
+        dessiner(g, minecraft, courante, Math.max(0.05f, Math.min(entree, sortie)), (1 - entree) * -10);
+    }
+
+    private static void dessiner(final GuiGraphics g, final Minecraft minecraft, final Annonce annonce, final float alpha, final float glisse)
+    {
+        final Font font = minecraft.font;
+        final int max = Math.min(280, g.guiWidth() - 16) - ICONE - 22;
+        final List<FormattedCharSequence> titre = font.split(Component.literal(annonce.titre()).withStyle(ChatFormatting.BOLD), max);
+        final List<FormattedCharSequence> lignes = annonce.ligne().isEmpty() ? List.of() : font.split(Component.literal(annonce.ligne()), max);
+        int texte = 0;
+        for (final List<FormattedCharSequence> bloc : List.of(titre, lignes))
+        {
+            for (final FormattedCharSequence each : bloc)
+            {
+                texte = Math.max(texte, font.width(each));
+            }
+        }
+        final int w = 6 + ICONE + 6 + texte + 10;
+        final int contenu = (titre.size() + lignes.size()) * 11 + (lignes.isEmpty() ? 0 : 2);
+        final int h = Math.max(ICONE + 8, contenu + 11);
+        final int x = (g.guiWidth() - w) / 2;
+        final List<int[]> zones = ZonesReservees.occupees(minecraft, g.guiWidth(), g.guiHeight());
+        // Its card gives way to the banner, and would leave it hanging in the middle of the screen
+        zones.removeAll(CarteHud.boites());
+        zones.remove(boite);
+        for (boolean libre = false; !libre;)
+        {
+            libre = true;
+            for (final int[] each : zones)
+            {
+                if (x < each[2] + 4 && each[0] - 4 < x + w && bas < each[3] + 4 && each[1] - 4 < bas + h && each[3] + 4 + h < g.guiHeight() * LIMITE)
+                {
+                    bas = each[3] + 4;
+                    libre = false;
+                }
+            }
+        }
+        final int y = bas;
+        boite = new int[] {x, y, x + w, y + h};
+        g.pose().pushPose();
+        g.pose().translate(0, glisse, 0);
+        g.fill(x + 2, y + h, x + w + 1, y + h + 2, Dessin.alpha(0x40000000, alpha));
+        InterregneHud.roundedPlate(g, x, y, x + w, y + h, Dessin.alpha(Palette.PAPER, alpha), Dessin.alpha(Palette.EDGE, alpha), Dessin.alpha(Palette.PAPER_LIGHT, alpha));
+        g.fill(x + 3, y + 2, x + w - 3, y + 3, Dessin.alpha(annonce.lisere(), alpha));
+        if (alpha > 0.3f)
+        {
+            // An item has no transparency: it comes with the plate and leaves a little before it
+            g.pose().pushPose();
+            g.pose().translate(x + 6, y + (h - ICONE) / 2f, 0);
+            g.pose().scale(ICONE / 16f, ICONE / 16f, 1);
+            g.renderItem(annonce.icone(), 0, 0);
+            g.pose().popPose();
+        }
+        final int tx = x + 6 + ICONE + 6;
+        int ly = y + 3 + (h - 3 - contenu + 2) / 2;
+        for (final FormattedCharSequence each : titre)
+        {
+            g.drawString(font, each, tx, ly, Dessin.alpha(Palette.INK, alpha), false);
+            ly += 11;
+        }
+        ly += 2;
+        for (final FormattedCharSequence each : lignes)
+        {
+            g.drawString(font, each, tx, ly, Dessin.alpha(Palette.RED, alpha), false);
+            ly += 11;
+        }
+        g.pose().popPose();
+    }
+}

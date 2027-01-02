@@ -203,7 +203,7 @@ public final class Bandeaux
     public static boolean hautLibre()
     {
         return !occupe() && !LimiteHud.message() && !fr.kodistan.interregne.client.hud.ColonyBanner.enCours()
-                 && !fr.kodistan.interregne.client.zone.PanneauZone.enCours();
+                 && !fr.kodistan.interregne.client.zone.PanneauZone.enCours() && !fr.kodistan.interregne.client.war.BandeauGuerre.visible();
     }
 
     /**
