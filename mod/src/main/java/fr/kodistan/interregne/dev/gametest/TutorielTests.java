@@ -592,6 +592,19 @@ public final class TutorielTests
         check(helper, noSchool != null, "sans académie, l'achat est refusé");
         built(col, "combatacademy", 1);
         check(helper, !paid(helper, col, Parcours.GARNISON), "pas encore de légionnaire");
+        final net.minecraft.core.BlockPos academie = col.colony().getBuildingManager().getBuildings().values().stream()
+          .filter(b -> "combatacademy".equals(b.getBuildingType().getRegistryName().getPath())).findFirst().get().getID();
+        final net.minecraft.server.level.ServerLevel monde = helper.getLevel().getServer().overworld();
+        check(helper, !Garrison.EN_RUINES.equals(Garrison.buy(player, col.colony(), Garrison.LEGIONNAIRE)), "une académie debout n'est pas en ruines");
+        fr.kodistan.interregne.war.WarAssaults.debugMarkRuined(monde, academie);
+        expect(helper, Garrison.EN_RUINES, Garrison.buy(player, col.colony(), Garrison.LEGIONNAIRE), "recruter dans une académie en ruines");
+        final var ruines = fr.kodistan.interregne.war.WarAssaults.ruinsOf(monde, col.colony());
+        final var octets = io.netty.buffer.Unpooled.buffer();
+        fr.kodistan.interregne.network.WarRuinsSyncPayload.STREAM_CODEC.encode(octets, ruines);
+        expect(helper, ruines, fr.kodistan.interregne.network.WarRuinsSyncPayload.STREAM_CODEC.decode(octets), "les ruines envoyées au client");
+        expect(helper, List.of(academie), ruines.ruines(), "l'académie dite en ruines");
+        fr.kodistan.interregne.war.WarAssaults.onRepairCompleted(monde, col.colony(), academie);
+        check(helper, !Garrison.EN_RUINES.equals(Garrison.buy(player, col.colony(), Garrison.LEGIONNAIRE)), "réparée, l'académie recrute de nouveau");
         recruter(col, player);
         check(helper, paid(helper, col, Parcours.GARNISON), "caserne, académie et recrutement");
         expect(helper, before + reward(Parcours.GARNISON), balance(helper, col), "récompense de « garnison », même avant le niveau 2");

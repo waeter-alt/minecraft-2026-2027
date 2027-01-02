@@ -5,16 +5,21 @@ Une ville attaquée place ses gardes elle-même. Aucun réglage, aucune touche, 
 | Phase | Ce que font les gardes | Passe à la suivante quand |
 |---|---|---|
 | `RASSEMBLEMENT` | derrière la porte ou le mur visé : légionnaires à 4 et 6 blocs de l'axe du mur, archères à 10 et 12. Sans muraille : à mi-chemin de l'étendard et de l'hôtel de ville, dans la ville | les troupes partent à l'assaut |
-| `TENIR` | mêmes postes ; un légionnaire poursuit à 8 blocs de son poste au plus et ne sort jamais tant que le mur tient | le dernier bloc de la brèche est tombé |
+| `TENIR` | mêmes postes ; un légionnaire poursuit à 8 blocs de son poste au plus et ne sort jamais tant que le mur tient ; sans muraille, voir « Sous les flèches » | le dernier bloc de la brèche est tombé |
 | `BRECHE` | les légionnaires bouchent le trou (laisse de 12 blocs), les archères tirent de l'arrière | la ligne cède |
-| `REPLI` | tous autour de l'hôtel de ville (laisse de 16 blocs) ; sans retour | l'assaut finit |
+| `REPLI` | tous autour de l'hôtel de ville (laisse de 16 blocs, sauf contre une archère) ; sans retour | l'assaut finit |
 
 La ligne cède :
 
 - **dès que la moitié des gardes présents au début de l'assaut est tombée** (légionnaires, archères et renforts d'alliées confondus ; 2 sur 4, 3 sur 5, 1 sur 2), sans délai : dans une petite garnison, cinq secondes de plus et il ne reste personne. Un garde seul ne se replie pas : quand il tombe, il n'y a plus personne ;
 - ou quand elle est débordée : assaillants à plus de 12 blocs à l'intérieur ≥ max(3, le quart des envoyés), pendant 5 s, au moins 20 s après la brèche.
 
-En repli, les gardes courent et ne se retournent pas : ils ne se battent de nouveau qu'à 10 blocs des murs de l'hôtel de ville.
+En repli, les gardes courent et ne se retournent pas : ils ne se battent de nouveau qu'une fois passés à 10 blocs des murs de l'hôtel de ville.
+
+**Sous les flèches.** Une archère tire à 16 blocs, à 24 dès le niveau 3, plus loin que la laisse d'un légionnaire. Elle se charge donc :
+- en repli, dès que ses flèches atteignent le poste du garde ou le tour de l'hôtel de ville ;
+- sur la ligne, sans muraille ou une fois la brèche ouverte, quand il ne reste plus de légionnaire en face : avant, la ligne se garde pour lui ;
+- une archère de la ville touchée de plus loin que son arc ne porte prend le poste libre le plus proche d'où elle peut répondre.
 
 ## Les deux signaux
 

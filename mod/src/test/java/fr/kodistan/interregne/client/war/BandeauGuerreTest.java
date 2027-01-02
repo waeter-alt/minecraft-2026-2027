@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** Each side reads what is true for it: an attacker never reads that his own troops fall back. */
@@ -27,6 +28,17 @@ class BandeauGuerreTest
         assertEquals("Repli des troupes en défense de l'hôtel de ville", titre(Genre.REPLI, Camp.SIEN, 1, 2));
         assertEquals("Repli des troupes en défense de l'hôtel de ville", titre(Genre.REPLI, Camp.ALLIE, 1));
         assertEquals("Les gardes ennemis se replient sur l'hôtel de ville", titre(Genre.REPLI, Camp.ENNEMI, 1, 2));
+    }
+
+    /** Window of 480×300: the counters start at 359, the banner would end at 370. */
+    @Test
+    void leBandeauNeMordPasSurLesCompteurs()
+    {
+        final int[] compteurs = {359, 6, 474, 56};
+        assertArrayEquals(new int[] {95, 31}, BandeauGuerre.horsCompteurs(compteurs, List.of(new int[] {149, 0, 331, 27}), 110, 31, 260, 32));
+        assertArrayEquals(new int[] {209, 60}, BandeauGuerre.horsCompteurs(compteurs, List.of(new int[] {4, 6, 205, 93}), 209, 7, 200, 32));
+        assertArrayEquals(new int[] {140, 7}, BandeauGuerre.horsCompteurs(compteurs, List.of(), 140, 7, 200, 32));
+        assertArrayEquals(new int[] {110, 7}, BandeauGuerre.horsCompteurs(null, List.of(), 110, 7, 260, 32));
     }
 
     @Test

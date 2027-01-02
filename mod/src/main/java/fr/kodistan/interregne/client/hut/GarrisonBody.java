@@ -5,6 +5,8 @@ import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.client.ui.FermetureEtape;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
+import fr.kodistan.interregne.client.war.ClientWarRuins;
+import fr.kodistan.interregne.garrison.Garrison;
 import fr.kodistan.interregne.garrison.GarrisonActionPayload;
 import fr.kodistan.interregne.garrison.GarrisonStatePayload;
 import fr.kodistan.interregne.tutorial.Parcours;
@@ -114,7 +116,7 @@ final class GarrisonBody implements HutBody
         }
         y = kit.note(graphics, x, y, width, recrues.toString(), Palette.MUTED);
         y += 4;
-        final String why = garrison.total() >= garrison.cap()
+        final String why = ClientWarRuins.enRuines(building) ? Garrison.EN_RUINES : garrison.total() >= garrison.cap()
           ? "Plus de place : construis ou améliore une Tour de garde ou la Caserne."
           : null;
         kit.anchor(Anchors.GARRISON_RECRUIT, x, y, width, 20);

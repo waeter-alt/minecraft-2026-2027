@@ -13,6 +13,7 @@ Catalogue de référence : cherche la cible de ton écran, inutile de tout lire.
 - `services` : l'hôtel des ventes (`services-hdv-achat`, `services-hdv-vente`, chacun en `-riche`, `-fiche`, `-rachat`), et `services-hdv-vente-sceptre` : le sceptre de bâtisseur à vendre, nommé sur la fiche et dans la ligne « Vendu ». Lignes inventées ; ce que le serveur écrit vraiment : `SceptreTests` (GameTests)
 - `alertes` : les bandeaux de l'Intendance (`alerte-malade`, `-faim`, `-outil`, `-entree`, `-vol` vers l'onglet G) et la pastille de l'onglet (`alerte-pastille-1`, `-2`, `-12` = « 9+ »), figés, par-dessus le HUD (il faut la ville du joueur)
 - `barre` : la barre de raccourcis du départ (`barre-arrivee`, `barre-fleche`, `barre-fleche-case-4`, `barre-en-main`, `barre-sac`) ; monde plat, sans ville sur place
+- `block:ruine-combatacademy`, `-archery`, `-guardtower` : la fiche d'un bâtiment tombé pendant une bataille (après `/garnison poser`)
 - `signal` : les deux appels des gardes d'une ville attaquée, avec la barre de sorts et les barres d'une bataille (`signal-formation`, `signal-repli`, chacun aussi en `-allie` et `-ennemi`) ; avec la carte du tuto : `tuto-carte-signal` et `tuto-carte-signal-assaut` (`screen=tuto`). Les lumières dans le monde demandent une vraie bataille (`tools/guerre_simple/signaux_*.txt`).
 - `camps` : le repère de l'étendard aux couleurs des camps (`camps-ton-etendard`, `camps-etendard-ennemi`, `camps-etendard-jauge`, `camps-neutre`), étendard inventé ; les contours des troupes demandent un vrai assaut (`/war assaut-de`)
 - `citizen:<n>`, `hud`

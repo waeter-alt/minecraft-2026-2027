@@ -197,7 +197,9 @@ public final class ReleveBataille
           .then(Commands.literal("attaque").then(Commands.argument("attaquante", IntegerArgumentType.integer(1)).then(Commands.argument("defenseure", IntegerArgumentType.integer(1))
             .then(Commands.argument("legionnaires", IntegerArgumentType.integer(0, 12)).then(Commands.argument("archeres", IntegerArgumentType.integer(0, 12))
               .executes(ctx -> attaque(ctx, 0))
-              .then(Commands.argument("secondes", IntegerArgumentType.integer(0, 600)).executes(ctx -> attaque(ctx, IntegerArgumentType.getInteger(ctx, "secondes")))))))))
+              .then(Commands.argument("secondes", IntegerArgumentType.integer(0, 600)).executes(ctx -> attaque(ctx, IntegerArgumentType.getInteger(ctx, "secondes")))
+                .then(Commands.argument("niveau", IntegerArgumentType.integer(1, 5)).executes(ctx -> attaque(ctx, IntegerArgumentType.getInteger(ctx, "secondes"),
+                  IntegerArgumentType.getInteger(ctx, "niveau"))))))))))
           .then(Commands.literal("garnison").then(Commands.argument("ville", IntegerArgumentType.integer(1))
             .then(Commands.argument("legionnaires", IntegerArgumentType.integer(0, 40)).then(Commands.argument("archeres", IntegerArgumentType.integer(0, 40))
               .then(Commands.argument("niveau", IntegerArgumentType.integer(1, 5)).executes(ctx -> garnison(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "ville"),
@@ -848,6 +850,11 @@ public final class ReleveBataille
     /** Les troupes sont devant la ville dans {@code secondes} ; zéro : dès que le terrain est prêt. */
     private static int attaque(final CommandContext<CommandSourceStack> ctx, final int secondes)
     {
+        return attaque(ctx, secondes, 1);
+    }
+
+    private static int attaque(final CommandContext<CommandSourceStack> ctx, final int secondes, final int niveau)
+    {
         final CommandSourceStack source = ctx.getSource();
         final int a = IntegerArgumentType.getInteger(ctx, "attaquante");
         final int d = IntegerArgumentType.getInteger(ctx, "defenseure");
@@ -861,7 +868,7 @@ public final class ReleveBataille
             source.sendFailure(Component.literal("Deux villes différentes, par leur numéro."));
             return 0;
         }
-        WarMarches.lancerEssai(attaquante, defenseure, java.util.Collections.nCopies(legionnaires, 1), java.util.Collections.nCopies(archeres, 1), 20L * secondes);
+        WarMarches.lancerEssai(attaquante, defenseure, java.util.Collections.nCopies(legionnaires, niveau), java.util.Collections.nCopies(archeres, niveau), 20L * secondes);
         source.sendSystemMessage(Component.literal("Troupes en marche : " + legionnaires + " légionnaires et " + archeres + " archères."));
         return 1;
     }

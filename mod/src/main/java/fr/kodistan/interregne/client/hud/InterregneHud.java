@@ -132,6 +132,18 @@ public final class InterregneHud
         return ZONES.get(compteur);
     }
 
+    /** All the counters together at the last frame, {left, top, right, bottom}, or null while they are hidden. */
+    @Nullable
+    public static int[] compteurs()
+    {
+        if (ZONES.isEmpty())
+        {
+            return null;
+        }
+        return new int[] {ZONES.values().stream().mapToInt(z -> z[0]).min().getAsInt(), ZONES.values().stream().mapToInt(z -> z[1]).min().getAsInt(),
+          ZONES.values().stream().mapToInt(z -> z[0] + z[2]).max().getAsInt(), basCompteurs()};
+    }
+
     /** The row under the counters and the crates' plate at the last frame, 0 while they are hidden. */
     private static int basCompteurs()
     {

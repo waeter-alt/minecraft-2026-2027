@@ -2395,21 +2395,44 @@ public final class WarAssaults
       * and the flat price to fix it (the town hall's "Tout reconstruire"). */
     private static void syncRuins(final ServerLevel level, final IColony colony)
     {
+        PacketDistributor.sendToAllPlayers(ruinsOf(level, colony));
+    }
+
+    /** What a town still has to rebuild outlives the connection and the server: nobody else says it to a player who comes back. */
+    @SubscribeEvent
+    public static void onLogin(final net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event)
+    {
+        if (!(event.getEntity() instanceof ServerPlayer player))
+        {
+            return;
+        }
+        final ServerLevel level = player.server.overworld();
+        for (final IColony colony : IColonyManager.getInstance().getColonies(level))
+        {
+            final WarRuinsSyncPayload ruins = ruinsOf(level, colony);
+            if (ruins.count() > 0 || ruins.wallDamaged() || ruins.pierced() > 0)
+            {
+                PacketDistributor.sendToPlayer(player, ruins);
+            }
+        }
+    }
+
+    public static WarRuinsSyncPayload ruinsOf(final ServerLevel level, final IColony colony)
+    {
         final WarRuinsData ruins = WarRuinsData.get(level);
-        int count = 0;
+        final List<BlockPos> ruines = new ArrayList<>();
         for (final IBuilding b : colony.getBuildingManager().getBuildings().values())
         {
             if (ruins.isRuined(b.getID()))
             {
-                count++;
+                ruines.add(b.getID());
             }
         }
         final String key = RegionalTreasury.keyOf(colony);
         final boolean wallDamaged = ruins.isWallDamaged(key);
         final long wallPrice = wallDamaged ? Walls.repairPrice(level, colony) : 0;
         final int pierced = PlayerWalls.pierced(level, colony);
-        PacketDistributor.sendToAllPlayers(new WarRuinsSyncPayload(key, count, (long) count * BuildCosts.forRepair(), wallDamaged, wallPrice,
-          pierced, PlayerWalls.piercedPrice(pierced)));
+        return new WarRuinsSyncPayload(key, ruines, (long) ruines.size() * BuildCosts.forRepair(), wallDamaged, wallPrice, pierced, PlayerWalls.piercedPrice(pierced));
     }
 
     /** Sends this colony's ruins, breach and pierced walls to every client again (after a corridor broke something). */

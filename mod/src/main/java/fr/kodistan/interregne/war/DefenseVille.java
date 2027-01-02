@@ -48,6 +48,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * A town attacked defends itself (S15): its guards gather behind the gate or the wall aimed at, the archères behind, plug
@@ -171,6 +172,8 @@ public final class DefenseVille
         private BlockPos place;
         private long depuis;
         private boolean arrive;
+        /** Made it to the town hall since the retreat was called: he may then go further out than {@link #ABRI} after a foe. */
+        private boolean rentre;
         private boolean enFile;
         /** He has tried another place since he last stood at his post. */
         private boolean change;
@@ -214,9 +217,13 @@ public final class DefenseVille
         /** Whether this guard may fight something standing there. {@code portee}: how far he strikes. */
         public boolean accepte(final AbstractEntityCitizen garde, final BlockPos cible, final double portee)
         {
-            if (phase == Phase.REPLI && !abrite(garde))
+            if (phase == Phase.REPLI && !rentre)
             {
-                return false;
+                rentre = abrite(garde);
+                if (!rentre)
+                {
+                    return false;
+                }
             }
             final boolean enMarche = level.getGameTime() - depuis < CONSIGNE || archere && !arrive;
             if (enMarche && garde.blockPosition().distSqr(cible) > AU_CONTACT * AU_CONTACT)
@@ -229,14 +236,28 @@ public final class DefenseVille
             }
             if (phase == Phase.REPLI)
             {
-                return hotel().ecart(cible.getX(), cible.getZ()) <= LAISSE_REPLI;
+                return hotel().ecart(cible.getX(), cible.getZ()) <= LAISSE_REPLI || tireSur(cible);
             }
             // A guard goes through his own gate: they would leave one by one
             if (mur && phase != Phase.BRECHE && !dedans(cible))
             {
                 return false;
             }
-            return plat(place, cible) <= (phase == Phase.BRECHE ? LAISSE_BRECHE : LAISSE_TENIR);
+            return plat(place, cible) <= (phase == Phase.BRECHE ? LAISSE_BRECHE : LAISSE_TENIR) || !melee() && tireSur(cible);
+        }
+
+        /** An archère stands there whose arrows reach this post, or the ring around the town hall: waiting for her to come closer is dying on the spot. */
+        private boolean tireSur(final BlockPos cible)
+        {
+            for (final AssaultTroop troupe : troupes)
+            {
+                if (troupe instanceof EntArcher && troupe.isAlive() && troupe.blockPosition().equals(cible))
+                {
+                    final double loin = phase == Phase.REPLI ? Math.min(plat(place, cible), hotel().ecart(cible.getX(), cible.getZ()) - LEGION_HOTEL) : plat(place, cible);
+                    return loin <= Force.portee(troupe.getTroopLevel(), troupe, null) + LAISSE_ARCHERE;
+                }
+            }
+            return false;
         }
     }
 
@@ -494,6 +515,12 @@ public final class DefenseVille
         return true;
     }
 
+    /** Whether a légionnaire is still coming: the line is then kept for him, whatever the arrows. */
+    private boolean melee()
+    {
+        return troupes.stream().anyMatch(t -> t.isAlive() && !(t instanceof EntArcher));
+    }
+
     private boolean personne()
     {
         return gardes.stream().noneMatch(LivingEntity::isAlive);
@@ -579,6 +606,10 @@ public final class DefenseVille
                 table.addThreat(cible, 0);
             }
         }
+        if (p.archere && p.arrive && cible == null)
+        {
+            riposter(p, garde);
+        }
         final boolean tenu = p.arrive && cible == null;
         if (tenu || garde.position().distanceToSqr(p.ancre) > 1.5 * 1.5 || now - WarAssaults.dernierCoup(ville.getID(), garde.getId()) < 5 * 20)
         {
@@ -638,6 +669,27 @@ public final class DefenseVille
         garde.getNavigation().stop();
         garde.teleportTo(p.place.getX() + 0.5, p.place.getY(), p.place.getZ() + 0.5);
         p.ancreDepuis = now;
+    }
+
+    /** Shot from beyond her own bow's reach, an archère takes the nearest post she can answer from. */
+    private void riposter(final Poste p, final AbstractEntityCitizen garde)
+    {
+        if (!(garde.getLastHurtByMob() instanceof EntArcher tireuse) || !tireuse.isAlive())
+        {
+            return;
+        }
+        final double portee = portee(p, garde, tireuse);
+        if (garde.distanceTo(tireuse) <= portee)
+        {
+            return;
+        }
+        final BlockPos vers = tireuse.blockPosition();
+        final BlockPos place = libre(p.place, p, c -> plat(c, vers) <= portee - LAISSE_ARCHERE);
+        if (place != null)
+        {
+            p.place = place;
+            p.arrive = false;
+        }
     }
 
     /** Whether a player has this point before his eyes. */
@@ -1217,6 +1269,12 @@ public final class DefenseVille
     @Nullable
     private BlockPos libre(final BlockPos voulue, @Nullable final Poste sauf)
     {
+        return libre(voulue, sauf, c -> true);
+    }
+
+    @Nullable
+    private BlockPos libre(final BlockPos voulue, @Nullable final Poste sauf, final Predicate<BlockPos> bonne)
+    {
         BlockPos mieux = null;
         double ecart = Double.MAX_VALUE;
         for (final BlockPos c : cases)
@@ -1235,7 +1293,7 @@ public final class DefenseVille
                     break;
                 }
             }
-            if (!pris && ferme(c))
+            if (!pris && bonne.test(c) && ferme(c))
             {
                 mieux = c;
                 ecart = d;

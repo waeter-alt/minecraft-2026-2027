@@ -8,6 +8,7 @@
 #       deux clients cachés qui jouent par les vrais écrans : attaquer, se rendre, s'allier, piller, se venger, se battre
 #       INTERACTIF=1 : après le déroulé, lit run/guerre-simple/jeu_a_deux/suite.txt (mêmes ordres) jusqu'à une ligne « fin »
 #       DEROULE=<fichier> : un autre déroulé que tools/guerre_simple/jeu_a_deux.txt
+#   DEROULE=tools/guerre_simple/repli_archeres.txt ... guerre_simple.sh reduit : une ville sans muraille et des archères de niveau 3 (environ 6 min)
 # Tout est créé ici : monde neuf (graine fixe), deux villes, mur, écoles, garnison. Le monde bâti est gardé d'un passage à l'autre
 # dans run/guerre-simple/monde ; NEUF=1 le refait.
 # Le terrain est relâché avant la mesure : la bataille paie ce que le jeu paie pour le charger. TERRAIN=gardé le tient chargé d'avance.

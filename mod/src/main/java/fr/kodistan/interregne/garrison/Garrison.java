@@ -94,6 +94,9 @@ public final class Garrison
         return Math.max(1, troopLevel(colony, kind));
     }
 
+    /** Why a school that fell in a battle recruits nobody; read on its button as well. */
+    public static final String EN_RUINES = "En ruines : aucune recrue avant sa réparation.";
+
     /** Every figure of a soldier is in {@link fr.kodistan.interregne.war.Force}. */
     public static double health(final int kind, final int level)
     {
@@ -240,6 +243,11 @@ public final class Garrison
         if (level <= 0)
         {
             return kind == ARCHERE ? "Construis d'abord l'Archerie." : "Construis d'abord l'Académie de combat.";
+        }
+        if (colony.getBuildingManager().getBuildings().values().stream().noneMatch(b -> b.getBuildingLevel() > 0
+              && b.getBuildingType().getRegistryName().getPath().equals(hut(kind)) && !fr.kodistan.interregne.war.WarAssaults.isRuined(player.server.overworld(), b.getID())))
+        {
+            return EN_RUINES;
         }
         final GuardBuildingModule module = freePlace(colony, kind);
         if (module == null)

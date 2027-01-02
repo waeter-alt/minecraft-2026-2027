@@ -206,6 +206,18 @@ public final class BandeauGuerre
         return out;
     }
 
+    /** Off the counters top right, wider than usual on a rich player's small window: a step to the left, or under them when something stands there. */
+    static int[] horsCompteurs(@Nullable final int[] compteurs, final List<int[]> autres, final int x, final int y, final int w, final int h)
+    {
+        if (compteurs == null || x + w + 4 <= compteurs[0] || y >= compteurs[3] + 2 || y + h <= compteurs[1])
+        {
+            return new int[] {x, y};
+        }
+        final int gauche = compteurs[0] - 4 - w;
+        final boolean pris = autres.stream().anyMatch(b -> gauche < b[2] + 2 && b[0] - 2 < gauche + w && y < b[3] + 1 && b[1] - 2 < y + h);
+        return gauche >= 4 && !pris ? new int[] {gauche, y} : new int[] {x, compteurs[3] + 4};
+    }
+
     private static void dessiner(final GuiGraphics g, final Minecraft minecraft, final Annonce annonce, final float alpha, final float glisse)
     {
         final Font font = minecraft.font;
@@ -225,11 +237,14 @@ public final class BandeauGuerre
         final int h = Math.max(ICONE + 8, contenu + 11);
         final int x0 = (g.guiWidth() - w) / 2;
         // Beside or under the tutorial's card, which steps aside only when neither holds; never over the boss bars
-        final int[] libre = carteCede ? null : ConsigneMise.degager(sousQuoi(minecraft, g.guiWidth()), x0, w, h + 6, CarteHud.droiteLibre(), g.guiHeight());
+        final List<int[]> dessous = sousQuoi(minecraft, g.guiWidth());
+        final int[] libre = carteCede ? null : ConsigneMise.degager(dessous, x0, w, h + 6, CarteHud.droiteLibre(), g.guiHeight());
         carteCede = libre == null;
         final int haut = Bandeaux.haut(minecraft);
-        final int x = libre == null ? x0 : libre[0];
-        final int y = libre == null ? Math.max(haut - 8, Math.min(haut, g.guiHeight() / 2 - 9 - h)) : Math.max(6, libre[1] + 1);
+        final int[] place = horsCompteurs(InterregneHud.compteurs(), libre == null ? List.of() : dessous, libre == null ? x0 : libre[0],
+          libre == null ? Math.max(haut - 8, Math.min(haut, g.guiHeight() / 2 - 9 - h)) : Math.max(6, libre[1] + 1), w, h);
+        final int x = place[0];
+        final int y = place[1];
         boite = new int[] {x, y, x + w, y + h};
         g.pose().pushPose();
         g.pose().translate(0, glisse, 0);

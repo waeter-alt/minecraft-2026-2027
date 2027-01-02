@@ -26,6 +26,7 @@ import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.ParchmentScreen;
 import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.client.tutorial.Anchors;
+import fr.kodistan.interregne.client.war.ClientWarRuins;
 import fr.kodistan.interregne.colony.BuildCosts;
 import fr.kodistan.interregne.colony.Yields;
 import net.minecraft.ChatFormatting;
@@ -574,6 +575,16 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         graphics.enableScissor(x, top, x + width, bottom);
         // 2 px under the scissor's edge: an accent above a capital or « ô » on the first line was cut (« Hötel »)
         int y = top - scroll + 2;
+        // The mine says it itself, with what it stops
+        if (!(body instanceof MineBody) && ClientWarRuins.enRuines(building) && !building.isBuilding() && !building.isRepairing() && !building.isDeconstructing())
+        {
+            final String reparer = "Réparer ›";
+            final int rw = font.width(reparer) + 6;
+            Ui.banner(graphics, font, x, y, width, Ui.State.BAD, "En ruines", "", rw + 4);
+            Ui.solidButton(graphics, font, x + width - rw - 2, y + 1, rw, 12, reparer, Ui.State.BAD, Ui.inside(mouseX, my, x + width - rw - 2, y + 1, rw, 12));
+            addHit(x + width - rw - 2, y + 1, rw, 12, this::openBuildWindow);
+            y += 20;
+        }
         if (body != null)
         {
             final int end = body.render(kit, graphics, mouseX, my, tab, building, x, y, width);

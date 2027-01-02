@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.client.war;
 
 import com.minecolonies.api.colony.IColonyView;
+import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.network.WarRuinsSyncPayload;
 import org.jetbrains.annotations.Nullable;
@@ -39,5 +40,12 @@ public final class ClientWarRuins
     public static WarRuinsSyncPayload of(final IColonyView colony)
     {
         return RUINS.get(RegionalTreasury.keyOf(colony.getDimension(), colony.getID()));
+    }
+
+    /** Whether this building fell in a battle and has not been rebuilt since. */
+    public static boolean enRuines(final IBuildingView building)
+    {
+        final WarRuinsSyncPayload ruins = of(building.getColony());
+        return ruins != null && ruins.ruines().contains(building.getPosition());
     }
 }

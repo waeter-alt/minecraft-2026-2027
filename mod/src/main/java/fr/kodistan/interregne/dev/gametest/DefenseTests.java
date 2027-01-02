@@ -167,8 +167,13 @@ public final class DefenseTests
 
         List<AssaultTroop> assaut(final int legionnaires, final int archeres, final boolean figees)
         {
+            return assaut(legionnaires, archeres, figees, 1);
+        }
+
+        List<AssaultTroop> assaut(final int legionnaires, final int archeres, final boolean figees, final int niveau)
+        {
             GuerreEssai.ouvrir(banc.level.getServer(), a, d);
-            final String refus = WarAssaults.launch(banc.level, a, d, null, Collections.nCopies(legionnaires, 1), Collections.nCopies(archeres, 1),
+            final String refus = WarAssaults.launch(banc.level, a, d, null, Collections.nCopies(legionnaires, niveau), Collections.nCopies(archeres, niveau),
               banc.at(ETENDARD, 1, MILIEU), false);
             helper.assertTrue(refus == null, "assaut refusé : " + refus);
             final List<AssaultTroop> troupes = WarAssaults.troopsOf(d);
@@ -372,6 +377,68 @@ public final class DefenseTests
               helper.assertTrue(ZoneDeBataille.tickets(s.a.getID(), s.d.getID()) == 0, "la zone reste chargée");
           });
         patrouille(s, gardes).lancer();
+    }
+
+    /**
+     * Only archères are left in front, and they shoot from beyond the guards' leash: the légionnaires go and get them, in front of
+     * the town hall as on a line without a wall. The archères do not move: they are killed where they stand.
+     */
+    @GameTest(template = "empty", batch = "defense_sous_les_fleches", timeoutTicks = 4000)
+    public static void lesLegionnairesRepliesChargentLesArcheres(final GameTestHelper helper)
+    {
+        final Siege s = new Siege(helper, "Flèches");
+        final List<AbstractEntityCitizen> gardes = new ArrayList<>();
+        final List<AssaultTroop> troupes = new ArrayList<>();
+        final Map<Integer, BlockPos> postes = new HashMap<>();
+        s.apres(20, "la ville prête", () -> gardes.addAll(s.garder(s.d, 6, 0)))
+          .apres(60, "l'assaut", () -> troupes.addAll(s.assaut(1, 2, true, 3)))
+          .quand("le rassemblement", 20 * 40, () -> s.tousArrives(6) && DefenseVille.phase(s.d.getID()) == DefenseVille.Phase.TENIR, () -> {
+              final AssaultTroop tireuse = troupes.stream().filter(t -> t instanceof EntArcher).findFirst().get();
+              s.poser(tireuse, (D + ETENDARD) / 2 + 12, MILIEU);
+          })
+          .apres(160, "un légionnaire est encore en face", () -> {
+              helper.assertTrue(gardes.stream().allMatch(g -> cible(g) == null), "la ligne quittée alors qu'un légionnaire arrive ; " + s.etat());
+              final AssaultTroop legionnaire = troupes.stream().filter(t -> !(t instanceof EntArcher)).findFirst().get();
+              s.piquets.remove(legionnaire);
+              legionnaire.discard();
+          })
+          .quand("la ligne charge l'archère", 20 * 20, () -> troupes.stream().anyMatch(t -> t instanceof EntArcher && gardes.contains(t.getLastHurtByMob())), () -> {
+              s.poser(troupes.stream().filter(t -> t instanceof EntArcher).findFirst().get(), ETENDARD, MILIEU);
+              tuer(s, gardes, 3);
+          })
+          .quand("le repli", 40, () -> DefenseVille.phase(s.d.getID()) == DefenseVille.Phase.REPLI, () -> {
+          })
+          .quand("les gardes à l'hôtel de ville", 20 * 40, () -> s.tousArrives(3), () -> {
+              troupes.forEach(t -> t.setLastHurtByMob(null));
+              DefenseVille.postes(s.d.getID()).forEach(p -> postes.put(postes.size(), p.place()));
+              s.poser(troupes.stream().filter(t -> t instanceof EntArcher).findFirst().get(), D + 32, MILIEU);
+          })
+          .quand("les repliés chargent l'archère", 20 * 20, () -> troupes.stream().anyMatch(t -> t instanceof EntArcher && gardes.contains(t.getLastHurtByMob())), () ->
+              troupes.stream().filter(t -> t instanceof EntArcher).forEach(t -> s.poser(t, ETENDARD, MILIEU)))
+          .quand("les gardes revenus à leur poste", 20 * 30, () -> s.tousArrives(3), () ->
+              helper.assertTrue(DefenseVille.postes(s.d.getID()).stream().allMatch(p -> postes.containsValue(p.place())), "un garde a changé de poste ; " + s.etat()))
+          .lancer();
+    }
+
+    /** An archère of level 1 (16 blocks) shot by one of level 3 (24 blocks) moves up until she can answer. */
+    @GameTest(template = "empty", batch = "defense_archere_ripostent", timeoutTicks = 4000)
+    public static void uneArcheremoinsPortanteAvance(final GameTestHelper helper)
+    {
+        final Siege s = new Siege(helper, "Riposte");
+        final List<AbstractEntityCitizen> gardes = new ArrayList<>();
+        final AssaultTroop[] tireuse = {null};
+        s.apres(20, "la ville prête", () -> gardes.addAll(s.garder(s.d, 0, 4)))
+          .apres(60, "l'assaut", () -> tireuse[0] = s.assaut(0, 1, true, 3).getFirst())
+          .quand("le rassemblement", 20 * 40, () -> s.tousArrives(4) && DefenseVille.phase(s.d.getID()) == DefenseVille.Phase.TENIR, () -> tuer(s, gardes, 2))
+          .quand("le repli", 20 * 60, () -> DefenseVille.phase(s.d.getID()) == DefenseVille.Phase.REPLI && s.tousArrives(2), () -> {
+              final AbstractEntityCitizen visee = gardes.stream().filter(LivingEntity::isAlive).findFirst().get();
+              s.poser(tireuse[0], s.x(visee) + 22, s.z(visee));
+              visee.hurt(visee.damageSources().arrow(new net.minecraft.world.entity.projectile.Arrow(s.banc.level, tireuse[0], new net.minecraft.world.item.ItemStack(
+                net.minecraft.world.item.Items.ARROW), null), tireuse[0]), 1);
+          })
+          .quand("la riposte", 20 * 20, () -> gardes.contains(tireuse[0].getLastHurtByMob()), () -> {
+          })
+          .lancer();
     }
 
     private static void rang(final Siege s, final List<AbstractEntityCitizen> gardes, final int front, final int l1, final int l2, final int a1, final int a2)
