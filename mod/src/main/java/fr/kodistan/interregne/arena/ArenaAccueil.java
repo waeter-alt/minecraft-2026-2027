@@ -106,6 +106,23 @@ public final class ArenaAccueil
         envoyer(player, salle.side(), 0, 0);
     }
 
+    /**
+     * {@code /tuto arenes}: forgotten, and filmed at once if the player stands in a departure room. Anywhere else it waits
+     * for the next appearance: never a film in the middle of a fight.
+     *
+     * @return whether it plays now
+     */
+    public static boolean revoir(final ServerPlayer player)
+    {
+        Memoire.get(player.server).noter(player.getUUID(), false);
+        final ArenaLayout.SafeZone salle = ArenaSafeZones.zoneOf(player);
+        if (salle != null)
+        {
+            envoyer(player, salle.side(), 0, 0);
+        }
+        return salle != null;
+    }
+
     private static void envoyer(final ServerPlayer player, final String cote, final int plan, final int instant)
     {
         PacketDistributor.sendToPlayer(player, new ArenaAccueilPayload(ArenaSessions.arenaOf(player), cote, plan, instant));
