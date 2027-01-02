@@ -26,6 +26,8 @@ public final class FouleLissage
     public static final double ECART = 0.5;
     /** Widest step to one side of the way (blocks), so the crowd fills a street or a square instead of walking in file. */
     public static final double COTE = 1.25;
+    /** The same for those who stand about at night: a gathering in front of the door, not a queue. */
+    public static final double COTE_VEILLEE = 2.5;
     public static final double COTE_MAX = 0.03;
     public static final double DECAL_MAX = 0.03;
     /** The side step aimed at is looked for again every this many ticks only: it reads blocks. */
@@ -173,7 +175,7 @@ public final class FouleLissage
                 ax = -ax;
                 az = -az;
             }
-            double voulu = (p.ralenti() ? Math.copySign(1, cote[i]) : cote[i]) * COTE;
+            double voulu = sim.deCote(p, cote[i]);
             while (Math.abs(voulu) > 0.2 && !libre.test(p.x() + ax * voulu, p.y(), p.z() + az * voulu)
                      || Math.abs(voulu) > 0.2 && !libre.test(p.x() + ax * voulu / 2, p.y(), p.z() + az * voulu / 2))
             {

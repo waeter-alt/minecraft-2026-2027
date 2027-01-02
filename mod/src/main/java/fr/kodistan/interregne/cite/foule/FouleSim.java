@@ -70,10 +70,12 @@ public final class FouleSim
     /** Those who stay up keep within this many blocks of their door's way, and stop there long and often. */
     public static final double RAYON_VEILLEE = 14;
     private static final double CHANCE_PAUSE_VEILLEE = 1.0 / 10;
-    private static final int PAUSE_VEILLEE = 300;
+    private static final int PAUSE_VEILLEE = 900;
     private static final int ATTENTE_VEILLEE = 4;
     /** One who stays up and stops turns to whoever stands this close. */
     private static final double COMPAGNIE = 4;
+    /** They never stop this close to somebody who stands: they would line up glued to each other along the way. */
+    static final double COLLE = 1.3;
     /** A change of hour by more than this in a tick is a skip (a night slept, a command), not the clock. */
     private static final int SAUT_HEURE = 200;
     /** After a skip, each one sets off within this many ticks (the evening itself takes three times longer). */
@@ -718,7 +720,7 @@ public final class FouleSim
                 ax = -ax;
                 az = -az;
             }
-            final double cote = actif.test(p) && !centre(p) ? (p.ralenti ? Math.copySign(1, p.cote) : p.cote) * FouleLissage.COTE : 0;
+            final double cote = actif.test(p) && !centre(p) ? deCote(p, p.cote) : 0;
             final double vx = ax * cote - p.sx;
             final double vz = az * cote - p.sz;
             final double e = Math.hypot(vx, vz);
@@ -875,7 +877,7 @@ public final class FouleSim
                 bifurquer(p, cell, CHANCE_BIFURQUE);
             }
             final boolean veille = p.habitude == FouleHeures.Habitude.VEILLEE;
-            if (p.unit() < (veille ? CHANCE_PAUSE_VEILLEE : CHANCE_PAUSE))
+            if (p.unit() < (veille ? CHANCE_PAUSE_VEILLEE : CHANCE_PAUSE) && !(veille && colle(p)))
             {
                 p.pause = PAUSE_MIN + (int) (p.unit() * (PAUSE_MAX - PAUSE_MIN)) + (veille ? (int) (p.unit() * PAUSE_VEILLEE) : 0);
                 p.voisin = veille ? compagnie(p) : -1;
@@ -984,6 +986,30 @@ public final class FouleSim
             bifurcations++;
         }
         return true;
+    }
+
+    /** The step aside aimed at: wide at night in front of the doors, a gathering and not a queue. */
+    double deCote(final Passant p, final double cote)
+    {
+        return veille(p) ? cote * FouleLissage.COTE_VEILLEE : (p.ralenti ? Math.copySign(1, cote) : cote) * FouleLissage.COTE;
+    }
+
+    private boolean colle(final Passant p)
+    {
+        for (final Passant q : passants)
+        {
+            if (q != p && !q.dedans() && q.pause > 0 && Math.abs(q.y - p.y) < 1.5 && Math.hypot(q.x - p.x, q.z - p.z) < COLLE)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** One of those who stand about in front of the tavern or the casino at night, and is out there now. */
+    boolean veille(final Passant p)
+    {
+        return p.habitude == FouleHeures.Habitude.VEILLEE && p.etat == Etat.DEHORS;
     }
 
     /** The nearest other one standing close by, or -1. */

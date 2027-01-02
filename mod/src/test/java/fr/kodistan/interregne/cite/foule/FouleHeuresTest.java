@@ -154,6 +154,33 @@ class FouleHeuresTest
     }
 
     @Test
+    void whoStaysUpDoesNotQueue()
+    {
+        final FouleSim sim = sim(MINUIT);
+        for (int t = 0; t < 2400; t++)
+        {
+            sim.step(p -> true, 1);
+        }
+        int arretes = 0;
+        for (int t = 0; t < 1200; t++)
+        {
+            sim.step(p -> true, 1);
+            final List<FouleSim.Passant> la = sim.passants().stream().filter(p -> sim.veille(p) && p.pause > 0).toList();
+            arretes += la.size();
+            for (final FouleSim.Passant a : la)
+            {
+                for (final FouleSim.Passant b : la)
+                {
+                    assertTrue(a == b || Math.abs(a.y - b.y) >= 1.5 || Math.hypot(a.x - b.x, a.z - b.z) > 0.9,
+                      "two stand glued to each other at " + a.x + " " + a.z);
+                }
+            }
+        }
+        System.out.println("Foule : " + arretes / 1200 + " arrêtés devant la taverne et le casino en moyenne");
+        assertTrue(arretes / 1200 >= 12, "nobody stands about in front of the tavern and the casino");
+    }
+
+    @Test
     void theCityHasItsDoors()
     {
         final FouleSim sim = sim(MIDI);
