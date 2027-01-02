@@ -606,9 +606,9 @@ public final class DefenseVille
                 table.addThreat(cible, 0);
             }
         }
-        if (p.archere && p.arrive && cible == null)
+        if (p.archere && p.arrive)
         {
-            riposter(p, garde);
+            riposter(p, garde, cible);
         }
         final boolean tenu = p.arrive && cible == null;
         if (tenu || garde.position().distanceToSqr(p.ancre) > 1.5 * 1.5 || now - WarAssaults.dernierCoup(ville.getID(), garde.getId()) < 5 * 20)
@@ -671,15 +671,18 @@ public final class DefenseVille
         p.ancreDepuis = now;
     }
 
-    /** Shot from beyond her own bow's reach, an archère takes the nearest post she can answer from. */
-    private void riposter(final Poste p, final AbstractEntityCitizen garde)
+    /**
+     * Shot from beyond her own bow's reach, an archère takes the nearest post she can answer from. The one who shoots is often her
+     * target already: a foe a block too far, on higher ground, is kept and never shot at.
+     */
+    private void riposter(final Poste p, final AbstractEntityCitizen garde, @Nullable final LivingEntity cible)
     {
-        if (!(garde.getLastHurtByMob() instanceof EntArcher tireuse) || !tireuse.isAlive())
+        if (!((cible == null ? garde.getLastHurtByMob() : cible) instanceof EntArcher tireuse) || !tireuse.isAlive())
         {
             return;
         }
         final double portee = portee(p, garde, tireuse);
-        if (garde.distanceTo(tireuse) <= portee)
+        if (garde.distanceTo(tireuse) <= portee - 1)
         {
             return;
         }

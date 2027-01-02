@@ -437,6 +437,14 @@ public final class DefenseTests
                 net.minecraft.world.item.Items.ARROW), null), tireuse[0]), 1);
           })
           .quand("la riposte", 20 * 20, () -> gardes.contains(tireuse[0].getLastHurtByMob()), () -> {
+              // A block too far: accepted as a target from the post, out of reach from where she stands
+              final AbstractEntityCitizen visee = gardes.stream().filter(LivingEntity::isAlive).findFirst().get();
+              s.poser(tireuse[0], s.x(visee) + 17, s.z(visee));
+              gardes.forEach(g -> ((EntityCitizen) g).getThreatTable().resetTable());
+              gardes.forEach(g -> ((EntityCitizen) g).getThreatTable().addThreat(tireuse[0], 5));
+              tireuse[0].setLastHurtByMob(null);
+          })
+          .quand("la riposte à un bloc près", 20 * 20, () -> gardes.contains(tireuse[0].getLastHurtByMob()), () -> {
           })
           .lancer();
     }
