@@ -99,6 +99,61 @@ public final class ArenaAccueilTests
         helper.succeed();
     }
 
+    private static void tuto(final ServerPlayer player)
+    {
+        player.server.getCommands().performPrefixedCommand(player.createCommandSourceStack(), "tuto arenes");
+    }
+
+    @GameTest(template = "empty", batch = BATCH + "_commande", timeoutTicks = 200)
+    public static void theCommandBringsTheWelcomeBack(final GameTestHelper helper)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        final ArenaDefinition arena = ArenaSessionTests.open(helper);
+        final ArenaLayout avant = ArenaLayouts.get(arena.id());
+        ArenaLayouts.override(arena.id(), ArenaLayouts.fromFile(arena.id()));
+        final ServerPlayer player = ArenaSessionTests.player(helper);
+        final ServerPlayer autre = ArenaSessionTests.player(helper);
+        final ArenaAccueil.Memoire memoire = ArenaAccueil.Memoire.get(server);
+        try
+        {
+            memoire.noter(player.getUUID(), true);
+            memoire.noter(autre.getUUID(), true);
+
+            // Outside any arena: only forgotten
+            recus(player);
+            tuto(player);
+            helper.assertTrue(!memoire.vu(player.getUUID()), "Hors arène : l'accueil n'est pas oublié");
+            helper.assertTrue(recus(player).isEmpty(), "Hors arène : un film est parti");
+            helper.assertTrue(memoire.vu(autre.getUUID()), "Un autre joueur a été touché");
+
+            // From a departure room: filmed at once
+            memoire.noter(player.getUUID(), true);
+            entrer(helper, player);
+            helper.assertTrue(recus(player).isEmpty(), "Accueil parti alors qu'il est vu");
+            tuto(player);
+            final List<ArenaAccueilPayload> rejoue = recus(player);
+            helper.assertTrue(rejoue.size() == 1 && rejoue.getFirst().plan() == 0, "Salle de départ : " + rejoue);
+            helper.assertTrue(!memoire.vu(player.getUUID()), "Salle de départ : pas oublié, un film coupé ne reviendrait pas");
+
+            // Out in the fight: only forgotten
+            memoire.noter(player.getUUID(), true);
+            player.setPos(player.getX(), player.getY() + 100, player.getZ());
+            tuto(player);
+            helper.assertTrue(!memoire.vu(player.getUUID()), "En combat : l'accueil n'est pas oublié");
+            helper.assertTrue(recus(player).isEmpty(), "En combat : un film est parti");
+        }
+        finally
+        {
+            ArenaSessions.exit(player, true);
+            memoire.noter(player.getUUID(), false);
+            memoire.noter(autre.getUUID(), false);
+            ArenaSessionTests.leave(player);
+            ArenaSessionTests.leave(autre);
+            ArenaLayouts.override(arena.id(), avant);
+        }
+        helper.succeed();
+    }
+
     @GameTest(template = "empty", batch = BATCH + "_admin", timeoutTicks = 200)
     public static void anUnseenAdminHasNoWelcome(final GameTestHelper helper)
     {
