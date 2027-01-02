@@ -667,6 +667,13 @@ public final class TutoShots
             Bandeaux.vider();
             Bandeaux.montrer("Tes habitants sont logés", "+1 caisse de bois", false);
         }));
+        targets.add(new UiScenarios.Target("tuto-bandeau-fin", SETTLE, () -> {
+            final Set<String> faites = new java.util.HashSet<>(Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE, Parcours.DECORE, Parcours.BILAN_ATTENDU));
+            apres(key, faites, Parcours.FIN);
+            mc.setScreen(null);
+            Bandeaux.vider();
+            Bandeaux.montrer("Tutoriel terminé", "Bourg-Épine tient debout ! La suite est facultative.", true);
+        }));
         // The visit of the counters top right, bubble by bubble
         for (int i = 0; i < Visite.etapes(0).size(); i++)
         {
