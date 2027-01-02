@@ -1,28 +1,25 @@
-# Une bataille de 20 troupes contre 14 gardes : MONDE=Guerre_fps, fait par tools/guerre_simple/monde_fps.txt.
-# « paix » et « ville » : même vue fixe. Pendant l'assaut, la vue se cale trois fois au-dessus d'une troupe : d'une version à
-# l'autre les troupes n'attaquent pas au même endroit, une vue fixe manquerait la bataille. Regarder les images avant les chiffres.
+# Une bataille de 20 troupes contre les gardes : MONDE=Guerre_fps, fait par tools/guerre_simple/monde_fps.txt.
+# « paix » et « ville » : vues fixes sans guerre. Ensuite l'assaut part, puis troupes et habitants sont posés face à face devant
+# une vue fixe : d'une version à l'autre ils ne se battent pas au même endroit, et il faut le même nombre de soldats à l'image.
+# Regarder les images avant les chiffres.
 mode spectator
 heure 6000
 tp 270 100 -660 180 40
 attendre 500
 image paix
 mesure paix 15 fixe
-tp 300 92 -690 -135 35
+tp 300 84 -706 0 45
 attendre 200
 image ville
 mesure ville 15 fixe
 dire war assault 12 8
-attendre 160
-dire execute at @e[type=interregne:legionnaire,limit=1,sort=arbitrary] run tp @s ~ ~18 ~-14 0 50
-attendre 60
-image approche
-mesure approche 6 fixe
-dire execute at @e[type=interregne:legionnaire,limit=1,sort=arbitrary] run tp @s ~ ~18 ~-14 0 50
-attendre 40
+attendre 200
+dire tp @e[type=interregne:legionnaire] 300 67 -690
+dire tp @e[type=interregne:archer] 300 67 -694
+dire tp @e[type=minecolonies:citizen,x=317,y=66,z=-724,distance=..120] 300 67 -682
+attendre 20
 image melee
-mesure melee 8 fixe
-dire execute at @e[type=interregne:legionnaire,limit=1,sort=arbitrary] run tp @s ~ ~18 ~-14 0 50
-attendre 40
-image melee2
-mesure melee2 8 fixe
-image fin
+mesure melee 6 fixe
+image melee_fin
+mesure melee2 6 fixe
+image melee2_fin
