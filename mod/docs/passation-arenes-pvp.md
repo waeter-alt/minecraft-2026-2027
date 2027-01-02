@@ -88,7 +88,7 @@ Contrôle 2 du 2026-12-10, d'environ 05 h 05 à 05 h 58 (UTC), depuis `mod/` du 
 5. **Croissant sans labyrinthe** (pistes de glisse) et **Ténèbres éclaircies** : à valider à l'œil.
 6. **Porte dorée sans objet rare**, et **pièges seulement aux Portes** hors du Piège : d'accord ?
 7. **Shader** : ajouter Solas à l'environnement dans un chantier à part ?
-8. **Prix des kits** (30 et 60 Influence) : toujours à valider.
+8. ~~Prix des kits~~ : plus de kits payants. Builds débloqués une fois pour toutes, 50 puis 100 Influence (`mode-pvp.md`, 4.2).
 9. **Croissant sans sol posé dessous** (ses crevasses restent ouvertes jusqu'à la hauteur de mort) : d'accord, ou faut-il un fond aux crevasses ?
 10. **Zones sûres habillées par arène** : aujourd'hui ce sont 4 pièces identiques d'une arène à l'autre (seuls les matériaux changent). Faut-il les décorer selon le thème de chaque arène, ici ou dans un autre chantier ?
 
@@ -184,7 +184,7 @@ Le chantier est découpé en 8 lots. **Duncan a choisi de faire les lots 1 à 4 
 | `f93e5c2e` | T11 | Une bannière sans soldats ou un soldat disparu laisse une trace dans le journal du serveur |
 | (ce commit) | Passation | Passation alignée sur le bilan vert du 2026-12-03 |
 
-Le code est dans `mod/src/main/java/fr/kodistan/interregne/arena/` (serveur, logique, entités, objets, bloc du socle) et `client/arena/` (HUD, annonceuse, écrans, rendus), plus quelques mixins dans `mixin/`. Les données sont dans `mod/src/main/resources/data/interregne/` : `dimension_type/`, `dimension/`, `worldgen/biome/`, `structure/arene/`, `arene/<id>.json`, `arene_kit/<id>.json`.
+Le code est dans `mod/src/main/java/fr/kodistan/interregne/arena/` (serveur, logique, entités, objets, bloc du socle) et `client/arena/` (HUD, annonceuse, écrans, rendus), plus quelques mixins dans `mixin/`. Les données sont dans `mod/src/main/resources/data/interregne/` : `dimension_type/`, `dimension/`, `worldgen/biome/`, `structure/arene/`, `arene/<id>.json`, `arene_build/<id>.json`, `arene_kit/base.json`.
 
 ## 3. Décisions prises, avec le pourquoi
 
@@ -194,7 +194,7 @@ Le code est dans `mod/src/main/java/fr/kodistan/interregne/arena/` (serveur, log
 - **Influence = gain fixe** par kill, série, shutdown et objectif, réglable dans la config, aux montants de la section 8 de la spéc (kill 5, première goutte 5, double/triple/quadra/penta 3/6/10/20, série 2, shutdown 8, renfort 2, objectif 5).
 - **Les arènes vivent dans des dimensions dédiées**, pas dans l'overworld.
 - **4 points d'apparition** aux points cardinaux de chaque arène, sans lien avec les colonies. **Mêlée générale** : les joueurs d'une même colonie ne se blessent pas, les alliés d'autres colonies si.
-- **Guichet tenu par un PNJ vendeur de kits**, à chacun des 4 spawns. Un kit de base gratuit, plus des builds payants. **Kit acheté pour la session.**
+- **Guichet tenu par un PNJ**, à chacun des 4 spawns. ~~Kits achetés pour la session~~ : remplacés par seize builds débloqués une fois pour toutes ; sans build, on garde une copie de son équipement (`mode-pvp.md`, 4.2 et 4.3).
 - **Objets communs** : munitions façon Quake, Hâte, Bond, Rage, Bouclier (Rage et Bouclier reviennent 3 min après le ramassage, sans annonce), batte de baseball, bannière de 3 renforts. Batte et renforts sont rares : socle doré dans les arènes fermées, largages dans les ouvertes. **Répartition fermées (Piège, Ténèbres, Abysses) / ouvertes (Croissant, Feu, Jungle, Portes) confirmée.**
 - **Cristal pour les kits de mêlée** (voleur, guerrier) : il raccourcit les temps de recharge, petit et gros cristal en proportion.
 - **Penta kill** : annonce écrite seule, avec un point de branchement pour un futur enregistrement « penta » (pas « sextuplé »).
@@ -217,12 +217,12 @@ Le code est dans `mod/src/main/java/fr/kodistan/interregne/arena/` (serveur, log
 - **Camps** : une équipe vanilla par colonie, contour à la couleur de sa colonie à travers les murs.
 - **Kill crédité au dernier frappeur** pendant 10 s.
 - **Anti-farm sans plafond** : rien pour une même victime retuée avant 2 min, pour une victime inactive depuis 30 s (seules ses **vraies entrées** comptent : paquet client, saut, changement d'emplacement, objet utilisé, coup donné ; ni la rotation vue par le serveur, ni une poussée, ni le recul), ni entre deux comptes de même IP publique.
-- **Prix des kits** : 30 Influence pour les kits « moyens », 60 pour l'élémentaliste. De la donnée (`data/interregne/arene_kit/*.json`), à équilibrer.
-- **Fenêtre du guichet** : le clic sur le guichetier pendant la protection d'apparition ouvre une fenêtre de 15 s pour choisir (la protection ne dure que 3 s) ; la protection n'est pas prolongée. *(Remplacé le 2026-12-10 : le guichet s'ouvre tant qu'on est dans sa zone sûre, section 0.2.)*
-- **Kits RPG absents du serveur de GameTests** : les GameTests injectent des kits de test en objets vanilla ; les vrais kits ne se vérifient qu'en jeu.
+- **Prix des builds** : 50 Influence pour débloquer, 100 pour améliorer (réglages `buildUnlockPrice` et `buildUpgradePrice`).
+- **Guichet** : ouvert tant qu'on est dans sa zone sûre, sans fenêtre ni délai entre deux changements. Retirer son build marche partout dans l'arène.
+- **Les mods RPG sont sur le serveur de GameTests** (`mod/env/mods.txt`) : les vrais builds y sont équipés et retirés (`ArenaBuildTests`, `ArenaOwnGearTests`).
 - **Guichetiers, socles et soldats non persistants**, reposés par `ensureFixtures` (à l'entrée d'un joueur puis toutes les 100 ticks) plutôt que de forcer le chargement des chunks.
 - Les modèles du guichetier, du socle, du cristal, de la bannière, du coffre et de la batte sont **provisoires** (JSON simples ou modèle vanilla, textures à nous). Blockbench MCP ne répondait pas pendant le chantier ; les modèles définitifs sont au lot 7. La batte est un objet plat tenu comme un outil, texture 16×16 peinte par `mod/tools/gen_batte_texture.py`.
-- **Menu des kits** : un nom de kit passe sur autant de lignes qu'il faut, jamais coupé. Quand la grille complète cacherait une rangée, les cartes passent en compact (sans l'icône de classe, marges et bouton plus bas).
+- ~~Menu des kits~~ : remplacé par l'écran des builds.
 
 ## 4. Ce qui reste, dans l'ordre
 
@@ -284,10 +284,10 @@ Cibles UiShot : `arene-respawn`, `arene-respawn-elimine-seul`, `arene-respawn-el
 
 1. **Sons libres** : valider la liste de `credits-sons.md` (section « Arène ») avant téléchargement. La source du « HOME RUN » (pack de voix d'annonceur sportif) n'a pas été écoutée : sa licence et la présence de la phrase sont à confirmer.
 2. **Modèles provisoires** de la batte (objet plat 16×16, ajouté après la vérification), du socle, du cristal, du coffre, de la bannière, du guichetier : les garder jusqu'au lot 7, ou relancer Blockbench pour des provisoires ?
-3. **Prix des kits** : 30 (moyen) et 60 (élémentaliste) Influence, base gratuite. À valider.
+3. ~~Prix des kits~~ : remplacés par les prix des builds, 50 et 100 Influence, à valider.
 4. **Proportion du cristal des kits de mêlée** : petit = 25 % de la recharge restante, gros = 100 %. À valider en jeu.
-5. ~~Menu des kits pendant le compte à rebours de réapparition~~ : réglé le 2026-12-31, le kit ne se change plus qu'au guichet.
-6. **Fenêtre du guichet** : 15 s après le clic, protection non prolongée. Ressenti à valider en jeu.
+5. ~~Menu des kits pendant le compte à rebours de réapparition~~ : réglé le 2026-12-31, tout se fait au guichet, sauf retirer son build.
+6. ~~Fenêtre du guichet~~ : n'existe plus.
 7. Le champ `bienvenue` des fichiers d'arène pointait vers un clip LoL ; il n'est plus utilisé. Le retirer, ou le garder pour plus tard ?
 8. Rythme des journées et sort des joueurs dans l'arène au changement de jour (réservé).
 9. Positions des Portes, caméra de mort, ressenti : à valider en jeu (réservé).
@@ -328,7 +328,9 @@ En jeu (opérateur, ou monde solo avec les commandes autorisées) :
 | `/arene dev largage` / `/arene dev largage ici` | largage immédiat à une des zones / le coffre au sol à côté de soi |
 | `/arene dev donner batte`, `donner banniere`, `donner cristal_petit`, `donner cristal_gros` | objets rares et cristaux tout de suite |
 | `/arene dev bonus hate\|bond\|rage\|bouclier` | applique un bonus |
-| `/arene dev guichet` | ouvre la fenêtre du guichet sans la condition de protection |
+| `/arene dev guichet` | ouvre l'écran des builds là où l'on est, hors de sa salle aussi, jusqu'à la mort suivante |
+| `/arene dev builds debloquer [1\|2]` | tous les builds débloqués au niveau 1 (ou 2), sans payer |
+| `/arene dev builds oublier` | oublie tous ses achats de builds |
 
 Réglages utiles pour le test (section `arena` de la config serveur : `mod/run/client/config/interregne-server.toml` pour le client de test en solo, `mod/run/server/config/interregne-server.toml` pour le serveur à deux comptes ; jeu fermé ; rien à changer pour la section 11) : `sameVictimSeconds` (mis à 0 par `serveurArene` sur le serveur à deux comptes), `afkSeconds`, `reapparitionSeconds`, `airdropMinutes`, `goldPedestalMinutes`, et les montants d'Influence.
 
@@ -355,7 +357,7 @@ Préparation : serveur et clients lancés comme en section 10 (`sameVictimSecond
 6. **Multi-kill et série** : enchaîner des kills (avec un troisième compte si possible, le multi-kill ne compte que des victimes distinctes) ; annonces DOUBLÉ… et SÉRIE MEURTRIÈRE…, PENTAKILL en texte seul ; une série de 3 interrompue donne INTERRUPTION.
 7. **Mort et réapparition** : « Éliminé » et le nom du tueur sur le lieu de la mort, puis la caméra s'envole et tourne d'une salle à l'autre (Q / D) ; à 5 s elle plonge vers la salle choisie et le joueur s'y retrouve, sans limite de temps ; il en sort quand il veut. Le kit ne se change qu'au guichet.
 8. **Contour des alliés** (le seul test qui demande une colonie commune : Duncan fonde une colonie en jeu et ajoute Luca comme membre depuis l'hôtel de ville, comme le ferait un joueur ; les deux quittent puis rejoignent l'arène) : même colonie → contour à sa couleur à travers les murs ; autre colonie → aucun ; allié mort → contour coupé ; après la sortie → plus rien. Même colonie → aucun dégât entre eux.
-9. **Guichet et kits** : clic droit sur le guichetier juste après la réapparition → menu des kits, prix dans le bouton ; achat avec assez d'Influence, refus sans assez ; le kit acheté revient gratuitement à chaque réapparition, et disparaît à la sortie ; vérifier que les vrais kits RPG (sorts, grimoire, runes) marchent, ce que les GameTests ne peuvent pas faire.
+9. **Guichet et builds** : clic droit sur le guichetier de sa salle, écran des builds, prix dans le bouton ; débloquer un build avec assez d'Influence, refus sans assez ; il revient à chaque réapparition et à la partie suivante. « Reprendre mon équipement » en plein combat : on retrouve une copie de ses affaires ; à la sortie, les vraies sont intactes, sac à dos compris.
 10. **Socles et munitions** : ramasser en passant, rayon de couleur, anneau de retour ; munitions en bas à droite, rouges sous 20 % ; cristaux lâchés à la mort de l'autre ; cristal sur voleur ou guerrier : recharges raccourcies.
 11. **Bonus** : `/arene dev bonus rage` dans un couloir bas des Portes (taille plafonnée, pas d'étouffement, tremblement chez l'autre joueur), `bouclier` (absorbe puis se brise), `hate`, `bond`.
 12. **Batte** : `/arene dev donner batte` ; charge (vibre, brille), coup sur l'autre : arrêt sur image puis éjection ; cercle orange puis rouge autour du viseur, aussi en vue épaule ; « HOME RUN » en grand au-dessus du viseur, sur les deux écrans, au moment du coup ; batte cassée après un coup ou 30 s, l'objet d'avant revient. Rendu provisoire : batte plate à notre texture.
@@ -394,14 +396,14 @@ Légende : **fait** (codé et prouvé par test ou capture) ; **écart** (fait au
 | 4.1 Guichetier à nous, immobile, invulnérable, non persistant, posé et retiré | fait | `theClerksArePutBackAndTakenAwayAtTheClosing` (posé, reposé sans doublon, retiré) |
 | 4.1 Modèle provisoire, rendu séparé | fait | `VendorRenderer`, texture à nous ; modèle Blockbench au lot 7 |
 | 4.2 Grille de cartes, prix dans le bouton, vert/gris, « avoir/coût » en rouge | fait | UiShot `arene-guichet*`, zéro `!` ; cartes compactes à `854x480@2` |
-| 4.2 Kit donné à l'entrée et à la réapparition | fait | `aBoughtKitComesBackAfterADeathWithoutPayingAgain` |
+| 4.2 Build donné à l'entrée et à la réapparition | fait | `ArenaBuildTests.aBuildIsPaidOnceAndKept`, `equippingIsForTheCounterOfOnesRoom` |
 | 4.2 Changement depuis l'écran de réapparition | retiré le 2026-12-31 (décision de Duncan) | |
-| 4.2 Changement au guichet seulement pendant la protection, délai 30 s | fait, écart voulu | fenêtre de 15 s ouverte par le clic pendant la protection (`theCounterWindowOutlivesTheProtectionAndTheCooldownHolds`) ; question 7.6 |
-| 4.2 Munitions conservées et plafonnées au changement | fait | `theCounterSwapsTheKitAndKeepsTheAmmunition` |
-| 4.2 Acheté pour la session, `Influence.tryRemove` | fait | `notEnoughInfluenceIsRefused`, `theExitForgetsTheKitsAndLosesNothing`, JUnit `InfluenceTryRemoveTest` |
-| 4.3 Kits en données, objet inconnu → kit désactivé, incassable | fait | JUnit `ArenaKitTest` ; 8 kits actifs |
-| 4.3 Kits RPG avec leurs sorts | fait, en jeu | `theKitsCarryTheirClassSpells` (avec kits de test) ; vrais kits en jeu |
-| 4.3 Munition des kits voleur/guerrier | fait | mode « recharge » (décision de Duncan) |
+| 4.2 Équiper au guichet de sa salle, retirer partout | fait | `equippingIsForTheCounterOfOnesRoom`, `takingTheBuildOffWorksAnywhere` |
+| 4.2 Munitions conservées et plafonnées au changement | sans objet | plus de munitions depuis le 2026-12-11 |
+| 4.2 Débloqué une fois pour toutes, `Influence.trySpend` | fait | `aBuildIsPaidOnceAndKept`, `notEnoughInfluenceTouchesNothing`, `twentyRequestsInATickPayOnce` |
+| 4.3 « Mon équipement » en copies, kit de base sinon | fait | `ArenaOwnGearTests`, JUnit `ArenaKitTest` |
+| 4.3 Builds avec leurs sorts | fait, en jeu | `ArenaBuildItemsTests.everyLentWeaponShowsItsSpells` |
+| 4.3 Munition des kits voleur/guerrier | sans objet | plus de munitions |
 
 ### §5 Lot 3 : objets communs
 
@@ -461,7 +463,7 @@ Légende : **fait** (codé et prouvé par test ou capture) ; **écart** (fait au
 | Point de la spéc | État | Preuve ou écart |
 |---|---|---|
 | 7.1 Fichier d'arène (guichets, socles, zones de largage, type, `bienvenue`) | fait | `ArenaDefinition`, `ArenaDataTest` ; `bienvenue` lu sans effet |
-| 7.2 Fichier de kit (nom, icône, prix, ordre, munition, cases) | fait, ajout | `munition: {"recharge": true}` ajouté pour les kits de mêlée ; `ArenaKitTest` |
+| 7.2 Fichier du kit de base | fait | `ArenaKitTest` ; les autres kits sont devenus des builds (`arene_build/`) |
 
 ### §8 Réglages
 
@@ -476,7 +478,7 @@ Légende : **fait** (codé et prouvé par test ou capture) ; **écart** (fait au
 |---|---|
 | JUnit `ArenaRotationTest`, `ArenaScoreTest`, `ArenaStashStateTest`, `ArenaDataTest`, `AmmoTest`, `BatTest`, `RageScaleTest`, `ZoneTrackerTest`, `AnnouncerKeysTest`, `ArenaDeathFocusTest`, `ArenaOutlineTest` | fait, tous verts (289 tests JUnit en tout) |
 | GameTests : pose, entrée/sortie, grille et curseur, plantages, vraie mort, colonie, mort d'arène, chute, changement de dimension, tir ami, sorts de zone, crédit, déconnexion, gardes | fait (`ArenaImportTests`, `ArenaSessionTests`, `ArenaCombatTests`, `ArenaWorldGuardTests`) |
-| GameTests guichet (achat, refus, hors protection, munitions) | fait (`ArenaKitTests`, 8 tests) |
+| GameTests guichet (déblocage, refus, lieux, affaires rendues) | fait (`ArenaBuildTests`, `ArenaOwnGearTests`, `ArenaKitTests`) |
 | GameTests socles (ramassage, minuteur, plafond) | fait (`ArenaPickupTests`) |
 | GameTests Rage et Bouclier (retrait fin/mort/sortie, couloir de 2 blocs) | fait (`ArenaBonusTests`) |
 | GameTests batte (mise de côté, casse après un coup, à 30 s) | fait (`ArenaBatTests`, 7 tests), verts aux 3 passages du bilan |

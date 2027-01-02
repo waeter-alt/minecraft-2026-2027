@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.block.PedestalBeam;
 import fr.kodistan.interregne.arena.objective.ArenaObjectives;
+import fr.kodistan.interregne.client.arena.match.Objectifs;
 import fr.kodistan.interregne.network.ArenaGimmickPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -14,9 +15,6 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BeaconRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.block.Blocks;
@@ -38,8 +36,9 @@ import java.util.Map;
 
 /**
  * The capture zones in the world (retours 3, critère 5; mod/docs/arenes-retours-3/zones.md): the floor tinted in the
- * colour of who holds it, a lit edge, a see-through wall of light seen from far, the capture filling the foot of that
- * wall and an arc on the floor, and a thin column up to the first ceiling.
+ * colour of the match panel ({@link Objectifs}), a lit edge, a see-through wall of light seen from far, the capture
+ * filling the foot of that wall and an arc on the floor, and a thin column up to the first ceiling. Seen from inside only the
+ * floor is left: through the wall the whole fight was in its colour.
  * <p>
  * Drawn with the vanilla translucent beacon beam and a white texture of ours: no shader of ours, a player's shader pack
  * (Iris) lights it like a beacon's beam and keeps its colour and opacity.
@@ -93,32 +92,24 @@ public final class ZoneRenderer
         {
             return List.of();
         }
-        final Map<Integer, Float> heights = new HashMap<>();
-        final ListTag details = state.extra().getList(ArenaObjectives.EXTRA_LIST, Tag.TAG_COMPOUND);
-        for (int i = 0; i < details.size(); i++)
-        {
-            final CompoundTag tag = details.getCompound(i);
-            if (tag.contains("hauteur"))
-            {
-                heights.put(tag.getInt("i"), tag.getFloat("hauteur"));
-            }
-        }
-        final List<ObjectiveHud.Row> rows = ObjectiveHud.rows(state);
         final List<Zone> zones = new ArrayList<>();
-        for (int i = 0; i < rows.size(); i++)
+        for (final Objectifs.Vu vu : Objectifs.lire(state))
         {
-            final ObjectiveHud.Row row = rows.get(i);
-            final ArenaGimmickPayload.Objective objective = row.objective();
-            if (!ArenaObjectives.ZONE.equals(objective.type()) || row.radius() <= 0)
+            if (ArenaObjectives.ZONE.equals(vu.objectif().type()) && vu.rang().radius() > 0)
             {
-                continue;
+                zones.add(zone(vu));
             }
-            final ZoneStyle.State style = ZoneStyle.state(row.waiting(), objective.contested(), !objective.holderName().isEmpty(),
-              ObjectiveHud.ownSide(objective));
-            zones.add(new Zone(objective.id() + "@" + BlockPos.containing(objective.pos()).toShortString(), objective.pos(), (float) row.radius(),
-              heights.getOrDefault(i, 4F), row.waiting() ? 0F : objective.progress(), style));
         }
         return zones;
+    }
+
+    /** Its colour is the panel's and the marker's: who stands in it decides, not whose bar it still is. */
+    static Zone zone(final Objectifs.Vu vu)
+    {
+        final ObjectiveHud.Row row = vu.rang();
+        final ArenaGimmickPayload.Objective objective = vu.objectif();
+        return new Zone(objective.id() + "@" + BlockPos.containing(objective.pos()).toShortString(), objective.pos(), (float) row.radius(),
+          (float) row.height(), row.waiting() ? 0F : objective.progress(), vu.etat().style());
     }
 
     @SubscribeEvent
@@ -154,7 +145,8 @@ public final class ZoneRenderer
         for (final Zone zone : zones)
         {
             // It shows the way from afar: inside, it would only stand in front of the crosshair
-            if (zone.state() == ZoneStyle.State.WAITING || within(camera, zone))
+            final float outside = outside(camera, zone);
+            if (zone.state() == ZoneStyle.State.WAITING || outside <= 0F)
             {
                 continue;
             }
@@ -163,7 +155,7 @@ public final class ZoneRenderer
             pose.pushPose();
             pose.translate(zone.centre().x - 0.5 - camera.x, zone.centre().y + ground.centre() - camera.y, zone.centre().z - 0.5 - camera.z);
             BeaconRenderer.renderBeaconBeam(pose, buffers, BeaconRenderer.BEAM_LOCATION, partial, 1F, level.getGameTime(), 0, ground.column(),
-              0xFF000000 | rgb, 0.2F, 0.36F);
+              0xFF000000 | rgb, 0.2F * outside, 0.36F * outside);
             pose.popPose();
         }
         buffers.endBatch(RenderType.beaconBeam(BeaconRenderer.BEAM_LOCATION, false));
@@ -175,26 +167,25 @@ public final class ZoneRenderer
         {
             final float shown = ZoneStyle.towards(SHOWN.getOrDefault(zone.key(), zone.progress()), zone.progress(), seconds);
             SHOWN.put(zone.key(), shown);
-            final boolean inside = within(camera, zone);
             pose.pushPose();
             pose.translate(zone.centre().x - camera.x, zone.centre().y - camera.y, zone.centre().z - camera.z);
-            draw(out, pose.last(), zone, ground(level, zone), shown, ZoneStyle.alpha(zone.state(), millis), inside);
+            draw(out, pose.last(), zone, ground(level, zone), shown, ZoneStyle.alpha(zone.state(), millis), outside(camera, zone));
             pose.popPose();
         }
         buffers.endBatch(type);
     }
 
-    static boolean within(final Vec3 camera, final Zone zone)
+    private static float outside(final Vec3 camera, final Zone zone)
     {
-        return ZoneStyle.inside(camera.x, camera.y, camera.z, zone.centre().x, zone.centre().y, zone.centre().z, zone.radius(), zone.height());
+        return ZoneStyle.outside(camera.x, camera.y, camera.z, zone.centre().x, zone.centre().y, zone.centre().z, zone.radius(), zone.height());
     }
 
     private static void draw(final VertexConsumer out, final PoseStack.Pose pose, final Zone zone, final Ground ground, final float progress,
-      final float alpha, final boolean inside)
+      final float alpha, final float outside)
     {
         final int rgb = zone.state().rgb();
         final float r = zone.radius();
-        final float floorAlpha = (zone.state() == ZoneStyle.State.FREE ? 0.3F : 0.42F) * (inside ? 0.7F : 1F) * alpha;
+        final float floorAlpha = (zone.state() == ZoneStyle.State.FREE ? 0.3F : 0.42F) * (0.6F + 0.4F * outside) * alpha;
         final int floor = ZoneStyle.argb(rgb, floorAlpha);
         for (final Cell cell : ground.cells())
         {
@@ -211,10 +202,9 @@ public final class ZoneRenderer
         final int filled = ZoneStyle.filled(progress, SEGMENTS);
         final int light = ZoneStyle.whiten(rgb, 0.3F);
         final int edge = ZoneStyle.argb(light, 0.95F * alpha);
-        final int arcDone = ZoneStyle.argb(ZoneStyle.whiten(rgb, 0.45F), 0.92F * alpha);
-        final int arcLeft = ZoneStyle.argb(rgb, 0.22F * alpha);
-        // Seen from inside, the wall leaves the fight readable
-        final float wall = alpha * (inside ? 0.35F : 1F);
+        final int arcDone = ZoneStyle.argb(ZoneStyle.whiten(rgb, 0.45F), (0.22F + 0.7F * outside) * alpha);
+        final int arcLeft = ZoneStyle.argb(rgb, 0.22F * outside * alpha);
+        final float wall = alpha * outside;
         for (int i = 0; i < SEGMENTS; i++)
         {
             final double a0 = Math.PI * 2 * i / SEGMENTS;
@@ -231,6 +221,10 @@ public final class ZoneRenderer
             {
                 flat(out, pose, x0, z0, x1, z1, r * ARC_IN, r * ARC_OUT, ground.arc()[i] + LIFT + 0.01F, ground.arc()[i + 1] + LIFT + 0.01F,
                   done ? arcDone : arcLeft);
+            }
+            if (wall <= 0F)
+            {
+                continue;
             }
             // The foot of the wall: the bar of the capture, bright where it is filled
             final int foot = ZoneStyle.argb(done ? ZoneStyle.whiten(rgb, 0.45F) : rgb, (done ? 0.95F : filled > 0 ? 0.3F : 0.7F) * wall);

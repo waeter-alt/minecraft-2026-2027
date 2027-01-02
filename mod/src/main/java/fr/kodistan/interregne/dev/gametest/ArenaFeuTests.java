@@ -13,6 +13,7 @@ import fr.kodistan.interregne.arena.ArenaLayouts;
 import fr.kodistan.interregne.arena.ArenaScoring;
 import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.arena.entity.ArenaLavaBomb;
+import fr.kodistan.interregne.arena.Arenas;
 import fr.kodistan.interregne.arena.gimmick.ArenaEventClock;
 import fr.kodistan.interregne.arena.gimmick.FeuGimmick;
 import fr.kodistan.interregne.arena.gimmick.FeuParts;
@@ -454,6 +455,20 @@ public final class ArenaFeuTests
      * (nothing flows out); at the end every cell is air again and the lava at rest is still there. A source left in a
      * bed (a crash) is taken away by the opening.
      */
+    /** From the Eruption's notice on, the Forge of the basement calls nobody; the two dry ones still do. */
+    @GameTest(template = "empty", batch = "arene_feu_menace")
+    public static void onlyTheBasementsForgeIsDeadlyInAnEruption(final GameTestHelper helper)
+    {
+        final ArenaLayout real = ArenaLayouts.get(Arenas.get("feu"));
+        final ArenaEventClock.Status notice = new ArenaEventClock.Status(FeuGimmick.ERUPTION, ArenaEventClock.Phase.WARNING, 50, 100);
+        for (final BlockPos forge : real.objectives().get(0).positions())
+        {
+            helper.assertTrue(FeuGimmick.INSTANCE.menaces(real, notice, forge) == forge.getY() < 80, "Forge mal jugée au préavis : " + forge);
+            helper.assertFalse(FeuGimmick.INSTANCE.menaces(real, ArenaEventClock.Status.REST, forge), "Forge dite mortelle au repos : " + forge);
+        }
+        helper.succeed();
+    }
+
     @GameTest(template = "empty", batch = "arene_feu_eruption", timeoutTicks = 500)
     public static void theEruptionRaisesTheLavaThenTakesItBack(final GameTestHelper helper)
     {

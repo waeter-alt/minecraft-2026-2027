@@ -30,11 +30,12 @@ public record ArenaEventPayload(Kind kind, UUID killer, String killerName, int k
      * Sent by its rank: new kinds go at the end only. The lots 5 to 8 ones: {@code OBJECTIVE} (an objective taken: the
      * killer fields are who took it, {@code victimName} the objective's id), {@code BOUNTY} (the leader with a bounty
      * killed: killer and victim as for a kill), {@code EVENT} (a periodic event announced: nobody, {@code victimName} the
-     * event's id), {@code TRAP_KILL} (a kill by a trap: the killer pulled the lever).
+     * event's id), {@code TRAP_KILL} (a kill by a trap: the killer pulled the lever). {@code MINUIT}: the arena changes at
+     * midnight and sends everyone home (nobody, see {@link #secondsToMidnight()}).
      */
     public enum Kind
     {
-        KILL, FIRST_BLOOD, SHUTDOWN, AIRDROP, OBJECTIVE, BOUNTY, EVENT, TRAP_KILL
+        KILL, FIRST_BLOOD, SHUTDOWN, AIRDROP, OBJECTIVE, BOUNTY, EVENT, TRAP_KILL, MINUIT
     }
 
     public static final UUID NOBODY = new UUID(0, 0);
@@ -79,6 +80,18 @@ public record ArenaEventPayload(Kind kind, UUID killer, String killerName, int k
     public static ArenaEventPayload event(final String id)
     {
         return new ArenaEventPayload(Kind.EVENT, NOBODY, "", -1, NOBODY, id, -1, 0, 0, false, false);
+    }
+
+    /** The day ends in {@code seconds}: the arena changes and everyone inside is sent home. */
+    public static ArenaEventPayload midnight(final int seconds)
+    {
+        return new ArenaEventPayload(Kind.MINUIT, NOBODY, "", -1, NOBODY, Integer.toString(seconds), -1, 0, 0, false, false);
+    }
+
+    /** Seconds left before midnight when a {@code MINUIT} was sent. */
+    public int secondsToMidnight()
+    {
+        return kind == Kind.MINUIT ? Integer.parseInt(victimName) : 0;
     }
 
     /** What an {@code OBJECTIVE} or {@code EVENT} is about: the objective's or the event's id. */

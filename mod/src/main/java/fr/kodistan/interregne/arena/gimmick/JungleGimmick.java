@@ -197,7 +197,7 @@ public final class JungleGimmick implements ArenaGimmick
     public List<ArenaEventClock.Spec> events()
     {
         return List.of(ArenaEventClock.Spec.around(STORM, Config.ARENA_JUNGLE_STORM_PERIOD.get(), Config.ARENA_EVENT_JITTER.get(),
-          Config.ARENA_EVENT_WARNING_SECONDS.get(), Config.ARENA_JUNGLE_STORM_DURATION.get()));
+          Config.ARENA_EVENT_NOTICE_SECONDS.get(), Config.ARENA_JUNGLE_STORM_DURATION.get()));
     }
 
     @Override

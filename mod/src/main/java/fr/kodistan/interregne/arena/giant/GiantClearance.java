@@ -3,6 +3,7 @@ package fr.kodistan.interregne.arena.giant;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaDefinition;
 import fr.kodistan.interregne.arena.ArenaImporter;
+import fr.kodistan.interregne.arena.ArenaRuntime;
 import fr.kodistan.interregne.arena.Arenas;
 import fr.kodistan.interregne.arena.RageScale;
 import net.minecraft.core.BlockPos;
@@ -182,7 +183,9 @@ public final class GiantClearance
         {
             if (survey.importing == null)
             {
-                survey.importing = ArenaImporter.start(server, arena, null);
+                // Measured on the open arena too: it closes for the time of the placing, then opens again
+                survey.importing = ArenaRuntime.reimport(server, arena, result -> {
+                });
             }
             if (!survey.importing.done())
             {

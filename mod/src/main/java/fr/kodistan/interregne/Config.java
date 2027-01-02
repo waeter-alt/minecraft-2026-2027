@@ -816,9 +816,17 @@ public final class Config
       .comment("Influence for an arena objective that does not say")
       .defineInRange("influenceObjectiveDefault", 5, 0, 1000);
 
-    public static final ModConfigSpec.IntValue ARENA_KIT_SWAP_COOLDOWN_SECONDS = BUILDER
-      .comment("Shortest time between two kit changes at the counter")
-      .defineInRange("kitSwapCooldownSeconds", 30, 0, 600);
+    public static final ModConfigSpec.IntValue ARENA_BUILD_UNLOCK_PRICE = BUILDER
+      .comment("Influence to unlock an arena build, paid once by the player's town")
+      .defineInRange("buildUnlockPrice", 50, 0, 100000);
+
+    public static final ModConfigSpec.IntValue ARENA_BUILD_UPGRADE_PRICE = BUILDER
+      .comment("Influence to bring an arena build to its second level, paid once by the player's town")
+      .defineInRange("buildUpgradePrice", 100, 0, 100000);
+
+    public static final ModConfigSpec.IntValue ARENA_PLACE_BUDGET_MS = BUILDER
+      .comment("Milliseconds of each server tick an arena being placed may take")
+      .defineInRange("placeBudgetMs", 8, 1, 50);
 
     public static final ModConfigSpec.IntValue ARENA_CRYSTAL_RESPAWN_SMALL_SECONDS = BUILDER
       .comment("A small heart pedestal is full again this long after being picked up")
@@ -968,9 +976,10 @@ public final class Config
       .comment("Length of a Frenzy")
       .defineInRange("frenzySeconds", 90, 1, 600);
 
-    public static final ModConfigSpec.IntValue ARENA_EVENT_WARNING_SECONDS = BUILDER
-      .comment("Warning before an arena event (announcement and countdown)")
-      .defineInRange("eventWarningSeconds", 5, 0, 60);
+    /** Not the old key with another default: the server files already written keep their value of 5. */
+    public static final ModConfigSpec.IntValue ARENA_EVENT_NOTICE_SECONDS = BUILDER
+      .comment("Notice before an arena event (announcement and countdown)")
+      .defineInRange("eventNoticeSeconds", 10, 0, 60);
 
     public static final ModConfigSpec.DoubleValue ARENA_EVENT_JITTER = BUILDER
       .comment("Random spread of the time between two arena events, as a share of the period (0.2 = 20 % either way)")

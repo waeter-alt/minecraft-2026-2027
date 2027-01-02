@@ -5,7 +5,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -33,12 +32,6 @@ public final class ArenaPedestalDraw
         Family(final int color)
         {
             this.color = color;
-        }
-
-        /** The family's name in translation keys: {@code interregne.arena.pedestal.family.<id>}. */
-        public String id()
-        {
-            return name().toLowerCase(Locale.ROOT);
         }
     }
 

@@ -3,6 +3,7 @@ package fr.kodistan.interregne.client.arena.accueil;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.entity.ArenaVendor;
 import fr.kodistan.interregne.client.arena.ClientArena;
+import fr.kodistan.interregne.client.arena.HudPart;
 import fr.kodistan.interregne.client.arena.cine.CameraArene;
 import fr.kodistan.interregne.network.ArenaAccueilPayload;
 import fr.kodistan.interregne.network.ArenaAccueilVuPayload;
@@ -69,6 +70,22 @@ public final class Accueil
         demandeAt = Util.getMillis();
         pretAt = 0;
         prets = null;
+    }
+
+    /** What the clerk's bubble draws, for the arena's HUD. */
+    public static HudPart bulle()
+    {
+        return new GuichetGuide.Bulle();
+    }
+
+    /** UiShot: the clerk's arrow and bubble in that room, as after the welcome; the player must stand in it. */
+    public static void demoGuichet(final String arene, final String cote)
+    {
+        final Plans plans = Plans.lire(arene, cote, Minecraft.getInstance().player);
+        if (plans != null)
+        {
+            GuichetGuide.montrer(plans);
+        }
     }
 
     public static boolean enCours()

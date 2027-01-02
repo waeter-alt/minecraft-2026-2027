@@ -10,7 +10,6 @@ import com.mojang.blaze3d.platform.NativeImage;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.mixin.client.MouseHandlerJoueurAccess;
 import fr.kodistan.interregne.client.camera.AerialCamera;
-import fr.kodistan.interregne.client.arena.ArenaDeathCamera;
 import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
@@ -86,7 +85,6 @@ import java.util.Locale;
  * slot 0-8     look yaw pitch     walk ticks     sneak on|off
  * liste name                   (like shot, the player list open: the Tab key)
  * shot name                    (playdriver/out/name.png)      state      inv      close      log text
- * escrevive                    (Escape on the kit menu in the very frame an arena respawn arrives, before the screen ticks)
  * tuto on|off                  (the tutorial's overlay, HUD card and arrows; off by default in a driven client)
  * useent text                  (right-click the nearest entity within 6 blocks whose type id or shown name contains text: shops, NPCs)
  * mine x y z                   (left-click and hold on that block until it breaks or the server refuses, 10 s at most)
@@ -123,9 +121,6 @@ public final class PlayDriver
     private static int                 barPrevMark;
     private static final List<Seen>    DRAWING  = new ArrayList<>();
     private static List<Seen>          lastFrame = List.of();
-
-    /** « escrevive » armed: waiting for the respawn with the kit menu open. */
-    private static boolean escapeOnRevive;
 
     private static Boolean active;
     private static String  current;
@@ -206,10 +201,6 @@ public final class PlayDriver
         }
     }
 
-    /**
-     * A player's key comes between two ticks, our orders during one: the only way to press Escape between the respawn
-     * packet and the kit menu's next tick, where the menu used to give back a respawn screen nothing closed any more.
-     */
     @SubscribeEvent
     public static void onFrame(final RenderFrameEvent.Pre event)
     {
@@ -221,17 +212,6 @@ public final class PlayDriver
                 IMAGES.add(t - derniereImage);
             }
             derniereImage = t;
-        }
-        if (escapeOnRevive && !ArenaDeathCamera.active())
-        {
-            escapeOnRevive = false;
-            final Screen screen = Minecraft.getInstance().screen;
-            final boolean inTime = screen != null && screen.getClass().getSimpleName().equals("ArenaKitScreen");
-            log("[escrevive] " + (inTime ? "échap dans l'intervalle" : "trop tard, écran " + describe(screen)));
-            if (inTime)
-            {
-                screen.keyPressed(256, 0, 0);
-            }
         }
     }
 
@@ -580,9 +560,6 @@ public final class PlayDriver
                 {
                     mc.screen.keyReleased(Integer.parseInt(a[0]), 0, mods);
                 }
-                return "ok";
-            case "escrevive":
-                escapeOnRevive = true;
                 return "ok";
             case "tape":
                 // A real key press, as GLFW hands it to the game (GLFW code), held three ticks unless told otherwise
