@@ -612,7 +612,7 @@ public final class Montures
         }
         if (enAssaut(player))
         {
-            return "Ta monture ne peut pas te rejoindre pendant un assaut.";
+            return "Ta monture ne peut pas te rejoindre pendant une bataille.";
         }
         final var dimension = player.level().dimension();
         // The dungeons are dimensions of their own, as the arenas are: a horse only comes in the three worlds of the game

@@ -105,7 +105,7 @@ for arme in ("arc", "sort"):
     coup(1, "605.5 38 90.5", "610.5 38 90.5", -90, arme, False, f"en paix, par-dessus la frontière : {arme} de Duncan", f"front-{arme}-1")
 a("""== Assaut de Sandbox (Duncan) sur Valombre (Luca)
 rcon war assaut-de 1 2 2 0
-ok-rcon Assaut lancé :: assaut engagé
+ok-rcon Attaque lancée :: assaut engagé
 # La bataille commence une fois le terrain chargé et le point de départ trouvé
 1: wait 200
 # Sans défenseur, deux soldats prennent l'hôtel de ville en une demi-minute et la guerre finit avant les tirs : ils attendent

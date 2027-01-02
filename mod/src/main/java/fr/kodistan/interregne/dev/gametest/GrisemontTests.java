@@ -346,9 +346,12 @@ public final class GrisemontTests
         final WarRecapPayload recap = new WarRecapPayload(true, WarRecapPayload.CONQUETE, "Ici", "Grisemont", BannerPatternLayers.EMPTY,
           BannerPatternLayers.EMPTY, 1200, 5, 2, 3, 40, 6, 0, 10, 0);
         final ServerPlayer avant = ArenaSessionTests.join(helper, profil);
+        // The course is paid first, in the same tick
+        Effondrement.finApresBilan(server, avant, "Ici");
         Effondrement.bilanApres(server, avant, recap);
         helper.runAfterDelay(20, () -> {
             helper.assertTrue(bilans(avant) == 0, "le bilan s'ouvre avant la fin de la chute");
+            helper.assertTrue(!finDite(avant, true), "« Tutoriel terminé » passe avant le bilan");
             ArenaSessionTests.leave(avant);
             Effondrement.relire(server);
         });
@@ -360,6 +363,7 @@ public final class GrisemontTests
         helper.runAfterDelay(710, () -> helper.assertTrue(bilans(apres[0]) == 0, "le bilan part pendant l'entrée en jeu"));
         helper.runAfterDelay(800, () -> {
             helper.assertTrue(bilans(apres[0]) == 1, bilans(apres[0]) + " bilans reçus au retour");
+            helper.assertTrue(finDite(apres[0], false), "« Tutoriel terminé » n'est pas dit après le bilan");
             Effondrement.relire(server);
         });
         helper.runAfterDelay(900, () -> {
@@ -373,6 +377,28 @@ public final class GrisemontTests
     private static List<Object> recus(final ServerPlayer joueur)
     {
         return List.copyOf(((EmbeddedChannel) joueur.connection.getConnection().channel()).outboundMessages());
+    }
+
+    /** Told the end of the tutorial: at all, or only once its recap was sent. */
+    private static boolean finDite(final ServerPlayer joueur, final boolean meme)
+    {
+        final List<Object> recus = recus(joueur);
+        int bilan = meme ? 0 : Integer.MAX_VALUE;
+        for (int i = 0; i < recus.size(); i++)
+        {
+            if (recus.get(i) instanceof ClientboundCustomPayloadPacket c)
+            {
+                if (c.payload() instanceof WarRecapPayload)
+                {
+                    bilan = Math.min(bilan, i);
+                }
+                else if (c.payload() instanceof fr.kodistan.interregne.network.BandeauPayload b && b.titre().equals("Tutoriel terminé"))
+                {
+                    return i >= bilan;
+                }
+            }
+        }
+        return false;
     }
 
     private static int bilans(final ServerPlayer joueur)

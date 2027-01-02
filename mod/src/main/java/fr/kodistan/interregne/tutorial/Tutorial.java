@@ -1008,7 +1008,7 @@ public final class Tutorial
             }
             else
             {
-                // « Tutoriel terminé » was said at the victory (fin below)
+                // « Tutoriel terminé » was said after the victory (fin below)
                 final String gain = TutorialRewards.ligne(objectif.id());
                 if (gain != null && !gain.isEmpty())
                 {
@@ -1022,7 +1022,8 @@ public final class Tutorial
             }
             if (fin)
             {
-                banner(player, "Tutoriel terminé", colony.getName() + " tient debout ! La suite est facultative.", true);
+                // After the recap of the rival taken, which waits for its town to fall
+                Effondrement.finApresBilan(server, player, colony.getName());
             }
         }
     }

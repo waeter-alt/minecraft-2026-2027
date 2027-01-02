@@ -50,7 +50,7 @@ public final class DepotCollect
 
     private static final Map<UUID, Start> STARTS = new ConcurrentHashMap<>();
 
-    public static final String ASSAULT      = "Assaut en cours : les caisses restent dans la réserve jusqu'à la fin de l'assaut.";
+    public static final String ASSAULT      = "Bataille en cours : les caisses restent dans la réserve jusqu'à la fin du combat.";
     public static final String NO_WAREHOUSE = "Pas d'entrepôt : les caisses attendent dans la réserve.";
     public static final String EMPTY        = "Réserve vide.";
     public static final String EXPIRED      = "Cette partie de la récolte n'est plus valable : rejoue, ou encaisse sans jouer.";

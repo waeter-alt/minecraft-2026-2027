@@ -2305,7 +2305,7 @@ public final class Contracts extends SavedData
             final IColony home = colonies.apply(contract.seller);
             if (home != null)
             {
-                Diplomacy.notifyMembers(level.getServer(), home, "§cVotre caravane de retour de l'Empire a été attaquée§r : elle rentrait vide, rien n'est perdu.");
+                Diplomacy.notifyMembers(level.getServer(), home, "§cTa caravane de retour de l'Empire a été attaquée" + Pillages.par(level.getServer(), pilleur) + "§r : elle rentrait vide, rien n'est perdu.");
             }
             contracts.remove(contract);
             setDirty();
@@ -2333,7 +2333,7 @@ public final class Contracts extends SavedData
         final String rendu = rendreSequestre(level.getServer(), contract, buyer, contract.escrow - earned);
         if (buyer != null)
         {
-            Diplomacy.notifyMembers(level.getServer(), buyer, "§cLa caravane de " + (seller == null ? "?" : seller.getName()) + " a été pillée§r : " + rendu + ".");
+            Diplomacy.notifyMembers(level.getServer(), buyer, "§cLa caravane de " + (seller == null ? "?" : seller.getName()) + " a été pillée" + Pillages.par(level.getServer(), pilleur) + "§r : " + rendu + ".");
         }
         if (seller != null)
         {
@@ -2341,8 +2341,9 @@ public final class Contracts extends SavedData
             {
                 RegionalTreasury.get(level.getServer()).credit(seller, earned);
             }
-            Diplomacy.notifyMembers(level.getServer(), seller, "§cVotre caravane vers " + (contract.imperial() ? "l'Empire" : buyer == null ? "?" : buyer.getName()) + " a été pillée§r : "
-                                                                 + (earned > 0 ? "les caisses restantes sont perdues, " + earned + " versés pour celles déjà livrées." : contract.hotelVentes() ? "les marchandises sont perdues." : "les caisses sont perdues."));
+            Diplomacy.notifyMembers(level.getServer(), seller, "§cTa caravane vers " + (contract.imperial() ? "l'Empire" : buyer == null ? "?" : buyer.getName()) + " a été pillée" + Pillages.par(level.getServer(), pilleur) + "§r : "
+                                                                 + (earned > 0 ? "les caisses restantes sont perdues, " + earned + " versés pour celles déjà livrées." : contract.hotelVentes() ? "les marchandises sont perdues." : "les caisses sont perdues.")
+                                                                 + Pillages.vengeance(level.getServer(), contract.seller, pilleur));
         }
         contracts.remove(contract);
         setDirty();
@@ -2367,7 +2368,7 @@ public final class Contracts extends SavedData
             final String rendu = contract.offerte ? "la caisse offerte est perdue" : rendrePrix(server, contract, buyer, contract.prix);
             if (buyer != null)
             {
-                Diplomacy.notifyMembers(server, buyer, "§cVotre caravane vers l'Empire a été pillée à l'aller§r : " + rendu + ".");
+                Diplomacy.notifyMembers(server, buyer, "§cTa caravane vers l'Empire a été pillée à l'aller" + Pillages.par(server, pilleur) + "§r : " + rendu + ".");
             }
             contract.prix = 0;
             contract.prixBourse = 0;
@@ -2381,7 +2382,7 @@ public final class Contracts extends SavedData
         }
         if (buyer != null)
         {
-            Diplomacy.notifyMembers(server, buyer, "§cVotre caravane de retour de l'Empire a été pillée§r : les caisses sont perdues.");
+            Diplomacy.notifyMembers(server, buyer, "§cTa caravane de retour de l'Empire a été pillée" + Pillages.par(server, pilleur) + "§r : les caisses sont perdues." + Pillages.vengeance(server, contract.buyer, pilleur));
         }
     }
 

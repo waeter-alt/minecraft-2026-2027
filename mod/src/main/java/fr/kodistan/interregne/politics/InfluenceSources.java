@@ -54,7 +54,7 @@ public final class InfluenceSources
 
     public static void repelled(final MinecraftServer server, final IColony attacker, final IColony defender, final AllyAid aid, final IntFunction<IColony> colonies)
     {
-        give(server, defender, Config.INFLUENCE_REPELLED.get(), "assaut de " + attacker.getName() + " repoussé");
+        give(server, defender, Config.INFLUENCE_REPELLED.get(), "attaque de " + attacker.getName() + " repoussée");
         // engagedHelpers lists each helper once, however many soldiers it sent: one gain per ally and per assault
         for (final int helperId : aid.engagedHelpers(defender.getID()))
         {

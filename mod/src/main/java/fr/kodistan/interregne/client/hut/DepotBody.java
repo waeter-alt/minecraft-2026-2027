@@ -428,7 +428,7 @@ final class DepotBody implements HutBody
     {
         if (depot.assault() && !DepotTuning.CASH_DURING_ASSAULT)
         {
-            return "Assaut en cours : les caisses restent dans la réserve jusqu'à la fin de l'assaut.";
+            return "Bataille en cours : les caisses restent dans la réserve jusqu'à la fin du combat.";
         }
         if (total <= 0)
         {
@@ -455,7 +455,7 @@ final class DepotBody implements HutBody
      */
     private static String shortWhy(final OpenComptoirPayload depot, final int total)
     {
-        return depot.assault() && !DepotTuning.CASH_DURING_ASSAULT ? "Assaut en cours"
+        return depot.assault() && !DepotTuning.CASH_DURING_ASSAULT ? "Bataille en cours"
           : total <= 0 ? "Réserve vide"
             : depot.warehouse() == OpenComptoirPayload.WAREHOUSE_NONE ? "Pas d'entrepôt"
               : depot.warehouse() == OpenComptoirPayload.WAREHOUSE_UNLOADED ? "Hors de la ville"

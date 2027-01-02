@@ -258,8 +258,8 @@ public final class Parcours
         add(new Objectif(DECORATION, Acte.DEFENDRE, "Décore ta ville", "Choisis celle qui te plaît.",
           List.of(action(DECORE, "Construis une décoration")), List.of(NIVEAU2), false));
         // Tuto n°2 (tutoriel-2): a rival town attacks once the town can defend itself, then the player takes revenge
-        add(new Objectif(DEFENSE, Acte.GUERRE, "Repousse l'assaut", "Une ville rivale attaque la tienne.",
-          List.of(action(REPOUSSE, "Repousse l'assaut")), List.of(AMELIORER, DOLEANCES, GARNISON, MURAILLES, CAISSES, DECORATION), false));
+        add(new Objectif(DEFENSE, Acte.GUERRE, "Repousse l'attaque", "Une ville rivale attaque la tienne.",
+          List.of(action(REPOUSSE, "Repousse l'attaque")), List.of(AMELIORER, DOLEANCES, GARNISON, MURAILLES, CAISSES, DECORATION), false));
         add(new Objectif(VENGEANCE, Acte.GUERRE, "Venge-toi", "Des renforts t'attendent.",
           List.of(action(ATTAQUE, "Attaque la ville rivale"), action(CONQUETE, "Prends son hôtel de ville")),
           List.of(DEFENSE), false));

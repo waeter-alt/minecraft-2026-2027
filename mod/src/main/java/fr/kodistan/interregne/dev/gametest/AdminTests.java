@@ -798,7 +798,7 @@ public final class AdminTests
             {
                 helper.assertTrue(WarAssaults.assaulting(a.getID(), d.getID()), "l'assaut ne tourne pas");
                 final AdminActions.Result site = run(op, act(AdminAction.FINIR_CHANTIER, Integer.toString(d.getID()), "", 0));
-                helper.assertTrue(!site.ok() && site.message().contains("assaut"), "chantier fini en plein assaut : " + site.message());
+                helper.assertTrue(!site.ok() && site.message().contains("attaquée"), "chantier fini en plein assaut : " + site.message());
                 final AdminActions.Result end = run(op, act(AdminAction.GUERRE_FIN, Integer.toString(a.getID()), Integer.toString(d.getID()), 0));
                 helper.assertTrue(end.ok(), "fin forcée refusée : " + end.message());
                 helper.assertTrue(WarAssaults.running().isEmpty(), "un assaut tourne encore");

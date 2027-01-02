@@ -161,7 +161,7 @@ public final class DeplacementRegles
         }
         if (WarAssaults.hasAssault(ville))
         {
-            return Component.literal("Impossible de déplacer pendant un assaut.");
+            return Component.literal("Impossible de déplacer pendant une bataille.");
         }
         if (joueur != null && !ville.getPermissions().hasPermission(joueur, Action.MANAGE_HUTS))
         {

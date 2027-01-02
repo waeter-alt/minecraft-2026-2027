@@ -269,9 +269,11 @@ public final class Guerres
         return Config.WAR_MARCH_SECONDS.get() * 20L;
     }
 
-    private static String duree(final long ticks)
+    /** « 1 h 55 », « 42 min », « 45 s ». */
+    public static String duree(final long ticks)
     {
-        return ticks >= 1200 ? (int) Math.ceil(ticks / 1200.0) + " min" : ticks / 20 + " s";
+        final int minutes = (int) Math.ceil(ticks / 1200.0);
+        return ticks < 1200 ? ticks / 20 + " s" : minutes < 60 ? minutes + " min" : minutes / 60 + " h" + (minutes % 60 == 0 ? "" : String.format(" %02d", minutes % 60));
     }
 
     /** /admin: the troops of this war are before the defender now, as soon as the ground there is loaded. */
@@ -307,7 +309,7 @@ public final class Guerres
         if (!attaque && Rivale.estRivaleDe(server, ville.getID(), autre.getID()))
         {
             // It would come back at once: the act only ends with an assault repelled
-            return autre.getName() + " refuse ta reddition : repousse son assaut.";
+            return autre.getName() + " refuse ta reddition : repousse son attaque.";
         }
         final IColony attaquante = attaque ? ville : autre;
         final IColony defenseure = attaque ? autre : ville;

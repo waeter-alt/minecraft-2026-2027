@@ -537,13 +537,13 @@ class CartesConsigneTest
         final List<Consigne> c = guerres();
         assertEquals(Cartes.CHAPITRE_GUERRE, c.get(0).chapitre());
         assertEquals(2, c.get(0).total());
-        assertEquals("Repousse l'assaut", c.get(0).texte());
+        assertEquals("Repousse l'attaque", c.get(0).texte());
         assertEquals("Rentre dans ta ville.", c.get(0).texteLong());
         assertEquals("Parle au messager", c.get(1).texte());
         assertEquals("Sombreval l'envoie.", c.get(1).raison());
         assertEquals("Hôtel de ville", c.get(1).cible().nom());
         // Under way: no arrow, the fight is at home
-        assertEquals("Repousse l'assaut", c.get(2).texte());
+        assertEquals("Repousse l'attaque", c.get(2).texte());
         assertNull(c.get(2).cible());
         // Lost: the town rises by itself, nothing to do
         assertEquals("Ta ville se relève…", c.get(3).texte());

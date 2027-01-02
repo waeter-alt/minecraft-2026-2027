@@ -143,7 +143,7 @@ final class AdminTestsPage extends AdminPage
         g.drawString(s.font(), s.fitText(lead, width - speedW - 6), x, y + 3, Palette.MUTED, false);
         s.segmented(g, mx, my, x + width - speedW, y, SPEEDS, speed, i -> ClientAdmin.act(AdminAction.VITESSE, "", "", SPEED_N[i]));
         y += AdminScreen.BH + 3;
-        y = s.note(g, "Tout accélère : villes, chantiers, marches, assauts. Un serveur chargé ne suit pas toujours. Retour à ×1 à chaque redémarrage.",
+        y = s.note(g, "Tout accélère : villes, chantiers, marches, batailles. Un serveur chargé ne suit pas toujours. Retour à ×1 à chaque redémarrage.",
           x, y, width) + 6;
 
         // One town

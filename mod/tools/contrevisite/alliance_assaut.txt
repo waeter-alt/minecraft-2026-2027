@@ -102,7 +102,7 @@ rcon attribute Luca ranged_weapon:haste base set 1000
 rcon attribute Luca spell_power:haste base set 1000
 == Assaut de Sandbox (Duncan) sur Valombre (Luca)
 rcon war assaut-de 1 2 2 0
-ok-rcon Assaut lancé :: assaut engagé
+ok-rcon Attaque lancée :: assaut engagé
 # La bataille commence une fois le terrain chargé et le point de départ trouvé
 1: wait 200
 # Sans défenseur, deux soldats prennent l'hôtel de ville en une demi-minute et la guerre finit avant les tirs : ils attendent

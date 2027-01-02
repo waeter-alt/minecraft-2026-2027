@@ -1381,13 +1381,20 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         {
             y = Ui.wrapped(graphics, font, Component.literal(offer.refusal()), x, y, width, Palette.RED, 9) + 3;
         }
-        // The academy and the archery add no place: nothing to list
-        else if (level > 0 && !HutNav.isGuardSchool(building))
+        else if (level > 0)
         {
             Ui.label(graphics, font, "DÉBLOQUE", x, y);
             y += 11;
             final List<String> gains = body == null ? null : body.upgradeGains(building, target);
-            if (gains != null)
+            if (gains != null && HutNav.isGuardSchool(building))
+            {
+                for (final String gain : gains)
+                {
+                    y = Ui.wrapped(graphics, font, Component.literal(gain), x, y, width, Palette.GREEN, 10);
+                }
+                y += 2;
+            }
+            else if (gains != null)
             {
                 for (final String gain : gains)
                 {

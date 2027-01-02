@@ -89,10 +89,10 @@ final class AdminPilotage
         }
         if (!WarAssaults.assaulting(a.getID(), b.getID()))
         {
-            return AdminActions.Result.no("Aucun assaut de " + a.getName() + " sur " + b.getName() + ".");
+            return AdminActions.Result.no("Aucune bataille de " + a.getName() + " contre " + b.getName() + ".");
         }
         WarAssaults.debugRunOutClock(b);
-        return AdminActions.Result.ok("Chrono écoulé : l'assaut sur " + b.getName() + " se termine, comme à la fin du temps.", AdminRequestPayload.GUERRES);
+        return AdminActions.Result.ok("Chrono écoulé : la bataille contre " + b.getName() + " se termine, comme à la fin du temps.", AdminRequestPayload.GUERRES);
     }
 
     static AdminActions.Result ally(final MinecraftServer server, final IColony a, @Nullable final IColony b)

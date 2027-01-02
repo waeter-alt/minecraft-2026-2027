@@ -199,7 +199,7 @@ public final class Diplomacy
         }
         final long tribute = WarRules.takeTribute(RegionalTreasury.get(server), attacker, defender, WarRules.tributSiPerdu(server, attacker, defender));
         settle(server, attacker, defender, WarRecapPayload.REPOUSSEE,
-          defender.getName() + " repousse l'assaut de " + attacker.getName() + " et gagne la guerre"
+          defender.getName() + " repousse l'attaque de " + attacker.getName() + " et gagne la guerre"
             + (tribute > 0 ? " : " + tribute + " couronnes de tribut." : "."), tribute, engaged);
     }
 

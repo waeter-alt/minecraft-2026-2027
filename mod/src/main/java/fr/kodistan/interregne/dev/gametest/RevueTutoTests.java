@@ -155,7 +155,7 @@ public final class RevueTutoTests
             RegionalTreasury.get(m.server).credit(m.ville, 1000);
             final long avant = RegionalTreasury.get(m.server).balance(m.ville);
             final String refus = Diplomacy.apply(m.joueur, m.ville, rival, DiplomacyActionPayload.SE_RENDRE);
-            helper.assertTrue(refus != null && refus.contains("repousse son assaut"), "reddition acceptée par la rivale : " + refus);
+            helper.assertTrue(refus != null && refus.contains("repousse son attaque"), "reddition acceptée par la rivale : " + refus);
             helper.assertTrue(RegionalTreasury.get(m.server).balance(m.ville) == avant, "tribut payé à la rivale");
             helper.assertTrue(WarAssaults.hasAssault(m.ville), "l'assaut s'est arrêté");
             helper.succeed();

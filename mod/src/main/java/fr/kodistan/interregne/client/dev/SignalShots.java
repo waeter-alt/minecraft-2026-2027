@@ -68,7 +68,7 @@ final class SignalShots
     static Runnable barres(final Minecraft mc)
     {
         final List<UUID> ids = List.of(new UUID(7, 1), new UUID(7, 2), new UUID(7, 3), new UUID(7, 4), new UUID(7, 5));
-        final List<String> noms = List.of("⚔ Assaut sur Saint-Aubin-des-Bruyères — 7:42", "Muraille", "Hôtel de ville", "Caserne", "Tour de garde");
+        final List<String> noms = List.of("⚔ Bataille à Saint-Aubin-des-Bruyères — 7:42", "Muraille", "Hôtel de ville", "Caserne", "Tour de garde");
         for (int i = 0; i < ids.size(); i++)
         {
             evenements(mc).put(ids.get(i), new LerpingBossEvent(ids.get(i), Component.literal(noms.get(i)), 0.6F, i == 0 ? BossEvent.BossBarColor.YELLOW : BossEvent.BossBarColor.RED,

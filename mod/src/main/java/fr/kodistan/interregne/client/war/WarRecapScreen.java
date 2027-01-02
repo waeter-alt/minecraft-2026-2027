@@ -217,7 +217,7 @@ public final class WarRecapScreen extends ParchmentScreen
 
         final String cause = switch (recap.outcome())
         {
-            case WarRecapPayload.REPOUSSEE -> won || font.width("Assaut repoussé par " + theirs) > w - 100 ? "Assaut repoussé" : "Assaut repoussé par " + theirs;
+            case WarRecapPayload.REPOUSSEE -> won || font.width("Attaque repoussée par " + theirs) > w - 100 ? "Attaque repoussée" : "Attaque repoussée par " + theirs;
             case WarRecapPayload.REDDITION_ATTAQUANTE, WarRecapPayload.REDDITION_DEFENSEURE -> !won ? "Ta ville s'est rendue"
               : font.width(theirs + " s'est rendue") > w - 100 ? "Elle s'est rendue" : theirs + " s'est rendue";
             case WarRecapPayload.BREAK -> won ? "Tu as rompu l'alliance" : theirs + " a rompu l'alliance";

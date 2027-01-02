@@ -940,6 +940,65 @@ public final class DefenseTests
         s.lancer();
     }
 
+    /** The guards of a town not loaded yet when the battle starts (a player who comes by the portal) count once there: half of them down, the others fall back. */
+    @GameTest(template = "empty", batch = "defense_tardifs", timeoutTicks = 6000)
+    public static void gardesArrivesApresLeDebut(final GameTestHelper helper)
+    {
+        final Siege s = new Siege(helper, "Tardifs");
+        final List<AbstractEntityCitizen> gardes = new ArrayList<>();
+        s.apres(20, "l'attaque sur une ville sans garde", () -> s.assaut(4, 0, true))
+          .quand("la bataille", 20 * 60, () -> DefenseVille.phase(s.d.getID()) == DefenseVille.Phase.TENIR, () -> gardes.addAll(s.garder(s.d, 4, 0)))
+          .apres(60, "quatre gardes arrivés", () -> tuer(s, gardes, 2))
+          .quand("le repli de 2 sur 4", 40, () -> DefenseVille.phase(s.d.getID()) == DefenseVille.Phase.REPLI, () -> tuer(s, gardes, 1))
+          .apres(5, "la fin", () -> WarAssaults.recall(s.a, s.d.getID()))
+          .apres(40, "la paix", () -> {
+              helper.assertTrue(morts(s.banc.joueurs.get(1)) == 0, "la mort d'un garde remplit le tchat en pleine bataille");
+              gardes.getFirst().setHealth(0.5F);
+              gardes.getFirst().hurt(s.banc.level.damageSources().generic(), 50);
+              helper.assertTrue(!gardes.removeFirst().isAlive(), "le garde a survécu");
+          }).apres(10, "un garde mort en paix", () -> helper.assertTrue(morts(s.banc.joueurs.get(1)) == 1, morts(s.banc.joueurs.get(1)) + " annonce d'un garde mort hors bataille"));
+        s.lancer();
+    }
+
+    /** Their barracks gone, the guards paid for stay counted, as the attack counts them; the next one built lodges them. */
+    @GameTest(template = "empty", batch = "defense_sans_caserne", timeoutTicks = 3000)
+    public static void gardesSansCaserneComptesPuisReloges(final GameTestHelper helper)
+    {
+        final Siege s = new Siege(helper, "Sans caserne");
+        final var server = s.banc.level.getServer();
+        s.apres(20, "quatre gardes logés", () -> {
+            for (int i = 0; i < 4; i++)
+            {
+                helper.assertTrue(Garrison.welcomeBack(server, s.d, i < 3 ? Garrison.LEGIONNAIRE : Garrison.ARCHERE, 1), "pas de place");
+            }
+        }).apres(20, "la caserne tombe", () -> {
+            final var caserne = s.d.getBuildingManager().getBuildings().values().stream().filter(Caserne::is).findFirst().orElseThrow();
+            caserne.destroy();
+            s.banc.level.setBlock(caserne.getPosition(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        }).apres(220, "les gardes sans poste", () -> {
+            helper.assertTrue(Garrison.count(s.d, -1) == 0 && Garrison.sansPoste(server, s.d).size() == 4, Garrison.count(s.d, -1) + " logés, " + Garrison.sansPoste(server, s.d).size() + " sans poste");
+            helper.assertTrue(Garrison.available(server, s.d, Garrison.LEGIONNAIRE) == 3 && Garrison.available(server, s.d, Garrison.ARCHERE) == 1, "gardes perdus avec leur caserne");
+            final ServerPlayer maire = s.banc.joueurs.get(1);
+            fr.kodistan.interregne.garrison.GarrisonDesk.send(maire, s.d, Garrison.LEGIONNAIRE, null);
+        }).apres(5, "l'écran de l'Académie", () -> {
+            final ServerPlayer maire = s.banc.joueurs.get(1);
+            final var lu = ((EmbeddedChannel) maire.connection.getConnection().channel()).outboundMessages().stream()
+              .filter(p -> p instanceof ClientboundCustomPayloadPacket c && c.payload() instanceof fr.kodistan.interregne.garrison.GarrisonStatePayload)
+              .map(p -> (fr.kodistan.interregne.garrison.GarrisonStatePayload) ((ClientboundCustomPayloadPacket) p).payload()).reduce((x, y) -> y).orElseThrow();
+            helper.assertTrue(lu.count() == 3 && lu.total() == 4, "l'Académie annonce " + lu);
+            s.secondeCaserne();
+        }).quand("les gardes relogés", 220, () -> Garrison.sansPoste(server, s.d).isEmpty(), () ->
+          helper.assertTrue(Garrison.count(s.d, Garrison.LEGIONNAIRE) == 3 && Garrison.count(s.d, Garrison.ARCHERE) == 1, "mal relogés"));
+        s.lancer();
+    }
+
+    /** The deaths of citizens told to this player, a tick ago at least. */
+    private static int morts(final ServerPlayer joueur)
+    {
+        return (int) ((EmbeddedChannel) joueur.connection.getConnection().channel()).outboundMessages().stream()
+                       .filter(p -> p instanceof net.minecraft.network.protocol.game.ClientboundSystemChatPacket c && c.content().toString().contains("messagecolonistgravelocation")).count();
+    }
+
     static List<SignalDefensePayload> signaux(final ServerPlayer joueur)
     {
         return ((EmbeddedChannel) joueur.connection.getConnection().channel()).outboundMessages().stream()

@@ -1730,6 +1730,11 @@ public final class UiScenarios
         blocks.put("relais-refus", () -> relais(colony, null, 1, 2, 20, "L'entrepôt n'a pas assez de caisses de bois.", List.of(), cid -> List.of(), tiers, 0));
         blocks.put("garnison", () -> ownBody(colony, "combatacademy", null, b -> HutBodies.preview(
           new fr.kodistan.interregne.garrison.GarrisonStatePayload(b.getColony().getID(), 0, 3, 220, 5_000, 4, 7, 12, ""))));
+        for (final String ecole : new String[] {"combatacademy", "archery"})
+        {
+            // Put in place by /garnison poser, at level 1 to 4 for « Au niveau suivant »
+            blocks.put("garnison-aide-" + ecole, () -> fr.kodistan.interregne.client.hut.HelpScreen.open(firstOfEachType(colony).get(ecole), null));
+        }
         blocks.put("garnison-chere", () -> ownBody(colony, "combatacademy", null, b -> HutBodies.preview(
           new fr.kodistan.interregne.garrison.GarrisonStatePayload(b.getColony().getID(), 0, 5, 550, 140, 9, 11, 16, ""))));
         blocks.put("garnison-pleine", () -> ownBody(colony, "archery", null, b -> HutBodies.preview(

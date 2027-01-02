@@ -319,7 +319,7 @@ public final class AttaquerScreen extends EcranGuerre
         }
         if (rivale)
         {
-            return ClientTutorial.phaseRivale() == RivaleSyncPayload.VENGEANCE ? null : "Repousse d'abord son assaut";
+            return ClientTutorial.phaseRivale() == RivaleSyncPayload.VENGEANCE ? null : "Repousse d'abord son attaque";
         }
         final int bouclier = ClientDiplomacy.bouclier(ville.getID(), cible);
         if (bouclier > 0)

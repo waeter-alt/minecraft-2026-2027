@@ -66,7 +66,7 @@ import java.util.UUID;
 
 /**
  * The tutorial's war act (tutoriel-2): a rival town run by nobody, built once about 300 blocks from the player's town when
- * « Repousse l'assaut » opens. Its troops attack until one assault is repelled (a lost defence leaves real ruins: once they
+ * « Repousse l'attaque » opens. Its troops attack until one assault is repelled (a lost defence leaves real ruins: once they
  * are rebuilt, it attacks again); then the player declares war on it for free, launches an assault with offered troops,
  * and takes its town hall. The town is then deleted from MineColonies and falls into low ruins ({@link Effondrement}).
  * <p>
@@ -155,7 +155,7 @@ public final class Rivale
     public static String refusDeclaration(final MinecraftServer server, final int ville)
     {
         final RivaleData.Entree e = RivaleData.get(server).entreeSiPresente(ville);
-        return e == null || e.phase == RivaleData.VENGEANCE ? null : "Repousse d'abord l'assaut de " + e.nom + ".";
+        return e == null || e.phase == RivaleData.VENGEANCE ? null : "Repousse d'abord l'attaque de " + e.nom + ".";
     }
 
     /**
@@ -274,12 +274,12 @@ public final class Rivale
         Wars.get(server).end(attacker.getID(), defender.getID());
         if (aDesRuines(server.overworld(), defender))
         {
-            banniere(server, defender, "Assaut repoussé", "Tes bâtiments se relèvent, sans frais");
+            banniere(server, defender, "Attaque repoussée", "Tes bâtiments se relèvent, sans frais");
         }
         e.phase = RivaleData.VENGEANCE;
         data.changer();
         Tutorial.onGuerre(defender, null, Parcours.REPOUSSE);
-        fr.kodistan.interregne.politics.Diplomacy.absents(server, defender, "L'assaut de " + e.nom + " sur ta ville est repoussé.");
+        fr.kodistan.interregne.politics.Diplomacy.absents(server, defender, "L'attaque de " + e.nom + " sur ta ville est repoussée.");
         envoyer(server, defender, e);
         // Else his key still opens « t'attaque ! », and the war he must now declare stays greyed until the next refresh
         fr.kodistan.interregne.politics.Alliances.broadcast(server, attacker, defender);
@@ -427,7 +427,7 @@ public final class Rivale
         piloter(server, server.overworld(), ville, e != null ? e : data.entree(ville.getID()));
     }
 
-    /** Whether the war act starts for this town: « Repousse l'assaut » is open and the course not finished. */
+    /** Whether the war act starts for this town: « Repousse l'attaque » is open and the course not finished. */
     public static boolean doitCommencer(final MinecraftServer server, final IColony ville)
     {
         if (ville.getDimension() != Level.OVERWORLD)
@@ -1327,11 +1327,11 @@ public final class Rivale
         }
         if (e != null && e.phase == RivaleData.VENGEANCE)
         {
-            return "Assaut déjà repoussé : attaque " + e.nom + ".";
+            return "Attaque déjà repoussée : attaque " + e.nom + ".";
         }
         if (e == null && !doitCommencer(server, ville))
         {
-            return "L'assaut n'est pas ouvert dans le tutoriel de cette ville.";
+            return "L'attaque n'est pas ouverte dans le tutoriel de cette ville.";
         }
         if (e != null && e.phase == RivaleData.DEFENSE && e.aRelever)
         {

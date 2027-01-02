@@ -152,7 +152,7 @@ rcon execute as @e[tag=interregne_caravan,nbt={Tame:1b}] run data merge entity @
 
 == L'assaut de la ville 2 sur la ville 1 : le jeu cerne lui-même Luca de rouge chez Duncan
 rcon war assaut-de 2 1 1 0
-ok-rcon Assaut lancé
+ok-rcon Attaque lancée
 # La bataille commence une fois le terrain chargé et le point de départ trouvé
 1: wait 200
 

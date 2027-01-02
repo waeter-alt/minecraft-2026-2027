@@ -93,7 +93,7 @@ public final class Visite
         return !ville.isEmpty() && barre.startsWith(ASSAUT + ville + " — ");
     }
 
-    private static final String ASSAUT = "⚔ Assaut sur ";
+    private static final String ASSAUT = "⚔ Bataille à ";
 
     private final int nombre;
     private int calme;
@@ -169,7 +169,7 @@ public final class Visite
           new Etape(Compteur.INFLUENCE, "L'Influence",
             "Le trône ira à la ville qui en a le plus. Alliances et guerres gagnées en rapportent."),
           new Etape(Compteur.REGIONALE, "La banque régionale",
-            "Le Trésor, qui paie tes chantiers. Pendant un assaut, l'ennemi peut en piller une partie."),
+            "Le Trésor, qui paie tes chantiers. Pendant une bataille, l'ennemi peut en piller une partie."),
           new Etape(Compteur.BOURSE, "Les couronnes sur toi", "Elles tombent au sol si tu meurs. N'importe qui peut les ramasser."),
           new Etape(Compteur.IMPERIALE, "La banque impériale",
             frais > 0 ? "Les couronnes que tu y déposes sont en sécurité, et elles paient tes achats dans la cité. Chaque retrait coûte " + pourcent(frais) + " de frais."

@@ -582,7 +582,7 @@ public final class Cartes
     }
 
     /**
-     * The war act's tasks. The rival's phase picks the line of « Repousse l'assaut »: coming, under way (no arrow: the
+     * The war act's tasks. The rival's phase picks the line of « Repousse l'attaque »: coming, under way (no arrow: the
      * fight is at home), lost (rebuild first, it comes back after). An attack lost brings back « Attaque ».
      */
     private static Consigne guerre(final Contexte ctx, final Parcours.Tache t, @Nullable final Consigne.Cible vers, final Function<String, Consigne.Icone> icone,
@@ -598,7 +598,7 @@ public final class Cartes
                 final Consigne.Icone bouclier = icone.apply("bouclier");
                 return switch (ctx.nombre(RIVALE_PHASE))
                 {
-                    case RivaleSyncPayload.ASSAUT -> new Consigne("Repousse l'assaut", "Abats ses soldats, ou tiens jusqu'au bout.", null, bouclier, null, List.of(), null, null,
+                    case RivaleSyncPayload.ASSAUT -> new Consigne("Repousse l'attaque", "Abats ses soldats, ou tiens jusqu'au bout.", null, bouclier, null, List.of(), null, null,
                       null, ch.nom(), ch.faites(), ch.total(), false, ch.pret());
                     case RivaleSyncPayload.RECONSTRUIRE -> new Consigne("Ta ville se relève…", "Sans frais.", null, icone.apply("townhall"), null, List.of(), null, null, null,
                       ch.nom(), ch.faites(), ch.total(), true, ch.pret());
@@ -610,7 +610,7 @@ public final class Cartes
                     case RivaleSyncPayload.SANS_SOLDAT -> new Consigne("Recrute un légionnaire", (nom.isEmpty() ? "Une ville rivale" : nom) + " va attaquer, et tu n'as aucun soldat.", null,
                       icone.apply("combatacademy"), null, List.of(), vers, null, null, ch.nom(), ch.faites(), ch.total(), false, ch.pret());
                     // Posed only once a member stands in his town
-                    default -> new Consigne("Repousse l'assaut", "Une ville rivale va attaquer la tienne.", "Rentre dans ta ville.", bouclier, null, List.of(), vers,
+                    default -> new Consigne("Repousse l'attaque", "Une ville rivale va attaquer la tienne.", "Rentre dans ta ville.", bouclier, null, List.of(), vers,
                       null, null, ch.nom(), ch.faites(), ch.total(), false, ch.pret());
                 };
             }

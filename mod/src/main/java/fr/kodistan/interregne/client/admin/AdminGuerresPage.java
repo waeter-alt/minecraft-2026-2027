@@ -157,7 +157,7 @@ final class AdminGuerresPage extends AdminPage
         // Measure the buttons first: the card grows to hold them
         final String[] labels = {"Sans vainqueur", "L'attaquant gagne", "Le défenseur gagne"};
         final String armed = "Confirmer · fin";
-        final String step = war.assaut() ? "Finir l'assaut" : "Faire arriver";
+        final String step = war.assaut() ? "Finir la bataille" : "Faire arriver";
         final AdminScreen.Flow probe = new AdminScreen.Flow(x + 5, 0, inner);
         probe.place(s.confirmW(step, "Confirmer"));
         for (final String label : labels)
@@ -185,14 +185,14 @@ final class AdminGuerresPage extends AdminPage
         int cx = x + 5;
         if (war.assaut())
         {
-            final String assault = "Assaut · " + chrono(ClientAdmin.left(war.chronoS(), ClientAdmin.guerresAt)) + " · capture " + war.capture() + " %";
+            final String assault = "Bataille · " + chrono(ClientAdmin.left(war.chronoS(), ClientAdmin.guerresAt)) + " · capture " + war.capture() + " %";
             if (cx + s.font().width(assault) + 8 <= x + width - 5)
             {
                 cx += Ui.chip(g, s.font(), cx, ty, assault, Ui.State.BAD) + 3;
             }
             else
             {
-                cx += Ui.chip(g, s.font(), cx, ty, "Assaut · " + war.capture() + " %", Ui.State.BAD) + 3;
+                cx += Ui.chip(g, s.font(), cx, ty, "Bataille · " + war.capture() + " %", Ui.State.BAD) + 3;
             }
         }
         else
@@ -211,7 +211,7 @@ final class AdminGuerresPage extends AdminPage
           war.nomB() + " gagne : bouclier pour le perdant et Influence au gagnant, comme une vraie victoire."};
         final AdminScreen.Flow flow = new AdminScreen.Flow(x + 5, ty, inner);
         final AdminAction next = war.assaut() ? AdminAction.ASSAUT_FINIR : AdminAction.GUERRE_OUVRIR;
-        final String nextWhy = war.assaut() ? "Le chrono tombe à zéro : assaut repoussé, l'attaquant perd la guerre. Butin et ruines restent."
+        final String nextWhy = war.assaut() ? "Le chrono tombe à zéro : attaque repoussée, l'attaquant perd la guerre. Butin et ruines restent."
                                  : "La bataille commence dès que le terrain devant " + war.nomB() + " est chargé.";
         s.confirm(g, mx, my, flow.place(s.confirmW(step, "Confirmer")), flow.y(), key + "-etape", step, "Confirmer", Ui.ButtonStyle.SECONDARY, true, nextWhy,
           () -> ClientAdmin.act(next, a, b, 0));

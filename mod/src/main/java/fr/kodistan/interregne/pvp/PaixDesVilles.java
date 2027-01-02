@@ -46,7 +46,7 @@ public final class PaixDesVilles
         {
             return "Pas de combat entre membres d'une même ville";
         }
-        return refuse(from, to, from) || refuse(from, to, to) ? "Pas de combat dans cette ville hors d'un assaut" : null;
+        return refuse(from, to, from) || refuse(from, to, to) ? "Pas de combat dans cette ville hors d'une bataille" : null;
     }
 
     private static boolean memeVille(final ServerPlayer from, final ServerPlayer to)

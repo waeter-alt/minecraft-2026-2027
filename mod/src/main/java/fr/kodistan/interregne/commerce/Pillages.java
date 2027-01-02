@@ -7,6 +7,7 @@ import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.admin.Pause;
 import fr.kodistan.interregne.politics.Alliances;
+import fr.kodistan.interregne.politics.Guerres;
 import fr.kodistan.interregne.politics.Membership;
 import fr.kodistan.interregne.politics.Wars;
 import fr.kodistan.interregne.tutorial.Tutorial;
@@ -105,7 +106,7 @@ public final class Pillages extends SavedData
         final long sien = Wars.get(server).shieldLeft(sienne.getID(), now);
         if (sien > 0)
         {
-            return "Ta ville est protégée : tu pourras piller dans " + minutes(sien) + " min.";
+            return "Ta ville est protégée : tu pourras piller dans " + Guerres.duree(sien) + ".";
         }
         if (enTuto(server, sienne))
         {
@@ -116,7 +117,7 @@ public final class Pillages extends SavedData
             final long reste = Wars.get(server).shieldLeft(id, now);
             if (reste > 0)
             {
-                return nom(ville(server, id)) + " est protégée encore " + minutes(reste) + " min.";
+                return nom(ville(server, id)) + " est protégée encore " + Guerres.duree(reste) + ".";
             }
             final IColony ville = ville(server, id);
             if (ville != null && enTuto(server, ville))
@@ -171,12 +172,24 @@ public final class Pillages extends SavedData
         return ville == null ? "Cette ville" : ville.getName();
     }
 
-    private static int minutes(final long ticks)
+    // --- What follows ---
+
+    /**
+     * Who plundered, and the right it gives, to follow the goods lost; empty when {@link #noter} gives none.
+     */
+    static String vengeance(final MinecraftServer server, final int victime, @Nullable final ServerPlayer pilleur)
     {
-        return (int) Math.ceil(ticks / 1200.0);
+        final IColony pilleuse = pilleur == null ? null : Membership.colonyOf(server, pilleur.getUUID());
+        final long reste = pilleuse == null ? 0 : get(server).revanche(victime, pilleuse.getID(), server.overworld().getGameTime());
+        return reste <= 0 ? "" : " Attaque " + pilleuse.getName() + " sans Influence pendant " + Guerres.duree(reste) + ".";
     }
 
-    // --- What follows ---
+    /** « par Luca de Valombre », or nothing when no player did it. */
+    static String par(final MinecraftServer server, @Nullable final ServerPlayer pilleur)
+    {
+        final IColony pilleuse = pilleur == null ? null : Membership.colonyOf(server, pilleur.getUUID());
+        return pilleur == null ? "" : " par " + pilleur.getGameProfile().getName() + (pilleuse == null ? "" : " (" + pilleuse.getName() + ")");
+    }
 
     /**
      * {@code pilleur} took these goods from {@code victime}: kept, and the victim may attack his town without Influence for

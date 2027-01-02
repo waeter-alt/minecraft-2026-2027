@@ -377,6 +377,29 @@ public final class Effondrement extends SavedData
     }
 
     private final List<Bilan> bilans = new ArrayList<>();
+    /** « Tutoriel terminé », with the town's name, for the players who still have a recap to read before. */
+    private final Map<UUID, String> fins = new HashMap<>();
+
+    public static void finApresBilan(final MinecraftServer server, final ServerPlayer joueur, final String ville)
+    {
+        final Effondrement data = get(server);
+        data.fins.put(joueur.getUUID(), ville);
+        data.setDirty();
+    }
+
+    private void annoncerFins(final MinecraftServer server)
+    {
+        fins.entrySet().removeIf(fin -> {
+            final ServerPlayer joueur = server.getPlayerList().getPlayer(fin.getKey());
+            if (joueur == null || bilans.stream().anyMatch(b -> b.joueur.equals(fin.getKey())))
+            {
+                return false;
+            }
+            Tutorial.banner(joueur, "Tutoriel terminé", fin.getValue() + " tient debout ! La suite est facultative.", true);
+            setDirty();
+            return true;
+        });
+    }
 
     public static void bilanApres(final MinecraftServer server, final ServerPlayer joueur, final WarRecapPayload recap)
     {
@@ -438,6 +461,7 @@ public final class Effondrement extends SavedData
             return true;
         });
         data.ouvrirBilans(event.getServer());
+        data.annoncerFins(event.getServer());
         for (final Chantier c : List.copyOf(data.chantiers))
         {
             avancer(level, c, tick);
@@ -662,6 +686,9 @@ public final class Effondrement extends SavedData
             attendent.add(t);
         }
         tag.put("bilans", attendent);
+        final CompoundTag termines = new CompoundTag();
+        fins.forEach((joueur, ville) -> termines.putString(joueur.toString(), ville));
+        tag.put("fins", termines);
         return tag;
     }
 
@@ -704,6 +731,8 @@ public final class Effondrement extends SavedData
             c.age = t.getInt("age");
             data.chantiers.add(c);
         }
+        final CompoundTag termines = tag.getCompound("fins");
+        termines.getAllKeys().forEach(joueur -> data.fins.put(UUID.fromString(joueur), termines.getString(joueur)));
         final ListTag attendent = tag.getList("bilans", Tag.TAG_COMPOUND);
         for (int i = 0; i < attendent.size(); i++)
         {

@@ -540,6 +540,12 @@ public final class TutoShots
                 rivale(rivaleForce, diplomatie(colony, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.NEUTRE));
                 ColonyHubScreen.openOn(hall, ColonyHubScreen.Page.DIPLOMACY);
             });
+            // Its own attack not repelled yet: the button is off and the card says why
+            target(targets, "tuto-diplo-repousse", null, List.of(), () -> {
+                guerre(key, Set.of(), fr.kodistan.interregne.network.RivaleSyncPayload.ASSAUT);
+                rivale(rivaleForce, diplomatie(colony, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.NEUTRE));
+                ColonyHubScreen.openOn(hall, ColonyHubScreen.Page.DIPLOMACY);
+            });
             target(targets, "tuto-attaquer-valider", "attaquer.valider", List.of(), () -> {
                 guerre(key, Set.of(Parcours.REPOUSSE), fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE);
                 rivale(rivaleForce, diplomatie(colony, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.NEUTRE));

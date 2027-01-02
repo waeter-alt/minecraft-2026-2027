@@ -304,7 +304,7 @@ public final class WarAssaults
         }
         if (BY_DEFENDER.containsKey(defender.getID()))
         {
-            return "Cette ville subit déjà un assaut.";
+            return "Cette ville est déjà attaquée.";
         }
         // The dev slice attacks as the defender itself; a real attacker needs its war
         if (attacker.getID() != defender.getID()
@@ -391,11 +391,11 @@ public final class WarAssaults
         if (commander != null)
         {
             commander.sendSystemMessage(Component.literal(
-              "§6Assaut lancé§r : " + legionnaires + (legionnaires > 1 ? " légionnaires, " : " légionnaire, ") + archers + (archers > 1 ? " archères" : " archère") + " en route vers " + defender.getName() + "."));
+              "§6Bataille lancée§r : " + legionnaires + (legionnaires > 1 ? " légionnaires, " : " légionnaire, ") + archers + (archers > 1 ? " archères" : " archère") + " en route vers " + defender.getName() + "."));
         }
         if (attacker.getID() != defender.getID())
         {
-            Diplomacy.notifyMembers(level.getServer(), defender, "§c⚔ " + attacker.getName() + " lance un assaut sur " + defender.getName()
+            Diplomacy.notifyMembers(level.getServer(), defender, "§c⚔ " + attacker.getName() + " attaque " + defender.getName()
               + "§r : " + (legionnaires + archers) + (legionnaires + archers > 1 ? " soldats en approche." : " soldat en approche."));
         }
         return null;
@@ -1060,7 +1060,7 @@ public final class WarAssaults
             if (gagne >= 20 && !assault.townHallTaken)
             {
                 // The clock going up without a word reads as a bug
-                announce(assault, "Assaut prolongé de " + gagne / 1200 + ":" + String.format(java.util.Locale.ROOT, "%02d", gagne / 20 % 60) + ".");
+                announce(assault, "Bataille prolongée de " + gagne / 1200 + ":" + String.format(java.util.Locale.ROOT, "%02d", gagne / 20 % 60) + ".");
             }
         }
         return showEffects;
@@ -2003,7 +2003,7 @@ public final class WarAssaults
                 if (left <= 0)
                 {
                     recompenserSiege(event.getServer(), assault, false);
-                    end(assault, "§aTemps écoulé§r : l'assaut sur " + assault.defender.getName() + " est repoussé.", true);
+                    end(assault, "§aTemps écoulé§r : l'attaque sur " + assault.defender.getName() + " est repoussée.", true);
                 }
                 else
                 {
@@ -2166,7 +2166,7 @@ public final class WarAssaults
         final long seconds = (left + 19) / 20;
         final boolean taking = capturing(assault);
         assault.clock.setColor(taking ? BossEvent.BossBarColor.RED : BossEvent.BossBarColor.YELLOW);
-        assault.clock.setName(Component.literal("⚔ Assaut sur " + assault.defender.getName() + " — "
+        assault.clock.setName(Component.literal("⚔ Bataille à " + assault.defender.getName() + " — "
           + seconds / 60 + ":" + String.format(java.util.Locale.ROOT, "%02d", seconds % 60)
           + (taking ? " · prise des ruines " + Math.round(assault.capture.progress() * 100) + " %" : "")
           + (wallPaused(assault, level.getGameTime()) ? " · arrêté (mur attaqué)" : "")));
@@ -2237,7 +2237,7 @@ public final class WarAssaults
         {
             GARRISON_WINS.put(assault.defender.getID(), assault.guardKills == assault.troopsDead);
             recompenserSiege(troop.level().getServer(), assault, false);
-            end(assault, "§aAssaut repoussé§r : " + assault.defender.getName() + " tient toujours.", true);
+            end(assault, "§aAttaque repoussée§r : " + assault.defender.getName() + " tient toujours.", true);
         }
     }
 
@@ -2338,7 +2338,7 @@ public final class WarAssaults
         // don't survive a restart.
         for (final Assault assault : new ArrayList<>(BY_DEFENDER.values()))
         {
-            end(assault, "Assaut interrompu (arrêt du serveur).");
+            end(assault, "Bataille interrompue (arrêt du serveur).");
         }
     }
 
@@ -2461,7 +2461,7 @@ public final class WarAssaults
         // leave the troops pushing on a wall the assault thinks open
         if (hasAssault(colony))
         {
-            player.sendSystemMessage(Component.literal("Impossible pendant un assaut : reconstruis une fois le combat fini.")
+            player.sendSystemMessage(Component.literal("Impossible pendant une bataille : reconstruis une fois le combat fini.")
               .withStyle(net.minecraft.ChatFormatting.RED));
             return;
         }
@@ -2741,7 +2741,7 @@ public final class WarAssaults
         final Assault assault = BY_DEFENDER.get(defender.getID());
         if (assault == null)
         {
-            return "assaut terminé";
+            return "bataille terminée";
         }
         int alive = 0;
         if (assault.defender.getWorld() instanceof ServerLevel level)
@@ -2767,11 +2767,11 @@ public final class WarAssaults
         fr.kodistan.interregne.politics.Guerres.annulerTout(server, "L'Intendance l'a arrêtée.");
         for (final Assault assault : new ArrayList<>(BY_DEFENDER.values()))
         {
-            end(assault, "Assaut stoppé par un intendant.");
+            end(assault, "Bataille stoppée par un intendant.");
         }
         if (reporter != null)
         {
-            reporter.sendSystemMessage(Component.literal("Assauts stoppés, " + troops + " troupes retirées."));
+            reporter.sendSystemMessage(Component.literal("Batailles stoppées, " + troops + " troupes retirées."));
         }
     }
 
@@ -2785,7 +2785,7 @@ public final class WarAssaults
         final Assault assault = BY_DEFENDER.get(defenderId);
         if (assault == null || assault.over || assault.attacker.getID() != attacker.getID())
         {
-            return "Aucun assaut de ta ville en cours contre elle.";
+            return "Aucune attaque de ta ville en cours contre elle.";
         }
         end(assault, "Les troupes sont rappelées.");
         return null;

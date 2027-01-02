@@ -316,7 +316,7 @@ public final class AdminActions
         {
             if (pair[1].getID() == town.getID())
             {
-                return Result.no(town.getName() + " subit un assaut : ses chantiers finissent d'eux-mêmes.");
+                return Result.no(town.getName() + " est attaquée : ses chantiers finissent d'eux-mêmes.");
             }
         }
         return ConstructionManager.finishNow(town, BlockPos.of(anchor)) ? Result.ok("Chantier fini.", AdminRequestPayload.TESTS)

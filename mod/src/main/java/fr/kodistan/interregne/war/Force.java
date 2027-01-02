@@ -89,6 +89,25 @@ public final class Force
         return DEGATS[arme][index(niveau)];
     }
 
+    /** What a soldier learns at this very level, in two words for the screens, or null. */
+    @Nullable
+    public static String bonus(final int arme, final int niveau)
+    {
+        final boolean archere = arme == Garrison.ARCHERE;
+        return niveau == (archere ? NIVEAU_LONGUE_PORTEE : NIVEAU_COUP_LARGE) ? archere ? "Longue portée" : "Coup large"
+                 : niveau == (archere ? NIVEAU_FEU : Charge.NIVEAU) ? archere ? "Flèches enflammées" : "Charge" : null;
+    }
+
+    /** What the next level of their school gives all the soldiers of this kind. */
+    public static List<String> gains(final int arme, final int niveau)
+    {
+        final String bonus = bonus(arme, niveau);
+        final String effet = bonus == null ? null : arme == Garrison.ARCHERE
+          ? niveau == NIVEAU_FEU ? "" : " : " + (int) PORTEE + " → " + (int) LONGUE_PORTEE + " blocs"
+          : niveau == Charge.NIVEAU ? " : repousse l'ennemi" : " : " + (1 + VOISINS_COUP_LARGE) + " ennemis à la fois";
+        return bonus == null ? List.of("+ Vie, armure, dégâts") : List.of("+ " + bonus + effet, "+ Vie, armure, dégâts");
+    }
+
     private static int index(final int niveau)
     {
         return Math.max(1, Math.min(niveau, AssaultTroop.MAX_LEVEL)) - 1;

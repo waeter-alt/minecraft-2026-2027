@@ -329,7 +329,7 @@ ok-log Arène ouverte :: l'arène du jour rouvre (journal du serveur)
 
 == Guerres : fin forcée en plein assaut, bouclier
 rcon war assaut-de 1 2
-ok-rcon Assaut lancé :: assaut lancé (console)
+ok-rcon Attaque lancée :: assaut lancé (console)
 wait 200
 click onglet Guerres
 wait 40

@@ -244,6 +244,9 @@ public final class PillagesTests
             final Wars wars = Wars.get(s.server());
             for (final IColony ville : List.of(s.v, s.a, s.p))
             {
+                wars.shield(ville.getID(), s.now() + 115 * 1200);
+                refuse(s, contract, mule, s.pilleur, "long bouclier de " + ville.getName(), "1 h 55.");
+                wars.unshield(ville.getID());
                 wars.shield(ville.getID(), s.now() + 2400);
                 refuse(s, contract, mule, s.pilleur, "bouclier de " + ville.getName(), "2 min");
                 wars.unshield(ville.getID());
@@ -266,6 +269,11 @@ public final class PillagesTests
             s.blesse(mule, s.pilleur, 5000);
             EcoTests.check(helper, Contracts.get(s.server()).byId(contract.id) == null, "la caravane abattue roule encore");
             EcoTests.expect(helper, CAISSES, s.ramasser(), "caisses au sol");
+            final String dit = ((io.netty.channel.embedded.EmbeddedChannel) s.vendeur.connection.getConnection().channel()).outboundMessages().stream()
+              .filter(p -> p instanceof net.minecraft.network.protocol.game.ClientboundSystemChatPacket).map(p -> ((net.minecraft.network.protocol.game.ClientboundSystemChatPacket) p).content().getString())
+              .filter(t -> t.contains("pillée")).findFirst().orElse("");
+            EcoTests.check(helper, dit.contains("Ta caravane") && dit.contains("par " + s.pilleur.getGameProfile().getName() + " (" + s.p.getName() + ")")
+                                     && dit.contains("Attaque " + s.p.getName() + " sans Influence pendant 1 h."), "le pillage est dit sans nom ou sans suite : " + dit);
             final List<Pillages.Pillage> gardes = s.pillages().all().stream().filter(e -> e.victime() == s.v.getID()).toList();
             EcoTests.expect(helper, 1, gardes.size(), "pillages gardés");
             final Pillages.Pillage garde = gardes.getFirst();

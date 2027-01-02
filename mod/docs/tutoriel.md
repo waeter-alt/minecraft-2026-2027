@@ -68,7 +68,7 @@ Source exacte : `tutorial/Parcours` (objectifs) et `tutorial/TutorialRewards` (r
 | `murailles` | 3 | Dresse une muraille | ACTION muraille (chantier de muraille lancé, retouche comprise) | niveau2 | 10 |
 | `caisses` | 3 | Produis des caisses | BÂTIR depot_regional ; ACTION recolte | niveau2 | 10 (le dépôt reçoit 3 caisses de sa région dès sa construction) |
 | `decoration` | 3 | Décore ta ville | ACTION decoration (décoration payée et lancée) | niveau2 | 5 |
-| `defense` | Guerre | Repousse l'assaut | ACTION repousse | doleances, garnison, murailles, caisses, decoration | 5 |
+| `defense` | Guerre | Repousse l'attaque | ACTION repousse | doleances, garnison, murailles, caisses, decoration | 5 |
 | `vengeance` | Guerre | Venge-toi | ACTION attaque ; ACTION conquete | defense | 5 |
 | `fin` | 3 | Et maintenant ? | ACTION fin (carte lue) | vengeance | 5 |
 | `ferme`, `bucheron` | À découvrir | Construis une ferme / un bûcheron | BÂTIR farmer / lumberjack 1 | stock | 5 chacun |

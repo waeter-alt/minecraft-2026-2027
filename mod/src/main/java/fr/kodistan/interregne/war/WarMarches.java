@@ -361,7 +361,7 @@ public final class WarMarches
             return;
         }
         MARCHES.remove(march);
-        Diplomacy.notifyMembers(level.getServer(), attacker, "⚔ Tes troupes donnent l'assaut sur " + defender.getName() + " !");
+        Diplomacy.notifyMembers(level.getServer(), attacker, "⚔ Tes troupes attaquent " + defender.getName() + " !");
         Alliances.broadcast(level.getServer(), attacker, defender);
     }
 

@@ -46,7 +46,7 @@ capture 1 attaque
 ok Attaquer :: « Attaquer » sur la carte de la ville voisine
 1: close
 rcon war assaut-de 1 2 2 0
-ok-rcon Assaut lancé :: guerre lancée, bataille à suivre
+ok-rcon Attaque lancée :: guerre lancée, bataille à suivre
 1: wait 20
 1: close
 1: wait 600
@@ -86,7 +86,7 @@ si 1 Ressusciter 1
 == Issue : chrono écoulé (tick sprint), bilan, bouclier
 rcon tick sprint 12000
 dors 60
-1: waitchat 2400 Assaut repoussé|Retour de|ruines
+1: waitchat 2400 Attaque repoussée|Retour de|ruines
 rcon diplomatie etat 1 2
 ok-rcon aucun lien :: l'assaut repoussé a fermé la guerre
 2: screen

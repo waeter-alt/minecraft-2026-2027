@@ -437,9 +437,10 @@ public final class DefenseVille
             depuisPhase = now;
             passage = mur ? -1 : now;
             presents.addAll(postes.keySet());
-            gardes.forEach(g -> presents.add(g.getCivilianID()));
-            dire("tient, " + presents.size() + " gardes présents, " + postes.size() + " postes");
+            dire("tient, " + gardes.size() + " gardes présents, " + postes.size() + " postes");
         }
+        // The guards of a town just loaded come in over a few seconds, sometimes after the first blow: they count as well
+        gardes.forEach(g -> presents.add(g.getCivilianID()));
         if (compter())
         {
             return;

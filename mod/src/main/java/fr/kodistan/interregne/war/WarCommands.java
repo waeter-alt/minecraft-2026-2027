@@ -103,7 +103,7 @@ public final class WarCommands
             return 0;
         }
         final int ville = defender.getID();
-        final String refusal = ATTENTES.stream().anyMatch(attente -> attente.ville.getID() == ville) ? "Cette ville subit déjà un assaut."
+        final String refusal = ATTENTES.stream().anyMatch(attente -> attente.ville.getID() == ville) ? "Cette ville est déjà attaquée."
           : WarAssaults.refus(level, defender, defender);
         if (refusal != null)
         {
@@ -184,7 +184,7 @@ public final class WarCommands
             ctx.getSource().sendFailure(Component.literal(refusal));
             return 0;
         }
-        ctx.getSource().sendSystemMessage(Component.literal("Assaut lancé : la bataille commence dès que le terrain est prêt."));
+        ctx.getSource().sendSystemMessage(Component.literal("Attaque lancée : la bataille commence dès que le terrain est prêt."));
         return 1;
     }
 

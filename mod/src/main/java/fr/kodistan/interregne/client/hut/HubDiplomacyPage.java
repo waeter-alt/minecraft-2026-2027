@@ -177,7 +177,9 @@ final class HubDiplomacyPage
             case RECUE -> longest(placeEtat, "Te propose une alliance", "Veut s'allier");
             case ALLIEE -> "Alliée";
             default -> bouclier > 0 ? longest(placeEtat, "Protégée encore " + ClientDiplomacy.duree(bouclier), "Protégée : " + ClientDiplomacy.duree(bouclier))
-                         : revanche > 0 ? longest(placeEtat, "A pillé ta caravane", "T'a pillé") : rivale ? "Ville rivale" : "Neutre";
+                         : revanche > 0 ? longest(placeEtat, "A pillé ta caravane", "T'a pillé") : !rivale ? "Neutre"
+                         : ClientTutorial.phaseRivale() == RivaleSyncPayload.VENGEANCE || ClientTutorial.phaseRivale() == RivaleSyncPayload.DETRUITE ? "Ville rivale"
+                         : longest(placeEtat, "Repousse d'abord son attaque", "Repousse-la d'abord");
         };
         graphics.drawString(hub.font(), Ui.fit(hub.font(), texte, placeEtat), x + TEXTE_X, y + 18,
           etat.guerre() || revanche > 0 && bouclier == 0 ? Palette.RED : alliee || etat == Etat.RECUE ? Palette.GREEN : Palette.MUTED, false);
@@ -430,7 +432,7 @@ final class HubDiplomacyPage
         if (over)
         {
             hub.hint = money < cost ? "Il manque " + fr.kodistan.interregne.economy.Wallet.couronnes(cost - money, null) + " (Trésor et couronnes sur toi)."
-                                    : "Payé avec le Trésor d'abord, puis les couronnes sur toi. Les soldats apparaissent chez " + entry.name() + " au premier assaut qu'elle subit.";
+                                    : "Payé avec le Trésor d'abord, puis les couronnes sur toi. Les soldats apparaissent chez " + entry.name() + " à la première attaque qu'elle subit.";
         }
         return x;
     }
