@@ -3,6 +3,7 @@ package fr.kodistan.interregne.arena;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.entity.ArenaCrateEntity;
+import fr.kodistan.interregne.arena.gimmick.ArenaEvents;
 import fr.kodistan.interregne.network.ArenaCrateOpenedPayload;
 import fr.kodistan.interregne.network.ArenaEventPayload;
 import fr.kodistan.interregne.network.ArenaFxPayload;
@@ -47,6 +48,26 @@ public final class ArenaAirdrops
     static final int FALL_HEIGHT = 28;
     private static final int BEAM_HEIGHT = 40;
 
+    /** An opened crate is still told this long, for the screens to say it. */
+    public static final int OPENED_TICKS = 60;
+
+    /** Where a crate stands. */
+    public enum Stage
+    {
+        ANNOUNCED,
+        LANDED,
+        OPENED
+    }
+
+    /**
+     * A crate as the players are told of it.
+     *
+     * @param at the game time it entered its stage, or lands at while it is announced
+     */
+    public record Crate(BlockPos pos, long at, Stage stage)
+    {
+    }
+
     /** An airdrop under way, in one arena. */
     private static final class Drop
     {
@@ -56,6 +77,8 @@ public final class ArenaAirdrops
         int beam;
         @Nullable
         ArenaCrateEntity crate;
+        /** The game time it can be opened at: what is expected until it lands, then when it did. */
+        long at;
 
         Drop(final String arena, final BlockPos zone, final int beam)
         {
@@ -70,6 +93,12 @@ public final class ArenaAirdrops
     /** The last airdrop's crate, unopened, waiting for the next one to land. */
     @Nullable
     private static ArenaCrateEntity previous;
+    private static long previousAt;
+    /** The last crate opened, told for {@link #OPENED_TICKS}. */
+    @Nullable
+    private static Crate opened;
+    /** Something the players' screens show has changed since the last tick. */
+    private static boolean changed;
     /** Ticks of play left before the next airdrop; negative until the open arena sets it. */
     private static int untilNext = -1;
     @Nullable
@@ -126,6 +155,11 @@ public final class ArenaAirdrops
             launch(level, arena);
         }
         tickDrop(level, players);
+        if (changed)
+        {
+            changed = false;
+            ArenaEvents.pushAll(level.getServer(), arena.id());
+        }
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -169,6 +203,8 @@ public final class ArenaAirdrops
         keepAsPrevious();
         drop = new Drop(arena.id(), zone.immutable(), sky ? BEAM_TICKS : 0);
         drop.crate = chest;
+        drop.at = expected(level, drop);
+        changed = true;
         if (sky)
         {
             PacketDistributor.sendToPlayersInDimension(level,
@@ -201,6 +237,7 @@ public final class ArenaAirdrops
             {
                 beam(level, current.zone);
             }
+            current.at = expected(level, current);
             if (current.beam == 0)
             {
                 current.crate = spawn(level, current.zone);
@@ -217,7 +254,38 @@ public final class ArenaAirdrops
             // Opened, or gone with its chunk: either way there is nothing left to watch
             forgetCrate(current.crate);
             drop = null;
+            changed = true;
         }
+        else if (!current.crate.landed())
+        {
+            current.at = expected(level, current);
+        }
+    }
+
+    /**
+     * When the crate of this airdrop lands. Counted again each tick: the light stands still while nobody plays, and a
+     * crate whose chunk does not tick does not move.
+     */
+    private static long expected(final ServerLevel level, final Drop of)
+    {
+        final long now = level.getGameTime();
+        if (of.crate == null)
+        {
+            return now + of.beam + fallTicks(fallFrom(level, of.zone) - of.zone.getY());
+        }
+        return of.crate.fromGround() ? now + BEAM_TICKS + ArenaCrateEntity.RISE_TICKS - of.crate.tickCount
+          : now + fallTicks(of.crate.getY() - of.zone.getY());
+    }
+
+    /** Ticks to come down from this height; the crate touches the ground in the tick that would take it under. */
+    static int fallTicks(final double height)
+    {
+        return (int) Math.floor(Math.max(0, height) / ArenaCrateEntity.FALL_SPEED) + 1;
+    }
+
+    private static int fallFrom(final ServerLevel level, final BlockPos zone)
+    {
+        return Math.min(zone.getY() + FALL_HEIGHT, level.getMaxBuildHeight() - 2);
     }
 
     /** The column of light, seen from the whole arena (a forced particle reaches far). */
@@ -241,8 +309,7 @@ public final class ArenaAirdrops
             return null;
         }
         final ArenaCrateEntity crate = new ArenaCrateEntity(ArenaAirdropParts.CRATE.get(), level);
-        final int y = Math.min(zone.getY() + FALL_HEIGHT, level.getMaxBuildHeight() - 2);
-        crate.moveTo(zone.getX() + 0.5, y, zone.getZ() + 0.5, level.random.nextFloat() * 360, 0);
+        crate.moveTo(zone.getX() + 0.5, fallFrom(level, zone), zone.getZ() + 0.5, level.random.nextFloat() * 360, 0);
         if (!level.addFreshEntity(crate))
         {
             return null;
@@ -283,7 +350,9 @@ public final class ArenaAirdrops
         }
         final Drop placed = new Drop(arena.id(), at.immutable(), 0);
         placed.crate = crate;
+        placed.at = landed ? level.getGameTime() : expected(level, placed);
         drop = placed;
+        changed = true;
         return crate;
     }
 
@@ -298,8 +367,10 @@ public final class ArenaAirdrops
         final Drop current = drop;
         if (current != null && current.crate == crate)
         {
+            current.at = crate.level().getGameTime();
             removePrevious();
         }
+        changed = true;
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -321,6 +392,8 @@ public final class ArenaAirdrops
         crate.level().playSound(null, crate.getX(), crate.getY(), crate.getZ(), ArenaSounds.AIRDROP_OPEN, SoundSource.NEUTRAL, 1.5F, 1.0F);
         forgetCrate(crate);
         crate.discard();
+        opened = new Crate(crate.blockPosition(), crate.level().getGameTime(), Stage.OPENED);
+        changed = true;
         if (reward.isEmpty())
         {
             InterregneMod.LOGGER.warn("Arène : coffre de largage ouvert par {} sans objet rare enregistré", player.getGameProfile().getName());
@@ -365,6 +438,26 @@ public final class ArenaAirdrops
         return previous;
     }
 
+    /** The crates the players are told of at {@code now}, two at most: the one under way, the one before, one just opened. */
+    public static List<Crate> crates(final long now)
+    {
+        final List<Crate> crates = new ArrayList<>();
+        final Drop current = drop;
+        if (current != null && (current.crate == null || !current.crate.isRemoved()))
+        {
+            crates.add(new Crate(current.zone, current.at, current.crate != null && current.crate.landed() ? Stage.LANDED : Stage.ANNOUNCED));
+        }
+        if (previous != null && !previous.isRemoved())
+        {
+            crates.add(new Crate(previous.blockPosition(), previousAt, previous.landed() ? Stage.LANDED : Stage.ANNOUNCED));
+        }
+        if (opened != null && now - opened.at() < OPENED_TICKS && crates.size() < 2)
+        {
+            crates.add(opened);
+        }
+        return crates;
+    }
+
     /** The zone of the airdrop under way, null without one. */
     @Nullable
     public static BlockPos zone()
@@ -397,6 +490,7 @@ public final class ArenaAirdrops
         }
         removePrevious();
         previous = current.crate;
+        previousAt = current.at;
     }
 
     private static void removePrevious()
@@ -424,6 +518,7 @@ public final class ArenaAirdrops
     public static void clear()
     {
         removeCrate();
+        opened = null;
         untilNext = -1;
         timedArena = null;
     }

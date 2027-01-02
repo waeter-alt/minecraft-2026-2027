@@ -1,0 +1,16 @@
+{
+  "classe": "givre",
+  "rang": 0,
+  "sorts": ["wizards:frostbolt", "wizards:frost_nova", "wizards:frost_shield", "wizards:frost_blizzard"],
+  "ameliorations": {
+    "wizards:frost_nova": ["skill_tree_rpgs:frost_tier_2_spell_1_modifier_1"],
+    "wizards:frost_shield": ["skill_tree_rpgs:frost_tier_3_spell_1_modifier_2"],
+    "wizards:frost_blizzard": ["skill_tree_rpgs:frost_tier_4_spell_1_modifier_1"]
+  },
+  "bonus": ["skill_tree_rpgs:frost_tier_1_passive_2", "skill_tree_rpgs:frost_tier_2_passive_1"],
+  "bonus_niveau_2": {
+    "skill_tree_rpgs:frost_tier_1_passive_2": "interregne:arene/frost_tier_1_passive_2_n2",
+    "skill_tree_rpgs:frost_tier_2_passive_1": "interregne:arene/frost_tier_2_passive_1_n2"
+  },
+  "bonus_ajoute": "skill_tree_rpgs:frost_tier_3_passive_2"
+}

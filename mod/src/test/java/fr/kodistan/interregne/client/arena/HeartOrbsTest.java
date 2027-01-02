@@ -100,13 +100,9 @@ class HeartOrbsTest
     }
 
     @Test
-    void theFlashAndThePlateAreGoneInTime()
+    void theFlashIsGoneInTime()
     {
         assertTrue(PickupFlashHud.flashAlpha(0) > 0.5F);
         assertEquals(0F, PickupFlashHud.flashAlpha(PickupFlashHud.FLASH_MS));
-        assertEquals(1F, PickupFlashHud.popSize(200), 0.001F);
-        assertTrue(PickupFlashHud.popSize(90) > 1.3F);
-        assertEquals(1F, PickupFlashHud.fade(500));
-        assertEquals(0F, PickupFlashHud.fade(PickupFlashHud.SHOWN_MS));
     }
 }

@@ -1,0 +1,34 @@
+{
+  "school": "spell_power:arcane",
+  "range": 0.0,
+  "tier": 1,
+  "type": "PASSIVE",
+  "passive": {
+    "triggers": [
+      {
+        "type": "ROLL"
+      }
+    ]
+  },
+  "impacts": [
+    {
+      "action": {
+        "type": "STATUS_EFFECT",
+        "status_effect": {
+          "effect_id": "skill_tree_rpgs:phase_shift",
+          "duration": 3.0,
+          "apply_mode": "ADD"
+        }
+      },
+      "sound": {
+        "id": "skill_tree_rpgs:arcane_phase_shift"
+      }
+    }
+  ],
+  "cost": {
+    "durability": 0,
+    "cooldown": {
+      "duration": 4.0
+    }
+  }
+}

@@ -128,7 +128,7 @@ public final class DonjonInstances
     private static final int LONGEST_STALL_TICKS = 600;
 
     /** How a zone loads: a slow server takes its time (68 s at 6 ticks a second), but always moves on. */
-    static final class Loading
+    public static final class Loading
     {
         private boolean asked;
         private int missing = -1;
@@ -142,7 +142,7 @@ public final class DonjonInstances
          * @param entities how many miss their entities: on a slow server none may come in for a long while, as the blocks do.
          * @return whether to wait no longer: nothing is missing, or nothing has come in for so long that the rest will not.
          */
-        boolean over(final int blocks, final int entities, final long now)
+        public boolean over(final int blocks, final int entities, final long now)
         {
             if (!asked)
             {
@@ -335,12 +335,19 @@ public final class DonjonInstances
         for (final long packed : level.getForcedChunks())
         {
             final LevelChunk chunk = level.getChunk(ChunkPos.getX(packed), ChunkPos.getZ(packed));
-            fluids = spread(chunk.getFluidTicks(), fluids, FLUIDS_PER_TICK);
-            blocks = spread(chunk.getBlockTicks(), blocks, BLOCKS_PER_TICK);
+            fluids = spread(chunk.getFluidTicks(), fluids, FLUIDS_PER_TICK, 0);
+            blocks = spread(chunk.getBlockTicks(), blocks, BLOCKS_PER_TICK, 0);
         }
     }
 
-    private static <T> int spread(final TickContainerAccess<T> container, final int before, final int perTick)
+    /**
+     * Spreads the ticks a chunk has scheduled, in the order they would have run.
+     *
+     * @param before how many were spread before these, in the other chunks.
+     * @param from   the game time the late ones start again from.
+     * @return how many are spread now, these included.
+     */
+    public static <T> int spread(final TickContainerAccess<T> container, final int before, final int perTick, final long from)
     {
         int count = before;
         if (container instanceof final LevelChunkTicks<T> ticks)
@@ -349,7 +356,7 @@ public final class DonjonInstances
             ticks.removeIf(tick -> true);
             for (final ScheduledTick<T> tick : pending)
             {
-                ticks.schedule(new ScheduledTick<>(tick.type(), tick.pos(), tick.triggerTick() + count++ / perTick, tick.priority(), tick.subTickOrder()));
+                ticks.schedule(new ScheduledTick<>(tick.type(), tick.pos(), Math.max(tick.triggerTick(), from) + count++ / perTick, tick.priority(), tick.subTickOrder()));
             }
         }
         return count;

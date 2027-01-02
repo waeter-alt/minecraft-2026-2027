@@ -6,6 +6,7 @@ import fr.kodistan.interregne.rpg.liaison.ArmesLiees;
 import fr.kodistan.interregne.rpg.liaison.LiaisonServeur;
 import fr.kodistan.interregne.rpg.liaison.SansLivresDeSort;
 import fr.kodistan.interregne.rpg.niveau.MonteeNiveauServeur;
+import fr.kodistan.interregne.rpg.sorts.SortsRepares;
 import fr.kodistan.interregne.rpg.xp.XpColonieEvents;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
@@ -57,6 +58,7 @@ public final class RpgCompat
         {
             ArmesLiees.register(modBus);
             LiaisonServeur.register(modBus);
+            SortsRepares.register();
         }
         if (skills)
         {

@@ -16,6 +16,12 @@ public record ArenaLeavePayload() implements CustomPacketPayload
 
     public static final StreamCodec<ByteBuf, ArenaLeavePayload> STREAM_CODEC = StreamCodec.unit(new ArenaLeavePayload());
 
+    /** Why « Quitter l'arène » is refused for {@code seconds} more after a hit: the server's answer and the menu's tooltip. */
+    public static String leaveLocked(final int seconds)
+    {
+        return "Tu viens d'être frappé : pas de fuite en plein combat (encore " + seconds + " s).";
+    }
+
     @Override
     public Type<? extends CustomPacketPayload> type()
     {

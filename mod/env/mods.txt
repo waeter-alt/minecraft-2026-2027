@@ -22,6 +22,11 @@ both gazebos
 both jewelry
 both kirris-casino
 gametest kirris-casino
+# Les builds prêtés en arène : la roulade, le critique des tenues, et le sac à dos qui ne doit jamais être copié
+gametest combat-roll
+gametest critical-strike
+gametest sophisticated-core
+gametest sophisticated-backpacks
 # Mods RPG pour les GameTests de liaison de sorts et d'XP de colonie (docs/rpg.md) : Spell Engine et ses dépendances,
 # Wizards (vraies baguettes) et les siennes, Pufferfish's Skills et Skill Tree. Ranged Weapon API n'est déclaré par
 # personne, mais Skill Tree charge ses classes à l'enregistrement : sans lui, le serveur de GameTest ne démarre pas

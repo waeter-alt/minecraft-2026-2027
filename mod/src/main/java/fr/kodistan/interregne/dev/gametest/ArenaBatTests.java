@@ -111,7 +111,7 @@ public final class ArenaBatTests
     }
 
     /** ServerPlayer.spawnInvulnerableTime, private, counted down only when the player ticks; -1 when out of reach. */
-    private static int spawnInvulnerability(final ServerPlayer player)
+    static int spawnInvulnerability(final ServerPlayer player)
     {
         try
         {

@@ -21,6 +21,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.joml.Quaternionf;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -42,6 +43,7 @@ public final class Mannequin extends RemotePlayer
     private Pose pose = Pose.REPOS;
     /** Seconds, for the breathing of the arms. */
     private float temps;
+    private float eclat;
 
     public Mannequin(final ClientLevel level)
     {
@@ -88,6 +90,31 @@ public final class Mannequin extends RemotePlayer
         final boolean armeVue = pieces == null || pieces[4];
         mettre(EquipmentSlot.MAINHAND, armeVue ? arme : null);
         mettre(EquipmentSlot.OFFHAND, armeVue && deux ? arme : null);
+    }
+
+    /** Dresses the puppet with real stacks: {@code armure} from head to feet, both hands. */
+    public void habiller(final List<ItemStack> armure, final ItemStack main, final ItemStack gauche)
+    {
+        for (int i = 0; i < ARMURE.length; i++)
+        {
+            mettre(ARMURE[i], armure.get(i));
+        }
+        mettre(EquipmentSlot.MAINHAND, main);
+        mettre(EquipmentSlot.OFFHAND, gauche);
+    }
+
+    private void mettre(final EquipmentSlot slot, final ItemStack pile)
+    {
+        if (!ItemStack.matches(getItemBySlot(slot), pile))
+        {
+            setItemSlot(slot, pile.copy());
+        }
+    }
+
+    /** Brighter until the next call, 0 for the normal light: a flash when the outfit changes. */
+    public void eclairer(final double eclat)
+    {
+        this.eclat = (float) eclat;
     }
 
     private void mettre(final EquipmentSlot slot, final String id)
@@ -141,8 +168,11 @@ public final class Mannequin extends RemotePlayer
         final EntityRenderDispatcher dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
         dispatcher.overrideCameraOrientation(new Quaternionf(incline).conjugate());
         dispatcher.setRenderShadow(false);
+        final float lumiere = 1 + eclat * 1.5F;
+        RenderSystem.setShaderColor(lumiere, lumiere, lumiere, 1);
         RenderSystem.runAsFancy(() -> dispatcher.render(this, 0, 0, 0, 0, 1, g.pose(), g.bufferSource(), 0xF000F0));
         g.flush();
+        RenderSystem.setShaderColor(1, 1, 1, 1);
         dispatcher.setRenderShadow(true);
         g.pose().popPose();
         Lighting.setupFor3DItems();

@@ -1,0 +1,77 @@
+{
+  "school": "spell_power:healing",
+  "range": 0.0,
+  "tier": 1,
+  "type": "PASSIVE",
+  "passive": {
+    "triggers": [
+      {
+        "target_override": "CASTER",
+        "type": "SPELL_IMPACT_SPECIFIC",
+        "spell": {
+          "type": "ACTIVE"
+        },
+        "impact": {
+          "critical": true
+        }
+      }
+    ]
+  },
+  "release": {
+    "sound": {
+      "id": "skill_tree_rpgs:priest_orbs_activate"
+    }
+  },
+  "target": {
+    "type": "FROM_TRIGGER"
+  },
+  "deliver": {
+    "type": "STASH_EFFECT",
+    "stash_effect": {
+      "id": "skill_tree_rpgs:celestial_orb",
+      "amplifier": 3,
+      "duration": 15.0,
+      "triggers": [
+        {
+          "type": "ROLL",
+          "chance": -1.0
+        }
+      ]
+    }
+  },
+  "impacts": [
+    {
+      "action": {
+        "type": "DAMAGE",
+        "damage": {
+          "spell_power_coefficient": 0.5,
+          "knockback": 0.1
+        }
+      },
+      "visuals": {
+        "particles": [
+          {
+            "id": "spell_engine:magic_holy",
+            "appearance": {
+              "color": 4294954239,
+              "motion": "BURST"
+            },
+            "batch": {
+              "count": 25.0,
+              "shape": "SPHERE",
+              "anchor": "ENTITY",
+              "min_speed": 0.6,
+              "max_speed": 0.8
+            }
+          }
+        ]
+      },
+      "sound": {
+        "id": "skill_tree_rpgs:priest_holy_blast"
+      }
+    }
+  ],
+  "cost": {
+    "durability": 0
+  }
+}

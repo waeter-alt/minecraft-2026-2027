@@ -59,7 +59,7 @@ import java.util.function.Predicate;
  * {@link ArenaKillCredit#hit} from the puller, so that a death by fall or lava (no author) goes to the puller by the
  * 10 s rule, and a kill by a trap shows as {@code TRAP_KILL} in the feed. The traps that hurt (hammers, darts, gas)
  * spare the puller and their allies; the ones that move the ground (trapdoor, spring) take everyone, puller and allies
- * included, and credit nothing on an ally.
+ * included, and credit nothing on an ally. An immune player who falls through a trapdoor is put back on its edge, whoever fired it.
  * <p>
  * Per arena (retours 1, mod/docs/arenes-retours-1/3-pieges.md): its gimmick may register a {@link Tuning} (darts, gas,
  * spring's crash and landing) and a {@link HammerHandler} (real presses instead of the abstract hammers); without them a
@@ -223,7 +223,8 @@ public final class ArenaTraps
      *
      * @param spared    players the trap never touches (no harm, no throw; a trapdoor gives them to {@code rescue})
      * @param keepFloor the trapdoor's blocks that stay in place (a platform), null for none
-     * @param rescue    what happens to a spared or immune player who falls through the open trapdoor anyway, null for nothing
+     * @param rescue    what happens to a spared or immune player who falls through the open trapdoor anyway, null to put
+     *                  them back on its edge
      * @param force     a run of this trap in progress is stopped (floor put back) and the trap fired at once, recharge or not
      */
     public record FireOptions(Set<UUID> spared, @Nullable Predicate<BlockPos> keepFloor, @Nullable Consumer<ServerPlayer> rescue, boolean force)
@@ -258,6 +259,10 @@ public final class ArenaTraps
         int start;
         /** The trapdoor's blocks taken away, to put back. */
         final Map<BlockPos, BlockState> opened = new LinkedHashMap<>();
+        /** Who stood over the trapdoor since it opened: whoever walks in the room below did not fall. */
+        final Set<UUID> above = new HashSet<>();
+        @Nullable
+        Consumer<ServerPlayer> rescue;
         /** Who a hammer already struck this time. */
         final Set<UUID> struck = new HashSet<>();
 
@@ -325,6 +330,8 @@ public final class ArenaTraps
     private static final Map<UUID, Launch> LAUNCHED = new ConcurrentHashMap<>();
     /** How long after a spring's throw its landing still hurts. */
     public static final int LANDING_WINDOW = 60;
+    /** How high over a trapdoor a jump still falls into it. */
+    private static final int OVER_TRAPDOOR = 8;
 
     private static final SoundEvent SIGNAL = ArenaSounds.of("arene.piege.signal");
     private static final DustParticleOptions RED = new DustParticleOptions(new Vector3f(1.0F, 0.15F, 0.15F), 1.6F);
@@ -847,6 +854,10 @@ public final class ArenaTraps
         effect(level, arena, run, t);
         if (t >= run.trap.effectTicks())
         {
+            if (run.trap.type() == Type.TRAPPE)
+            {
+                rescue(level, arena, run, true);
+            }
             finish(level, run);
             return true;
         }
@@ -902,7 +913,7 @@ public final class ArenaTraps
                     strike(level, arena, run, t / 6);
                 }
             }
-            case TRAPPE -> rescue(level, arena, run);
+            case TRAPPE -> rescue(level, arena, run, false);
             case FLECHETTES ->
             {
                 if (t % 10 == 0 && t / 10 < 3)
@@ -1051,21 +1062,38 @@ public final class ArenaTraps
         }
     }
 
-    /** A spared or immune player who fell through the open floor anyway goes to the run's rescue. */
-    private static void rescue(final ServerLevel level, final ArenaDefinition arena, final Running run)
+    /**
+     * A spared or immune player who fell through the open floor anyway goes to the run's rescue.
+     *
+     * @param closing the floor comes back at this tick: whoever is still going through it is caught too
+     */
+    private static void rescue(final ServerLevel level, final ArenaDefinition arena, final Running run, final boolean closing)
     {
-        final Consumer<ServerPlayer> rescue = run.options.rescue();
         final BoundingBox floor = run.trap.floor();
-        if (rescue == null || floor == null || run.opened.isEmpty())
+        if (floor == null || run.opened.isEmpty())
         {
             return;
         }
-        final AABB below = new AABB(floor.minX(), floor.minY() - 64, floor.minZ(), floor.maxX() + 1, floor.minY() - 1, floor.maxZ() + 1);
+        final AABB below = new AABB(floor.minX(), floor.minY() - 64, floor.minZ(), floor.maxX() + 1,
+          closing ? floor.maxY() + 0.99 : floor.minY() - 1, floor.maxZ() + 1);
+        final AABB over = new AABB(floor.minX(), floor.minY(), floor.minZ(), floor.maxX() + 1, floor.maxY() + 1 + OVER_TRAPDOOR, floor.maxZ() + 1);
         for (final ServerPlayer player : ArenaTargets.fighters(level, arena))
         {
-            if (player.level() == level && sheltered(run, player) && below.contains(player.position()))
+            if (player.level() != level)
             {
-                rescue.accept(player);
+                continue;
+            }
+            if (over.contains(player.position()))
+            {
+                run.above.add(player.getUUID());
+            }
+            if (run.above.contains(player.getUUID()) && below.contains(player.position()) && sheltered(run, player))
+            {
+                if (run.rescue == null)
+                {
+                    run.rescue = run.options.rescue() != null ? run.options.rescue() : PiegeGimmick.rescue(level, List.of(run.trap), null, run.trap.centre());
+                }
+                run.rescue.accept(player);
             }
         }
     }

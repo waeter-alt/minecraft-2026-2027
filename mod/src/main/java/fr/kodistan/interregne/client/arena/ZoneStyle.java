@@ -3,19 +3,20 @@ package fr.kodistan.interregne.client.arena;
 import java.util.function.IntToDoubleFunction;
 
 /**
- * How a capture zone looks, without anything of Minecraft (retours 3, critère 5): its state as this player sees it, its
- * colour and blink, how much of the ring a progress fills, whether the camera stands in it, and where its floor is.
+ * How a capture zone looks, without anything of Minecraft (retours 3, critère 5): the colour and blink of its
+ * state, how much of the ring a progress fills, how far out of it the camera is, and where its floor is.
  */
 public final class ZoneStyle
 {
-    enum State
+    /** One colour for one meaning: the circle on the ground, the panel and the marker share it. */
+    public enum State
     {
         /** It moved and opens here in a few seconds: faint. */
         WAITING(0xD8D2C0, 0.45F),
-        FREE(0xFFB81E, 1F),
-        MINE(0x24F04A, 1F),
-        ENEMY(0xFF2414, 1F),
-        CONTESTED(0xFF5500, 1F);
+        FREE(0xFFC940, 1F),
+        MINE(0x6FE05A, 1F),
+        ENEMY(0xFF5A48, 1F),
+        CONTESTED(0xFF9A2E, 1F);
 
         private final int rgb;
         private final float strength;
@@ -26,7 +27,7 @@ public final class ZoneStyle
             this.strength = strength;
         }
 
-        int rgb()
+        public int rgb()
         {
             return rgb;
         }
@@ -44,29 +45,6 @@ public final class ZoneStyle
 
     private ZoneStyle()
     {
-    }
-
-    /**
-     * @param waiting   it is not open yet at this place
-     * @param contested two sides stand in it
-     * @param held      a side holds the bar
-     * @param own       that side is this player's
-     */
-    static State state(final boolean waiting, final boolean contested, final boolean held, final boolean own)
-    {
-        if (waiting)
-        {
-            return State.WAITING;
-        }
-        if (contested)
-        {
-            return State.CONTESTED;
-        }
-        if (!held)
-        {
-            return State.FREE;
-        }
-        return own ? State.MINE : State.ENEMY;
     }
 
     /** The opacity of the zone at this moment: only a contested one blinks. */
@@ -124,13 +102,22 @@ public final class ZoneStyle
         return shown + Math.signum(target - shown) * step;
     }
 
-    /** Whether the point stands in the zone's cylinder, with the bounds the server counts (ArenaObjectives.inHill). */
-    static boolean inside(final double x, final double y, final double z, final double centreX, final double baseY, final double centreZ,
+    /** Over this many blocks out of the circle, its wall comes back. */
+    static final double FADE = 0.75;
+
+    /**
+     * How much of the wall the camera sees: 0 in the zone's cylinder, with the bounds the server counts
+     * (ArenaObjectives.inHill), 1 from {@link #FADE} blocks out of it, and in between on the way. It follows the place only:
+     * someone fighting on the edge sees no blink.
+     */
+    static float outside(final double x, final double y, final double z, final double centreX, final double baseY, final double centreZ,
       final double radius, final double height)
     {
         final double dx = x - centreX;
         final double dz = z - centreZ;
-        return dx * dx + dz * dz <= radius * radius && y >= baseY - 1 && y <= baseY + height + 1;
+        final double out = Math.max(Math.sqrt(dx * dx + dz * dz) - radius, Math.max(baseY - 1 - y, y - (baseY + height + 1)));
+        final double part = Math.clamp(out / FADE, 0, 1);
+        return (float) (part * part * (3 - 2 * part));
     }
 
     /**

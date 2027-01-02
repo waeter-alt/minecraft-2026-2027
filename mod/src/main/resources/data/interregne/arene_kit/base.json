@@ -1,8 +1,4 @@
 {
-  "nom": "Base",
-  "icone": "minecraft:iron_sword",
-  "prix": 0,
-  "ordre": 0,
   "objets": [
     { "case": "barre:0", "pile": { "id": "minecraft:iron_sword" } },
     { "case": "barre:1", "pile": { "id": "minecraft:bow" } },

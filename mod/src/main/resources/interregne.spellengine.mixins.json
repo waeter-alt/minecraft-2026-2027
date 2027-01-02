@@ -9,13 +9,16 @@
     "SpellBindingClickMixin",
     "CuriosSortsPortesMixin",
     "SpellBindingSansParcheminMixin",
-    "SortsEnPaixMixin"
+    "SortsEnPaixMixin",
+    "BarriereEntiereMixin"
   ],
   "client": [
     "BarreSortsTouchesMixin",
     "BarreSortsRenduMixin",
     "BarreSortsDessin",
-    "BarreSortsNomsMixin"
+    "BarreSortsNomsMixin",
+    "MessagesSortsArenaMixin",
+    "NomsSortsArenaMixin"
   ],
   "injectors": {
     "defaultRequire": 1

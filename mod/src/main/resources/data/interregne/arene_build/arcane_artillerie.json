@@ -1,0 +1,16 @@
+{
+  "classe": "arcane",
+  "rang": 0,
+  "sorts": ["wizards:arcane_blast", "wizards:arcane_missile", "wizards:arcane_barrage", "wizards:arcane_evocation"],
+  "ameliorations": {
+    "wizards:arcane_missile": ["skill_tree_rpgs:arcane_tier_2_spell_1_modifier_1"],
+    "wizards:arcane_barrage": ["skill_tree_rpgs:arcane_tier_3_spell_2_modifier_1"],
+    "wizards:arcane_evocation": ["skill_tree_rpgs:arcane_tier_4_spell_2_modifier_2"]
+  },
+  "bonus": ["skill_tree_rpgs:arcane_tier_1_passive_1", "skill_tree_rpgs:arcane_tier_3_passive_1"],
+  "bonus_niveau_2": {
+    "skill_tree_rpgs:arcane_tier_1_passive_1": "interregne:arene/arcane_tier_1_passive_1_n2",
+    "skill_tree_rpgs:arcane_tier_3_passive_1": "interregne:arene/arcane_tier_3_passive_1_n2"
+  },
+  "bonus_ajoute": "skill_tree_rpgs:arcane_tier_1_passive_2"
+}

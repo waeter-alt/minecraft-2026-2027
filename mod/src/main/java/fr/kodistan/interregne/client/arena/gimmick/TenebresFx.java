@@ -199,19 +199,24 @@ final class TenebresFx
         }
     }
 
+    private static final int FLICKER_TICKS = 60;
+
     /**
-     * The flicker of the warning: dark more and more often as the blackout comes (a quarter of the time at first, all
+     * The flicker of the warning, over its last {@value #FLICKER_TICKS} ticks only (it lasts 10 s): dark more and more often as the blackout comes (a quarter of the time at first, all
      * of the last half-second), in bursts of 2 ticks so that it reads as a failing light, not a strobe.
      */
     static boolean flickerOff(final ArenaGimmickPayload state, final long now)
     {
         final int left = GimmickHudLayer.ticksLeft(state.ticksLeft());
-        final int total = Math.max(1, state.phaseTicks());
+        if (left > FLICKER_TICKS)
+        {
+            return false;
+        }
         if (left <= 10)
         {
             return true;
         }
-        final float progress = 1F - (float) left / total;
+        final float progress = 1F - (float) left / FLICKER_TICKS;
         final long burst = now / 2;
         final float roll = (float) ((burst * 2654435761L >>> 8) & 0xFFFF) / 0xFFFF;
         return roll < 0.25F + 0.5F * progress;

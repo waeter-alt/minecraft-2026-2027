@@ -11,6 +11,7 @@ import fr.kodistan.interregne.arena.entity.ArenaCrateEntity;
 import fr.kodistan.interregne.client.arena.GimmickFx;
 import fr.kodistan.interregne.network.ArenaCrateOpenedPayload;
 import fr.kodistan.interregne.network.ArenaFxPayload;
+import fr.kodistan.interregne.client.arena.match.SuiviMatch;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
@@ -111,7 +112,7 @@ public final class AirdropClientParts
         final ClientLevel level = Minecraft.getInstance().level;
         if (level != null && ArenaAirdrops.FX_ANNOUNCE.equals(payload.kind()) && !payload.points().isEmpty())
         {
-            MARKS.add(new Mark(level, payload.points().getFirst(), payload.color(), payload.ticks()));
+            MARKS.add(new Mark(level, payload.points().getFirst(), SuiviMatch.BLEU & 0xFFFFFF, payload.ticks()));
         }
     }
 
@@ -146,7 +147,7 @@ public final class AirdropClientParts
         /** How deep a chest starts: its whole height. */
         private static final float DEPTH = 1.4F;
         private static final int BEAM_HEIGHT = 40;
-        private static final int BEAM_COLOR = 0xFFFF8AE4;
+        private static final int BEAM_COLOR = SuiviMatch.BLEU;
 
         private final ModelPart fissure;
 
