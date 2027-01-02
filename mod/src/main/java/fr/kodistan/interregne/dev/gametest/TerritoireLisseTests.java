@@ -429,6 +429,11 @@ public final class TerritoireLisseTests
                 {
                     helper.succeed();
                 }
+                else
+                {
+                    // Le calcul de la lumière suit l'horloge, pas les ticks : 4000 ticks de GameTest passent en 2 s, moins qu'il ne lui faut sur une machine occupée
+                    java.util.concurrent.locks.LockSupport.parkNanos(5_000_000L);
+                }
                 return;
             }
             final TerritoireLisse.Chantier c = TerritoireLisse.de(ville.getID());
