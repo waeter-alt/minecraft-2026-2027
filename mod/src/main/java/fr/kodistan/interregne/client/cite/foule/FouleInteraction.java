@@ -58,7 +58,7 @@ public final class FouleInteraction
             final double x = FouleClient.x(i, 1f);
             final double y = FouleClient.y(i, 1f);
             final double z = FouleClient.z(i, 1f);
-            if (Math.abs(x - oeil.x) > portee + 1 || Math.abs(z - oeil.z) > portee + 1)
+            if (FouleClient.dedans(i) || Math.abs(x - oeil.x) > portee + 1 || Math.abs(z - oeil.z) > portee + 1)
             {
                 continue;
             }

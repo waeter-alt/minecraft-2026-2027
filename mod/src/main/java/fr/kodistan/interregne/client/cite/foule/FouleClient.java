@@ -4,6 +4,7 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.cite.foule.FouleGraphe;
 import fr.kodistan.interregne.cite.foule.FouleLissage;
 import fr.kodistan.interregne.cite.foule.FoulePayload;
+import fr.kodistan.interregne.cite.foule.FoulePortes;
 import fr.kodistan.interregne.cite.foule.FouleReception;
 import fr.kodistan.interregne.cite.foule.FouleSim;
 import fr.kodistan.interregne.cite.foule.FouleVoies;
@@ -45,9 +46,12 @@ public final class FouleClient
      * Passers-by per {@link FouleSim#nombre} on this client. The server's count (one per 9 blocks of way, spread over the
      * whole city) left the squares sparse to the eye: most of the crowd within 128 blocks stands behind houses and stalls.
      * Walking costs next to nothing and drawing is capped by {@link FouleNiveaux}, so the client walks more of them.
-     * 2.5 until Duncan's visit of 2026-12-11, which found the streets too full: divided by 1.5 (FouleDensiteTest).
+     * 2.5 until Duncan's visit of 2026-12-11, which found the streets too full: divided by 1.5, then 30 % fewer on
+     * 2027-01-01 (FouleDensiteTest). The day's crowd: the night's is a share of it (FouleSim).
      */
-    public static final double FACTEUR = 2.5 / 1.5;
+    public static final double FACTEUR = 2.5 / 1.5 * 0.7;
+    /** A door with the player behind it, this close, lets nobody in or out: they would vanish before their eyes. */
+    private static final double DERRIERE = 24;
 
     @Nullable
     private static FouleGraphe brut;
@@ -58,6 +62,7 @@ public final class FouleClient
     /** The ways and zones the crowd was built from, as sent: the same ones sent again leave it walking. */
     @Nullable
     private static byte[] recu;
+    private static List<FoulePortes.Porte> portes = List.of();
     @Nullable
     private static ClientLevel niveau;
     private static boolean lie;
@@ -107,7 +112,8 @@ public final class FouleClient
         {
             return;
         }
-        brut = donnees.graphe();
+        brut = FoulePortes.auSol(donnees.graphe());
+        portes = FoulePortes.de(brut);
         niveau = level;
         lie = niveau != null;
         construire(donnees.zones(), octets);
@@ -129,7 +135,9 @@ public final class FouleClient
     private static void construire(final FouleZones zones, final byte[] octets)
     {
         final FouleGraphe clipped = FouleVoies.clip(brut, zones);
-        final FouleSim s = new FouleSim(clipped, zones, GRAINE, (int) Math.round(FouleSim.nombre(clipped) * FACTEUR));
+        final FouleSim s = new FouleSim(clipped, zones, GRAINE, (int) Math.round(FouleSim.nombre(clipped) * FACTEUR),
+          portes, heure(Minecraft.getInstance().level));
+        FoulePortesClient.vider();
         final FouleLissage l = new FouleLissage(s);
         final int n = s.passants().size();
         xp = new double[n];
@@ -162,13 +170,33 @@ public final class FouleClient
         lissage = l;
         recu = octets;
         sim = s;
-        InterregneMod.LOGGER.info("Cité : foule reçue, {} passants sur {} blocs de voie", n, Math.round(s.graphe().longueur()));
+        InterregneMod.LOGGER.info("Cité : foule reçue, {} passants dont {} dehors, {} blocs de voie, {} portes", n, dehors(),
+          Math.round(s.graphe().longueur()), s.portes().size());
+    }
+
+    private static long heure(@Nullable final ClientLevel level)
+    {
+        return level == null ? 6000 : level.getDayTime();
+    }
+
+    /** How many passers-by are in the streets now. */
+    public static int dehors()
+    {
+        return sim == null ? 0 : (int) sim.passants().stream().filter(p -> !p.dedans()).count();
+    }
+
+    /** At home: not drawn, not met. */
+    public static boolean dedans(final int i)
+    {
+        return sim.passants().get(i).dedans();
     }
 
     /** Forgets the crowd (logout, another level, a sending of "no crowd here"). */
     public static void vider()
     {
+        FoulePortesClient.vider();
         brut = null;
+        portes = List.of();
         sim = null;
         lissage = null;
         recu = null;
@@ -218,7 +246,12 @@ public final class FouleClient
         final double px = player.getX();
         final double pz = player.getZ();
         final double portee2 = PORTEE * PORTEE;
+        s.heure(heure(level));
+        final double py = player.getY();
+        // Nor while they stand in the doorway: the leaf shuts on whoever goes in
+        s.fermer(d -> d.derriere(px, py, pz, DERRIERE) || Mth.lengthSquared(d.x() + 0.5 - px, d.y() - py, d.z() + 0.5 - pz) < 2.25);
         s.step(p -> Mth.lengthSquared(p.x() - px, p.z() - pz) < portee2, LOINTAINS);
+        FoulePortesClient.tick(level, s, px, pz);
         final int n = l.nombre();
         for (int i = 0; i < n; i++)
         {
@@ -242,7 +275,9 @@ public final class FouleClient
             }
             else
             {
-                lacet1[i] = p.lacet();
+                final FouleSim.Passant v = s.voisin(p);
+                lacet1[i] = v == null ? p.lacet()
+                  : Mth.approachDegrees(lacet1[i], (float) Math.toDegrees(Math.atan2(-(l.x1(v.index) - l.x1(i)), l.z1(v.index) - l.z1(i))), 12);
             }
             if (saut)
             {
@@ -374,7 +409,7 @@ public final class FouleClient
         int n = 0;
         for (int i = 0; i < nombre(); i++)
         {
-            if (Mth.lengthSquared(lissage.x1(i) - x, lissage.z1(i) - z) <= d2)
+            if (!dedans(i) && Mth.lengthSquared(lissage.x1(i) - x, lissage.z1(i) - z) <= d2)
             {
                 n++;
             }
@@ -396,7 +431,7 @@ public final class FouleClient
             final double x1 = lissage.x1(i);
             final double y1 = lissage.y1(i);
             final double z1 = lissage.z1(i);
-            if (Mth.lengthSquared(x1 - x, z1 - z) > d2)
+            if (dedans(i) || Mth.lengthSquared(x1 - x, z1 - z) > d2)
             {
                 continue;
             }

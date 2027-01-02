@@ -26,6 +26,8 @@ public final class FouleLissage
     public static final double ECART = 0.5;
     /** Widest step to one side of the way (blocks), so the crowd fills a street or a square instead of walking in file. */
     public static final double COTE = 1.25;
+    /** The same for those who stand about at night: a gathering in front of the door, not a queue. */
+    public static final double COTE_VEILLEE = 2.5;
     public static final double COTE_MAX = 0.03;
     public static final double DECAL_MAX = 0.03;
     /** The side step aimed at is looked for again every this many ticks only: it reads blocks. */
@@ -114,6 +116,16 @@ public final class FouleLissage
             final FouleSim.Passant p = list.get(i);
             final double nx = p.x();
             final double nz = p.z();
+            if (p.dedans())
+            {
+                // Not drawn: waits, without any side step left, exactly where it will be seen again
+                decalX[i] = decalZ[i] = coteX[i] = coteZ[i] = visX[i] = visZ[i] = marche[i] = 0;
+                saut[i] = false;
+                x0[i] = x1[i] = nx;
+                y0[i] = y1[i] = p.y();
+                z0[i] = z1[i] = nz;
+                continue;
+            }
             final double m = Math.hypot(nx - (x1[i] - decalX[i] - coteX[i]), nz - (z1[i] - decalZ[i] - coteZ[i]));
             saut[i] = m > SAUT;
             marche[i] = saut[i] ? 0 : m;
@@ -149,7 +161,7 @@ public final class FouleLissage
      */
     private void cote(final int i, final FouleSim.Passant p, final boolean proche, final boolean revoir, final Libre libre)
     {
-        if (!proche)
+        if (!proche || sim.centre(p))
         {
             visX[i] = visZ[i] = 0;
         }
@@ -163,7 +175,7 @@ public final class FouleLissage
                 ax = -ax;
                 az = -az;
             }
-            double voulu = (p.ralenti() ? Math.copySign(1, cote[i]) : cote[i]) * COTE;
+            double voulu = sim.deCote(p, cote[i]);
             while (Math.abs(voulu) > 0.2 && !libre.test(p.x() + ax * voulu, p.y(), p.z() + az * voulu)
                      || Math.abs(voulu) > 0.2 && !libre.test(p.x() + ax * voulu / 2, p.y(), p.z() + az * voulu / 2))
             {
