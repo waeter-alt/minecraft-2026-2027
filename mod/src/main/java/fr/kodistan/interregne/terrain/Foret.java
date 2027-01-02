@@ -101,6 +101,17 @@ public final class Foret
         return new Arbre(bois, reste);
     }
 
+    /** Parcourt un arbre d'un seul bloc, sans rien écrire ({@link Terraformation#onServerStarted}). */
+    static void echauffer(final ServerLevel level, final BlockPos pied)
+    {
+        final LongLinkedOpenHashSet bois = new LongLinkedOpenHashSet();
+        final LongLinkedOpenHashSet reste = new LongLinkedOpenHashSet();
+        pied(level, pied);
+        tronc(level, pied, Blocks.OAK_LOG, false, bois);
+        feuillage(level, bois, reste);
+        accroches(level, bois, reste);
+    }
+
     /**
      * Le bois qui touche ce pied, partagé entre les arbres qui se touchent : chaque bloc revient au pied le plus proche par
      * le bois, et un tronc debout garde toute sa colonne : la branche du voisin qui le touchait lui prenait sa cime, et le bas
