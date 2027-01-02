@@ -6,11 +6,13 @@
 set -u
 cd "$(dirname "$0")/../.."
 A="${1:?commit A}"
-[ -z "$(git status --porcelain -- src)" ] || { echo "src/ a des changements non commités : refusé"; exit 2; }
-trap 'git restore --source=HEAD -- src' EXIT
+git diff --quiet HEAD -- src && [ -z "$(git ls-files -o --exclude-standard -- src)" ] || { echo "src/ a des changements non commités : refusé"; exit 2; }
+# Ce que A avait et que HEAD n'a plus reste sur le disque après une remise à HEAD : à retirer, sinon B le compile aussi
+ici() { git restore --source=HEAD -- src; git diff -z --name-only --relative --diff-filter=D "$A" HEAD -- src | xargs -0 -r rm -f; git add src 2>/dev/null; }
+trap ici EXIT
 for passe in a1 b1 a2 b2; do
-  case $passe in a*) git restore --source="$A" -- src ;; b*) git restore --source=HEAD -- src ;; esac
+  case $passe in a*) git restore --source="$A" -- src ;; b*) ici ;; esac
   ./gradlew classes --console=plain -q > "run/fps-compile-$passe.log" 2>&1 || { echo "$passe ne compile pas : run/fps-compile-$passe.log"; exit 1; }
   echo "== $passe ($(date +%T))"
-  MONDE=Guerre_fps DISTANCE="${DISTANCE:-10}" SIMULATION=8 bash tools/fps_banc.sh guerre "guerre-$passe"
+  MONDE=Guerre_fps DH=0 DISTANCE="${DISTANCE:-10}" SIMULATION=8 bash tools/fps_banc.sh guerre "guerre-$passe"
 done

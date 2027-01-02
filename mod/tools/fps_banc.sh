@@ -56,7 +56,10 @@ sed -i 's/^guiScale:.*/guiScale:4/' "$C/options.txt"
 for motif in ${COUPER:-}; do mv "$C/mods/"*"$motif"*.jar "$SAUVE/mods/"; done
 [ -n "${JVM:-}" ] && export JAVA_TOOL_OPTIONS="$JVM"
 # Une autre tâche lourde pendant le passage (l'autre place du verrou) fausse la mesure : on le dit
-( while [ -d "$SAUVE" ]; do [ -d "${LOCALAPPDATA//\\//}/oneshot/locks/slot-2" ] && echo "tâche lourde à côté $(date +%T)" >> "$OUT/POLLUE"; sleep 5; done ) &
+# (ONESHOT_SEUL=1 prend les deux places : la deuxième est alors la nôtre)
+VERROUS="${LOCALAPPDATA//\\//}/oneshot/locks"
+nous() { [ -n "$(sed -n 's/^pid=//p' "$VERROUS/exclusif/owner" 2>/dev/null)" ] && cmp -s <(grep '^pid=' "$VERROUS/exclusif/owner") <(grep '^pid=' "$VERROUS/slot-2/owner"); }
+( while [ -d "$SAUVE" ]; do [ -d "$VERROUS/slot-2" ] && ! nous && echo "tâche lourde à côté $(date +%T)" >> "$OUT/POLLUE"; sleep 5; done ) &
 ./gradlew runClient --console=plain ${COUPER:+-x syncEnvAuto} > "$OUT/client.log" 2>&1
 autres="$(jeux)"; [ "$autres" = 0 ] || echo "ATTENTION : un autre Minecraft tourne à la fin du passage, mesure à refaire" | tee -a "$OUT/POLLUE"
 cp -r "$C/fpsbanc/out/." "$OUT/" 2>/dev/null; cp "$C/fpsbanc/done.txt" "$OUT/" 2>/dev/null; cp "$C/logs/latest.log" "$OUT/" 2>/dev/null
