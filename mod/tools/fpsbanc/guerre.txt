@@ -1,5 +1,5 @@
 # Une bataille de 20 troupes contre les gardes : MONDE=Guerre_fps, fait par tools/guerre_simple/monde_fps.txt.
-# « paix » et « ville » : vues fixes sans guerre. Ensuite l'assaut part, puis troupes et habitants sont posés face à face devant
+# « paix » et « ville » : vues fixes sans guerre. Ensuite l'assaut part, puis troupes et habitants sont posés, immobiles, devant
 # une vue fixe : d'une version à l'autre ils ne se battent pas au même endroit, et il faut le même nombre de soldats à l'image.
 # Regarder les images avant les chiffres.
 mode spectator
@@ -14,12 +14,16 @@ image ville
 mesure ville 15 fixe
 dire war assault 12 8
 attendre 200
-dire tp @e[type=interregne:legionnaire] 300 67 -690
-dire tp @e[type=interregne:archer] 300 67 -694
-dire tp @e[type=minecolonies:citizen,x=317,y=66,z=-724,distance=..120] 300 67 -682
+dire execute as @e[type=interregne:legionnaire] run data merge entity @s {NoAI:1b}
+dire execute as @e[type=interregne:archer] run data merge entity @s {NoAI:1b}
+dire execute as @e[type=minecolonies:citizen,x=317,y=66,z=-724,distance=..120] run data merge entity @s {NoAI:1b}
+dire tag @e[type=interregne:legionnaire] add banc
+dire tag @e[type=interregne:archer] add banc
+dire tag @e[type=minecolonies:citizen,x=317,y=66,z=-724,distance=..120] add banc
+dire spreadplayers 302 -688 1 7 false @e[tag=banc]
 attendre 20
 image melee
-mesure melee 6 fixe
+mesure melee 10 fixe
 image melee_fin
-mesure melee2 6 fixe
+mesure melee2 10 fixe
 image melee2_fin
