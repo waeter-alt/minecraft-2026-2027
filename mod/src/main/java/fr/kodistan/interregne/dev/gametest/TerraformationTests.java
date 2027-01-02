@@ -188,7 +188,7 @@ public final class TerraformationTests
                     s.helper.succeed();
                 }
                 // The test server ticks far faster than real time: 1200 empty ticks went by before the light was done
-                java.util.concurrent.locks.LockSupport.parkNanos(5_000_000L);
+                TempsReel.laisser(5);
                 return;
             }
             try

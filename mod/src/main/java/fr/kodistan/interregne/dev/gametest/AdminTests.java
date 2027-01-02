@@ -694,7 +694,7 @@ public final class AdminTests
                 if (fin[0] == 0)
                 {
                     // The ground loads in real time: at the pace of a real tick, the minute it is given lasts a minute here too
-                    java.util.concurrent.locks.LockSupport.parkNanos(50_000_000);
+                    TempsReel.laisser(50);
                 }
                 return;
             }

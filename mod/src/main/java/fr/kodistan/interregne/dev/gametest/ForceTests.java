@@ -428,7 +428,7 @@ public final class ForceTests
                 if (chargeur.hasEffect(MobEffects.MOVEMENT_SPEED))
                 {
                     // MineColonies finds its paths on another thread, in real time: here the 2 s of a rush go by in some 40 ms, over before the path comes
-                    java.util.concurrent.locks.LockSupport.parkNanos(5_000_000L);
+                    TempsReel.laisser(5);
                 }
                 recul[0] = Math.max(recul[0], cible.getDeltaMovement().horizontalDistance());
                 helper.assertTrue(tick < 1100, (inverse[0] ? "le garde" : "la troupe") + " ne charge pas : élan " + vu[0] + ", recul " + recul[0]
