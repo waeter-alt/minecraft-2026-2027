@@ -298,9 +298,9 @@ class ExplicationTest
         assertEquals(relais, Explication.RELAIS.blocs(false));
         assertEquals(relais.subList(0, 2), Explication.RELAIS.blocs(true), "route déjà ouverte");
         assertEquals(List.of("Ta caravane est en route !"), Explication.CARAVANES.annonce(null, ""));
-        assertEquals(List.of(List.of("Si tu es en guerre contre un joueur,", "il peut la **piller**."), List.of("**Accompagne-la** pour la défendre."),
+        assertEquals(List.of(List.of("Toute ville non alliée", "peut la **piller**."), List.of("**Accompagne-la** pour la défendre."),
           List.of("**Pille** aussi les siennes !")), Explication.CARAVANES.blocs(false));
-        assertEquals("Si tu es en guerre contre un joueur, il peut la piller.", String.join(" ", Explication.CARAVANES.blocs(true).get(0)).replace("**", ""));
+        assertEquals("Toute ville non alliée peut la piller.", String.join(" ", Explication.CARAVANES.blocs(true).get(0)).replace("**", ""));
         assertEquals(List.of("Ta cuisine prépare de vrais plats !"), Explication.CUISINE.annonce(null, ""));
         assertEquals(List.of(List.of("**Choisis** les plats à cuisiner", "avec les réserves de l'entrepôt."),
           List.of("Ils s'ajoutent **tout seuls**", "au menu du restaurant."), List.of("Des repas **variés** rendent", "tes habitants plus heureux.")),
