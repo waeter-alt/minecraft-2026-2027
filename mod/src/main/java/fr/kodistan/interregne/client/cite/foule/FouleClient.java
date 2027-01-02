@@ -248,7 +248,8 @@ public final class FouleClient
         final double portee2 = PORTEE * PORTEE;
         s.heure(heure(level));
         final double py = player.getY();
-        s.fermer(d -> d.derriere(px, py, pz, DERRIERE));
+        // Nor while they stand in the doorway: the leaf shuts on whoever goes in
+        s.fermer(d -> d.derriere(px, py, pz, DERRIERE) || Mth.lengthSquared(d.x() + 0.5 - px, d.y() - py, d.z() + 0.5 - pz) < 2.25);
         s.step(p -> Mth.lengthSquared(p.x() - px, p.z() - pz) < portee2, LOINTAINS);
         FoulePortesClient.tick(level, s, px, pz);
         final int n = l.nombre();

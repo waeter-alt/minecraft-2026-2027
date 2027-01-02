@@ -71,6 +71,8 @@ public final class FouleSim
     public static final double RAYON_VEILLEE = 14;
     private static final double CHANCE_PAUSE_VEILLEE = 1.0 / 10;
     private static final int PAUSE_VEILLEE = 900;
+    /** This far from the end of a door's walk, a body is clear of the leaf. */
+    private static final double FOND = 1.2;
     private static final int ATTENTE_VEILLEE = 4;
     /** One who stays up and stops turns to whoever stands this close. */
     private static final double COMPAGNIE = 4;
@@ -271,6 +273,12 @@ public final class FouleSim
     private final boolean[] passage;
     /** Somebody is coming in through it: who wants out waits. */
     private final boolean[] entre;
+    /** Somebody stands right behind the leaf: on the point of vanishing, or just there. */
+    private final boolean[] fond;
+    /** Somebody stands in the doorway itself. */
+    private final boolean[] bouchee;
+    /** The other leaf of a double door, or -1. */
+    private final int[] jumelle;
     private long heure;
     /** Off only in the tests, to measure the crowd walking through itself as before. */
     boolean evite = true;
@@ -310,6 +318,22 @@ public final class FouleSim
         this.sortie = new long[portes.size()];
         Arrays.fill(sortie, -ECART_SORTIES);
         this.passage = new boolean[portes.size()];
+        this.fond = new boolean[portes.size()];
+        this.bouchee = new boolean[portes.size()];
+        this.jumelle = new int[portes.size()];
+        for (int k = 0; k < jumelle.length; k++)
+        {
+            jumelle[k] = -1;
+            for (int j = 0; j < jumelle.length; j++)
+            {
+                final FoulePortes.Porte a = portes.get(k);
+                final FoulePortes.Porte b = portes.get(j);
+                if (a.y() == b.y() && Math.abs(a.x() - b.x()) + Math.abs(a.z() - b.z()) == 1)
+                {
+                    jumelle[k] = j;
+                }
+            }
+        }
         this.entre = new boolean[portes.size()];
         final int[] seuils = portes.stream().mapToInt(d -> noeuds.de(d.chemin().x()[0], d.chemin().y()[0], d.chemin().z()[0])).toArray();
         this.versPortes = portes.isEmpty() ? null : new FouleChamp(noeuds, seuils, fermee);
@@ -406,6 +430,19 @@ public final class FouleSim
         return passage[porte];
     }
 
+    /** Whether this leaf must be drawn shut even where the world left it open: somebody vanishes or appears behind it. */
+    public boolean cachee(final int porte)
+    {
+        return !passage[porte] && (fond[porte] || jumelle[porte] >= 0 && fond[jumelle[porte]]);
+    }
+
+    /** Nothing right behind this door is seen: each leaf is shut, or the next one stands in the doorway and hides it. */
+    boolean masquee(final int porte)
+    {
+        return (!passage[porte] || bouchee[porte])
+          && (jumelle[porte] < 0 || !passage[jumelle[porte]] || bouchee[jumelle[porte]]);
+    }
+
     /**
      * The world's time of day, given before each {@link #step}. Ordinary time moves each one at its own moment; a skip
      * sends everybody concerned on their way within {@link #ETALE_SAUT} ticks, at a brisk pace.
@@ -481,13 +518,18 @@ public final class FouleSim
         }
         Arrays.fill(passage, false);
         Arrays.fill(entre, false);
+        Arrays.fill(fond, false);
+        Arrays.fill(bouchee, false);
         final int rue = graphe.voies().size();
         for (final Passant p : passants)
         {
-            // From just before the leaf to just behind it
+            // From just before the leaf to just behind it: then it shuts, and only then does one vanish
             if (p.surSeuil() && p.s > voies.get(p.voie).size() - 3.3)
             {
-                passage[p.voie - rue] = true;
+                final boolean derriere = p.s > voies.get(p.voie).size() - FOND;
+                passage[p.voie - rue] |= !derriere;
+                fond[p.voie - rue] |= derriere;
+                bouchee[p.voie - rue] |= !derriere && p.s > voies.get(p.voie).size() - 2.6;
                 entre[p.voie - rue] |= p.etat == Etat.SEUIL_ENTRE;
             }
         }
@@ -514,10 +556,10 @@ public final class FouleSim
                 }
                 case DEDANS -> {
                     final int k = p.logis;
-                    if (p.voulu && !fermee[k] && !entre[k] && ticks - sortie[k] >= ECART_SORTIES)
+                    if (p.voulu && !fermee[k] && !entre[k] && masquee(k) && ticks - sortie[k] >= ECART_SORTIES)
                     {
                         sortie[k] = ticks;
-                        passage[k] = true;
+                        fond[k] = true;
                         p.etat = Etat.SEUIL_SORT;
                     }
                 }
@@ -848,7 +890,10 @@ public final class FouleSim
             p.s = Math.max(0, Math.min(v.size() - 1, p.s));
             if (p.etat == Etat.SEUIL_ENTRE && p.s > 0)
             {
-                rentrer(p);
+                if (masquee(p.voie - graphe.voies().size()))
+                {
+                    rentrer(p);
+                }
                 return;
             }
             if (p.etat == Etat.SEUIL_SORT && p.s <= 0)
@@ -1087,7 +1132,11 @@ public final class FouleSim
         final int i = Math.max(0, Math.min(v.size() - 2, (int) Math.floor(p.s)));
         final double t = Math.max(0, Math.min(1, p.s - i));
         p.x = v.x()[i] + 0.5 + (v.x()[i + 1] - v.x()[i]) * t;
-        p.y = hauteur(p.voie, i) + (hauteur(p.voie, i + 1) - hauteur(p.voie, i)) * t;
+        final double bas = hauteur(p.voie, i);
+        final double monte = hauteur(p.voie, i + 1) - bas;
+        // A whole block without a stair: up before its edge, down once past it, or the legs go through the stone
+        final double th = monte > 0.8 ? t * 2 : monte < -0.8 ? t * 2 - 1 : t;
+        p.y = bas + monte * Math.max(0, Math.min(1, th));
         p.z = v.z()[i] + 0.5 + (v.z()[i + 1] - v.z()[i]) * t;
     }
 

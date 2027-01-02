@@ -2,6 +2,7 @@ package fr.kodistan.interregne.client.cite.foule;
 
 import fr.kodistan.interregne.cite.foule.FoulePortes;
 import fr.kodistan.interregne.cite.foule.FouleSim;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.client.Minecraft;
@@ -27,6 +28,10 @@ public final class FoulePortesClient
     /** The lower blocks of the doors opened here. */
     private static final LongOpenHashSet OUVERTES = new LongOpenHashSet();
 
+    /** Those the world left open, shut here while somebody vanishes or appears behind, and for how many ticks more. */
+    private static final Long2IntOpenHashMap FERMEES = new Long2IntOpenHashMap();
+    private static final int RESTE_FERMEE = 20;
+
     private FoulePortesClient()
     {
     }
@@ -38,7 +43,24 @@ public final class FoulePortesClient
         {
             final FoulePortes.Porte d = portes.get(k);
             final long cle = BlockPos.asLong(d.x(), d.y(), d.z());
-            final boolean ouvrir = sim.passage(k) && Mth.lengthSquared(d.x() - px, d.z() - pz) < PORTEE * PORTEE;
+            final boolean pres = Mth.lengthSquared(d.x() - px, d.z() - pz) < PORTEE * PORTEE;
+            final boolean ouvrir = sim.passage(k) && pres;
+            final boolean cacher = sim.cachee(k) && pres;
+            if (cacher && !OUVERTES.contains(cle) && (FERMEES.containsKey(cle) || tourner(level, BlockPos.of(cle), false)))
+            {
+                FERMEES.put(cle, RESTE_FERMEE);
+                continue;
+            }
+            if (FERMEES.containsKey(cle))
+            {
+                // Left open in the world: open again at once for the next one, else a moment after
+                if (ouvrir || FERMEES.addTo(cle, -1) <= 1)
+                {
+                    FERMEES.remove(cle);
+                    tourner(level, BlockPos.of(cle), true);
+                }
+                continue;
+            }
             if (ouvrir && !OUVERTES.contains(cle))
             {
                 if (tourner(level, BlockPos.of(cle), true))
@@ -79,9 +101,14 @@ public final class FoulePortesClient
             OUVERTES.remove(pos.asLong());
             OUVERTES.remove(pos.below().asLong());
         }
+        if (!FERMEES.isEmpty())
+        {
+            FERMEES.remove(pos.asLong());
+            FERMEES.remove(pos.below().asLong());
+        }
     }
 
-    /** The crowd goes away: shuts what it left open. */
+    /** The crowd goes away: puts its doors back. */
     static void vider()
     {
         final ClientLevel level = Minecraft.getInstance().level;
@@ -89,6 +116,11 @@ public final class FoulePortesClient
         {
             tourner(level, BlockPos.of(it.nextLong()), false);
         }
+        for (final LongIterator it = FERMEES.keySet().iterator(); level != null && it.hasNext(); )
+        {
+            tourner(level, BlockPos.of(it.nextLong()), true);
+        }
         OUVERTES.clear();
+        FERMEES.clear();
     }
 }

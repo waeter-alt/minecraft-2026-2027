@@ -112,11 +112,12 @@ class FouleHeuresTest
                     // Gone: the last place drawn; back: the first one. Either is behind the leaf of a door
                     final double px = p.dedans() ? x[i] : lissage.x1(i);
                     final double pz = p.dedans() ? z[i] : lissage.z1(i);
-                    final boolean derriere = sim.portes().stream().anyMatch(d -> {
+                    final boolean derriere = java.util.stream.IntStream.range(0, sim.portes().size()).anyMatch(k -> {
+                        final FoulePortes.Porte d = sim.portes().get(k);
                         final int m = d.chemin().size() - 1;
-                        return Math.hypot(px - d.chemin().x()[m] - 0.5, pz - d.chemin().z()[m] - 0.5) < 0.15;
+                        return sim.masquee(k) && Math.hypot(px - d.chemin().x()[m] - 0.5, pz - d.chemin().z()[m] - 0.5) < 0.15;
                     });
-                    assertTrue(derriere, String.format(Locale.ROOT, "tick %d, passant %d : %s à %.2f %.2f, loin de toute porte", t, i, p.dedans() ? "disparaît" : "surgit", px, pz));
+                    assertTrue(derriere, String.format(Locale.ROOT, "tick %d, passant %d : %s à %.2f %.2f, pas caché derrière une porte", t, i, p.dedans() ? "disparaît" : "surgit", px, pz));
                 }
                 else if (!p.dedans())
                 {

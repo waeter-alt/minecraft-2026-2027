@@ -28,7 +28,11 @@ Marchands, gardes et figurants sont de vraies entités : rien ne change pour eux
 - **Porte vue de l'intérieur** : si le joueur est derrière une porte (dans la taverne, à moins de 24 blocs), elle ne sert plus et les passants en prennent une autre : ils ne disparaissent pas sous ses yeux.
 - **Cases remises au sol** : le même relevé note les 35 cases de voie enregistrées à un bloc du sol (pavé relevé ou abaissé après leur tracé, surtout devant la taverne) ; `FoulePortes.auSol` les corrige à la réception, sans toucher au monde. Sans cela les passants y marchent enfoncés jusqu'à la poitrine.
 - **Ouverture des portes** : `FoulePortesClient` ouvre et ferme la porte dans la copie du monde de ce client seulement. Dès que le serveur parle de cette porte (un joueur s'en sert), elle redevient la sienne (`ClientLevelPortesMixin`).
-- **Preuves** : `FouleHeuresTest`, sur les voies et les portes du vrai monde (`src/test/resources/cite/couronne_vacante_foule.dat`). En jeu : `tools/fpsbanc/foule.txt` (captures du jour, du soir, de la nuit, de l'aube et d'une nuit sautée) et `foule_fps.txt` (mesure).
+- **Disparaître sans être vu** : un passant qui rentre va jusqu'à la case derrière la porte, le battant se referme, et il ne disparaît qu'à ce moment (ou quand le suivant, dans l'embrasure, le cache) ; c'est l'inverse pour sortir (`FouleSim.masquee`). Cinq portes du monde sont laissées ouvertes : elles se ferment le temps d'un passage, puis se rouvrent.
+- **Attroupement devant la taverne et le casino** : ceux qui veillent s'étalent jusqu'à 2,5 blocs de leur voie, se tournent vers leur voisin à l'arrêt, et ne s'arrêtent jamais contre quelqu'un d'arrêté (sinon ils forment une file).
+- **Effectifs mesurés** : 468 dehors à midi (668 avant), 70 à minuit dont 49 devant la taverne et le casino, aucun enfant. 35 portes servent en jeu.
+- **Coût mesuré** (`foule_fps.txt`, sans shaders, 2 janvier 2027, avant → après, temps processeur par image) : place à midi 3,5 → 2,7 ms, rue à midi 2,8 → 2,8 ms, place la nuit 2,9 → 2,1 ms, taverne la nuit 2,8 → 2,4 ms. Un autre jeu tournait à côté des deux passages : retenir « pas plus cher », pas les dixièmes.
+- **Preuves** : `FouleHeuresTest`, sur les voies et les portes du vrai monde (`src/test/resources/cite/couronne_vacante_foule.dat`). En jeu : `tools/fpsbanc/foule.txt` (captures du jour, du soir, de la nuit, de l'aube et d'une nuit sautée) , `foule_portes.txt` (portes de près) et `foule_fps.txt` (mesure).
 
 ## Les pièces (`cite/foule/`)
 
