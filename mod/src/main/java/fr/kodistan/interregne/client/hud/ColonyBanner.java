@@ -110,7 +110,8 @@ public final class ColonyBanner
 
     private static boolean hautPris()
     {
-        return fr.kodistan.interregne.client.tutorial.Bandeaux.occupe() || fr.kodistan.interregne.client.zone.PanneauZone.enCours();
+        return fr.kodistan.interregne.client.tutorial.Bandeaux.occupe() || fr.kodistan.interregne.client.zone.PanneauZone.enCours()
+          || fr.kodistan.interregne.client.war.BandeauGuerre.visible();
     }
 
     /**

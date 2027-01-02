@@ -29,6 +29,8 @@
     "AssautPermissionsMixin",
     "VueVilleMixin",
     "AssautDegatsMixin",
+    "PlafondDegatsGardeMixin",
+    "MortGardeMuetteMixin",
     "GuardDiseaseMixin",
     "CitizenDiseaseAccessor",
     "GuardSleepMixin",

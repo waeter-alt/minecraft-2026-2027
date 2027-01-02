@@ -2147,8 +2147,8 @@ public final class Contracts extends SavedData
     }
 
     /**
-     * Only a colony at open war with the seller or the buyer may hurt a caravan, and while soldiers of its escort live,
-     * the mule and its driver cannot be touched: the player must go through them first.
+     * Only who may plunder it ({@link Pillages#refus}) hurts a caravan, and while soldiers of its escort live, the mule and
+     * its driver cannot be touched: the player must go through them first.
      */
     @SubscribeEvent
     public static void onDamage(final LivingIncomingDamageEvent event)
@@ -2165,8 +2165,15 @@ public final class Contracts extends SavedData
         {
             return;
         }
-        if (contract == null || !(source instanceof Player player) || !hostile(level, player, contract.seller, contract.buyer))
+        if (contract == null || !(source instanceof Player player))
         {
+            event.setCanceled(true);
+            return;
+        }
+        final String refus = peutPiller(level, player, contract);
+        if (refus != null)
+        {
+            player.displayClientMessage(net.minecraft.network.chat.Component.literal(refus), true);
             event.setCanceled(true);
             return;
         }
@@ -2185,21 +2192,11 @@ public final class Contracts extends SavedData
         }
     }
 
-    /**
-     * Whether this player is at open war with the seller's or the buyer's colony (as a member of a colony that may assault one).
-     */
-    public static boolean hostile(final ServerLevel level, final Player player, final int seller, final int buyer)
+    /** Why this player may not plunder this caravan, or null when he may. */
+    @Nullable
+    public static String peutPiller(final ServerLevel level, final Player player, final Contract contract)
     {
-        for (final IColony colony : IColonyManager.getInstance().getColonies(level))
-        {
-            if (colony.getID() != seller && colony.getID() != buyer && colony.getPermissions().isColonyMember(player)
-                  && (seller != Contract.IMPERIAL && Diplomacy.mayAssault(level.getServer(), colony.getID(), seller)
-                      || buyer != Contract.IMPERIAL && Diplomacy.mayAssault(level.getServer(), colony.getID(), buyer)))
-            {
-                return true;
-            }
-        }
-        return false;
+        return Pillages.refus(level.getServer(), player, contract.seller, contract.buyer);
     }
 
     /**
@@ -2241,7 +2238,8 @@ public final class Contracts extends SavedData
             contracts.setDirty();
             return;
         }
-        contracts.plunder(level, contract, target.blockPosition(), id -> IColonyManager.getInstance().getColonyByWorld(id, level));
+        contracts.plunder(level, contract, target.blockPosition(), id -> IColonyManager.getInstance().getColonyByWorld(id, level),
+          event.getSource().getEntity() instanceof ServerPlayer player ? player : null);
         // The rest of the caravan (the other half of the pair, the soldiers) goes with it
         final UUID dead = target.getUUID();
         discard(level, contract.cart);
@@ -2289,12 +2287,15 @@ public final class Contracts extends SavedData
     /**
      * The mule or its driver fell: the crates drop where it fell, the price goes back to the buyer, the contract ends.
      * Public for the GameTests, whose colonies MineColonies does not know of.
+     *
+     * @param pilleur who killed it, null only when no player did
      */
-    public void plunder(final ServerLevel level, final Contract contract, final BlockPos at, final java.util.function.IntFunction<IColony> colonies)
+    public void plunder(final ServerLevel level, final Contract contract, final BlockPos at, final java.util.function.IntFunction<IColony> colonies,
+      @Nullable final ServerPlayer pilleur)
     {
         if (contract.achatImperial())
         {
-            plunderAchat(level, contract, at, colonies.apply(contract.buyer));
+            plunderAchat(level, contract, at, colonies.apply(contract.buyer), pilleur);
             contracts.remove(contract);
             setDirty();
             return;
@@ -2304,7 +2305,7 @@ public final class Contracts extends SavedData
             final IColony home = colonies.apply(contract.seller);
             if (home != null)
             {
-                Diplomacy.notifyMembers(level.getServer(), home, "§cVotre caravane de retour de l'Empire a été attaquée§r : elle rentrait vide, rien n'est perdu.");
+                Diplomacy.notifyMembers(level.getServer(), home, "§cTa caravane de retour de l'Empire a été attaquée" + Pillages.par(level.getServer(), pilleur) + "§r : elle rentrait vide, rien n'est perdu.");
             }
             contracts.remove(contract);
             setDirty();
@@ -2314,6 +2315,7 @@ public final class Contracts extends SavedData
         // A caravan waiting at the door has already filed part of its load: only what it still carries is lost
         final int carried = contract.carried();
         final long earned = contract.escrowDelivered();
+        Pillages.noter(level.getServer(), contract.seller, pilleur, contract.crate, crate == null ? 0 : carried, contract.goods);
         if (contract.hotelVentes())
         {
             for (final ItemStack good : contract.goods)
@@ -2331,7 +2333,7 @@ public final class Contracts extends SavedData
         final String rendu = rendreSequestre(level.getServer(), contract, buyer, contract.escrow - earned);
         if (buyer != null)
         {
-            Diplomacy.notifyMembers(level.getServer(), buyer, "§cLa caravane de " + (seller == null ? "?" : seller.getName()) + " a été pillée§r : " + rendu + ".");
+            Diplomacy.notifyMembers(level.getServer(), buyer, "§cLa caravane de " + (seller == null ? "?" : seller.getName()) + " a été pillée" + Pillages.par(level.getServer(), pilleur) + "§r : " + rendu + ".");
         }
         if (seller != null)
         {
@@ -2339,8 +2341,9 @@ public final class Contracts extends SavedData
             {
                 RegionalTreasury.get(level.getServer()).credit(seller, earned);
             }
-            Diplomacy.notifyMembers(level.getServer(), seller, "§cVotre caravane vers " + (contract.imperial() ? "l'Empire" : buyer == null ? "?" : buyer.getName()) + " a été pillée§r : "
-                                                                 + (earned > 0 ? "les caisses restantes sont perdues, " + earned + " versés pour celles déjà livrées." : contract.hotelVentes() ? "les marchandises sont perdues." : "les caisses sont perdues."));
+            Diplomacy.notifyMembers(level.getServer(), seller, "§cTa caravane vers " + (contract.imperial() ? "l'Empire" : buyer == null ? "?" : buyer.getName()) + " a été pillée" + Pillages.par(level.getServer(), pilleur) + "§r : "
+                                                                 + (earned > 0 ? "les caisses restantes sont perdues, " + earned + " versés pour celles déjà livrées." : contract.hotelVentes() ? "les marchandises sont perdues." : "les caisses sont perdues.")
+                                                                 + Pillages.vengeance(level.getServer(), contract.seller, pilleur));
         }
         contracts.remove(contract);
         setDirty();
@@ -2350,7 +2353,8 @@ public final class Contracts extends SavedData
      * A purchase from the Empire pillaged. On the way out the caravan is empty: nothing drops, the town gets its price back
      * and the Empire its crates. On the way back it carries the crates: they drop where it fell and nothing is given back.
      */
-    private static void plunderAchat(final ServerLevel level, final Contract contract, final BlockPos at, @Nullable final IColony buyer)
+    private static void plunderAchat(final ServerLevel level, final Contract contract, final BlockPos at, @Nullable final IColony buyer,
+      @Nullable final ServerPlayer pilleur)
     {
         final MinecraftServer server = level.getServer();
         final Crate crate = Crate.byId(contract.crate);
@@ -2364,20 +2368,21 @@ public final class Contracts extends SavedData
             final String rendu = contract.offerte ? "la caisse offerte est perdue" : rendrePrix(server, contract, buyer, contract.prix);
             if (buyer != null)
             {
-                Diplomacy.notifyMembers(server, buyer, "§cVotre caravane vers l'Empire a été pillée à l'aller§r : " + rendu + ".");
+                Diplomacy.notifyMembers(server, buyer, "§cTa caravane vers l'Empire a été pillée à l'aller" + Pillages.par(server, pilleur) + "§r : " + rendu + ".");
             }
             contract.prix = 0;
             contract.prixBourse = 0;
             return;
         }
         final int carried = contract.carried();
+        Pillages.noter(server, contract.buyer, pilleur, contract.crate, crate == null ? 0 : carried, List.of());
         if (crate != null && carried > 0)
         {
             dropCrates(level, at, crate, carried);
         }
         if (buyer != null)
         {
-            Diplomacy.notifyMembers(server, buyer, "§cVotre caravane de retour de l'Empire a été pillée§r : les caisses sont perdues.");
+            Diplomacy.notifyMembers(server, buyer, "§cTa caravane de retour de l'Empire a été pillée" + Pillages.par(server, pilleur) + "§r : les caisses sont perdues." + Pillages.vengeance(server, contract.buyer, pilleur));
         }
     }
 

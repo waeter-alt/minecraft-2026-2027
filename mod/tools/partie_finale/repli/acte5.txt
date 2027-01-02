@@ -1,13 +1,14 @@
-# Acte 5 (mode repli : Valombre défendue par sa garnison, sans joueur ; le défenseur qui meurt est un garde) : guerre de Brumeval (1, Duncan) contre Valombre (2, Luca) : déclaration par la Diplomatie, préavis, garnison
+# Acte 5 (mode repli : Valombre défendue par sa garnison, sans joueur ; le défenseur qui meurt est un garde) : guerre de Brumeval (1, Duncan) contre Valombre (2, Luca) : attaque par la Diplomatie, marche, garnison
 # Repli : Valombre (bot) est la ville 1, Brumeval la ville 2 (numéros échangés dans les commandes).
-# recrutée à l'Académie, assaut lancé par l'interface, mort d'un défenseur et d'un assaillant, issue, bilan,
-# reconstruction, bouclier. Commandes : Influence et argent de départ, huttes de garnison posées, préavis raccourci,
-# marche accélérée (caravanBlocksPerSecond), chrono passé au /tick sprint.
+# recrutée à l'Académie, bataille après la marche, mort d'un défenseur et d'un assaillant, issue, bilan,
+# reconstruction, bouclier. Commandes : Influence et argent de départ, huttes de garnison posées,
+# marche raccourcie (warMarchSeconds), chrono passé au /tick sprint.
 == Départ
 depart apres-acte4
 serveur-start
 config caravanBlocksPerSecond 40
 config warRoadCost 0
+config warMarchSeconds 20
 client-start 1
 client-start 2
 1: connect localhost:$PORT
@@ -38,33 +39,20 @@ note Académie : position lue dans le journal du serveur (garnison poser) ; recr
 rcon garnison
 rcon commerce etat
 
-== Déclaration et préavis
-1: press diplomatie
-1: waitscreen 100 Hub
-1: click Guerre
-1: wait 10
-1: click Confirmer
-1: wait 40
-ok-sortie Guerre déclarée :: Brumeval déclare la guerre (chat)
-1: close
-rcon diplomatie etat 2 1
-ok-rcon préavis|déclarée :: préavis en cours
-rcon diplomatie guerre 2 1 true
-1: wait 60
-ok-sortie est ouverte :: la guerre s'ouvre (chat)
-
-== Assaut lancé par l'interface
+== Attaque lancée par l'interface
 1: press diplomatie
 1: waitscreen 100 Hub
 1: screen
-capture 1 guerre-ouverte
-# sans garnison recrutée, les boutons + et « Lancer l'assaut » sont grisés (affichés entre parenthèses) : c'est voulu ;
-# l'assaut part par la commande d'essai
-ok \(⚔ Lancer :: « Lancer l'assaut » grisé tant qu'aucune troupe n'est recrutée
-# si l'écran a déjà lancé l'assaut, la commande le refuse (« déjà ») : sans effet
+capture 1 attaque
+# la bataille part par la commande d'essai, avec des troupes neuves
+ok Attaquer :: « Attaquer » sur la carte de la ville voisine
+1: close
 rcon war assaut-de 2 1 2 0
+ok-rcon Attaque lancée :: guerre lancée, bataille à suivre
+# La bataille commence une fois le terrain chargé et le point de départ trouvé
+1: wait 200
+rcon war etendard 1
 capte EX,EY,EZ étendard de Brumeval en (-?\d+), (-?\d+), (-?\d+)
-1: wait 20
 1: close
 1: wait 600
 rcon diplomatie etat 2 1
@@ -93,19 +81,12 @@ si 1 Ressusciter 1
 1: state
 ko MORT :: Duncan réapparaît
 
-== Issue : chrono écoulé (tick sprint), bilan, reddition exigée, bouclier
+== Issue : chrono écoulé (tick sprint), bilan, bouclier
 rcon tick sprint 12000
 dors 60
-1: waitchat 2400 Assaut repoussé|Retour de|ruines
+1: waitchat 2400 Attaque repoussée|Retour de|ruines
 rcon diplomatie etat 2 1
-note reddition de Valombre simulée : /diplomatie paix 2 1 (pas de joueur pour cliquer)
-rcon diplomatie paix 1 2
-2: waitscreen 100 Hub
-2: screen
-2: click reddition
-2: wait 10
-2: click Confirmer
-2: wait 60
+ok-rcon aucun lien :: l'assaut repoussé a fermé la guerre
 2: screen
 capture 2 bilan
 1: screen

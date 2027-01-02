@@ -54,18 +54,43 @@ class ExplicationTest
     void theWarIsDueBetweenTheDepartureAndTheVictory()
     {
         assertFalse(Explication.GUERRE.due(etat(Set.of(), Set.of()), null), "sa ville attaquée : il défend");
-        assertFalse(Explication.GUERRE.due(etat(Set.of(Parcours.REPOUSSE, Parcours.GUERRE), Set.of(Parcours.DEFENSE)), null), "déclarée, personne en route");
-        final Parcours.Etat marche = etat(Set.of(Parcours.REPOUSSE, Parcours.GUERRE, Parcours.ASSAUT), Set.of(Parcours.DEFENSE));
+        assertFalse(Explication.GUERRE.due(etat(Set.of(Parcours.REPOUSSE), Set.of(Parcours.DEFENSE)), null), "personne en route");
+        final Parcours.Etat marche = etat(Set.of(Parcours.REPOUSSE, Parcours.ATTAQUE), Set.of(Parcours.DEFENSE));
         assertTrue(Explication.GUERRE.due(marche, null));
         assertFalse(Explication.GUERRE.abandonnee(marche, null, true), "l'acte de la guerre est le sien");
-        for (final Parcours.Etat fini : List.of(PRISE, etat(Set.of(Parcours.ASSAUT), Set.of(Parcours.VENGEANCE))))
+        for (final Parcours.Etat fini : List.of(PRISE, etat(Set.of(Parcours.ATTAQUE), Set.of(Parcours.VENGEANCE))))
         {
             assertFalse(Explication.GUERRE.due(fini, null));
             assertTrue(Explication.GUERRE.abandonnee(fini, null, false), "elle ne ressort plus");
         }
     }
 
-    private static final Parcours.Etat PRISE = etat(Set.of(Parcours.REPOUSSE, Parcours.GUERRE, Parcours.ASSAUT, Parcours.CONQUETE), Set.of());
+    private static final Parcours.Etat PRISE = etat(Set.of(Parcours.REPOUSSE, Parcours.ATTAQUE, Parcours.CONQUETE), Set.of());
+
+    /** What a war brings in: between his defence and his attack, at once whatever closed before, and the next task waits for it. */
+    @Test
+    void theSpoilsAreShownBeforeTheAttack()
+    {
+        final Explication butin = Explication.BUTIN;
+        assertFalse(butin.due(etat(Set.of(), Set.of()), null), "la rivale n'a pas encore attaqué");
+        final Parcours.Etat repousse = etat(Set.of(Parcours.REPOUSSE), Set.of(Parcours.DEFENSE));
+        assertTrue(butin.due(repousse, null));
+        assertFalse(Explication.GUERRE.due(repousse, null));
+        final Parcours.Etat marche = etat(Set.of(Parcours.REPOUSSE, Parcours.ATTAQUE), Set.of(Parcours.DEFENSE));
+        assertFalse(butin.due(marche, null), "il attaque déjà");
+        assertFalse(butin.abandonnee(marche, null, true), "attaque manquée : elle peut encore servir");
+        assertTrue(butin.abandonnee(PRISE, null, true));
+        assertTrue(butin.lisible(marche, null, false) && butin.lisible(PRISE, null, false));
+        Explication.fermee(Explication.DEPOT.id(), 1000);
+        assertFalse(butin.retenue(Parcours.byId(Parcours.VENGEANCE), 1001));
+        assertEquals(List.of("Pille la ville ennemie !"), butin.annonce(null, ""));
+        assertEquals(List.of(List.of("Chaque bâtiment", "détruit en rapporte."), List.of("Détruis son dépôt", "pour les prendre."), List.of("Gagne la guerre", "pour en recevoir.")),
+          Explication.gains(true, 300, 6));
+        assertEquals(List.of("Gagne la guerre", "pour en recevoir."), Explication.gains(false, 300, 6).get(1), "pas de dépôt à détruire");
+        assertEquals(List.of(List.of("Chaque bâtiment", "détruit en rapporte."), List.of("Tu les as", "déjà prises."), List.of("Gagne la guerre", "pour en recevoir.")),
+          Explication.gains(false, 240, 0), "ses caisses déjà prises");
+        assertEquals(List.of("Tu les as", "déjà prises."), Explication.gains(false, 0, 0).get(0), "ses couronnes déjà prises");
+    }
 
     @Test
     void theWarOvertakesTheOthers()
@@ -85,7 +110,7 @@ class ExplicationTest
     void nothingIsLeftAfterTheWar()
     {
         final Parcours.Etat apres = new Parcours.Etat(Map.of("depot_regional", List.of(1)),
-          Set.of(Parcours.FILONS, Parcours.RECOLTE, Parcours.REPOUSSE, Parcours.GUERRE, Parcours.ASSAUT, Parcours.CONQUETE), Set.of(),
+          Set.of(Parcours.FILONS, Parcours.RECOLTE, Parcours.REPOUSSE, Parcours.ATTAQUE, Parcours.CONQUETE), Set.of(),
           Set.of(Parcours.AMELIORER, Parcours.CAISSES, Parcours.VENGEANCE), Set.of(), false, false);
         final Set<String> vus = new HashSet<>();
         assertTrue(Explication.reste(vus::contains));
@@ -165,7 +190,7 @@ class ExplicationTest
         {
             assertTrue(each.id().matches("[a-z0-9_.:-]{1,64}"), each.id());
             assertEquals(each.page() ? 0 : each.nombre(), each.textes().size(), each.id());
-            assertEquals(!each.page() ? 0 : each == Explication.CARAVANES || each == Explication.CUISINE ? 1 : 2, each.annonce(Crate.BLE, "Grisemont").size(), each.id());
+            assertEquals(!each.page() ? 0 : each == Explication.BUTIN || each == Explication.CARAVANES || each == Explication.CUISINE ? 1 : 2, each.annonce(Crate.BLE, "Grisemont").size(), each.id());
         }
     }
 
@@ -273,9 +298,9 @@ class ExplicationTest
         assertEquals(relais, Explication.RELAIS.blocs(false));
         assertEquals(relais.subList(0, 2), Explication.RELAIS.blocs(true), "route déjà ouverte");
         assertEquals(List.of("Ta caravane est en route !"), Explication.CARAVANES.annonce(null, ""));
-        assertEquals(List.of(List.of("Si tu es en guerre contre un joueur,", "il peut la **piller**."), List.of("**Accompagne-la** pour la défendre."),
+        assertEquals(List.of(List.of("Toute ville non alliée", "peut la **piller**."), List.of("**Accompagne-la** pour la défendre."),
           List.of("**Pille** aussi les siennes !")), Explication.CARAVANES.blocs(false));
-        assertEquals("Si tu es en guerre contre un joueur, il peut la piller.", String.join(" ", Explication.CARAVANES.blocs(true).get(0)).replace("**", ""));
+        assertEquals("Toute ville non alliée peut la piller.", String.join(" ", Explication.CARAVANES.blocs(true).get(0)).replace("**", ""));
         assertEquals(List.of("Ta cuisine prépare de vrais plats !"), Explication.CUISINE.annonce(null, ""));
         assertEquals(List.of(List.of("**Choisis** les plats à cuisiner", "avec les réserves de l'entrepôt."),
           List.of("Ils s'ajoutent **tout seuls**", "au menu du restaurant."), List.of("Des repas **variés** rendent", "tes habitants plus heureux.")),

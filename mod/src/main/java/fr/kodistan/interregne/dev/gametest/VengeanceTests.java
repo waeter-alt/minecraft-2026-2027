@@ -5,14 +5,15 @@ import com.minecolonies.api.colony.IColony;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.dev.gametest.RivaleTests.Monde;
 import fr.kodistan.interregne.garrison.Garrison;
-import fr.kodistan.interregne.network.DiplomacyActionPayload;
-import fr.kodistan.interregne.politics.Diplomacy;
+import fr.kodistan.interregne.network.SignalDefensePayload;
 import fr.kodistan.interregne.tutorial.Rivale;
 import fr.kodistan.interregne.tutorial.RivaleData;
 import fr.kodistan.interregne.war.AssaultTroop;
 import fr.kodistan.interregne.war.EntArcher;
+import fr.kodistan.interregne.war.DefenseVille;
+import fr.kodistan.interregne.war.Force;
 import fr.kodistan.interregne.war.WarAssaults;
-import fr.kodistan.interregne.war.WarMarches;
+import fr.kodistan.interregne.war.ZoneDeBataille;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -39,8 +40,8 @@ import static fr.kodistan.interregne.dev.gametest.RivaleTests.rivale;
 @PrefixGameTestTemplate(false)
 public final class VengeanceTests
 {
-    /** Half side of the ground laid under the rival: its troops gather up to 120 blocks out. */
-    private static final int R = 130;
+    /** Half side of the ground laid under the rival: its troops start about 130 blocks out. */
+    private static final int R = 150;
     /** The guards fell 30 to 50 seconds after the start in every measured fight. */
     private static final int DUREE_MAX = 3600;
 
@@ -105,6 +106,7 @@ public final class VengeanceTests
         });
         final long[] assaut = {-1};
         final boolean[] parti = {false};
+        final boolean[] venu = {false};
         final boolean[] fini = {false};
         helper.onEachTick(() -> {
             if (fini[0])
@@ -114,7 +116,7 @@ public final class VengeanceTests
             etape(helper, m, () -> {
                 try
                 {
-                    fini[0] = pas(helper, m, e, parti, assaut);
+                    fini[0] = pas(helper, m, e, parti, venu, assaut);
                 }
                 catch (final RuntimeException ex)
                 {
@@ -124,14 +126,16 @@ public final class VengeanceTests
             });
             if (fini[0])
             {
-                helper.succeed();
+                final int rival = e.rivale;
                 m.nettoyer().run();
+                // A building hit last may still be falling: its ground is given back once it is down
+                helper.succeedWhen(() -> helper.assertTrue(ZoneDeBataille.tickets(m.ville().getID(), rival) == 0, "la rivale reste chargée après la bataille"));
             }
         });
     }
 
     /** @return whether the guards are beaten */
-    private static boolean pas(final GameTestHelper helper, final Monde m, final RivaleData.Entree e, final boolean[] parti, final long[] assaut)
+    private static boolean pas(final GameTestHelper helper, final Monde m, final RivaleData.Entree e, final boolean[] parti, final boolean[] venu, final long[] assaut)
     {
         final long t = helper.getTick();
         final ServerLevel level = m.level();
@@ -146,22 +150,34 @@ public final class VengeanceTests
         {
             parti[0] = true;
             e.phase = RivaleData.VENGEANCE;
-            final String guerre = Diplomacy.apply(m.joueur(), m.ville(), rival, DiplomacyActionPayload.DECLARE_WAR);
-            helper.assertTrue(guerre == null, "déclaration refusée : " + guerre);
-            final String depart = WarMarches.start(m.server(), m.ville(), rival, 0, 0);
-            helper.assertTrue(depart == null, "départ refusé : " + depart);
+            // From here on nothing but the battle's own zone keeps the rival going: nobody online there, its player at home
+            garder(level, m.ville().getCenter().offset(Rivale.DISTANCE, 0, 0), false);
+            final String refus = GuerreEssai.attaquer(m.joueur(), m.ville(), rival, 0, 0);
+            helper.assertTrue(refus == null, "attaque refusée : " + refus);
             m.joueur().setGameMode(GameType.CREATIVE);
-            m.joueur().teleportTo(level, rival.getCenter().getX() + 0.5, rival.getCenter().getY() + 40, rival.getCenter().getZ() + 0.5, 0, 0);
+            return false;
+        }
+        // The player takes his time. The guards come from 90 blocks away behind their wall, drawn by the game, and wait there for hours without a meal
+        if (!venu[0])
+        {
+            helper.assertTrue(t < 3900, "les gardes de la rivale ne prennent pas leur poste avant la venue du joueur");
+            if (DefenseVille.postes(rival.getID()).stream().filter(DefenseVille.Poste::arrive).count() == Rivale.DEFENSEURS)
+            {
+                venu[0] = true;
+                helper.assertTrue(!WarAssaults.hasAssault(rival), "l'assaut n'a pas attendu le joueur");
+                rival.getCitizenManager().getCitizens().forEach(c -> c.setSaturation(0));
+                m.joueur().teleportTo(level, rival.getCenter().getX() + 0.5, rival.getCenter().getY() + 40, rival.getCenter().getZ() + 0.5, 0, 0);
+            }
             return false;
         }
         if (assaut[0] < 0)
         {
             if (WarAssaults.hasAssault(rival))
             {
+                PointDeDepartTests.memeDepart(helper, rival, "rivale");
                 assaut[0] = t;
-                m.joueur().teleportTo(level, m.ville().getCenter().getX() + 0.5, m.ville().getCenter().getY() + 5, m.ville().getCenter().getZ() + 0.5, 0, 0);
             }
-            helper.assertTrue(t < 3500, "l'assaut ne part pas");
+            helper.assertTrue(t < 4200, "l'assaut ne part pas");
             return false;
         }
         final List<AbstractEntityCitizen> gardes = gardes(rival);
@@ -169,14 +185,23 @@ public final class VengeanceTests
         // A few ticks in: MineColonies writes its raiders' health on their first one
         if (t == assaut[0] + 5)
         {
-            helper.assertTrue(gardes.size() == Rivale.DEFENSEURS && gardes.stream().allMatch(g -> g.getHealth() == Rivale.VIE_DEFENSEUR),
+            helper.assertTrue(gardes.size() == Rivale.DEFENSEURS && gardes.stream().allMatch(g -> g.getHealth() == Force.VIE_DEFENSEUR_RIVALE),
               "gardes : " + gardes.stream().map(AbstractEntityCitizen::getHealth).toList());
+            helper.assertTrue(gardes.stream().allMatch(g -> g.getCitizenData().getSaturation() > 19), "des gardes se battent affamés : "
+              + gardes.stream().map(g -> g.getCitizenData().getSaturation()).toList());
             helper.assertTrue(troupes.size() == Rivale.RENFORTS_LEGION.size() + Rivale.RENFORTS_ARCHERES.size(), troupes.size() + " renforts");
             for (final AssaultTroop troupe : troupes)
             {
                 final int arme = troupe instanceof EntArcher ? Garrison.ARCHERE : Garrison.LEGIONNAIRE;
                 helper.assertTrue(troupe.getHealth() == (float) Garrison.health(arme, 2), "un renfort a " + troupe.getHealth() + " de vie");
             }
+        }
+        if (t == assaut[0] + 25)
+        {
+            final List<SignalDefensePayload> lus = DefenseTests.signaux(m.joueur());
+            helper.assertTrue(lus.size() == 1 && lus.getFirst().genre() == SignalDefensePayload.Genre.FORMATION && lus.getFirst().camp() == SignalDefensePayload.Camp.ENNEMI,
+              "le joueur venu voir la rivale a reçu " + lus);
+            m.joueur().teleportTo(level, m.ville().getCenter().getX() + 0.5, m.ville().getCenter().getY() + 5, m.ville().getCenter().getZ() + 0.5, 0, 0);
         }
         final long duree = t - assaut[0];
         if (gardes.isEmpty())

@@ -8,6 +8,7 @@ import com.minecolonies.core.entity.pathfinding.navigation.PathingStuckHandler;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -30,9 +31,8 @@ import org.jetbrains.annotations.Nullable;
  * shared between the two, which is what lives here.
  * <p>
  * Both troops are GeckoLib entities with a Blockbench model per upgrade level (1-5: same skeleton and same
- * animation file, a different look). What decides a troop's level in play (Archerie / Caserne level?) is not wired
- * yet: for now the level is set by hand ({@code /war debug troop-level}, the level wand) or through the
- * {@code TroopLevel} NBT tag.
+ * animation file, a different look). In play a troop has the level of the garrison soldier it was, and his strength ({@link Force});
+ * by hand, {@code /war debug troop-level}, the level wand or the {@code TroopLevel} NBT tag.
  * <p>
  * A troop spawned by hand (creative egg, {@code /summon}) has no colony and no raid event, which a MineColonies raider
  * cannot live with: its {@code aiStep} discards it ({@code registerWithColony}) or crashes the server on a null colony
@@ -69,7 +69,7 @@ public abstract class AssaultTroop extends AbstractEntityMinecoloniesRaider impl
         builder.define(COLOR, -1);
     }
 
-    /** Upgrade level 1-5; only the look changes for now. */
+    /** Upgrade level 1-5: its look, its strength and its bonuses ({@link Force}). */
     public int getTroopLevel()
     {
         return entityData.get(LEVEL);
@@ -78,6 +78,10 @@ public abstract class AssaultTroop extends AbstractEntityMinecoloniesRaider impl
     public void setTroopLevel(final int level)
     {
         entityData.set(LEVEL, Math.max(1, Math.min(MAX_LEVEL, level)));
+        if (!level().isClientSide && getColony() != null)
+        {
+            Force.equiper(this, getColony());
+        }
     }
 
     /**
@@ -119,13 +123,13 @@ public abstract class AssaultTroop extends AbstractEntityMinecoloniesRaider impl
     private int shunnedUntil;
 
     /**
-     * Whether this troop should keep fighting {@code target}: alive, within the leash, and not a foe it has chased
+     * Whether this troop should keep fighting {@code target}: alive, within the leash, not behind the standing wall, and not a foe it has chased
      * for {@link #CHASE_GIVE_UP} ticks without landing a blow — that one is given up and shunned for a while, so a
      * guard out of reach can't pin the troop down and stall the assault.
      */
     public boolean keepsChasing(@Nullable final LivingEntity target)
     {
-        if (target == null || !target.isAlive() || distanceToSqr(target) > LEASH_SQ)
+        if (target == null || !target.isAlive() || distanceToSqr(target) > LEASH_SQ || WarAssaults.derriereLeMur(this, target))
         {
             return false;
         }
@@ -168,6 +172,29 @@ public abstract class AssaultTroop extends AbstractEntityMinecoloniesRaider impl
     public boolean frappeDIci(final BlockPos hut)
     {
         return hut.equals(posteDe) && position().distanceToSqr(poste) < 9.0D;
+    }
+
+    private long remise = Long.MIN_VALUE / 2;
+
+    /** Put back on its way by the game, not by its own steps. */
+    void remettre(final BlockPos at)
+    {
+        teleportTo(at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D);
+        remise = level().getGameTime();
+    }
+
+    /** Game time of the last {@link #remettre}. */
+    long remiseEnPlace()
+    {
+        return remise;
+    }
+
+    long entame = Long.MIN_VALUE / 2;
+
+    /** Game time of its last blow on a wall or a building. */
+    public long dernierCoupAuBatiment()
+    {
+        return entame;
     }
 
     /** It just struck its target: it is where it must be. */
@@ -239,6 +266,13 @@ public abstract class AssaultTroop extends AbstractEntityMinecoloniesRaider impl
     }
 
     /** A march puppet is shown again by its march when needed: one written into a chunk could outlive the march. */
+    /** Its own banner is solid, and no path goes around an entity: those drawn up behind it stood against the pole. */
+    @Override
+    public boolean canCollideWith(final Entity autre)
+    {
+        return !(autre instanceof SiegeBannerEntity) && super.canCollideWith(autre);
+    }
+
     @Override
     public boolean shouldBeSaved()
     {
@@ -269,15 +303,26 @@ public abstract class AssaultTroop extends AbstractEntityMinecoloniesRaider impl
         }
     }
 
-    /** Its first tick gives it MineColonies' raider stats, over whatever was set at its birth. */
+    /** Its first tick gives it MineColonies' raider stats, over whatever was set at its birth: it is armed again. */
     @Override
     public void registerWithColony()
     {
         super.registerWithColony();
-        if (getColony() != null && level().getServer() != null && fr.kodistan.interregne.tutorial.Rivale.estRivale(level().getServer(), getColony().getID()))
+        if (getColony() != null)
         {
-            fr.kodistan.interregne.tutorial.Rivale.equiper(this);
+            Force.equiper(this, getColony());
         }
+    }
+
+    /**
+     * Burning hurts it as it hurts a guard: MineColonies' raiders only feel one blow in several when nothing strikes it, and
+     * none at all in a hard enough raid. Hence something that does: itself.
+     */
+    @Override
+    public boolean hurt(final DamageSource source, final float amount)
+    {
+        final boolean burning = source.is(DamageTypes.ON_FIRE) && source.getDirectEntity() == null && getColony() != null;
+        return super.hurt(burning ? new DamageSource(source.typeHolder(), this, null) : source, amount);
     }
 
     /** The troop's own voice when hurt / dying: MineColonies' generic barbarian lines are never used (see WarSounds). */

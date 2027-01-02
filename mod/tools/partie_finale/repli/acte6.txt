@@ -63,10 +63,9 @@ ok Shop :: la boutique se rouvre normalement
 1: close
 
 == Déconnexion pendant un assaut (Duncan, assaillant, coupé net)
-rcon diplomatie guerre 2 1 true
 dors 30
 rcon war assaut-de 2 1 2 0
-dors 20
+dors 30
 rcon tp Duncan $VX $VY $VZ
 1: wait 40
 client-kill 1
@@ -79,7 +78,7 @@ client-start 1
 capture 1 retour-pendant-assaut
 rcon diplomatie etat 2 1
 
-== Arrêt propre au milieu de l'assaut
+== Arrêt propre au milieu de l'assaut (le redémarrage annule la guerre, rien n'est perdu)
 releve acte6-avant-stop
 serveur-stop
 serveur-start

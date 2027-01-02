@@ -54,7 +54,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.locks.LockSupport;
 import java.util.function.IntPredicate;
 
 /**
@@ -323,7 +322,7 @@ public final class HandPathTests
                 {
                     helper.succeed();
                 }
-                LockSupport.parkNanos(5_000_000L);
+                TempsReel.laisser(5);
                 return;
             }
             try

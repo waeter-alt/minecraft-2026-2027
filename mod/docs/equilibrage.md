@@ -28,8 +28,36 @@ Règles complètes : `assaut.md`. Toutes les valeurs ci-dessous sont des valeurs
 
 - **Chrono.** Départ 8 min, +90 s par bâtiment ou muraille tombé, +30 s par garde tué, plafond 12 min restantes. À regarder : la marche depuis le point de ralliement mange une partie des 8 minutes de départ.
 - **Blocage par la garnison.** Un garde fige le bâtiment s'il est à 24 blocs ou moins et a échangé un coup avec une troupe dans les 10 dernières secondes. À regarder : un garde archer posté dans une tour fermée qui tire par une meurtrière se bat, donc il bloque, alors que les légionnaires ne peuvent pas l'atteindre (seules les archères le peuvent).
-- **Portées des troupes.** Légionnaire : cherche à 16 blocs, lâche à 32. Archère : cherche à 24, tire à 16. Aggro partagée : 16 blocs.
+- **Portées des troupes.** Légionnaire : cherche à 16 blocs, lâche à 32. Archère : cherche à 24, tire à 16, à 24 dès le niveau 3. Aggro partagée : 16 blocs.
 - **Garnison figée pendant l'assaut.** Aucun achat de garde tant qu'un assaut vise la colonie.
+
+#### Force des soldats : même niveau, même force
+
+Une troupe qui attaque et un garde qui défend ont les mêmes chiffres à niveau égal (table unique : `war/Force.java`, preuve : `ForceTests`, mesure en bataille : `/war mesure`). Un contingent allié se bat à son niveau d'achat, pas à celui des écoles de la ville qui le reçoit.
+
+| Niveau | PV lég. | Armure lég. | Coup d'épée | PV arch. | Armure arch. | Flèche (base) |
+|---|---|---|---|---|---|---|
+| 1 | 24 | 4 | 5 | 20 | 2 | 2 |
+| 2 | 28 | 8 | 6 | 22 | 4 | 2,5 |
+| 3 | 32 | 12 | 7 | 26 | 6 | 3 |
+| 4 | 36 | 16 | 8 | 30 | 8 | 3,5 |
+| 5 | 40 | 20 | 10 | 34 | 12 | 4 |
+
+- **Flèche.** Les dégâts réels sont la base multipliée par la vitesse de la flèche à l'impact (1,6 au départ). Écart 2,0 des deux côtés ; la visée suit la courbe réelle, pour que 24 blocs soient atteignables.
+- **Cadence.** Un coup d'épée toutes les 20 ticks, une flèche toutes les 40. Contre un bâtiment ou un mur, rien ne change : un coup toutes les 10 ticks, et ces flèches-là ne blessent personne.
+- **Plafond de MineColonies.** Un habitant ne perd jamais plus de 20 % de ses PV par coup. Ce plafond est levé quand une troupe d'assaut frappe un garde, et seulement là (`PlafondDegatsGardeMixin`).
+- **Feu.** Une troupe brûle comme un garde (MineColonies ignorait une partie des brûlures de ses pillards). Les flèches de la tourelle de niveau 5 lui font donc plus mal qu'avant.
+
+Bonus de niveau, les mêmes dans les deux camps. Ils ne touchent ni membre, ni allié, ni habitant de la même ville. Les chiffres sont à confirmer en jeu.
+
+| Bonus | Dès | Effet |
+|---|---|---|
+| Coup large (légionnaire) | 3 | la cible et 2 autres ennemis à 2,5 blocs d'elle au plus, à 60 % des dégâts |
+| Charge (légionnaire) | 5 | élan vers une cible à 4-10 blocs, le coup qui suit la repousse ; une fois toutes les 10 s |
+| Longue portée (archère) | 3 | tire à 24 blocs au lieu de 16 ; la hauteur s'ajoute, à tous les niveaux |
+| Flèches enflammées (archère) | 5 | 5 s de brûlure, jamais de feu sur les blocs |
+
+Deux exceptions, pour le tutoriel : la ville rivale attaque avec les valeurs faibles de MineColonies, et ses gardes ont 40 PV sans armure.
 
 ### PvP et items de donjon
 

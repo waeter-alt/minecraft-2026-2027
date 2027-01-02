@@ -1,0 +1,54 @@
+# Deux clients (Duncan attaque, Luca se défend), garnison plus forte que l'attaque : la ville murée repousse l'assaut
+#   GARDES_LEG=18 GARDES_ARC=12 DEROULE=tools/guerre_simple/defense_gagnante.txt ... clients.sh 2
+monde
+serveur-start
+rcon war banc charger true
+rcon war banc garnison $D $GARDES_LEG $GARDES_ARC $NIVEAU
+ok-rcon ^Garnison :: garnison complète
+client-start 1
+1: connect localhost:$PORT
+ok connecté :: Duncan rejoint le serveur
+1: wait 100
+1: tuto off
+client-start 2
+2: connect localhost:$PORT
+ok connecté :: Luca rejoint le serveur
+2: wait 100
+2: tuto off
+rcon minecolonies colony setowner $A Duncan
+rcon minecolonies colony setowner $D Luca
+rcon war banc charger $CHARGER
+dors 30
+rcon war banc terrain $D
+ok-rcon ^Terrain $TERRAIN :: terrain $TERRAIN avant l'attaque
+calme 60 sans_bataille
+marque
+heure LANCE
+rcon war banc attaque $A $D $LEG $ARC 90
+ok-rcon ^Troupes en marche :: troupes envoyées
+attends 90 \[défense\] .* RASSEMBLEMENT :: les gardes se rassemblent
+dors 25
+cadre 2 Luca defense rassemblement-gardes
+attends 150 \[bataille\] début .*heure=(?P<DEBUT>\d+) :: bataille commencée
+cadre 1 Duncan rassemblement depart-etendard
+attends 600 \[bataille\] brèche :: mur ouvert
+cadre 1 Duncan breche breche-dehors
+cadre 2 Luca dedans breche-dedans
+dors 8
+cadre 2 Luca dedans breche-dedans-suite
+cadre 1 Duncan breche breche-dehors-suite
+attends 780 \[bataille\] fin .*heure=(?P<FIN>\d+) :: bataille finie d'elle-même
+attends 10 \[bataille\] résumé :: relevé des positions écrit
+1: wait 60
+capture 1 bilan-attaquant
+capture 2 bilan-defenseur
+2: close
+1: close
+cadre 2 Luca defense victoire
+cadre 1 Duncan breche victoire-dehors
+fenetre lancement $LANCE $DEBUT
+fenetre bataille $LANCE $FIN
+client-quit 2
+client-quit 1
+serveur-stop
+ticks

@@ -167,5 +167,6 @@ public class InterregneMod
         LOGGER.info("L'Interregne: {} MineColonies mixin targets loaded", targets.size());
         fr.kodistan.interregne.colony.ColonyColors.subscribe();
         fr.kodistan.interregne.tutorial.Tutorial.subscribe();
+        fr.kodistan.interregne.garrison.Garrison.subscribe();
     }
 }

@@ -269,7 +269,7 @@ public final class OrPorteTests
             final CompoundTag saved = contracts.save(new CompoundTag(), helper.getLevel().registryAccess());
             contracts.all().remove(order);
             final Contracts reloaded = Contracts.loadForTests(saved, helper.getLevel().registryAccess());
-            reloaded.plunder(helper.getLevel(), reloaded.byId(order.id), helper.absolutePos(new BlockPos(2, 2, 2)), id -> id == 9_795 ? town : null);
+            reloaded.plunder(helper.getLevel(), reloaded.byId(order.id), helper.absolutePos(new BlockPos(2, 2, 2)), id -> id == 9_795 ? town : null, null);
             soldes(helper, town, player, 20, cost, "after the pillage on the way out");
         }
         finally

@@ -9,17 +9,13 @@ import fr.kodistan.interregne.economy.ImperialBank;
 import fr.kodistan.interregne.network.SiegeBannerSyncPayload;
 import fr.kodistan.interregne.politics.Alliances;
 import fr.kodistan.interregne.politics.Diplomacy;
-import fr.kodistan.interregne.routes.RouteRegistry;
-import fr.kodistan.interregne.walls.Walls;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -40,9 +36,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The attacker's siege banner: planted on its own when an assault starts, where the war road comes within
- * {@code siegeBannerDistance} blocks of the defender's border, on flat dry ground outside every colony. While it
- * stands, the attackers who die in the assault come back to life at its foot instead of at home.
+ * The attacker's siege banner: planted on its own when an assault starts, where its troops start from
+ * ({@link PointDeDepart}). While it stands, the attackers who die in the assault come back to life at its foot instead of at home.
  * <p>
  * It falls by being held, never broken: defenders (and the defender's allies) standing in its ring with no attacker
  * there bring its flag down, about {@code siegeBannerCaptureSeconds} alone, faster with company (capped at 3); a single
@@ -55,8 +50,6 @@ public final class SiegeBanners
     private static final int STEP = 10;
     private static final int FALLEN_SHOWN = 60;
     private static final int CAP = 3;
-    private static final int BACK_STEP = 16;
-    private static final int BACK_MAX = 128;
 
     private static final class Banner
     {
@@ -98,17 +91,11 @@ public final class SiegeBanners
     {
     }
 
-    /** Plants the attacker's banner for the assault that just started on {@code defender}. */
-    public static void plant(final ServerLevel level, final IColony attacker, final IColony defender, @Nullable final BlockPos rally)
+    /** Plants the attacker's banner for the assault that just started on {@code defender}, amid its troops ({@link PointDeDepart}). */
+    public static void plant(final ServerLevel level, final IColony attacker, final IColony defender, final BlockPos spot)
     {
         if (fr.kodistan.interregne.admin.Pause.active())
         {
-            return;
-        }
-        final BlockPos spot = pickSpot(level, attacker, defender, rally);
-        if (spot == null)
-        {
-            InterregneMod.LOGGER.warn("[war] aucun emplacement pour l'étendard de {} devant {}", attacker.getName(), defender.getName());
             return;
         }
         final double dx = defender.getCenter().getX() - spot.getX();
@@ -140,126 +127,6 @@ public final class SiegeBanners
             }
         }
         return false;
-    }
-
-    // --- Placement ---
-
-    @Nullable
-    private static BlockPos pickSpot(final ServerLevel level, final IColony attacker, final IColony defender, @Nullable final BlockPos rally)
-    {
-        final int distance = Config.SIEGE_BANNER_DISTANCE.get();
-        BlockPos base = null;
-        int sideX = 0;
-        int sideZ = 0;
-        final BlockPos[] road = RouteRegistry.get(level.getServer()).pathBetween(attacker.getID(), defender.getID());
-        if (road != null && road.length > 1)
-        {
-            // The road runs from the attacker to the defender: back up from its end to the first block outside the
-            // defender's land (claims are only known in loaded chunks, and the end is where the few needed ones are)
-            int border = road.length - 1;
-            for (int i = road.length - 1; i >= 0; i--)
-            {
-                level.getChunkAt(road[i]);
-                if (!defender.isCoordInColony(level, road[i]))
-                {
-                    border = i;
-                    break;
-                }
-            }
-            final int at = Math.max(0, border - distance);
-            base = road[at];
-            final BlockPos next = road[Math.min(road.length - 1, at + 1)];
-            final BlockPos prev = road[Math.max(0, at - 1)];
-            // Beside the road, not on it: a step to its left
-            sideX = -(next.getZ() - prev.getZ());
-            sideZ = next.getX() - prev.getX();
-        }
-        if (base == null)
-        {
-            final BlockPos from = rally != null ? rally : attacker.getCenter();
-            final double dx = from.getX() - defender.getCenter().getX();
-            final double dz = from.getZ() - defender.getCenter().getZ();
-            final double len = Math.max(1, Math.sqrt(dx * dx + dz * dz));
-            final double reach = Walls.COLONY_RADIUS * 16 + distance;
-            base = new BlockPos((int) (defender.getCenter().getX() + dx / len * reach), 0, (int) (defender.getCenter().getZ() + dz / len * reach));
-            sideX = (int) Math.round(-dz / len);
-            sideZ = (int) Math.round(dx / len);
-        }
-        final double side = Math.max(1, Math.sqrt(sideX * sideX + sideZ * sideZ));
-        final int cx = base.getX() + (int) Math.round(sideX / side * 11);
-        final int cz = base.getZ() + (int) Math.round(sideZ / side * 11);
-        final double outX = cx - defender.getCenter().getX();
-        final double outZ = cz - defender.getCenter().getZ();
-        final double out = Math.max(1, Math.sqrt(outX * outX + outZ * outZ));
-        // A town that grew owns land well past its first radius: back away from it until the ground is free
-        for (int back = 0; back <= BACK_MAX; back += BACK_STEP)
-        {
-            final BlockPos found = flatSpotAround(level, cx + (int) Math.round(outX / out * back), cz + (int) Math.round(outZ / out * back));
-            if (found != null)
-            {
-                return found;
-            }
-        }
-        return null;
-    }
-
-    @Nullable
-    private static BlockPos flatSpotAround(final ServerLevel level, final int cx, final int cz)
-    {
-        for (int r = 0; r <= 12; r++)
-        {
-            for (int dx = -r; dx <= r; dx++)
-            {
-                for (int dz = -r; dz <= r; dz++)
-                {
-                    if (Math.max(Math.abs(dx), Math.abs(dz)) != r)
-                    {
-                        continue;
-                    }
-                    final BlockPos found = flatSpot(level, cx + dx, cz + dz);
-                    if (found != null)
-                    {
-                        return found;
-                    }
-                }
-            }
-        }
-        return null;
-    }
-
-    /** The banner's 3x3 footprint on sturdy, dry ground, one block of slope at most, outside every colony. */
-    @Nullable
-    private static BlockPos flatSpot(final ServerLevel level, final int x, final int z)
-    {
-        level.getChunkAt(new BlockPos(x, 0, z));
-        final int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-        int low = Integer.MAX_VALUE;
-        int high = Integer.MIN_VALUE;
-        for (int dx = -1; dx <= 1; dx++)
-        {
-            for (int dz = -1; dz <= 1; dz++)
-            {
-                final int h = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x + dx, z + dz);
-                final BlockPos ground = new BlockPos(x + dx, h - 1, z + dz);
-                if (!level.getFluidState(ground).isEmpty() || !level.getFluidState(ground.above()).isEmpty()
-                      || !level.getBlockState(ground).isFaceSturdy(level, ground, Direction.UP))
-                {
-                    return null;
-                }
-                low = Math.min(low, h);
-                high = Math.max(high, h);
-            }
-        }
-        if (high - low > 1)
-        {
-            return null;
-        }
-        final BlockPos pos = new BlockPos(x, high, z);
-        if (IColonyManager.getInstance().getIColony(level, pos) != null)
-        {
-            return null;
-        }
-        return pos;
     }
 
     // --- Taking ---

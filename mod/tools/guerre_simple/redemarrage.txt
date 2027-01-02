@@ -1,0 +1,27 @@
+# Le serveur s'arrête en plein assaut, puis repart : les gardes sont rendus à leurs rondes (sans client, environ 5 min)
+#   DEROULE=tools/guerre_simple/redemarrage.txt bash ~/.claude/skills/oneshot/heavy.sh "guerre redémarrage" -- bash tools/guerre_simple.sh reduit
+monde
+serveur-start
+rcon war banc charger true
+rcon war banc garnison $D $GARDES_LEG $GARDES_ARC $NIVEAU
+ok-rcon ^Garnison :: garnison complète
+dors 20
+marque
+rcon war banc attaque $A $D $LEG $ARC 90
+attends 90 \[défense\] .* RASSEMBLEMENT :: les gardes se rassemblent
+attends 150 \[bataille\] contact :: premier coup échangé
+rcon war banc gardes $D
+ok-rcon assaut en cours :: assaut en cours avant l'arrêt
+ok-rcon , [1-9]\d* à un poste :: des gardes à leur poste avant l'arrêt
+serveur-stop
+serveur-start
+rcon war banc charger true
+dors 30
+rcon war banc gardes $D
+ok-rcon ^Gardes : [1-9] :: les gardes sont là après le redémarrage
+ok-rcon , 0 à un poste :: aucun poste après le redémarrage
+ok-rcon défense aucune, assaut aucun :: ni défense ni assaut
+dors 60
+rcon war banc gardes $D
+ok-rcon , [1-9]\d* ont marché :: les rondes ont repris
+serveur-stop

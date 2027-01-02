@@ -47,8 +47,8 @@ public class EntArcher extends AssaultTroop implements IArcherBarbarianEntity
 
     /** Blocks per tick (squared) above which the walk cycle gives way to the run cycle — a march at the fast speed. */
     private static final double RUN_SPEED_SQ = 0.02D;
-    /** Ticks the bow stays drawn after a shot: longer than the 10-tick fire rhythm, so aiming never flickers off between two arrows. */
-    private static final int AIM_GRACE = 25;
+    /** Ticks the bow stays drawn after a shot: longer than the fire rhythm, so aiming never flickers off between two arrows. */
+    private static final int AIM_GRACE = Force.CADENCE_ARC + 5;
 
     private static final EntityDataAccessor<Boolean> AIMING = SynchedEntityData.defineId(EntArcher.class, EntityDataSerializers.BOOLEAN);
 
@@ -95,7 +95,7 @@ public class EntArcher extends AssaultTroop implements IArcherBarbarianEntity
     {
         aimUntil = tickCount + AIM_GRACE;
         triggerAnim("action", "shoot");
-        // A breath of effort on some of the shots, not every arrow (one is loosed every half second).
+        // A breath of effort on some of the shots, not every arrow (at a wall, one is loosed every half second).
         if (random.nextInt(3) == 0)
         {
             playSound(WarSounds.ARCHER_SHOOT.get(), 0.9F, getVoicePitch());

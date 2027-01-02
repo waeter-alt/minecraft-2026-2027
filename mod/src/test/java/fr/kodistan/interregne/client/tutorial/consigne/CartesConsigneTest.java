@@ -503,7 +503,7 @@ class CartesConsigneTest
 
     private static E finAtteinte()
     {
-        return guerre().action(Parcours.REPOUSSE).action(Parcours.GUERRE).action(Parcours.ASSAUT).action(Parcours.CONQUETE).paye(Parcours.DEFENSE, Parcours.VENGEANCE);
+        return guerre().action(Parcours.REPOUSSE).action(Parcours.ATTAQUE).action(Parcours.CONQUETE).paye(Parcours.DEFENSE, Parcours.VENGEANCE);
     }
 
     /** The five of act 3 done: the war act opens (tuto n°2). */
@@ -526,10 +526,8 @@ class CartesConsigneTest
         }
         final E vengeance = guerre().action(Parcours.REPOUSSE).paye(Parcours.DEFENSE).fait(Cartes.RIVALE_NOM, "Sombreval").fait(Cartes.RIVALE_PHASE, "4");
         c.add(vengeance.consigne());
-        c.add(vengeance.action(Parcours.GUERRE).consigne());
-        c.add(vengeance.action(Parcours.ASSAUT).fait("cible", Cartes.RIVALE).fait("distanceCible", "305").fait(Cartes.RELANCER, "non").consigne());
-        c.add(vengeance.fait(Cartes.RELANCER, "oui").consigne());
-        c.add(vengeance.fait(Cartes.RELANCER, "non").fait(Cartes.ATTENDU, "oui").consigne());
+        c.add(vengeance.action(Parcours.ATTAQUE).fait("cible", Cartes.RIVALE).fait("distanceCible", "305").consigne());
+        c.add(vengeance.fait(Cartes.ATTENDU, "oui").consigne());
         return c;
     }
 
@@ -539,42 +537,41 @@ class CartesConsigneTest
         final List<Consigne> c = guerres();
         assertEquals(Cartes.CHAPITRE_GUERRE, c.get(0).chapitre());
         assertEquals(2, c.get(0).total());
-        assertEquals("Repousse l'assaut", c.get(0).texte());
+        assertEquals("Repousse l'attaque", c.get(0).texte());
         assertEquals("Rentre dans ta ville.", c.get(0).texteLong());
         assertEquals("Parle au messager", c.get(1).texte());
         assertEquals("Sombreval l'envoie.", c.get(1).raison());
         assertEquals("Hôtel de ville", c.get(1).cible().nom());
         // Under way: no arrow, the fight is at home
-        assertEquals("Repousse l'assaut", c.get(2).texte());
+        assertEquals("Repousse l'attaque", c.get(2).texte());
         assertNull(c.get(2).cible());
         // Lost: the town rises by itself, nothing to do
         assertEquals("Ta ville se relève…", c.get(3).texte());
         assertTrue(c.get(3).attente());
         assertNull(c.get(3).cible());
 
-        assertEquals("Déclare la guerre", c.get(4).texte());
-        assertEquals("Venge-toi de Sombreval.", c.get(4).raison());
+        assertEquals("Attaque Sombreval", c.get(4).texte());
+        assertEquals("Des renforts se joignent à toi.", c.get(4).raison());
         assertEquals(Cartes.DIPLOMATIE, ou(c.get(4)));
-        assertEquals("1/3", compteur(c.get(4)));
+        assertEquals("1/2", compteur(c.get(4)));
         assertEquals(1, c.get(4).faites());
-        assertEquals("Lance l'assaut", c.get(5).texte());
-        assertEquals(Cartes.DIPLOMATIE, ou(c.get(5)));
+        // A name the card has no room for
+        assertEquals("Attaque la ville rivale", guerre().action(Parcours.REPOUSSE).paye(Parcours.DEFENSE).fait(Cartes.RIVALE_NOM, "Port-Sombrebois-sur-Mer")
+          .fait(Cartes.RIVALE_PHASE, "4").consigne().texte());
+        assertEquals("Prends son hôtel de ville", c.get(5).texte());
+        assertEquals("Sombreval · 305 blocs", c.get(5).cible().texte());
+        assertNull(c.get(5).ou());
         assertEquals("Prends son hôtel de ville", c.get(6).texte());
-        assertEquals("Sombreval · 305 blocs", c.get(6).cible().texte());
-        assertNull(c.get(6).ou());
-        assertEquals("Relance l'assaut", c.get(7).texte());
-        assertEquals("Prends son hôtel de ville", c.get(8).texte());
-        assertEquals("Tes troupes t'attendent devant Sombreval.", c.get(8).raison());
+        assertEquals("Tes troupes t'attendent devant Sombreval.", c.get(6).raison());
 
         // The world arrow: home for the hub, nothing during its assault, the rival's town hall to take it
-        assertEquals(Cartes.MESSAGER, Cartes.cibleGuerre(Parcours.REPOUSSE, 1, false));
-        assertNull(Cartes.cibleGuerre(Parcours.REPOUSSE, 3, false));
-        assertNull(Cartes.cibleGuerre(Parcours.REPOUSSE, 7, false));
-        assertEquals("combatacademy", Cartes.cibleGuerre(Parcours.REPOUSSE, 6, false));
-        assertNull(Cartes.cibleGuerre(Parcours.REPOUSSE, 2, false));
-        assertEquals("townhall", Cartes.cibleGuerre(Parcours.GUERRE, 4, false));
-        assertEquals(Cartes.RIVALE, Cartes.cibleGuerre(Parcours.CONQUETE, 4, false));
-        assertEquals("townhall", Cartes.cibleGuerre(Parcours.CONQUETE, 4, true));
+        assertEquals(Cartes.MESSAGER, Cartes.cibleGuerre(Parcours.REPOUSSE, 1));
+        assertNull(Cartes.cibleGuerre(Parcours.REPOUSSE, 3));
+        assertNull(Cartes.cibleGuerre(Parcours.REPOUSSE, 7));
+        assertEquals("combatacademy", Cartes.cibleGuerre(Parcours.REPOUSSE, 6));
+        assertNull(Cartes.cibleGuerre(Parcours.REPOUSSE, 2));
+        assertEquals("townhall", Cartes.cibleGuerre(Parcours.ATTAQUE, 4));
+        assertEquals(Cartes.RIVALE, Cartes.cibleGuerre(Parcours.CONQUETE, 4));
         assertEquals("Construis un entrepôt", Cartes.reussite(Parcours.byId(Parcours.STOCK)));
         assertEquals("Prends son hôtel de ville", Cartes.reussite(Parcours.byId(Parcours.VENGEANCE)));
     }
@@ -619,6 +616,7 @@ class CartesConsigneTest
     {
         // The victory first ends the course; once read, the optional ones, the Relais and its road before the others (T7)
         assertEquals("Tutoriel terminé", finAtteinte().consigne().texte());
+        assertNull(finAtteinte().action(Parcours.BILAN_ATTENDU).consigne(), "la carte de fin passe avant le bilan de la guerre");
         assertEquals(Cartes.COMMERCE, finAtteinte().consigne().pas().get(0).texte(), "le commerce n'est pas encore essayé");
         final E e = finAtteinte().paye(Parcours.FIN);
         final Consigne relais = e.consigne();

@@ -384,14 +384,14 @@ public final class CarteHud
 
         // One after the other: the change of task never plays over the town's sign nor the zone's
         final boolean libre = !Bandeaux.retient() && !fr.kodistan.interregne.client.hud.ColonyBanner.enCours() && !LimiteHud.message()
-                                && !fr.kodistan.interregne.client.zone.PanneauZone.enCours();
+                                && !fr.kodistan.interregne.client.zone.PanneauZone.enCours() && !fr.kodistan.interregne.client.war.BandeauGuerre.visible();
         final java.util.Set<String> pauses = Explication.attendues();
         if (!ClientTutorial.vu(Visite.ID) && !fr.kodistan.interregne.client.dev.TutoShots.enCours() && !Explication.tropTot(Visite.ID, now)
               && InterregneHud.zone(InterregneHud.Compteur.OR) != null)
         {
             pauses.add(Parcours.OR);
         }
-        if (Bandeaux.occupe() || Bandeaux.autreVisible())
+        if (Bandeaux.occupe() || Bandeaux.autreVisible() || fr.kodistan.interregne.client.war.BandeauGuerre.visible())
         {
             SUITE.retenir(now);
         }
@@ -418,7 +418,7 @@ public final class CarteHud
             }
         }
         else if (vue.carte() != null && (fr.kodistan.interregne.client.zone.PanneauZone.carteCede()
-                                           || fr.kodistan.interregne.client.hud.ColonyBanner.carteCede()))
+                                           || fr.kodistan.interregne.client.hud.ColonyBanner.carteCede() || fr.kodistan.interregne.client.war.BandeauGuerre.carteCede()))
         {
             // A sign of the top of the screen found no place clear of the card (Duncan's scale 4): the card comes back after it
             texteAffiche = ecrit(vue.carte());
@@ -491,7 +491,8 @@ public final class CarteHud
         {
             rendu.autres().addAll(fleches);
             for (final int[] each : new int[][] {Bandeaux.boitePetit(), Bandeaux.boiteGrand(), GesteHud.boite(),
-              fr.kodistan.interregne.client.zone.PanneauZone.boite(), fr.kodistan.interregne.client.hud.ColonyBanner.boite()})
+              fr.kodistan.interregne.client.zone.PanneauZone.boite(), fr.kodistan.interregne.client.hud.ColonyBanner.boite(),
+              fr.kodistan.interregne.client.war.BandeauGuerre.boite()})
             {
                 if (each != null)
                 {

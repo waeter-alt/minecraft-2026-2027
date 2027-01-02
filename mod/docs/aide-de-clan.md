@@ -13,13 +13,13 @@ Une colonie paie, depuis son hôtel de ville, un **contingent de soldats réserv
 
 ## Déroulé
 
-1. **Apparition** au premier assaut lancé contre l'aidé (un vrai assaut, pas l'assaut de test qu'une colonie lance contre elle-même).
+1. **Apparition** à la bataille contre l'aidé (une vraie guerre, pas l'assaut de test qu'une colonie lance contre elle-même).
    - Chaque allié qui a une réserve envoie tout son contingent ; il peut y avoir plusieurs aidants.
    - Les soldats apparaissent au pied des tours de l'aidé, comme gardes **invités**, au-delà de la capacité des tours.
    - Messages : « Y envoie n soldat(s) en renfort » chez l'aidé, « Votre contingent est engagé chez X » chez l'aidant.
    - La réserve est « grillée » : elle passe à 0 (moins les soldats qui n'ont pas pu apparaître).
-2. Le contingent **reste jusqu'à la fin de la guerre**, quels que soient les assauts suivants.
-3. **Fin de guerre** (paix, capitulation, conquête, ou commande admin) : dès que plus personne ne fait la guerre à l'aidé, les invités disparaissent.
+2. Le contingent **reste jusqu'à la fin de la guerre**, qui est la fin de cette bataille.
+3. **Fin de guerre** (hôtel de ville pris, attaque repoussée, reddition, guerre annulée) : dès que plus personne ne fait la guerre à l'aidé, les invités disparaissent.
    - Les survivants deviennent la nouvelle réserve. Message à l'aidant : « Retour de X : n/m soldat(s) rentrent dans la réserve ».
    - L'aidant peut alors payer pour la remplir à nouveau.
 4. **Bilan** du défenseur : une tuile « Renforts alliés », `reçus · n tombés` (une dixième tuile passait sous « Fermer » à l'échelle 4).
@@ -35,7 +35,7 @@ Les invités ont les mêmes exemptions que les gardes achetés : pas de maladie,
   - `allyAidMaxTroops` = 10 : taille maximale d'un contingent ;
   - `allyAidTroopPrice` = 150 couronnes par soldat remis dans la réserve ;
   - `allyAidTroopLevel` = 2 : niveau de troupe des soldats. Ils le gardent, quelles que soient l'académie et l'archerie de l'aidé.
-- Rupture d'alliance (bouton Rompre, déclaration de guerre entre les deux, `/diplomatie rompre`) : les deux réserves sont perdues. Un contingent déjà engagé reste jusqu'à la fin de la guerre, mais ses survivants ne reviennent pas dans la réserve.
+- Rupture d'alliance (bouton Rompre, attaque de l'Intendance entre les deux, `/diplomatie rompre`) : les deux réserves sont perdues. Un contingent déjà engagé reste jusqu'à la fin de la guerre, mais ses survivants ne reviennent pas dans la réserve.
 - Défenseur sans tour de garde construite pour un type de soldat : ces soldats n'apparaissent pas et restent dans la réserve.
 - Les invités restent à l'arrêt du serveur : au redémarrage, MineColonies les réaffecte à leur tour (le mixin de capacité s'applique aussi au chargement).
 - Les chiffres « reçus / tombés » sont comptés par colonie aidée, pour toute la période où elle est en guerre.

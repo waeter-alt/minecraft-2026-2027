@@ -16,7 +16,7 @@ Fenêtres d'origine : `core/client/gui/townhall/` (`WindowMainPage`, `WindowInfo
 | 8 | Statistiques | `WindowStatsPage` | Outil « Statistiques » : ancienne page, à refaire en phase 3 |
 | 9 | Réglages de la colonie | `WindowSettings` | Outil « Réglages » : ancienne page |
 | 10 | Permissions et rangs | `WindowPermissionsPage` | Outil « Permissions » : ancienne page |
-| 11 | Alliances et téléportation | `WindowAlliancePage` | Outil « Alliances » : ancienne page, à refaire avec la diplomatie |
+| 11 | Alliances et téléportation | `WindowAlliancePage` | Page Diplomatie |
 
 ## Style
 
@@ -33,5 +33,13 @@ La clarté d'abord : la même page parchemin que les huttes (menu à gauche, car
   - Le prix est payé par le trésor de la colonie puis la bourse du joueur, plus l'Influence de la colonie (tout membre peut régler). C'est volontairement plus cher que de construire le bon bâtiment (`colony/IntendanceDesk`).
   - Le serveur envoie exactement les lignes qu'il réglera. L'achat automatique d'origine est désactivé par défaut.
 - **Murailles** : onglet réservé, en préparation.
+- **Diplomatie** : une carte par ville (bannière, nom, état), ce qui presse en tête : guerre, proposition reçue, ville à attaquer, autres, alliées, protégées.
+  - Boutons selon l'état : Accepter / Refuser, S'allier et Attaquer, Rompre (deux clics), Voir la guerre. Sous une alliée : le contingent de l'Aide de clan et la route.
+  - **Attaquer** (`client/hut/guerre/AttaquerScreen`) : troupes envoyées, « Si tu gagnes », « Si tu perds », et un seul bouton avec tout le prix (Influence, plus la route si elle manque). Ce qui manque est en rouge dans le bouton grisé. Après un pillage : gratuit, avec le temps qui reste.
+  - **Marche et bataille** (`MarcheScreen`) : le même écran pour les deux camps, l'attaquante à gauche. À 0:00 le compte à rebours reste figé tant que le terrain se charge. « Se rendre » dit ce qu'on perd avant de confirmer ; contre la rivale du tuto, on ne perd rien.
+  - La touche de la ville (G) ouvre directement la guerre quand il n'y en a qu'une ; le temps avant l'arrivée s'affiche sous la touche, au bord de l'écran.
+  - Aucun chiffre n'est inventé ici : tout vient de `DiplomacySyncPayload` et de la config du serveur.
+  - La bannière d'une ville que le client n'a jamais vue (trop loin) est blanche : la synchro ne la porte pas encore.
+  - Captures : `screen=hub:diplomacy,war`, et les cibles `tuto-diplo-*`, `tuto-attaquer-valider`, `tuto-marche-*` de `screen=tuto`.
 - **Colonne de gauche** : les pages en haut, les outils (Carte, Statistiques, Réglages, Permissions, Alliances, Apparence) en bas. Les outils passent en grille d'icônes quand la hauteur manque, puis la colonne défile à la molette.
 - Depuis le hub, Échap dans une fiche revient au hub, et la fiche affiche « Colonie › » devant son titre.

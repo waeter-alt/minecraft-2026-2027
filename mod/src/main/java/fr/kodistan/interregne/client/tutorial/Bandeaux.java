@@ -203,7 +203,7 @@ public final class Bandeaux
     public static boolean hautLibre()
     {
         return !occupe() && !LimiteHud.message() && !fr.kodistan.interregne.client.hud.ColonyBanner.enCours()
-                 && !fr.kodistan.interregne.client.zone.PanneauZone.enCours();
+                 && !fr.kodistan.interregne.client.zone.PanneauZone.enCours() && !fr.kodistan.interregne.client.war.BandeauGuerre.visible();
     }
 
     /**
@@ -266,6 +266,10 @@ public final class Bandeaux
         {
             return false;
         }
+        if (fr.kodistan.interregne.client.war.BandeauGuerre.visible())
+        {
+            return false;
+        }
         for (final BooleanSupplier attente : ATTENTES)
         {
             if (attente.getAsBoolean())
@@ -325,7 +329,7 @@ public final class Bandeaux
     }
 
     /**
-     * Nothing covers the quest card (P9): a banner whose column reaches it starts under it.
+     * Nothing covers the quest card (P9): a banner whose column reaches it starts under it. A big one keeps off the counters too.
      */
     private static int sousLaCarte(final int width, final int top, final Bandeau b)
     {
@@ -337,6 +341,14 @@ public final class Bandeaux
             if (gauche < each[2] + 4 && each[1] < y + 50)
             {
                 y = Math.max(y, each[3] + 4);
+            }
+        }
+        for (final InterregneHud.Compteur each : b.grand() ? InterregneHud.Compteur.values() : new InterregneHud.Compteur[0])
+        {
+            final int[] zone = InterregneHud.zone(each);
+            if (zone != null && zone[2] > 0 && gauche + large > zone[0] - 4 && zone[1] < y + 50)
+            {
+                y = Math.max(y, zone[1] + zone[3] + 4);
             }
         }
         return y;

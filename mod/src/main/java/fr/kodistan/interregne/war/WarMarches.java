@@ -7,8 +7,9 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.garrison.Garrison;
 import fr.kodistan.interregne.politics.Alliances;
 import fr.kodistan.interregne.politics.Diplomacy;
+import fr.kodistan.interregne.politics.Guerres;
+import fr.kodistan.interregne.politics.Wars;
 import fr.kodistan.interregne.routes.RouteRegistry;
-import fr.kodistan.interregne.routes.WarRoad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -27,14 +28,13 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 import java.util.UUID;
 
 /**
- * Troops that left their colony's garrison for a war, walking the war road to the enemy, like a caravan: on paper while
- * nobody is near, as real (inert) soldiers when a player is. They wait for the road while it is being built; if none
- * can be traced they go straight to the enemy. At the end of the road the assault starts with them.
+ * Troops that left their colony's garrison for a war. The war says when they arrive ({@link Wars.War#arrivee}), road finished or
+ * not, and the battle starts then. On the road they only show: on paper while nobody is near, as real (inert) soldiers when a
+ * player is, on the last stretch they can walk before that time.
  * <p>
  * Marches live in memory: when the server stops, the soldiers on the road go back to their garrison.
  */
@@ -43,6 +43,8 @@ public final class WarMarches
 {
     private static final int CHECK_EVERY = 20;
     private static final String NAME_TAG = "interregne_war_march";
+    /** The fastest the column walks, in blocks per tick. */
+    private static final double PAS_MAX = 6 / 20.0;
 
     private static final class March
     {
@@ -52,11 +54,17 @@ public final class WarMarches
         final List<Integer> archers;
         @Nullable BlockPos[] path;
         double progress;
+        /** Blocks per tick that bring it to the end of the road on time. */
+        double pas;
         final List<UUID> puppets = new ArrayList<>();
-        boolean announced;
+        /** Set near its target, or as the player it waits for shows up. */
+        @Nullable PointDeDepart.Approche approche;
+        /** Fresh troops out of no garrison (Intendance, commands): none to go back to, and not shown on the road. */
+        final boolean neuves;
 
-        March(final int attacker, final int defender, final List<Integer> legion, final List<Integer> archers)
+        March(final int attacker, final int defender, final List<Integer> legion, final List<Integer> archers, final boolean neuves)
         {
+            this.neuves = neuves;
             this.attacker = attacker;
             this.defender = defender;
             this.legion = legion;
@@ -119,17 +127,6 @@ public final class WarMarches
         return MARCHES.size();
     }
 
-    /** Calls every march back home (the admin pause): the soldiers go back to their garrisons. */
-    public static void recallAll(final MinecraftServer server)
-    {
-        for (final March march : new ArrayList<>(MARCHES))
-        {
-            final IColony attacker = com.minecolonies.api.colony.IColonyManager.getInstance().getColonyByWorld(march.attacker, server.overworld());
-            MARCHES.remove(march);
-            sendHome(server.overworld(), march, attacker, "⚔ Les troupes en marche sont rappelées : le jeu est en pause.");
-        }
-    }
-
     /** Whether troops on the march still have one of these cells ahead of them. */
     public static boolean parcourt(final java.util.function.Predicate<BlockPos> cellule)
     {
@@ -146,71 +143,67 @@ public final class WarMarches
         return false;
     }
 
+    /** Soldiers on every march. */
+    static int soldats()
+    {
+        return MARCHES.stream().mapToInt(March::size).sum();
+    }
+
+    /** Soldiers of this march, 0 without one. */
+    public static int effectif(final int attacker, final int defender)
+    {
+        return MARCHES.stream().filter(m -> m.attacker == attacker && m.defender == defender).mapToInt(March::size).sum();
+    }
+
+    /** Same, with the troops offered against the tutorial's rival, who only join on arrival ({@link #arrive}). */
+    public static int attendus(final MinecraftServer server, final int attacker, final int defender)
+    {
+        final boolean renforts = MARCHES.stream().anyMatch(m -> m.attacker == attacker && m.defender == defender && !m.neuves)
+                                   && fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, attacker, defender);
+        return effectif(attacker, defender)
+                 + (renforts ? fr.kodistan.interregne.tutorial.Rivale.RENFORTS_LEGION.size() + fr.kodistan.interregne.tutorial.Rivale.RENFORTS_ARCHERES.size() : 0);
+    }
+
     /** Whether troops march from or against this colony. */
     public static boolean involves(final int colony)
     {
         return MARCHES.stream().anyMatch(m -> m.attacker == colony || m.defender == colony);
     }
 
-    /**
-     * Takes the chosen soldiers out of the attacker's garrison (best levels first) and sets them on the road.
-     *
-     * @return a human-readable refusal, or null when the troops are on their way.
-     */
-    @Nullable
-    public static String start(final MinecraftServer server, final IColony attacker, final IColony defender, final int legionnaires, final int archers)
+    /** These soldiers leave for the war just begun ({@link Guerres}), with their levels. */
+    public static void partir(final int attacker, final int defender, final List<Integer> legion, final List<Integer> archers)
     {
-        if (fr.kodistan.interregne.admin.Pause.active())
+        MARCHES.add(new March(attacker, defender, legion, archers, false));
+    }
+
+    /** Fresh troops, already there: the battle starts as soon as the ground is loaded and their place found. The war is open. */
+    static void partirNeuves(final int attacker, final int defender, final List<Integer> legion, final List<Integer> archers)
+    {
+        MARCHES.add(new March(attacker, defender, legion, archers, true));
+    }
+
+    /** Troops out of nowhere before the defender as soon as its ground is loaded, for the GameTests and the benches: no garrison, no message. */
+    public static void lancerEssai(final IColony attacker, final IColony defender, final List<Integer> legion, final List<Integer> archers)
+    {
+        lancerEssai(attacker, defender, legion, archers, 0);
+    }
+
+    /** Same, {@code ticks} from now. The war is begun too when there is none. */
+    public static void lancerEssai(final IColony attacker, final IColony defender, final List<Integer> legion, final List<Integer> archers, final long ticks)
+    {
+        final MinecraftServer server = attacker.getWorld().getServer();
+        final Wars wars = Wars.get(server);
+        final long now = server.overworld().getGameTime();
+        if (wars.declaredBy(attacker.getID(), defender.getID()))
         {
-            return fr.kodistan.interregne.admin.Pause.REFUS;
-        }
-        // Against the tutorial's rival, offered troops join: the player may send none of his own (tutorial.Rivale)
-        final boolean tuto = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, attacker.getID(), defender.getID());
-        if (legionnaires < 0 || archers < 0 || legionnaires + archers == 0 && !tuto)
-        {
-            return "Choisis au moins un soldat.";
-        }
-        if (!Diplomacy.mayAssault(server, attacker.getID(), defender.getID()))
-        {
-            return "Aucune guerre ouverte contre cette ville (ou préavis en cours).";
-        }
-        final String locked = fr.kodistan.interregne.politics.WarRules.lockRefusal(server, attacker.getID(), defender.getID());
-        if (locked != null)
-        {
-            return locked;
-        }
-        if (marching(attacker.getID(), defender.getID()) || WarAssaults.assaulting(attacker.getID(), defender.getID()))
-        {
-            return "Tes troupes sont déjà en campagne contre cette ville.";
-        }
-        if (Garrison.available(server, attacker, Garrison.LEGIONNAIRE) < legionnaires
-              || Garrison.available(server, attacker, Garrison.ARCHERE) < archers)
-        {
-            return "Pas assez de soldats dans la garnison.";
-        }
-        final List<Integer> legion = Garrison.depart(server, attacker, Garrison.LEGIONNAIRE, legionnaires);
-        final List<Integer> bows = Garrison.depart(server, attacker, Garrison.ARCHERE, archers);
-        MARCHES.add(new March(attacker.getID(), defender.getID(), legion, bows));
-        if (tuto)
-        {
-            fr.kodistan.interregne.tutorial.Rivale.onDepart(server, attacker, defender);
-        }
-        if (tuto)
-        {
-            Diplomacy.notifyMembers(server, attacker, "⚔ Tes troupes t'attendent devant " + defender.getName() + ".");
+            wars.arriver(attacker.getID(), defender.getID(), now + ticks);
         }
         else
         {
-            Diplomacy.notifyMembers(server, attacker, "⚔ " + legion.size() + (legion.size() > 1 ? " légionnaires et " : " légionnaire et ") + bows.size()
-              + (bows.size() > 1 ? " archères" : " archère") + " quittent la ville pour marcher sur " + defender.getName() + ".");
+            wars.ouvrir(attacker.getID(), defender.getID(), now, now + ticks, 0, 0);
         }
-        return null;
-    }
-
-    /** Troops out of nowhere on the road, for the GameTests and the pictures: no garrison, no message. */
-    public static void lancerEssai(final IColony attacker, final IColony defender, final List<Integer> legion, final List<Integer> archers)
-    {
-        MARCHES.add(new March(attacker.getID(), defender.getID(), legion, archers));
+        partir(attacker.getID(), defender.getID(), legion, archers);
+        Alliances.broadcast(server, attacker, defender);
     }
 
     @SubscribeEvent
@@ -223,42 +216,47 @@ public final class WarMarches
         final MinecraftServer server = event.getServer();
         final ServerLevel level = server.overworld();
         final boolean check = ++ticks % CHECK_EVERY == 0;
-        final Iterator<March> it = MARCHES.iterator();
-        while (it.hasNext())
+        for (final March march : List.copyOf(MARCHES))
         {
-            final March march = it.next();
             final IColony attacker = colony(server, march.attacker);
             final IColony defender = colony(server, march.defender);
-            if (attacker == null || defender == null || !Diplomacy.mayAssault(server, march.attacker, march.defender))
+            final Wars.War war = Wars.get(server).war(march.attacker, march.defender);
+            if (attacker == null || defender == null || war == null)
             {
-                it.remove();
-                sendHome(level, march, attacker, "⚔ La guerre est finie : les troupes en marche rentrent à la garnison.");
+                MARCHES.remove(march);
+                sendHome(level, march, attacker);
                 continue;
             }
-            if (fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, march.attacker, march.defender))
+            final long now = level.getGameTime();
+            if (war.arrivee() == Wars.SANS_ARRIVEE)
             {
-                // The tutorial's assault waits for the player: fought without him, he would win a war he never saw
-                if (check && fr.kodistan.interregne.tutorial.Rivale.joueurDevant(server, attacker, defender))
+                // The tutorial's troops wait for the player; those of a test, for its word
+                if (fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, march.attacker, march.defender))
                 {
-                    it.remove();
-                    march.path = new BlockPos[] {defender.getCenter()};
-                    arrive(level, march, attacker, defender);
+                    guetter(level, march, attacker, defender);
+                    if (check && fr.kodistan.interregne.tutorial.Rivale.joueurDevant(server, attacker, defender))
+                    {
+                        Wars.get(server).arriver(march.attacker, march.defender, now);
+                    }
                 }
                 continue;
             }
+            final long reste = war.arrivee() - now;
+            if (march.approche == null && reste <= PointDeDepart.AVANCE)
+            {
+                march.approche = new PointDeDepart.Approche(level, attacker, defender);
+            }
+            if (march.approche != null && approcher(level, march, attacker, defender, war))
+            {
+                continue;
+            }
+            if (march.neuves)
+            {
+                continue;
+            }
+            avancer(server, march, reste, check);
             if (march.path == null)
             {
-                if (check)
-                {
-                    march.path = pathFor(server, march, defender);
-                }
-                continue;
-            }
-            march.progress = Math.min(march.path.length - 1, march.progress + Config.CARAVAN_BLOCKS_PER_SECOND.get() / 20.0);
-            if (march.progress >= march.path.length - 1)
-            {
-                it.remove();
-                arrive(level, march, attacker, defender);
                 continue;
             }
             if (check)
@@ -272,85 +270,126 @@ public final class WarMarches
         }
     }
 
-    /**
-     * The road to follow, or null while it is still being built. Without any possible road, the troops go straight
-     * to the enemy.
-     */
-    @Nullable
-    private static BlockPos[] pathFor(final MinecraftServer server, final March march, final IColony defender)
+    /** Where the column is on its road: on the part it can walk before it arrives, at a steady pace. */
+    private static void avancer(final MinecraftServer server, final March march, final long reste, final boolean check)
     {
-        final BlockPos[] road = RouteRegistry.get(server).pathBetween(march.attacker, march.defender);
-        if (road != null && road.length > 1)
+        if (march.path == null)
         {
-            if (!march.announced)
+            final BlockPos[] road = check ? RouteRegistry.get(server).pathBetween(march.attacker, march.defender) : null;
+            if (road == null || road.length < 2)
             {
-                Diplomacy.notifyMembers(server, colony(server, march.attacker), "⚔ La troupe s'engage sur la route de guerre.");
-                march.announced = true;
+                return;
             }
-            return road;
+            march.path = road;
+            march.pas = reste <= 0 ? 0 : Math.min(PAS_MAX, (road.length - 1) / (double) reste);
         }
-        if (WarRoad.building(march.attacker, march.defender))
-        {
-            if (!march.announced)
-            {
-                Diplomacy.notifyMembers(server, colony(server, march.attacker), "⚔ La troupe attend la fin du chantier de la route de guerre.");
-                march.announced = true;
-            }
-            return null;
-        }
-        // No road and none on the way: straight to the enemy, the assault itself picks a spot around the colony
-        return new BlockPos[] {defender.getCenter()};
+        march.progress = Math.max(0, march.path.length - 1 - march.pas * Math.max(0, reste));
     }
 
-    private static void arrive(final ServerLevel level, final March march, final IColony attacker, final IColony defender)
+    /**
+     * Prepares the ground of the assault, and starts it once the troops are there and the ground ready: thirty seconds late
+     * at most, or the war is called off.
+     *
+     * @return whether the march is over
+     */
+    private static boolean approcher(final ServerLevel level, final March march, final IColony attacker, final IColony defender, final Wars.War war)
     {
-        clearPuppets(level, march);
-        final boolean tuto = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(level.getServer(), attacker.getID(), defender.getID());
-        BlockPos rally = march.path.length > 1 ? march.path[march.path.length - 1] : null;
-        if (tuto)
+        final PointDeDepart.Approche.Etat etat = march.approche.avancer(PointDeDepart.BUDGET);
+        if (level.getGameTime() < war.arrivee())
         {
-            final BlockPos near = fr.kodistan.interregne.tutorial.Rivale.ralliementAttaque(level, attacker, defender);
-            rally = near != null ? near : rally;
-            fr.kodistan.interregne.tutorial.Rivale.garnir(level, defender, rally != null ? rally : attacker.getCenter());
+            if (etat == PointDeDepart.Approche.Etat.PRETE && war.arrivee() - level.getGameTime() <= DefenseVille.AVANT_ARRIVEE)
+            {
+                rassembler(level, march, attacker, defender);
+            }
+            return false;
         }
-        final String refusal = WarAssaults.launch(level, attacker, defender, null, march.legion, march.archers, rally, true,
-          tuto ? fr.kodistan.interregne.tutorial.Rivale.RENFORTS_LEGION : List.of(), tuto ? fr.kodistan.interregne.tutorial.Rivale.RENFORTS_ARCHERES : List.of());
-        if (refusal != null)
+        if (etat == PointDeDepart.Approche.Etat.PRETE)
         {
-            sendHome(level, march, attacker, "⚔ Arrivées devant " + defender.getName() + ", les troupes ne peuvent pas attaquer. "
-              + refusal + " Elles rentrent à la garnison.");
+            arrive(level, march, attacker, defender, war);
+            return true;
+        }
+        if (etat == PointDeDepart.Approche.Etat.IMPOSSIBLE || march.approche.tropTard(war.arrivee()))
+        {
+            InterregneMod.LOGGER.warn("[war] terrain de {} pas prêt ({}) : la marche de {} est annulée", defender.getName(), etat, attacker.getName());
+            Guerres.annuler(level.getServer(), war, "Le terrain devant " + defender.getName() + " n'a pas pu se charger.");
+            return true;
+        }
+        return false;
+    }
+
+    /** The rival's guards take their posts as soon as its ground is there, well before the player. */
+    private static void guetter(final ServerLevel level, final March march, final IColony attacker, final IColony defender)
+    {
+        if (DefenseVille.active(defender.getID()) || !fr.kodistan.interregne.tutorial.Rivale.batie(level.getServer(), defender))
+        {
             return;
         }
-        Diplomacy.notifyMembers(level.getServer(), attacker, "⚔ Tes troupes donnent l'assaut sur " + defender.getName() + " !");
+        if (march.approche == null)
+        {
+            march.approche = new PointDeDepart.Approche(level, attacker, defender);
+        }
+        if (march.approche.avancer(PointDeDepart.BUDGET) == PointDeDepart.Approche.Etat.PRETE)
+        {
+            fr.kodistan.interregne.tutorial.Rivale.garnir(level, defender);
+            rassembler(level, march, attacker, defender);
+        }
+    }
+
+    private static void rassembler(final ServerLevel level, final March march, final IColony attacker, final IColony defender)
+    {
+        if (!DefenseVille.active(defender.getID()))
+        {
+            DefenseVille.ouvrir(level, attacker.getID(), defender, march.approche.depart(march.legion.size(), march.archers.size()).etendard());
+        }
+    }
+
+    private static void arrive(final ServerLevel level, final March march, final IColony attacker, final IColony defender, final Wars.War war)
+    {
+        clearPuppets(level, march);
+        final boolean tuto = !march.neuves && fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(level.getServer(), attacker.getID(), defender.getID());
+        final List<Integer> legion = tuto ? fr.kodistan.interregne.tutorial.Rivale.RENFORTS_LEGION : List.of();
+        final List<Integer> archers = tuto ? fr.kodistan.interregne.tutorial.Rivale.RENFORTS_ARCHERES : List.of();
+        final PointDeDepart.Depart depart = march.approche.depart(march.legion.size() + legion.size(), march.archers.size() + archers.size());
+        if (tuto)
+        {
+            fr.kodistan.interregne.tutorial.Rivale.garnir(level, defender);
+        }
+        final String refusal = WarAssaults.lancer(level, attacker, defender, null, march.legion, march.archers, depart, !march.neuves, legion, archers, true);
+        if (refusal != null)
+        {
+            Guerres.annuler(level.getServer(), war, refusal);
+            return;
+        }
+        MARCHES.remove(march);
+        Diplomacy.notifyMembers(level.getServer(), attacker, "⚔ Tes troupes attaquent " + defender.getName() + " !");
         Alliances.broadcast(level.getServer(), attacker, defender);
     }
 
     /**
-     * Calls back the troops still on the road.
+     * The troops still on the road go home; the war is the caller's business ({@link Guerres}).
      *
-     * @return a human-readable refusal, or null when they were called back.
+     * @return whether there were any
      */
-    @Nullable
-    public static String recall(final MinecraftServer server, final IColony attacker, final int defender)
+    public static boolean recall(final MinecraftServer server, final IColony attacker, final int defender)
     {
-        final Iterator<March> it = MARCHES.iterator();
-        while (it.hasNext())
+        for (final March march : List.copyOf(MARCHES))
         {
-            final March march = it.next();
             if (march.attacker == attacker.getID() && march.defender == defender)
             {
-                it.remove();
-                sendHome(server.overworld(), march, attacker, "⚔ Les troupes en marche sont rappelées.");
-                return null;
+                MARCHES.remove(march);
+                sendHome(server.overworld(), march, attacker);
+                return true;
             }
         }
-        return "Aucune troupe en marche contre elle.";
+        return false;
     }
 
-    private static void sendHome(final ServerLevel level, final March march, @Nullable final IColony attacker, final String line)
+    private static void sendHome(final ServerLevel level, final March march, @Nullable final IColony attacker)
     {
         clearPuppets(level, march);
-        if (attacker == null)
+        DefenseVille.marcheFinie(march.attacker, march.defender);
+        ZoneDeBataille.fermer(march.attacker, march.defender);
+        if (attacker == null || march.neuves)
         {
             return;
         }
@@ -364,7 +403,10 @@ public final class WarMarches
         {
             homeless += Garrison.welcomeBack(level.getServer(), attacker, Garrison.ARCHERE, troopLevel) ? 0 : 1;
         }
-        Diplomacy.notifyMembers(level.getServer(), attacker, line + (homeless > 0 ? " " + homeless + " sans place libre dans la garnison (perdus)." : ""));
+        if (march.size() > 0)
+        {
+            Diplomacy.notifyMembers(level.getServer(), attacker, "⚔ Tes troupes rentrent à la garnison." + (homeless > 0 ? " " + homeless + " sans place libre (perdus)." : ""));
+        }
         final IColony defender = colony(level.getServer(), march.defender);
         if (defender != null)
         {
@@ -503,7 +545,7 @@ public final class WarMarches
         final ServerLevel level = event.getServer().overworld();
         for (final March march : new ArrayList<>(MARCHES))
         {
-            sendHome(level, march, colony(event.getServer(), march.attacker), "⚔ Marche interrompue (arrêt du serveur) : les troupes rentrent à la garnison.");
+            sendHome(level, march, colony(event.getServer(), march.attacker));
         }
         MARCHES.clear();
         ticks = 0;

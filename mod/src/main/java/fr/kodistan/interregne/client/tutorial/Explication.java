@@ -14,12 +14,12 @@ import java.util.function.Predicate;
 
 /**
  * The tutorial's pauses that explain what the player has just done for the first time (Duncan, 2026-12-26 and 28): the mine
- * after its first gold, the depot as soon as it stands, upgrading after the first building upgraded, the war once his troops
- * have set off, the relay and the kitchen as soon as they stand, the caravans when the first one leaves. Here their texts and their rules; {@link ExplicationScreen} draws them, {@link Visite} says when the moment is
+ * after its first gold, the depot as soon as it stands, upgrading after the first building upgraded, what a war brings in
+ * before his first attack, the war once his troops have set off, the relay and the kitchen as soon as they stand, the caravans when the first one leaves. Here their texts and their rules; {@link ExplicationScreen} draws them, {@link Visite} says when the moment is
  * quiet, as for the counters.
  * <p>
  * Each opens by itself once per player (the server remembers it, as any tip), holds no objective and pays nothing. The mine,
- * upgrading and the visit of the counters come {@link #ECART} at least after another pause; the depot and the war never wait
+ * upgrading and the visit of the counters come {@link #ECART} at least after another pause; the depot and the two of the war never wait
  * for it, they would come too late. One the war overtakes is given up ({@link #abandonnee}): it never comes out after the
  * battle, and stays to read on the hub's « Tutoriel » page. The relay, the caravans and the kitchen wait for nothing but a
  * quiet moment, in the war act too, and are never given up: due as long as the town is what they tell, nothing loses them.
@@ -29,6 +29,7 @@ public enum Explication
     MINE("pause.mine", "Ta mine", "Revoir la mine", Parcours.OR, 2),
     DEPOT("pause.depot", "Le dépôt", "Revoir le dépôt", null, 1),
     AMELIORER("pause.ameliorer", "Améliorer", "Revoir l'amélioration", Parcours.AMELIORER, 2),
+    BUTIN("pause.butin", "La guerre", "Revoir le butin", Parcours.DEFENSE, 1),
     GUERRE("pause.guerre", "La guerre", "Revoir la guerre", null, 1),
     RELAIS("pause.relais", "Le relais", "Revoir le relais", null, 1),
     CARAVANES("pause.caravanes", "Les caravanes", "Revoir les caravanes", null, 1),
@@ -100,10 +101,10 @@ public enum Explication
         return switch (this)
         {
             case MINE -> List.of("Elle produit des couronnes toute seule. Pleine, elle s'arrête : reviens les ramasser.",
-              "Si elle tombe pendant un assaut, l'ennemi prend toutes les couronnes restées dedans.");
+              "Si elle tombe pendant une bataille, l'ennemi prend toutes les couronnes restées dedans.");
             case AMELIORER -> List.of("Un bâtiment amélioré donne plus : plus de lits, plus de récoltes, plus de couronnes gardées.",
               "Aucun bâtiment ne dépasse le niveau de l'hôtel de ville. L'améliorer débloque aussi de nouveaux bâtiments.");
-            case DEPOT, GUERRE, RELAIS, CARAVANES, CUISINE -> List.of();
+            case DEPOT, BUTIN, GUERRE, RELAIS, CARAVANES, CUISINE -> List.of();
         };
     }
 
@@ -120,11 +121,11 @@ public enum Explication
         return switch (this)
         {
             case RELAIS -> routeOuverte ? List.of(echange, empire) : List.of(echange, empire, List.of("Commence par ouvrir", "la route impériale."));
-            case CARAVANES -> List.of(List.of("Si tu es en guerre contre un joueur,", "il peut la **piller**."),
+            case CARAVANES -> List.of(List.of("Toute ville non alliée", "peut la **piller**."),
               List.of("**Accompagne-la** pour la défendre."), List.of("**Pille** aussi les siennes !"));
             case CUISINE -> List.of(List.of("**Choisis** les plats à cuisiner", "avec les réserves de l'entrepôt."),
               List.of("Ils s'ajoutent **tout seuls**", "au menu du restaurant."), List.of("Des repas **variés** rendent", "tes habitants plus heureux."));
-            case MINE, DEPOT, AMELIORER, GUERRE -> List.of();
+            case MINE, DEPOT, AMELIORER, BUTIN, GUERRE -> List.of();
         };
     }
 
@@ -145,12 +146,27 @@ public enum Explication
         return switch (this)
         {
             case DEPOT -> List.of("Ton dépôt produit", "des " + (region == null ? "caisses" : region.pluralName()) + " !");
+            case BUTIN -> List.of("Pille la ville ennemie !");
             case GUERRE -> List.of("Prends l'hôtel de ville", rivale.isBlank() ? "ennemi !" : de(rivale.strip()) + " !");
             case RELAIS -> List.of("Ton relais envoie", "des caravanes !");
             case CARAVANES -> List.of("Ta caravane est en route !");
             case CUISINE -> List.of("Ta cuisine prépare de vrais plats !");
             case MINE, AMELIORER -> List.of();
         };
+    }
+
+    /**
+     * What « Pille la ville ennemie ! » says under each of its three drawings.
+     *
+     * @param depot the rival has a Dépôt to destroy; without one its crates come with the victory
+     * @param couronnes what an earlier attack has left to take, and {@code caisses}
+     */
+    static List<List<String>> gains(final boolean depot, final int couronnes, final int caisses)
+    {
+        final List<String> victoire = List.of("Gagne la guerre", "pour en recevoir.");
+        final List<String> prises = List.of("Tu les as", "déjà prises.");
+        return List.of(couronnes > 0 ? List.of("Chaque bâtiment", "détruit en rapporte.") : prises,
+          caisses <= 0 ? prises : depot ? List.of("Détruis son dépôt", "pour les prendre.") : victoire, victoire);
     }
 
     /** « de Grisemont », « d'Aubrac ». */
@@ -170,7 +186,9 @@ public enum Explication
             case DEPOT -> etat.niveau("depot_regional") >= 1 && region != null;
             case AMELIORER -> etat.payes().contains(Parcours.AMELIORER);
             // The player's own attack only: it speaks of the town to take and of the banner he comes back to
-            case GUERRE -> etat.actions().contains(Parcours.ASSAUT) && !gagnee(etat);
+            case GUERRE -> etat.actions().contains(Parcours.ATTAQUE) && !gagnee(etat);
+            // Before he attacks: it says why he would
+            case BUTIN -> etat.actions().contains(Parcours.REPOUSSE) && !etat.actions().contains(Parcours.ATTAQUE) && !gagnee(etat);
             case RELAIS -> etat.niveau("relais_commercial") >= 1;
             // The town's, whoever of its members sent it
             case CARAVANES -> etat.actions().contains(Parcours.CARAVANE);
@@ -196,6 +214,7 @@ public enum Explication
             // A depot in ruins, or gone, was built all the same
             case DEPOT -> region != null && (vu || due(etat, region) || etat.payes().contains(Parcours.CAISSES));
             case GUERRE -> vu || due(etat, region) || gagnee(etat);
+            case BUTIN -> vu || etat.actions().contains(Parcours.REPOUSSE) || gagnee(etat);
         };
     }
 
@@ -219,21 +238,21 @@ public enum Explication
     {
         return switch (this)
         {
-            case GUERRE -> gagnee(etat);
+            case BUTIN, GUERRE -> gagnee(etat);
             case RELAIS, CARAVANES, CUISINE -> false;
             case MINE, DEPOT, AMELIORER -> guerre && due(etat, region);
         };
     }
 
     /**
-     * Something of the tutorial holds it back for now. The war comes in the middle of its act and the depot right after it is
+     * Something of the tutorial holds it back for now. The war's two come in the middle of its act and the depot right after it is
      * built, whatever closed just before; so do the relay, the caravans and the kitchen, in the war act included.
      */
     boolean retenue(@Nullable final Parcours.Objectif suivi, final long maintenant)
     {
         return switch (this)
         {
-            case GUERRE, RELAIS, CARAVANES, CUISINE -> false;
+            case BUTIN, GUERRE, RELAIS, CARAVANES, CUISINE -> false;
             case DEPOT -> Visite.attend(false, suivi);
             case MINE, AMELIORER -> Visite.attend(false, suivi) || tropTot(id, maintenant);
         };
@@ -275,7 +294,7 @@ public enum Explication
         final Set<String> objectifs = new HashSet<>();
         for (final Explication each : values())
         {
-            if (each.objectif != null && !TutoShots.enCours() && !ClientTutorial.vu(each.id) && !tropTot(each.id, net.minecraft.Util.getMillis()))
+            if (each.objectif != null && !TutoShots.enCours() && !ClientTutorial.vu(each.id) && (each == BUTIN || !tropTot(each.id, net.minecraft.Util.getMillis())))
             {
                 objectifs.add(each.objectif);
             }

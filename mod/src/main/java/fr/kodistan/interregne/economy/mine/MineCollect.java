@@ -59,7 +59,7 @@ public final class MineCollect
 
     private static final Map<UUID, Start> STARTS = new ConcurrentHashMap<>();
 
-    public static final String ASSAULT = "Assaut en cours : les couronnes restent dans la mine jusqu'à la fin de l'assaut.";
+    public static final String ASSAULT = "Bataille en cours : les couronnes restent dans la mine jusqu'à la fin du combat.";
 
     /** The mine moved during a game of Les filons: the game goes on at its new place. */
     public static void transferer(final BlockPos before, final BlockPos after)

@@ -15,7 +15,7 @@ class RivaleSyncPayloadTest
         final long pos = new BlockPos(-320, 71, 1450).asLong();
         for (int phase = RivaleSyncPayload.AUCUNE; phase <= RivaleSyncPayload.EN_ROUTE; phase++)
         {
-            final RivaleSyncPayload rivale = new RivaleSyncPayload("Grisemont", pos, phase, 0L);
+            final RivaleSyncPayload rivale = new RivaleSyncPayload("Grisemont", pos, phase, 0L, true, 300, 6);
             assertTrue(rivale.designe(-320, 1450, "Grisemont"), "phase " + phase);
             assertTrue(rivale.designe(-320, 1450, "Renommée"), "phase " + phase);
             assertFalse(rivale.designe(40, 1450, "Port-Réal"), "phase " + phase);

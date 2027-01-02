@@ -310,7 +310,7 @@ PRISE=run/client1/playdriver/out/caravanes-2.png LIVRER=1 bash tools/capture_car
 
 - **Monde** : copie neuve de `ColoniesV2` sur un serveur dédié local, matin (`time set 3500`), temps clair. Deux clients cachés et muets : Duncan (ville 1) photographie en spectateur, Solas allumé, interface et noms masqués (F1) ; Luca (ville 2) joue l'ennemi, épée de fer en main. Environ 8 Go de mémoire : la prise s'arrête seule (code 3) si un jeu démarre ou si la mémoire manque, il suffit de relancer. Même monde, même mod Icy's Better Horses : sans lui, la caravane a sa mule de repli et le script refuse de partir.
 - **Commandes** : `/commerce relais 1 3`, `/commerce tresor 1 20000`, `/commerce empire 1 route`, puis `/commerce empire 1 acheter bois 20`. C'est le **retour** de cette caravane, vers l'est, qu'on photographie, 115 s après l'achat : conducteur vers x 45, z 304,8, sur la ligne droite. `/tick rate 2` ralentit alors le jeu pour saisir chaque instant du coup d'épée.
-- **Contour rouge** : c'est celui du jeu, rien n'est dessiné après coup. Il n'existe que pendant un assaut (`CampsSync`), d'où `/diplomatie guerre 2 1 true` puis `/war assaut-de 2 1 1 0`. Hors assaut, un joueur ennemi n'a **pas** de contour, même en guerre.
+- **Contour rouge** : c'est celui du jeu, rien n'est dessiné après coup. Il n'existe que pendant un assaut (`CampsSync`), d'où `/war assaut-de 2 1 1 0`, qui ouvre la guerre et la bataille. Hors assaut, un joueur ennemi n'a **pas** de contour, même en guerre.
 - **Position**, par rapport au conducteur : caméra `~1.8 ~0.6 ~4.6`, lacet 145, inclinaison 4 ; ennemi `~-1.9 ~1.1 ~2.8`, lacet -120, inclinaison -20, poussé de 0,6 bloc entre deux prises pour que ses jambes courent. Les herbes et les fleurs du premier plan sont retirées.
 - **Seule retouche de la scène** : la robe du cheval est mise à l'alezan de la maquette (`BH_Coat:4`) ; en jeu, le cheval d'une caravane est noir.
 - **Découpe** : prise 2560x1440, cadre de 1380 px de large à partir de (620, 590), réduit à 730x224 (Lanczos). Trois prises sont faites, la deuxième est la bonne ; `run/caravanes/planche.png` les montre découpées. L'épée se lève au tick près : si la deuxième tombe mal, prendre une autre avec `PRISE=`, ou recadrer avec `DECOUPE="gauche haut largeur"`. `INTERACTIF=1` laisse la scène ouverte pour chercher un autre cadre.
@@ -432,6 +432,60 @@ Une route n'entre dans une ville que de sa frontière à sa porte. `routes/Terre
 - Images : `bash tools/routes_villes.sh captures <dossier>` crée le monde (terrain naturel, graine fixe), fait grandir une ville sur trois routes et photographie avant et après aux mêmes endroits, à hauteur de joueur. `bash tools/routes_villes.sh monde` s'arrête aux mondes `Routes_avant` et `Routes_apres`.
 
 Une route enregistrée à la main par un test, sans chantier, n'a pas de mémoire du terrain : la veille l'ignore. Passer le `RouteBuilder` à `RouteRegistry.record` pour qu'elle la suive.
+
+## 4 quinquies. Guerre : une bataille entière et ses preuves
+
+`tools/guerre_simple.sh` joue une bataille entre deux villes sur un serveur dédié local. Il fabrique tout : monde neuf (graine fixe), deux villes sur relief naturel, mur, Académie, Archerie, caserne, garnison. Le monde bâti est gardé dans `run/guerre-simple/monde` ; `NEUF=1` le refait.
+
+```bash
+# sans client, environ 20 min : table des forces, positions, ticks
+bash ~/.claude/skills/oneshot/heavy.sh "guerre réduit" -- bash tools/guerre_simple.sh reduit
+# un ou deux clients cachés : en plus, les images du rassemblement, de la brèche et du repli
+ONESHOT_TIMEOUT=5400 bash ~/.claude/skills/oneshot/heavy.sh "guerre images" -- bash tools/guerre_simple/clients.sh 2
+# deux joueurs par les vrais écrans, environ 20 min : attaquer, se rendre, s'allier, piller, se venger, se battre
+ONESHOT_TIMEOUT=7200 bash ~/.claude/skills/oneshot/heavy.sh "guerre à deux" -- bash tools/guerre_simple/clients.sh jeu
+```
+
+`jeu_a_deux.txt` joue Duncan (ville 1) et Luca (ville 2). `INTERACTIF=1` garde la séance ouverte après le déroulé : elle lit `run/guerre-simple/jeu_a_deux/suite.txt` jusqu'à une ligne `fin` ; `DEROULE=<fichier>` joue un autre déroulé. `DEROULE=tools/guerre_simple/redemarrage.txt` avec `reduit` arrête le serveur en plein assaut et vérifie que les gardes reprennent leurs rondes (environ 5 min). `DEROULE=tools/guerre_simple/absent.txt` avec `clients.sh 1` : le joueur est parti quand son attaque finit, et il l'apprend à son retour (environ 15 min). `DEROULE=tools/guerre_simple/repli.txt` avec `reduit` : combien de gardes se replient et combien arrivent, sans la table des forces (environ 6 min). `DEROULE=tools/guerre_simple/signaux_defense.txt` et `signaux_attaque.txt` avec `clients.sh 1` : les deux appels des gardes à hauteur de joueur, de chaque camp.
+
+Par défaut 12 légionnaires et 8 archères de niveau 1 contre 8 légionnaires et 6 archères : `LEG`, `ARC`, `GARDES_LEG`, `GARDES_ARC`, `NIVEAU` changent cela. Avant la mesure, le banc relâche le terrain des deux villes et vérifie que celle visée n'est plus chargée : la bataille paie donc ce que le jeu paie pour charger son champ de bataille, et échoue s'il se charge mal. `TERRAIN=gardé` le tient chargé d'avance, comme si des joueurs y étaient : ses ticks ne disent rien du chargement. Le contrat de Minecraft (`run/server/eula.txt`) doit déjà être accepté : le script ne le fait pas. Un client demande 6 Go libres, deux en demandent 9.
+
+Sorties dans `run/guerre-simple/<mode>/`, refaites à chaque passage (le script finit par leur liste datée) :
+
+| Fichier | Contenu |
+|---|---|
+| `resultat.txt`, `deroule.log` | les PASS et FAIL, puis tout le déroulé |
+| `mesure-troupes.txt`, `.csv` | la table des forces (mode réduit seulement) |
+| `bataille-*.csv` | une ligne par seconde et par combattant : place, vie, état, durée sur place, distance au front |
+| `bataille-*-resume.txt` | les moments de la bataille, les immobiles de plus de 15 s, les éparpillés à plus de 48 blocs du front |
+| `ticks.txt`, `ticks.csv` | durée des ticks et temps réel entre deux fins de tick : 60 s sans bataille, le lancement seul, puis toute la bataille depuis l'ordre d'attaque ; dessous, chaque arrêt de plus de 100 ms avec son heure |
+| `images/` | les prises des clients |
+
+Les déroulés sont dans `tools/guerre_simple/*.txt` (ordres de `tools/partie_finale.py`, plus ceux décrits en tête de `pilote.py`).
+
+Les mêmes outils à la main, sur n'importe quel monde de test (commandes de dev, absentes du jeu livré) :
+
+```
+/war mesure 1 2                   # table des forces dans releves/ : la ville 2 doit avoir Académie, Archerie et caserne ou tour
+/war releve true                  # relève toutes les batailles qui suivent, dans releves/
+/war banc fonder                  # deux villes sur un monde neuf ; « [banc] villes prêtes » au journal quand c'est fini
+/war banc charger true            # garde les deux villes et la campagne entre elles chargées, même sans joueur
+/war banc garnison 2 8 6 1        # 8 légionnaires et 6 archères de niveau 1 dans la ville 2
+/war banc terrain 2                # dit si le terrain de la ville 2 est gardé ou froid (rien de chargé)
+/war banc attaque 1 2 12 8 90      # 12 légionnaires et 8 archères attaquent par le chemin du jeu (marche, terrain, départ), là dans 90 s ; sans durée, tout de suite
+/war banc gardes 2                 # gardes de la ville 2 : à un poste, en marche depuis la dernière demande
+/war banc cadre Duncan breche     # ce joueur en spectateur devant : defense (les gardes), rassemblement (les troupes), breche, dedans (la brèche vue de la ville) ou repli
+```
+
+- **Table des forces** : de vrais duels en boîte fermée, au-dessus de la ville, 60 s par niveau, les deux camps soignés à chaque tick. « Coup » est le dégât avant l'armure, « perdu/coup » la vie vraiment ôtée, « cadence » les ticks entre deux coups (ou deux flèches), « écart » la dispersion des flèches dans l'unité de `AbstractArrow.shoot`. Les dernières lignes opposent des troupes de niveau 5 au contingent d'une alliée, dans une ville aux écoles de niveau 1.
+- **Immobile** : resté dans 2 blocs sans coup donné ni reçu, sans bâtiment entamé à portée, et, pour un garde, à plus de 3 blocs du poste donné par la défense.
+- **Front** : le milieu des troupes en vie ou la cible du moment, le plus proche des deux.
+- **Ticks** : lire les deux mesures. La durée d'un tick ne contient pas ce que le serveur fait entre deux ticks (commande, paquets reçus, fin de chargement d'un terrain) ; l'écart entre deux fins de tick le contient, et vaut 50 ms quand tout va bien. Il contient aussi l'attente d'une machine chargée : comparer à la ligne « sans_bataille » du même passage. Sur terrain froid, cette ligne est celle d'un serveur sans ville éveillée.
+- **Ticks et clients** : juger le mode réduit. Avec des clients, chaque image déplace une caméra, et les terrains qu'elle charge comptent dans la bataille.
+- **Issue** : elle change d'un passage à l'autre, et peut-être aussi selon qu'un joueur est là ou non (MineColonies endort en partie une ville sans joueur). Un seul passage ne dit pas qui gagne.
+- **« repli »** est la phase de repli de la défense ([defense-automatique.md](defense-automatique.md)) ; « entrée », le moment où le gros des troupes passe le mur. Une défense qui tient jusqu'au bout n'a pas de repli.
+
+---
 
 ## 5. Outils de routes (à venir)
 

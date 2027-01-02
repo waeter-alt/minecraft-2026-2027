@@ -231,28 +231,28 @@ public final class InfluenceColonyTests
         helper.succeed();
     }
 
-    /** A plain friend may declare war, a hostile or a stranger may not; the declaration is paid by the colony. */
+    /** A plain friend may give up a war, a hostile or a stranger may not; an attack is paid by the colony. */
     @GameTest(template = "empty")
-    public static void simpleMemberDeclaresWar(final GameTestHelper helper)
+    public static void simpleMemberPaysAnAttack(final GameTestHelper helper)
     {
         final IColony home = home();
         final MinecraftServer server = fresh(helper, home);
         final FakePlayer friend = player(helper, FRIEND, "Joueur-ami");
 
-        check(helper, Alliances.mayAct(home, friend, DiplomacyActionPayload.DECLARE_WAR), "a friend may declare war");
-        check(helper, !Alliances.mayAct(home, player(helper, HOSTILE, "Joueur-hostile"), DiplomacyActionPayload.DECLARE_WAR), "a hostile may not declare war");
-        check(helper, !Alliances.mayAct(home, player(helper, STRANGER, "Joueur-inconnu"), DiplomacyActionPayload.DECLARE_WAR), "a stranger may not declare war");
+        check(helper, Alliances.mayAct(home, friend, DiplomacyActionPayload.SE_RENDRE), "a friend may act in a war");
+        check(helper, !Alliances.mayAct(home, player(helper, HOSTILE, "Joueur-hostile"), DiplomacyActionPayload.SE_RENDRE), "a hostile may not act in a war");
+        check(helper, !Alliances.mayAct(home, player(helper, STRANGER, "Joueur-inconnu"), DiplomacyActionPayload.SE_RENDRE), "a stranger may not act in a war");
 
         final long cost = Config.WAR_DECLARATION_COST.get();
         Influence.add(server, X, cost + 4, "test");
-        check(helper, Diplomacy.payDeclaration(server, null, home, cost, 0, paid -> { }) == null, "the declaration without a road is paid");
-        expect(helper, 4, Influence.get(server, X), "the colony pays the declaration's Influence");
+        check(helper, Diplomacy.payDeclaration(server, null, home, cost, 0, paid -> { }) == null, "the attack without a road is paid");
+        expect(helper, 4, Influence.get(server, X), "the colony pays the attack's Influence");
 
         // With a road to trace, the treasury pays the road as well
         final RegionalTreasury treasury = RegionalTreasury.get(server);
         Influence.add(server, X, cost, "test");
         treasury.credit(home, 150);
-        check(helper, Diplomacy.payDeclaration(server, null, home, cost, 100, paid -> { }) == null, "the declaration with a road is paid");
+        check(helper, Diplomacy.payDeclaration(server, null, home, cost, 100, paid -> { }) == null, "the attack with a road is paid");
         expect(helper, 4, Influence.get(server, X), "the colony pays the Influence again");
         expect(helper, 50, treasury.balance(home), "the treasury pays the road");
         helper.succeed();
@@ -270,7 +270,7 @@ public final class InfluenceColonyTests
         Influence.add(server, X, cost - 1, "test");
         treasury.credit(home, 500);
         final String refusal = Diplomacy.payDeclaration(server, null, home, cost, 100, paid -> { });
-        check(helper, refusal != null, "a colony short of Influence cannot declare war");
+        check(helper, refusal != null, "a colony short of Influence cannot attack");
         check(helper, refusal != null && refusal.contains("ville"), "the refusal speaks of the colony: " + refusal);
         expect(helper, 500, treasury.balance(home), "the treasury keeps the road's gold");
         expect(helper, cost - 1, Influence.get(server, X), "the colony keeps its Influence");

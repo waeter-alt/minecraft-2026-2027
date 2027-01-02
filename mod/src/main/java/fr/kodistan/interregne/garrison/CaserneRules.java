@@ -29,7 +29,7 @@ public final class CaserneRules
         }
         if (fr.kodistan.interregne.war.WarAssaults.hasAssault(colony))
         {
-            return "Impossible pendant un assaut : la garnison est figée, la caserne attendra la fin du combat.";
+            return "Impossible pendant une bataille : la garnison est figée, la caserne attendra la fin du combat.";
         }
         if (building.getBuildingLevel() == 0 && !insideColony(colony, building))
         {

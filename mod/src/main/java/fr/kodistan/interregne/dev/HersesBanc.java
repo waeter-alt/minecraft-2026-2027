@@ -128,6 +128,9 @@ public final class HersesBanc
         return dire(source, "herses : muraille niveau " + niveau);
     }
 
+    /** Ticks a shown march lasts. */
+    private static final int MARCHE = 1200;
+
     private static int guerre(final CommandSourceStack source, final boolean guerre)
     {
         final int ville = IColonyManager.getInstance().getColonyByPosFromWorld(source.getLevel(), HOTEL).getID();
@@ -144,16 +147,11 @@ public final class HersesBanc
         return 1;
     }
 
-    /** A war whose notice is over, and its road. */
+    /** The war road between the two; its wars are begun by {@link #marche}. */
     private static int route(final CommandSourceStack source)
     {
         final ServerLevel level = source.getLevel();
-        final IColony ville = IColonyManager.getInstance().getColonyByPosFromWorld(level, HOTEL);
-        final IColony ennemi = IColonyManager.getInstance().getColonyByPosFromWorld(level, ENNEMI);
-        Wars.get(source.getServer()).declare(ennemi.getID(), ville.getID(), source.getServer().overworld().getGameTime() - Diplomacy.noticeTicks() - 1);
-        // Declared by each: only the one who declares may march
-        Wars.get(source.getServer()).declare(ville.getID(), ennemi.getID(), source.getServer().overworld().getGameTime() - Diplomacy.noticeTicks() - 1);
-        WarRoad.start(level, ennemi, ville, null);
+        WarRoad.start(level, IColonyManager.getInstance().getColonyByPosFromWorld(level, ENNEMI), IColonyManager.getInstance().getColonyByPosFromWorld(level, HOTEL), null);
         return dire(source, "herses : route en chantier");
     }
 
@@ -163,15 +161,17 @@ public final class HersesBanc
         final ServerLevel level = source.getLevel();
         final IColony ville = IColonyManager.getInstance().getColonyByPosFromWorld(level, HOTEL);
         final IColony ennemi = IColonyManager.getInstance().getColonyByPosFromWorld(level, ENNEMI);
-        WarMarches.recallAll(source.getServer());
+        fr.kodistan.interregne.politics.Guerres.annulerTout(source.getServer(), "Banc.");
         final BlockPos[] route = RouteRegistry.get(source.getServer()).pathBetween((allie ? ville : ennemi).getID(), (allie ? ennemi : ville).getID());
         if (route == null || route.length < 40)
         {
             return dire(source, "herses : ÉCHEC pas de route de guerre");
         }
-        WarMarches.lancerEssai(allie ? ville : ennemi, allie ? ennemi : ville, List.of(3, 3, 2, 2), List.of(3, 2));
-        final BlockPos ici = route[30];
-        final BlockPos la = route[10];
+        WarMarches.lancerEssai(allie ? ville : ennemi, allie ? ennemi : ville, List.of(3, 3, 2, 2), List.of(3, 2), MARCHE);
+        // Where they are after a few seconds, at the pace that brings them on time
+        final int la0 = (int) Math.max(10, route.length - 1 - MARCHE * 6 / 20);
+        final BlockPos ici = route[Math.min(route.length - 1, la0 + 30)];
+        final BlockPos la = route[Math.min(route.length - 2, la0 + 10)];
         source.getPlayerOrException().teleportTo(level, ici.getX() + 0.5, ici.getY() + 1, ici.getZ() + 0.5,
           (float) Math.toDegrees(Math.atan2(ici.getX() - la.getX(), la.getZ() - ici.getZ())), 5);
         return dire(source, "herses : en marche");

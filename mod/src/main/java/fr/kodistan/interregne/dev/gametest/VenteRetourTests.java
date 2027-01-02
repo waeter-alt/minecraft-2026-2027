@@ -146,7 +146,7 @@ public final class VenteRetourTests
         final Contract contract = contracts.dispatchImperial(level.getServer(), id, Crate.PIERRE, 8, road(helper));
         contract.phase = Contract.RETOUR;
         contract.left = 0;
-        contracts.plunder(level, contract, helper.absolutePos(new BlockPos(3, 2, 3)), i -> i == id ? town : null);
+        contracts.plunder(level, contract, helper.absolutePos(new BlockPos(3, 2, 3)), i -> i == id ? town : null, null);
         final boolean gone = contracts.byId(contract.id) == null;
         contracts.all().remove(contract);
         final long dropped = level.getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(new BlockPos(3, 2, 3))).inflate(3), e -> Crate.of(e.getItem()) == Crate.PIERRE).size();

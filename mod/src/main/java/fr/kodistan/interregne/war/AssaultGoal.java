@@ -65,7 +65,7 @@ public class AssaultGoal extends Goal
     @Override
     public boolean canUse()
     {
-        return troop.getColony() != null && WarAssaults.hasAssault(troop.getColony()) && !isTargetActive();
+        return troop.getColony() != null && WarAssaults.hasAssault(troop.getColony()) && !WarAssaults.enRangs(troop.getColony()) && !isTargetActive();
     }
 
     @Override
@@ -143,6 +143,14 @@ public class AssaultGoal extends Goal
         final IBuilding building = wallTarget ? null : troop.getColony().getBuildingManager().getBuilding(hut);
         if (!wallTarget && building == null)
         {
+            return;
+        }
+        if (anchor == null && WarAssaults.breche(troop))
+        {
+            // Asked before the gap is clear, the way in runs along the rampart to a dead end thirty blocks off
+            troop.getNavigation().stop();
+            marching = null;
+            etape = null;
             return;
         }
 

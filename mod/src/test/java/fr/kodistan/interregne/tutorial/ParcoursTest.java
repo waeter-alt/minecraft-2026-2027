@@ -123,7 +123,7 @@ class ParcoursTest
             assertFalse(objectif.raison().toLowerCase().contains("colonie"), objectif.id());
         }
         assertEquals(Set.of("townhall", "warehouse", "carte"), Parcours.fenetres());
-        assertEquals(Set.of("binome", "filons", "chemin", "terrassement", "soin", "recrutement", "muraille", "route", "recolte", "decoration", "repousse", "guerre", "assaut",
+        assertEquals(Set.of("binome", "filons", "chemin", "terrassement", "soin", "recrutement", "muraille", "route", "recolte", "decoration", "repousse", "attaque",
           "conquete", "fin", "achat_caisse", "vente_caisse", "vente_objet", "plat"), Parcours.actionsConnues());
         assertEquals(List.of("ameliorer", "doleances", "garnison", "murailles", "caisses", "decoration"), o("defense").apres());
         assertEquals(List.of("defense"), o("vengeance").apres());
@@ -295,10 +295,8 @@ class ParcoursTest
         assertEquals("defense", Parcours.suivi(ville.etat(), null).id());
         assertEquals(List.of("defense"), ville.agir(Parcours.REPOUSSE).payer());
         assertEquals("vengeance", Parcours.suivi(ville.etat(), null).id());
-        assertEquals(Parcours.GUERRE, Parcours.tache(o("vengeance"), ville.etat()).cle());
-        ville.agir(Parcours.GUERRE);
-        assertEquals(Parcours.ASSAUT, Parcours.tache(o("vengeance"), ville.etat()).cle());
-        ville.agir(Parcours.ASSAUT);
+        assertEquals(Parcours.ATTAQUE, Parcours.tache(o("vengeance"), ville.etat()).cle());
+        ville.agir(Parcours.ATTAQUE);
         assertEquals(Parcours.CONQUETE, Parcours.tache(o("vengeance"), ville.etat()).cle());
         assertEquals(List.of(), ville.payer());
         assertEquals(List.of("vengeance"), ville.agir(Parcours.CONQUETE).payer());
@@ -426,7 +424,7 @@ class ParcoursTest
           .agir(Parcours.DECORE);
         ville.payer();
         ville.agir(Parcours.REPOUSSE).payer();
-        ville.agir(Parcours.GUERRE).agir(Parcours.ASSAUT).agir(Parcours.CONQUETE).payer();
+        ville.agir(Parcours.ATTAQUE).agir(Parcours.CONQUETE).payer();
         // No invitation sent: « binome » stays open, but the end does not wait for it
         assertFalse(ville.payes.contains(Parcours.BINOME));
         assertTrue(Parcours.ouvert(o("fin"), ville.etat()));
@@ -561,7 +559,7 @@ class ParcoursTest
     {
         final Ville ville = new Ville().fondee().acte2().ameliorer("townhall", 2).batir("residence", 2).agir(Parcours.SOIN).batir("barracks", 1)
           .batir("combatacademy", 1).agir(Parcours.RECRUTEMENT).agir(Parcours.MURAILLE).batir("depot_regional", 1).agir(Parcours.RECOLTE).agir(Parcours.DECORE)
-          .agir(Parcours.REPOUSSE).agir(Parcours.GUERRE).agir(Parcours.ASSAUT).agir(Parcours.CONQUETE).agir(Parcours.LUE).batir("relais_commercial", 1);
+          .agir(Parcours.REPOUSSE).agir(Parcours.ATTAQUE).agir(Parcours.CONQUETE).agir(Parcours.LUE).batir("relais_commercial", 1);
         ville.payer();
         assertEquals("route_imperiale", Parcours.suivi(ville.etat(), null).id());
         return ville;
@@ -790,7 +788,7 @@ class ParcoursTest
         // The rival's assault is never hidden by what was left
         assertEquals("defense", Parcours.suivi(ville.etat(), "terraformation").id());
         ville.agir(Parcours.REPOUSSE).payer();
-        ville.agir(Parcours.GUERRE).agir(Parcours.ASSAUT).agir(Parcours.CONQUETE).payer();
+        ville.agir(Parcours.ATTAQUE).agir(Parcours.CONQUETE).payer();
         ville.agir(Parcours.LUE).payer();
         ville.batir("farmer", 1).batir("lumberjack", 1).batir("guardtower", 1).batir("tavern", 1).batir("relais_commercial", 1).commercer().payer();
         assertEquals("terraformation", Parcours.suivi(ville.etat(), null).id());

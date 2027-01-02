@@ -253,17 +253,15 @@ public final class AdminSnapshots
     {
         final Wars wars = Wars.get(server);
         final long now = server.overworld().getGameTime();
-        final long notice = Diplomacy.noticeTicks();
         final List<AdminGuerresPayload.GuerreRow> rows = new ArrayList<>();
         for (final Wars.War war : wars.all())
         {
             final IColony defender = IColonyManager.getInstance().getColonyByWorld(war.defender(), server.overworld());
             final boolean assault = WarAssaults.assaulting(war.attacker(), war.defender());
-            final long left = wars.noticeLeft(war.attacker(), war.defender(), now, notice);
             final float capture = assault && defender != null ? WarAssaults.captureProgress(defender) : -1F;
             rows.add(new AdminGuerresPayload.GuerreRow(war.attacker(), war.defender(), AdminJournal.townName(server, war.attacker()),
-              AdminJournal.townName(server, war.defender()), left == 0, seconds(left), assault, assault && defender != null ? WarAssaults.secondsLeft(defender) : 0,
-              capture < 0 ? 0 : Math.round(capture * 100), WarMarches.marching(war.attacker(), war.defender())));
+              AdminJournal.townName(server, war.defender()), war.arrivee() == Wars.SANS_ARRIVEE ? AdminGuerresPayload.ATTEND : seconds(Math.max(0, war.arrivee() - now)), assault, assault && defender != null ? WarAssaults.secondsLeft(defender) : 0,
+              capture < 0 ? 0 : Math.round(capture * 100)));
         }
         final List<AdminGuerresPayload.BouclierRow> shields = new ArrayList<>();
         wars.shields().forEach((id, until) -> {

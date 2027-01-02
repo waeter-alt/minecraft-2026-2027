@@ -42,7 +42,7 @@ public final class NeuTests
         final RegionalTreasury treasury = RegionalTreasury.get(server);
         EcoTests.drain(treasury, absent);
         treasury.credit(absent, 700);
-        Wars.get(server).declare(absent.getID(), other, 10);
+        GuerreEssai.ouvrir(server, absent.getID(), other);
 
         ColonyGone.atStart(server, id -> id != absent.getID());
 

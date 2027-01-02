@@ -12,10 +12,10 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 /**
- * « Guerres »: two towns chosen, a war declared between them (with or without its notice) or an alliance; then every
- * war with its notice or its assault running, opened at once, assaulted, its assault ended, the war ended by the
- * Intendance with or without a winner (two clicks: troops and marches are called back first); the alliances, broken one
- * by one; then the shields, set or taken away town by town.
+ * « Guerres »: two towns chosen, an attack (with or without its march) or an alliance between them; then every war
+ * marching or in battle, brought on at once, its battle ended, or the war ended by the Intendance with or without a
+ * winner (two clicks: troops and marches are called back first); the alliances, broken one by one; then the shields,
+ * set or taken away town by town.
  */
 final class AdminGuerresPage extends AdminPage
 {
@@ -47,7 +47,7 @@ final class AdminGuerresPage extends AdminPage
         return shields(g, mx, my, x, y + 4, width, p);
     }
 
-    /** The two towns, then « Déclarer », « Déclarer sans préavis » and « Allier » (or « Rompre ») between them. */
+    /** The two towns, then « Attaquer », « Bataille immédiate » and « Allier » (or « Rompre ») between them. */
     private int declare(final GuiGraphics g, final int mx, final int my, final int x, int y, final int width, final AdminGuerresPayload p)
     {
         y = s.section(g, x, y, width, "Entre deux villes");
@@ -83,13 +83,12 @@ final class AdminGuerresPage extends AdminPage
         final boolean allied = p.alliances().stream().anyMatch(r -> r.a() == first.id() && r.b() == second.id() || r.a() == second.id() && r.b() == first.id());
         final String war = atWar ? "Déjà en guerre : la guerre est dans la liste ci-dessous." : null;
         final AdminScreen.Flow flow = new AdminScreen.Flow(x, y, width);
-        s.confirm(g, mx, my, flow.place(s.confirmW("Déclarer", "Confirmer")), flow.y(), "declarer-" + a + "-" + b, "Déclarer", "Confirmer",
-          Ui.ButtonStyle.DANGER, !atWar, war != null ? war : first.nom() + " déclare la guerre à " + second.nom()
-                                                         + ", gratuitement. Préavis normal. Une alliance entre elles est rompue.",
+        s.confirm(g, mx, my, flow.place(s.confirmW("Attaquer", "Confirmer")), flow.y(), "attaquer-" + a + "-" + b, "Attaquer", "Confirmer",
+          Ui.ButtonStyle.DANGER, !atWar, war != null ? war : first.nom() + " envoie toute sa garnison, gratuitement et malgré un bouclier. Une alliance entre elles est rompue.",
           () -> ClientAdmin.act(AdminAction.GUERRE_DECLARER, a, b, 0));
-        s.confirm(g, mx, my, flow.place(s.confirmW("Sans préavis", "Confirmer")), flow.y(), "declarer-vite-" + a + "-" + b, "Sans préavis", "Confirmer",
-          Ui.ButtonStyle.DANGER, !atWar, war != null ? war : "Même déclaration, ouverte tout de suite : les assauts sont possibles aussitôt.",
-          () -> ClientAdmin.act(AdminAction.GUERRE_DECLARER, a, b, 1));
+        s.confirm(g, mx, my, flow.place(s.confirmW("Bataille immédiate", "Confirmer")), flow.y(), "bataille-" + a + "-" + b, "Bataille immédiate", "Confirmer",
+          Ui.ButtonStyle.DANGER, !atWar, war != null ? war : "Des troupes neuves aux portes de " + second.nom() + " (4 légionnaires, 2 archères), sans marche.",
+          () -> ClientAdmin.act(AdminAction.ASSAUT_LANCER, a, b, 0));
         if (allied)
         {
             s.confirm(g, mx, my, flow.place(s.confirmW("Rompre l'alliance", "Confirmer")), flow.y(), "rompre-" + a + "-" + b, "Rompre l'alliance", "Confirmer",
@@ -158,7 +157,7 @@ final class AdminGuerresPage extends AdminPage
         // Measure the buttons first: the card grows to hold them
         final String[] labels = {"Sans vainqueur", "L'attaquant gagne", "Le défenseur gagne"};
         final String armed = "Confirmer · fin";
-        final String step = !war.ouverte() ? "Lever le préavis" : war.assaut() ? "Finir l'assaut" : "Lancer un assaut";
+        final String step = war.assaut() ? "Finir la bataille" : "Faire arriver";
         final AdminScreen.Flow probe = new AdminScreen.Flow(x + 5, 0, inner);
         probe.place(s.confirmW(step, "Confirmer"));
         for (final String label : labels)
@@ -183,31 +182,23 @@ final class AdminGuerresPage extends AdminPage
         }
         ty += 2;
 
-        // State chips: notice or open, then the assault and the march
         int cx = x + 5;
-        if (!war.ouverte())
-        {
-            cx += Ui.chip(g, s.font(), cx, ty, "Préavis · " + duree(ClientAdmin.left(war.preavisS(), ClientAdmin.guerresAt)), Ui.State.WAIT) + 3;
-        }
-        else
-        {
-            cx += Ui.chip(g, s.font(), cx, ty, "Ouverte", Ui.State.BAD) + 3;
-        }
         if (war.assaut())
         {
-            final String assault = "Assaut · " + chrono(ClientAdmin.left(war.chronoS(), ClientAdmin.guerresAt)) + " · capture " + war.capture() + " %";
+            final String assault = "Bataille · " + chrono(ClientAdmin.left(war.chronoS(), ClientAdmin.guerresAt)) + " · capture " + war.capture() + " %";
             if (cx + s.font().width(assault) + 8 <= x + width - 5)
             {
                 cx += Ui.chip(g, s.font(), cx, ty, assault, Ui.State.BAD) + 3;
             }
             else
             {
-                cx += Ui.chip(g, s.font(), cx, ty, "Assaut · " + war.capture() + " %", Ui.State.BAD) + 3;
+                cx += Ui.chip(g, s.font(), cx, ty, "Bataille · " + war.capture() + " %", Ui.State.BAD) + 3;
             }
         }
-        if (war.marche() && cx + s.font().width("Marche") + 8 <= x + width - 5)
+        else
         {
-            Ui.chip(g, s.font(), cx, ty, "Marche", Ui.State.WAIT);
+            Ui.chip(g, s.font(), cx, ty, war.arriveeS() == AdminGuerresPayload.ATTEND ? "Attend le joueur"
+              : "Marche · " + chrono(ClientAdmin.left(war.arriveeS(), ClientAdmin.guerresAt)), Ui.State.WAIT);
         }
         ty += 11 + 5;
 
@@ -215,17 +206,13 @@ final class AdminGuerresPage extends AdminPage
         final String a = String.valueOf(war.a());
         final String b = String.valueOf(war.b());
         final String[] whys = {
-          "Les troupes et les marches rentrent, la guerre est close sans Influence ni bouclier. Annoncé à tous.",
+          "La guerre est annulée : Influence rendue, troupes rentrées, sans bouclier.",
           war.nomA() + " gagne : bouclier pour le perdant et Influence au gagnant, comme une vraie victoire.",
           war.nomB() + " gagne : bouclier pour le perdant et Influence au gagnant, comme une vraie victoire."};
         final AdminScreen.Flow flow = new AdminScreen.Flow(x + 5, ty, inner);
-        final AdminAction next = !war.ouverte() ? AdminAction.GUERRE_OUVRIR : war.assaut() ? AdminAction.ASSAUT_FINIR : AdminAction.ASSAUT_LANCER;
-        final String nextWhy = switch (next)
-        {
-            case GUERRE_OUVRIR -> "Les assauts deviennent possibles tout de suite.";
-            case ASSAUT_FINIR -> "Le chrono tombe à zéro : assaut repoussé, l'attaquant perd la guerre. Butin et ruines restent.";
-            default -> "Des troupes neuves aux portes de " + war.nomB() + " (4 légionnaires, 2 archers), sans marche.";
-        };
+        final AdminAction next = war.assaut() ? AdminAction.ASSAUT_FINIR : AdminAction.GUERRE_OUVRIR;
+        final String nextWhy = war.assaut() ? "Le chrono tombe à zéro : attaque repoussée, l'attaquant perd la guerre. Butin et ruines restent."
+                                 : "La bataille commence dès que le terrain devant " + war.nomB() + " est chargé.";
         s.confirm(g, mx, my, flow.place(s.confirmW(step, "Confirmer")), flow.y(), key + "-etape", step, "Confirmer", Ui.ButtonStyle.SECONDARY, true, nextWhy,
           () -> ClientAdmin.act(next, a, b, 0));
         for (int i = 0; i < labels.length; i++)
@@ -262,7 +249,7 @@ final class AdminGuerresPage extends AdminPage
             }
             y = flow.bottom() + 3;
         }
-        y = s.note(g, "Un bouclier empêche seulement les nouvelles déclarations de guerre contre la ville, pas une guerre déjà en cours.", x, y, width) + 6;
+        y = s.note(g, "Un bouclier empêche seulement les nouvelles attaques contre la ville, pas une guerre déjà en cours.", x, y, width) + 6;
 
         if (p.boucliers().isEmpty())
         {

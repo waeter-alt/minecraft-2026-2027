@@ -2,7 +2,6 @@ package fr.kodistan.interregne.politics;
 
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
-import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import fr.kodistan.interregne.Config;
@@ -11,11 +10,8 @@ import fr.kodistan.interregne.commerce.Contracts;
 import fr.kodistan.interregne.economy.PaiementVille;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.network.DiplomacyActionPayload;
+import fr.kodistan.interregne.network.DiplomacySyncPayload.Etat;
 import fr.kodistan.interregne.network.WarRecapPayload;
-import fr.kodistan.interregne.routes.RouteRegistry;
-import fr.kodistan.interregne.routes.WarRoad;
-import fr.kodistan.interregne.war.WarAssaults;
-import fr.kodistan.interregne.war.WarMarches;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
@@ -25,7 +21,6 @@ import net.minecraft.world.level.block.entity.BannerPatternLayers;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
@@ -33,55 +28,43 @@ import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 
 /**
- * The rules between colonies: what one may do to another (ally, break, declare war, make peace), what it costs, and
- * what follows. {@link Alliances} and {@link Wars} only keep the state.
+ * The rules between colonies: what one may do to another (ally, break, give up a war), and what follows the end of a war.
+ * {@link Guerres} starts and runs the wars; {@link Alliances} and {@link Wars} only keep the state.
  * <p>
- * An alliance and a war exclude each other: war cannot be declared on an ally (break first), and no alliance is
+ * An alliance and a war exclude each other: an ally cannot be attacked (break first), and no alliance is
  * proposed or accepted while at war. Breaking an alliance lets the road between the two decay.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class Diplomacy
 {
-    private static final int CHECK_EVERY = 20;
-
     private Diplomacy()
     {
     }
 
-    public static long noticeTicks()
+    /** What stands between {@code me} and {@code you}, as the page of {@code me} shows it. */
+    public static Etat etat(final MinecraftServer server, final int me, final int you)
     {
-        return Config.WAR_NOTICE_SECONDS.get() * 20L;
-    }
-
-    /**
-     * The tie from {@code me} to {@code you} as {status, seconds of notice left} ({@link Alliances} constants).
-     */
-    public static int[] relation(final MinecraftServer server, final Alliances alliances, final int me, final int you)
-    {
-        final int status = alliances.status(me, you);
-        if (status != Alliances.NONE)
-        {
-            return new int[] {status, 0};
-        }
         final Wars wars = Wars.get(server);
-        final long now = server.overworld().getGameTime();
-        final boolean out = wars.declaredBy(me, you);
-        if (out || wars.declaredBy(you, me))
+        final Wars.War war = wars.entre(me, you);
+        if (war != null)
         {
-            final long left = out ? wars.noticeLeft(me, you, now, noticeTicks()) : wars.noticeLeft(you, me, now, noticeTicks());
-            final int seconds = (int) ((left + 19) / 20);
-            final int base = out ? Alliances.WAR_OUT : Alliances.WAR_IN;
-            return new int[] {left > 0 ? base - 1 : base, seconds};
+            return war.etat() == Wars.Etat.MARCHE ? Etat.MARCHE : Etat.BATAILLE;
         }
-        return new int[] {Alliances.NONE, 0};
+        return switch (Alliances.get(server).status(me, you))
+        {
+            case Alliances.ALLIED -> Etat.ALLIEE;
+            case Alliances.SENT -> Etat.PROPOSEE;
+            case Alliances.RECEIVED -> Etat.RECUE;
+            default -> wars.shieldLeft(you, server.overworld().getGameTime()) > 0 ? Etat.PROTEGEE : Etat.NEUTRE;
+        };
     }
 
     /**
-     * Whether {@code attacker} may assault {@code defender}: a war it declared, its notice over.
+     * Whether {@code attacker} is at war with {@code defender} as the one that attacks, on the road or in battle.
      */
     public static boolean mayAssault(final MinecraftServer server, final int attacker, final int defender)
     {
-        return Wars.get(server).isOpen(attacker, defender, server.overworld().getGameTime(), noticeTicks());
+        return Wars.get(server).declaredBy(attacker, defender);
     }
 
     /**
@@ -97,7 +80,11 @@ public final class Diplomacy
         final Wars wars = Wars.get(server);
         final int me = colony.getID();
         final int you = other.getID();
-        final int before = relation(server, alliances, me, you)[0];
+        final Etat before = etat(server, me, you);
+        if (action == DiplomacyActionPayload.SE_RENDRE)
+        {
+            return Guerres.seRendre(server, colony, other);
+        }
         // An abandoned town has no relation left to keep and no one to answer: no war, alliance nor treaty with it
         if (fr.kodistan.interregne.politics.membres.Membres.abandonnee(other) || fr.kodistan.interregne.politics.membres.Membres.abandonnee(colony))
         {
@@ -109,7 +96,7 @@ public final class Diplomacy
             {
                 if (wars.between(me, you))
                 {
-                    return "Pas d'alliance en temps de guerre : fais d'abord la paix.";
+                    return "Pas d'alliance pendant une guerre.";
                 }
                 alliances.doPropose(me, you);
                 rewardIfAllied(server, alliances, colony, other);
@@ -118,12 +105,18 @@ public final class Diplomacy
             {
                 if (wars.between(me, you))
                 {
-                    return "Pas d'alliance en temps de guerre : fais d'abord la paix.";
+                    return "Pas d'alliance pendant une guerre.";
                 }
                 alliances.doAccept(me, you);
                 rewardIfAllied(server, alliances, colony, other);
             }
-            case DiplomacyActionPayload.WITHDRAW -> alliances.doWithdraw(me, you);
+            case DiplomacyActionPayload.REFUSE ->
+            {
+                if (before == Etat.RECUE)
+                {
+                    alliances.doWithdraw(me, you);
+                }
+            }
             // Les routes restent après une rupture (décision 19/11) : le lien est gardé pour une réalliance.
             case DiplomacyActionPayload.BREAK ->
             {
@@ -133,38 +126,14 @@ public final class Diplomacy
                     sendRecap(server, colony, other, WarRecapPayload.BREAK, new long[Wars.STAT_COUNT], 0, 0, 0, 0, new int[2]);
                 }
             }
-            case DiplomacyActionPayload.DECLARE_WAR ->
-            {
-                final String refusal = declareWar(player, wars, alliances, colony, other);
-                if (refusal != null)
-                {
-                    return refusal;
-                }
-            }
-            case DiplomacyActionPayload.MAKE_PEACE ->
-            {
-                if (!wars.declaredBy(me, you))
-                {
-                    return wars.declaredBy(you, me) ? "Seul celui qui a déclaré la guerre peut y mettre fin." : null;
-                }
-                abandon(server, colony, other);
-            }
-            case DiplomacyActionPayload.CAPITULATE ->
-            {
-                return capitulate(server, wars, colony, other);
-            }
-            case DiplomacyActionPayload.DEMAND_SURRENDER ->
-            {
-                return demandSurrender(server, wars, colony, other);
-            }
             default ->
             {
             }
         }
-        final int after = relation(server, alliances, me, you)[0];
-        if (after != before && (after == Alliances.ALLIED || before == Alliances.ALLIED))
+        final Etat after = etat(server, me, you);
+        if (after != before && (after == Etat.ALLIEE || before == Etat.ALLIEE))
         {
-            fr.kodistan.interregne.admin.AdminJournal.alliance(colony, other, after == Alliances.ALLIED);
+            fr.kodistan.interregne.admin.AdminJournal.alliance(colony, other, after == Etat.ALLIEE);
         }
         if (after != before)
         {
@@ -174,59 +143,8 @@ public final class Diplomacy
         return null;
     }
 
-    @Nullable
-    private static String declareWar(final ServerPlayer player, final Wars wars, final Alliances alliances, final IColony colony, final IColony other)
-    {
-        final int me = colony.getID();
-        final int you = other.getID();
-        if (fr.kodistan.interregne.admin.Pause.active())
-        {
-            return fr.kodistan.interregne.admin.Pause.REFUS;
-        }
-        if (alliances.areAllied(me, you))
-        {
-            return "Ville alliée : romps l'alliance avant de déclarer la guerre.";
-        }
-        if (wars.between(me, you))
-        {
-            return "Il y a déjà une guerre entre ces deux villes.";
-        }
-        // The tutorial's rival (tutorial.Rivale): free, no notice, no shield; the war road is still built and stays
-        final boolean tuto = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(player.server, me, you);
-        final String tropTot = tuto ? fr.kodistan.interregne.tutorial.Rivale.refusDeclaration(player.server, me) : null;
-        if (tropTot != null)
-        {
-            return tropTot;
-        }
-        final long shield = tuto ? 0L : wars.shieldLeft(you, player.server.overworld().getGameTime());
-        if (shield > 0)
-        {
-            return other.getName() + " est sous bouclier encore " + (int) Math.ceil(shield / 1200.0) + " min.";
-        }
-        // Sans route entre les deux colonies, la déclaration en trace une (payée par le trésor du déclarant).
-        final boolean needsRoad = RouteRegistry.get(player.server).roadBetween(me, you) < 0 && !WarRoad.building(me, you);
-        final long roadCost = needsRoad && !tuto ? Config.WAR_ROAD_COST.get() : 0L;
-        final PaiementVille[] route = new PaiementVille[1];
-        final String refusal = tuto ? null : payDeclaration(player.server, player, colony, Config.WAR_DECLARATION_COST.get(), roadCost, paid -> route[0] = paid);
-        if (refusal != null)
-        {
-            return refusal;
-        }
-        cutTies(player.server, me, you);
-        wars.declare(me, you, player.server.overworld().getGameTime() - (tuto ? noticeTicks() + 1 : 0));
-        if (needsRoad)
-        {
-            WarRoad.start(player.serverLevel(), colony, other, route[0]);
-        }
-        if (tuto)
-        {
-            fr.kodistan.interregne.tutorial.Rivale.onDeclaration(player.server, colony, other, player);
-        }
-        return null;
-    }
-
     /**
-     * Pays a war declaration from the declaring colony: its Influence is checked before anything is taken, then the
+     * Pays an attack from the attacking colony: its Influence is checked before anything is taken, then the
      * treasury and {@code player}'s coins (null for the treasury alone) pay the road ({@code roadCost}, 0 without one), then
      * the Influence is spent. Nothing is ever taken without the rest: a failed Influence spend gives the road's price back.
      *
@@ -237,7 +155,7 @@ public final class Diplomacy
     public static String payDeclaration(final MinecraftServer server, @Nullable final ServerPlayer player, final IColony colony, final long cost, final long roadCost,
       final java.util.function.Consumer<PaiementVille> route)
     {
-        final String lacking = "Déclarer la guerre coûte " + cost + " d'Influence de ta ville : il lui en manque.";
+        final String lacking = "Attaquer coûte " + cost + " d'Influence de ta ville : il lui en manque.";
         if (Influence.get(server, colony.getID()) < cost)
         {
             return lacking;
@@ -247,7 +165,7 @@ public final class Diplomacy
         {
             return PaiementVille.manque(server, player, colony, roadCost, "la route de guerre");
         }
-        if (!Influence.trySpend(server, colony.getID(), cost, "déclaration de guerre"))
+        if (!Influence.trySpend(server, colony.getID(), cost, "attaque"))
         {
             paid.rendre(server);
             return lacking;
@@ -257,9 +175,9 @@ public final class Diplomacy
     }
 
     /**
-     * What a war declaration cuts between the two colonies: alliance and proposals, clan-aid reserves, and the trade
+     * What an attack cuts between the two colonies: alliance and proposals, clan-aid reserves, and the trade
      * contracts, which end like those of a broken alliance (the buyer is refunded, the caravans are taken off the road).
-     * Declaring war on an ally is refused, so this only finds a contract left by an admin shortcut; the contracts would
+     * Attacking an ally is refused, so this only finds a contract left by an admin shortcut; the contracts would
      * go anyway on the next tick, this just does not wait.
      */
     public static void cutTies(final MinecraftServer server, final int me, final int you)
@@ -270,77 +188,8 @@ public final class Diplomacy
     }
 
     /**
-     * The defender ends the war it suffers by paying the tribute from its treasury to the attacker's. Counts as a loss:
-     * the attacker's troops go home and the defender gets the shield.
-     */
-    @Nullable
-    private static String capitulate(final MinecraftServer server, final Wars wars, final IColony colony, final IColony attacker)
-    {
-        if (!wars.declaredBy(attacker.getID(), colony.getID()))
-        {
-            return "Seule la ville attaquée peut capituler.";
-        }
-        if (fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, colony.getID(), attacker.getID()))
-        {
-            // It would come back 30 s after being paid: the act only ends with an assault repelled
-            return attacker.getName() + " refuse ta reddition : repousse son assaut.";
-        }
-        final long tribute = WarRules.takeTribute(RegionalTreasury.get(server), colony, attacker, Config.WAR_TRIBUTE_PERCENT.get(), 0L);
-        if (WarMarches.marching(attacker.getID(), colony.getID()))
-        {
-            WarMarches.recall(server, attacker, colony.getID());
-        }
-        if (WarAssaults.assaulting(attacker.getID(), colony.getID()))
-        {
-            WarAssaults.recall(attacker, colony.getID());
-        }
-        settle(server, attacker, colony, WarRecapPayload.CAPITULATION,
-          "§e" + colony.getName() + " capitule§r devant " + attacker.getName() + " et lui verse " + tribute + " couronnes de tribut.", tribute);
-        return null;
-    }
-
-    /**
-     * The defender ends the war by forcing the attacker to surrender, once it repelled an assault or the attacker has
-     * stayed idle long enough ({@link WarRules#surrenderWait}). The attacker loses: a tribute from its treasury to the
-     * defender (the capitulation's amount at most, the reserve untouched), the Influence to the defender, the shield to
-     * the attacker.
-     */
-    @Nullable
-    private static String demandSurrender(final MinecraftServer server, final Wars wars, final IColony colony, final IColony attacker)
-    {
-        if (!wars.declaredBy(attacker.getID(), colony.getID()))
-        {
-            return "Seule la ville attaquée peut exiger la reddition.";
-        }
-        if (fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, colony.getID(), attacker.getID()))
-        {
-            return attacker.getName() + " refuse de se rendre : repousse son assaut.";
-        }
-        final long wait = WarRules.surrenderWait(server, attacker.getID(), colony.getID());
-        if (wait != 0)
-        {
-            return wait < 0 ? "Pas pour l'instant : la guerre n'est pas encore ouverte, ou les troupes de " + attacker.getName() + " sont en campagne."
-                            : "Attends encore " + (wait / 1200 + 1) + " min d'inaction de " + attacker.getName() + ".";
-        }
-        if (WarMarches.marching(attacker.getID(), colony.getID()))
-        {
-            WarMarches.recall(server, attacker, colony.getID());
-        }
-        if (WarAssaults.assaulting(attacker.getID(), colony.getID()))
-        {
-            WarAssaults.recall(attacker, colony.getID());
-        }
-        final long tribute = WarRules.takeTribute(RegionalTreasury.get(server), attacker, colony, Config.WAR_TRIBUTE_PERCENT.get(), Config.WAR_TREASURY_RESERVE.get());
-        settle(server, attacker, colony, WarRecapPayload.REDDITION,
-          "§a" + colony.getName() + " exige la reddition§r de " + attacker.getName() + (tribute > 0 ? " et reçoit " + tribute + " couronnes de tribut." : "."), tribute);
-        return null;
-    }
-
-    /**
-     * {@code WarAssaults.end}: an assault of this war was repelled (troops all fallen, or time out). The attacker loses
-     * the war with the demanded surrender's terms (Duncan, 2026-12-24): tribute, Influence to the defender, shield to
-     * the attacker. Nothing when the war is already over (the tutorial rival closes its own). Without a blow struck
-     * ({@code engaged} false) the defender gets no Influence, or two complicit towns could farm it (GUE-06).
+     * {@code WarAssaults.end}: the assault of this war was repelled (troops all fallen, or time out): the attacker loses the
+     * war. Nothing when the war is already over (the tutorial rival closes its own).
      */
     public static void assaultRepelled(final MinecraftServer server, final IColony attacker, final IColony defender, final boolean engaged)
     {
@@ -348,34 +197,10 @@ public final class Diplomacy
         {
             return;
         }
-        if (WarMarches.marching(attacker.getID(), defender.getID()))
-        {
-            WarMarches.recall(server, attacker, defender.getID());
-        }
-        // The tutorial's rival takes nothing: the player only tries again
-        final long tribute = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, attacker.getID(), defender.getID()) ? 0L
-          : WarRules.takeTribute(RegionalTreasury.get(server), attacker, defender, Config.WAR_TRIBUTE_PERCENT.get(), Config.WAR_TREASURY_RESERVE.get());
-        settle(server, attacker, defender, WarRecapPayload.REPOUSSE,
-          defender.getName() + " repousse l'assaut de " + attacker.getName() + " et gagne la guerre"
+        final long tribute = WarRules.takeTribute(RegionalTreasury.get(server), attacker, defender, WarRules.tributSiPerdu(server, attacker, defender));
+        settle(server, attacker, defender, WarRecapPayload.REPOUSSEE,
+          defender.getName() + " repousse l'attaque de " + attacker.getName() + " et gagne la guerre"
             + (tribute > 0 ? " : " + tribute + " couronnes de tribut." : "."), tribute, engaged);
-    }
-
-    /**
-     * The declarer gives up its war: a defeat. Troops still on the road or on the field go home first (so the last
-     * assault counts in the tally), then the defender wins: shield and Influence, no tribute.
-     */
-    private static void abandon(final MinecraftServer server, final IColony attacker, final IColony defender)
-    {
-        if (WarMarches.marching(attacker.getID(), defender.getID()))
-        {
-            WarMarches.recall(server, attacker, defender.getID());
-        }
-        if (WarAssaults.assaulting(attacker.getID(), defender.getID()))
-        {
-            WarAssaults.recall(attacker, defender.getID());
-        }
-        settle(server, attacker, defender, WarRecapPayload.ABANDON,
-          "§a" + attacker.getName() + " abandonne§r la guerre contre " + defender.getName() + ".", 0);
     }
 
     /** An alliance stands between the two (a proposal can complete a crossing one): its signing earns Influence once per pair. */
@@ -386,71 +211,6 @@ public final class Diplomacy
             InfluenceSources.allianceSigned(server, alliances, a, b);
             fr.kodistan.interregne.routes.AllianceRoad.start(server, a, b);
         }
-    }
-
-    /**
-     * /admin: {@code attacker} declares war on {@code defender}, free (no Influence, a war road built for nothing when
-     * they have none), with its notice or {@code immediate}ly open. A shield or an alliance does not stop it: the
-     * Intendance decides.
-     *
-     * @return null when done, or why not
-     */
-    @Nullable
-    public static String adminDeclare(final MinecraftServer server, final IColony attacker, final IColony defender, final boolean immediate)
-    {
-        final int me = attacker.getID();
-        final int you = defender.getID();
-        if (me == you)
-        {
-            return "Choisis deux villes différentes.";
-        }
-        final Wars wars = Wars.get(server);
-        if (wars.between(me, you))
-        {
-            return "Il y a déjà une guerre entre ces deux villes.";
-        }
-        final boolean wasAllied = Alliances.get(server).areAllied(me, you);
-        cutTies(server, me, you);
-        final long now = server.overworld().getGameTime();
-        wars.declare(me, you, immediate ? now - noticeTicks() - 1 : now);
-        if (RouteRegistry.get(server).roadBetween(me, you) < 0 && !WarRoad.building(me, you))
-        {
-            WarRoad.start(server.overworld(), attacker, defender, null);
-        }
-        if (wasAllied)
-        {
-            fr.kodistan.interregne.admin.AdminJournal.alliance(attacker, defender, false);
-        }
-        if (immediate)
-        {
-            notifyMembers(server, defender, "§c" + attacker.getName() + " te déclare la guerre§r : les assauts sont possibles dès maintenant.");
-            notifyMembers(server, attacker, "Guerre déclarée à " + defender.getName() + " : les assauts sont possibles dès maintenant.");
-        }
-        else
-        {
-            tell(server, attacker, defender, Alliances.WAR_OUT_NOTICE);
-        }
-        Alliances.broadcast(server, attacker, defender);
-        return null;
-    }
-
-    /** /admin: the notice of the war of {@code attacker} on {@code defender} is over now. */
-    @Nullable
-    public static String adminOpenNow(final MinecraftServer server, final IColony attacker, final IColony defender)
-    {
-        final Wars wars = Wars.get(server);
-        if (!wars.declaredBy(attacker.getID(), defender.getID()))
-        {
-            return "Aucune guerre de " + attacker.getName() + " contre " + defender.getName() + ".";
-        }
-        if (!wars.open(attacker.getID(), defender.getID(), server.overworld().getGameTime(), noticeTicks()))
-        {
-            return "Cette guerre est déjà ouverte.";
-        }
-        notifyMembers(server, defender, "§cLe préavis est levé§r : " + attacker.getName() + " peut t'attaquer dès maintenant.");
-        notifyMembers(server, attacker, "Le préavis est levé : tu peux attaquer " + defender.getName() + " dès maintenant.");
-        Alliances.broadcast(server, attacker, defender);
-        return null;
     }
 
     /**
@@ -477,7 +237,7 @@ public final class Diplomacy
         alliances.doAccept(b.getID(), a.getID());
         rewardIfAllied(server, alliances, a, b);
         fr.kodistan.interregne.admin.AdminJournal.alliance(a, b, true);
-        tell(server, a, b, Alliances.ALLIED);
+        tell(server, a, b, Etat.ALLIEE);
         Alliances.broadcast(server, a, b);
         return null;
     }
@@ -494,7 +254,7 @@ public final class Diplomacy
         AllyAid.get(server).forget(a.getID(), b.getID());
         sendRecap(server, a, b, WarRecapPayload.BREAK, new long[Wars.STAT_COUNT], 0, 0, 0, 0, new int[2]);
         fr.kodistan.interregne.admin.AdminJournal.alliance(a, b, false);
-        tell(server, a, b, Alliances.NONE);
+        tell(server, a, b, Etat.NEUTRE);
         Alliances.broadcast(server, a, b);
         return null;
     }
@@ -508,10 +268,9 @@ public final class Diplomacy
     }
 
     /**
-     * The Intendance ends a war (/admin). The order matters: marches and the assault are called back first (an assault
-     * does not check its war again, it would go on with loot and ruins and no outcome), the assault respawns of both
-     * towns are forgotten, then the war ends. With a winner it ends as {@link #settle} does: shield to the loser,
-     * Influence to the winner, no tribute; without one, nobody gets anything. No crown is created or taken.
+     * The Intendance ends a war (/admin): called off without a winner ({@link Guerres#annuler}), or with one, as {@link #settle}
+     * does but with no tribute. The troops and the assault respawns go first: an assault does not check its war again, it
+     * would go on with loot and ruins and no outcome.
      *
      * @return null when done, or why not
      */
@@ -520,44 +279,33 @@ public final class Diplomacy
     {
         final int a = attacker.getID();
         final int d = defender.getID();
-        if (!Wars.get(server).declaredBy(a, d))
+        final Wars.War war = Wars.get(server).war(a, d);
+        if (war == null)
         {
             return "Aucune guerre de " + attacker.getName() + " contre " + defender.getName() + ".";
         }
-        if (WarMarches.marching(a, d))
+        if (issue == Issue.SANS_VAINQUEUR)
         {
-            WarMarches.recall(server, attacker, d);
+            Guerres.annuler(server, war, "L'Intendance l'a arrêtée.");
+            return null;
         }
-        if (WarAssaults.assaulting(a, d))
+        Guerres.rappeler(server, attacker, d);
+        Guerres.oublierReapparitions(server, a, d);
+        final String close = " : la guerre est close par l'Intendance.";
+        if (issue == Issue.VICTOIRE_ATTAQUANT)
         {
-            WarAssaults.recall(attacker, d);
+            // All that a taken town hall gives: without it, the tutorial's rival would stand, to be beaten and paid for again
+            victory(server, attacker, defender, "§c" + attacker.getName() + " l'emporte§r sur " + defender.getName() + close);
         }
-        final java.util.Set<java.util.UUID> players = new java.util.HashSet<>(attacker.getPermissions().getPlayers().keySet());
-        players.addAll(defender.getPermissions().getPlayers().keySet());
-        // An ally who died helping would otherwise still come back at the defender's hall (NEU-06)
-        for (final int[] pair : Alliances.get(server).alliedPairs())
+        else if (fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, d, a))
         {
-            final int ally = pair[0] == a || pair[0] == d ? pair[1] : pair[1] == a || pair[1] == d ? pair[0] : -1;
-            final IColony allied = ally < 0 ? null : IColonyManager.getInstance().getColonyByWorld(ally, server.overworld());
-            if (allied != null)
-            {
-                players.addAll(allied.getPermissions().getPlayers().keySet());
-            }
+            // As when its assault is repelled: otherwise it would attack again
+            notifyMembers(server, defender, "§a" + defender.getName() + " l'emporte§r sur " + attacker.getName() + close);
+            fr.kodistan.interregne.tutorial.Rivale.repousse(server, attacker, defender);
         }
-        fr.kodistan.interregne.war.AssaultRespawn.forget(players);
-        switch (issue)
+        else
         {
-            case VICTOIRE_ATTAQUANT -> settle(server, attacker, defender, WarRecapPayload.CONQUEST,
-              "§c" + attacker.getName() + " l'emporte§r sur " + defender.getName() + " : la guerre est close par l'Intendance.", 0);
-            case VICTOIRE_DEFENSEUR -> settle(server, attacker, defender, WarRecapPayload.REDDITION,
-              "§a" + defender.getName() + " l'emporte§r sur " + attacker.getName() + " : la guerre est close par l'Intendance.", 0);
-            case SANS_VAINQUEUR ->
-            {
-                Wars.get(server).end(a, d);
-                fr.kodistan.interregne.tutorial.Rivale.onVengeanceManquee(server, attacker, defender);
-                Proclamations.announce(server, "La guerre entre " + attacker.getName() + " et " + defender.getName() + " est close par l'Intendance.");
-                Alliances.broadcast(server, attacker, defender);
-            }
+            settle(server, attacker, defender, WarRecapPayload.REDDITION_ATTAQUANTE, "§a" + defender.getName() + " l'emporte§r sur " + attacker.getName() + close, 0, true);
         }
         return null;
     }
@@ -567,23 +315,23 @@ public final class Diplomacy
      */
     public static void victory(final MinecraftServer server, final IColony winner, final IColony loser)
     {
-        settle(server, winner, loser, WarRecapPayload.CONQUEST, loser.getName() + " est tombée : " + winner.getName() + " a pris son hôtel de ville.", 0);
+        victory(server, winner, loser, loser.getName() + " est tombée : " + winner.getName() + " a pris son hôtel de ville.");
+    }
+
+    private static void victory(final MinecraftServer server, final IColony winner, final IColony loser, final String news)
+    {
+        fr.kodistan.interregne.tutorial.Butin.solder(server, winner, loser);
+        settle(server, winner, loser, WarRecapPayload.CONQUETE, news, 0, true);
         fr.kodistan.interregne.tutorial.Rivale.onVictoire(server, winner, loser);
     }
 
     /**
-     * Ends a war with a winner: the attacker after a conquest or a capitulation, the defender after an abandon or a
-     * demanded surrender. The defender gets the shield (it is the one a new war would hit), except after a demanded
-     * surrender where the attacker, who lost, does ({@link WarRules#shielded}); the winning colony gets the Influence.
+     * Ends a war with a winner: {@link WarRules} says who, and who gets the Influence and the shield. The tribute is already paid.
+     *
+     * @param engaged whether a blow was struck
      */
-    private static void settle(final MinecraftServer server, final IColony attacker, final IColony defender, final int outcome, final String news,
-                               final long tribute)
-    {
-        settle(server, attacker, defender, outcome, news, tribute, true);
-    }
-
-    private static void settle(final MinecraftServer server, final IColony attacker, final IColony defender, final int outcome, final String news,
-                               final long tribute, final boolean victoryInfluence)
+    static void settle(final MinecraftServer server, final IColony attacker, final IColony defender, final int outcome, final String news,
+                       final long tribute, final boolean engaged)
     {
         final Wars wars = Wars.get(server);
         // Read before end(), which forgets the war's tally.
@@ -601,12 +349,14 @@ public final class Diplomacy
         // The tutorial's rival, winner or loser, never waits for a shield: neither the player's next war nor its own
         final boolean rivalePerd = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, winner.getID(), loser.getID());
         final boolean rivaleGagne = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, loser.getID(), winner.getID());
-        final int abri = WarRules.shielded(outcome, attacker.getID(), defender.getID());
-        if (!rivaleGagne && !fr.kodistan.interregne.tutorial.Rivale.estRivale(server, abri))
+        final int abri = WarRules.shielded(outcome, attacker.getID(), defender.getID(), engaged);
+        final boolean protege = abri != WarRules.PERSONNE && !rivaleGagne && !rivalePerd;
+        if (protege)
         {
             wars.shield(abri, server.overworld().getGameTime() + shieldTicks);
         }
-        final long influence = victoryInfluence ? Config.WAR_VICTORY_INFLUENCE.get() : 0L;
+        // Nothing for the rival: its victory costs the player nothing, and gives it nothing
+        final long influence = WarRules.influence(outcome, engaged) && !rivaleGagne ? Config.WAR_VICTORY_INFLUENCE.get() : 0L;
         if (influence > 0)
         {
             Influence.add(server, winner.getID(), influence, "victoire sur " + loser.getName());
@@ -621,31 +371,16 @@ public final class Diplomacy
         {
             Proclamations.announce(server, news);
         }
-        final int minutes = (int) Math.ceil(shieldTicks / 1200.0);
-        // Tutorial n°2: the rival comes back once the town is rebuilt, whatever the shield says
-        final boolean tuto = rivaleGagne;
-        final String shieldNote = tuto && loser == defender ? "tes bâtiments se relèvent sans frais. Reparle au messager pour réessayer."
-                                : tuto ? "déclare-lui à nouveau la guerre."
-                                : "personne ne peut te déclarer la guerre pendant " + minutes + " min.";
-        final String gain = influence > 0 ? "+" + influence + " d'Influence" : "";
-        if (outcome == WarRecapPayload.REDDITION)
+        if (rivaleGagne)
         {
-            notifyMembers(server, attacker, "Reddition exigée par " + defender.getName() + " : " + (tribute > 0 ? tribute + " couronnes de tribut versées, " : "")
-                                              + shieldNote);
+            notifyMembers(server, loser, loser == defender ? "Tes bâtiments se relèvent sans frais. Reparle au messager pour réessayer."
+                                           : "Tes couronnes et ta ville sont intactes : attaque-la de nouveau quand tu veux.");
         }
-        else if (outcome == WarRecapPayload.REPOUSSE)
+        else if (protege)
         {
-            notifyMembers(server, attacker, "Assaut repoussé, guerre perdue : " + (tribute > 0 ? tribute + " couronnes de tribut versées, " : "") + shieldNote);
+            notifyMembers(server, loser, "Personne ne peut t'attaquer pendant " + (int) Math.ceil(shieldTicks / 1200.0) + " min.");
         }
-        else if (outcome == WarRecapPayload.ABANDON)
-        {
-            notifyMembers(server, defender, attacker.getName() + " abandonne la guerre : " + (gain.isEmpty() ? "" : gain + ", et ") + shieldNote);
-        }
-        else
-        {
-            notifyMembers(server, defender, "Guerre perdue contre " + attacker.getName() + " : " + shieldNote);
-        }
-        if (outcome != WarRecapPayload.CONQUEST)
+        if (outcome != WarRecapPayload.CONQUETE)
         {
             fr.kodistan.interregne.tutorial.Rivale.onVengeanceManquee(server, attacker, defender);
         }
@@ -653,12 +388,19 @@ public final class Diplomacy
         final long now = server.overworld().getGameTime();
         // No shield line against the tutorial's rival: it comes back, or it is about to disappear
         sendRecap(server, winner, loser, outcome, tally, declaredAt < 0 ? 0 : now - declaredAt, tribute, influence,
-          rivaleGagne ? WarRecapPayload.TUTO : rivalePerd ? 0L : shieldTicks, aid);
+          rivaleGagne ? WarRecapPayload.TUTO : protege ? shieldTicks : 0L, aid);
+    }
+
+    /** Every member of this town, here or not; nobody for the tutorial's rival, whose owner is a stand-in. */
+    private static java.util.Set<java.util.UUID> membres(final MinecraftServer server, final IColony colony)
+    {
+        return fr.kodistan.interregne.tutorial.Rivale.estRivale(server, colony.getID()) ? java.util.Set.of()
+                 : colony.getPermissions().getPlayers().keySet().stream().filter(id -> Membership.isMember(colony, id)).collect(java.util.stream.Collectors.toSet());
     }
 
     /**
      * Opens the recap screen for both colonies' online members (victory side for the winner's, defeat side for the
-     * loser's; for a break, "winner" is the colony that broke).
+     * loser's; for a break, "winner" is the colony that broke). Those who are away read a war's when they come back.
      */
     private static void sendRecap(final MinecraftServer server, final IColony winner, final IColony loser, final int outcome, final long[] tally,
                                   final long duration, final long tribute, final long influence, final long shieldTicks, final int[] aid)
@@ -673,9 +415,9 @@ public final class Diplomacy
                 continue;
             }
             final WarRecapPayload recap = new WarRecapPayload(won, outcome, winner.getName(), loser.getName(), winnerFlag, loserFlag, duration,
-              (int) tally[Wars.ASSAULTS], (int) tally[Wars.SENT], (int) tally[Wars.LOST], (int) tally[Wars.DESTROYED], tally[Wars.LOOT],
-              (int) tally[Wars.FALLEN], tribute, influence, shieldTicks, aid[0], aid[1]);
-            if (outcome == WarRecapPayload.CONQUEST && fr.kodistan.interregne.tutorial.Rivale.estRivale(server, loser.getID()))
+              (int) tally[Wars.SENT], (int) tally[Wars.LOST], (int) tally[Wars.DESTROYED], tally[Wars.LOOT],
+              (int) tally[Wars.FALLEN], tribute, influence, shieldTicks, aid[0], aid[1], (int) tally[Wars.CRATES]);
+            if (outcome == WarRecapPayload.CONQUETE && fr.kodistan.interregne.tutorial.Rivale.estRivale(server, loser.getID()))
             {
                 // The rival's town falls to ruins now: the screen would hide it
                 fr.kodistan.interregne.tutorial.Effondrement.bilanApres(server, player, recap);
@@ -685,37 +427,43 @@ public final class Diplomacy
                 PacketDistributor.sendToPlayer(player, recap);
             }
         }
+        if (outcome == WarRecapPayload.BREAK)
+        {
+            return;
+        }
+        final java.util.Set<java.util.UUID> gagnants = membres(server, winner);
+        final java.util.Set<java.util.UUID> absents = new java.util.HashSet<>(gagnants);
+        absents.addAll(membres(server, loser));
+        absents.removeIf(id -> server.getPlayerList().getPlayer(id) != null);
+        for (final java.util.UUID absent : absents)
+        {
+            final WarRecapPayload recap = new WarRecapPayload(gagnants.contains(absent), outcome, winner.getName(), loser.getName(), winnerFlag, loserFlag, duration,
+              (int) tally[Wars.SENT], (int) tally[Wars.LOST], (int) tally[Wars.DESTROYED], tally[Wars.LOOT],
+              (int) tally[Wars.FALLEN], tribute, influence, shieldTicks, aid[0], aid[1], (int) tally[Wars.CRATES]);
+            fr.kodistan.interregne.tutorial.Effondrement.bilanAuRetour(server, absent, recap, shieldTicks > 0 ? loser.getID() : WarRules.PERSONNE);
+        }
     }
 
     /**
      * Tells both colonies' online members what just changed.
      */
-    private static void tell(final MinecraftServer server, final IColony colony, final IColony other, final int status)
+    private static void tell(final MinecraftServer server, final IColony colony, final IColony other, final Etat etat)
     {
         final Component toOther;
         final String toMe;
-        switch (status)
+        switch (etat)
         {
-            case Alliances.SENT ->
+            case PROPOSEE ->
             {
                 // The key as the reader has set it: his client writes it
                 toOther = Component.literal(colony.getName() + " te propose une alliance. Réponds-lui depuis la Diplomatie (touche ")
                             .append(Component.keybind("key.interregne.diplomatie")).append(").");
                 toMe = null;
             }
-            case Alliances.ALLIED ->
+            case ALLIEE ->
             {
                 toMe = "Alliance conclue entre " + colony.getName() + " et " + other.getName() + ".";
                 toOther = Component.literal(toMe);
-            }
-            case Alliances.WAR_OUT_NOTICE, Alliances.WAR_OUT ->
-            {
-                final int minutes = (int) Math.ceil(Config.WAR_NOTICE_SECONDS.get() / 60.0);
-                toOther = Component.literal("§c" + colony.getName() + " te déclare la guerre§r : assauts possibles dans " + minutes + " min. Capituler : Diplomatie (touche ")
-                            .append(Component.keybind("key.interregne.diplomatie")).append(").");
-                // The tutorial's rival is assaulted at once
-                toMe = "Guerre déclarée à " + other.getName()
-                         + (fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, colony.getID(), other.getID()) ? "." : " : assauts possibles dans " + minutes + " min.");
             }
             default ->
             {
@@ -735,6 +483,29 @@ public final class Diplomacy
         notifyMembers(server, colony, Component.literal(text));
     }
 
+    /**
+     * {@link #notifyMembers} for news nobody may miss: the members who are away read {@code absent} when they come back.
+     *
+     * @param absent a sentence beginning with an article, true whenever it is read (no time left in it)
+     */
+    public static void prevenir(final MinecraftServer server, final IColony colony, final String text, final String absent)
+    {
+        notifyMembers(server, colony, text);
+        absents(server, colony, absent);
+    }
+
+    /** {@link #prevenir} for the members who are away only: those here have seen it. */
+    public static void absents(final MinecraftServer server, final IColony colony, final String absent)
+    {
+        for (final java.util.UUID id : membres(server, colony))
+        {
+            if (server.getPlayerList().getPlayer(id) == null)
+            {
+                Absents.get(server).garder(id, absent);
+            }
+        }
+    }
+
     private static void notifyMembers(final MinecraftServer server, final IColony colony, final Component text)
     {
         for (final ServerPlayer member : server.getPlayerList().getPlayers())
@@ -747,58 +518,33 @@ public final class Diplomacy
     }
 
     /**
-     * Announces a war when its notice runs out, and refreshes both colonies' pages.
-     */
-    @SubscribeEvent
-    public static void onServerTick(final ServerTickEvent.Post event)
-    {
-        final MinecraftServer server = event.getServer();
-        if (server.getTickCount() % CHECK_EVERY != 0 || server.overworld() == null || fr.kodistan.interregne.admin.Pause.active())
-        {
-            return;
-        }
-        final Wars wars = Wars.get(server);
-        for (final int[] war : wars.takeNewlyOpen(server.overworld().getGameTime(), noticeTicks()))
-        {
-            final IColony attacker = IColonyManager.getInstance().getColonyByWorld(war[0], server.overworld());
-            final IColony defender = IColonyManager.getInstance().getColonyByWorld(war[1], server.overworld());
-            if (attacker == null || defender == null)
-            {
-                continue;
-            }
-            // The tutorial's cards tell its war: « La guerre est ouverte » just before « Déclare la guerre » reads as a contradiction
-            if (fr.kodistan.interregne.tutorial.Rivale.estRivale(server, war[0]) || fr.kodistan.interregne.tutorial.Rivale.estRivale(server, war[1]))
-            {
-                Alliances.broadcast(server, attacker, defender);
-                continue;
-            }
-            notifyMembers(server, attacker, "§cLa guerre contre " + defender.getName() + " est ouverte§r : tu peux l'assaillir.");
-            notifyMembers(server, defender, "§cLa guerre avec " + attacker.getName() + " est ouverte§r.");
-            Alliances.broadcast(server, attacker, defender);
-        }
-    }
-
-    /**
      * Test and admin shortcuts, bypassing rank and cost:
-     * {@code /diplomatie allier|rompre|guerre|paix|etat <colonie> <colonie>}; {@code guerre} takes an optional
-     * {@code immediat} flag that skips the notice.
+     * {@code /diplomatie allier|rompre|arreter|etat <ville> <ville>}. A war is started by {@code /war assaut-de}.
      */
     @SubscribeEvent
     public static void onCommands(final RegisterCommandsEvent event)
     {
         final var root = literal("diplomatie").requires(source -> source.hasPermission(2));
-        for (final String verb : new String[] {"allier", "rompre", "guerre", "paix", "etat"})
+        for (final String verb : new String[] {"allier", "rompre", "arreter", "etat"})
         {
             root.then(literal(verb)
               .then(argument("a", IntegerArgumentType.integer(1))
                 .then(argument("b", IntegerArgumentType.integer(1))
-                  .executes(ctx -> admin(ctx, verb, false))
-                  .then(argument("immediat", BoolArgumentType.bool()).executes(ctx -> admin(ctx, verb, BoolArgumentType.getBool(ctx, "immediat")))))));
+                  .executes(ctx -> admin(ctx, verb)))));
         }
         event.getDispatcher().register(root);
     }
 
-    private static int admin(final CommandContext<CommandSourceStack> ctx, final String verb, final boolean immediate)
+    private static void arreterGuerre(final MinecraftServer server, final int a, final int b)
+    {
+        final Wars.War war = Wars.get(server).entre(a, b);
+        if (war != null)
+        {
+            Guerres.annuler(server, war, "L'Intendance l'a arrêtée.");
+        }
+    }
+
+    private static int admin(final CommandContext<CommandSourceStack> ctx, final String verb)
     {
         final MinecraftServer server = ctx.getSource().getServer();
         final var level = server.overworld();
@@ -810,15 +556,13 @@ public final class Diplomacy
             return 0;
         }
         final Alliances alliances = Alliances.get(server);
-        final Wars wars = Wars.get(server);
         final int me = a.getID();
         final int you = b.getID();
         switch (verb)
         {
             case "allier" ->
             {
-                wars.end(me, you);
-                wars.end(you, me);
+                arreterGuerre(server, me, you);
                 alliances.doPropose(me, you);
                 alliances.doAccept(you, me);
                 fr.kodistan.interregne.routes.AllianceRoad.start(server, a, b);
@@ -828,26 +572,25 @@ public final class Diplomacy
                 alliances.doBreak(me, you);
                 AllyAid.get(server).forget(me, you);
             }
-            case "guerre" ->
-            {
-                cutTies(server, me, you);
-                wars.declare(me, you, immediate ? level.getGameTime() - noticeTicks() : level.getGameTime());
-            }
-            case "paix" ->
-            {
-                wars.end(me, you);
-                wars.end(you, me);
-            }
+            case "arreter" -> arreterGuerre(server, me, you);
             default ->
             {
             }
         }
         Alliances.broadcast(server, a, b);
-        final int[] relation = relation(server, alliances, me, you);
-        final String[] names = {"aucun lien", "alliés", "proposition envoyée", "proposition reçue", "guerre déclarée (préavis)", "en guerre (attaquant)",
-          "guerre subie (préavis)", "en guerre (défenseur)"};
-        ctx.getSource().sendSuccess(() -> Component.literal(a.getName() + " → " + b.getName() + " : " + names[relation[0]]
-                                                              + (relation[1] > 0 ? " (" + relation[1] + " s)" : "")).withStyle(ChatFormatting.GOLD), false);
+        final Etat etat = etat(server, me, you);
+        final String nom = switch (etat)
+        {
+            case NEUTRE -> "aucun lien";
+            case PROPOSEE -> "proposition envoyée";
+            case RECUE -> "proposition reçue";
+            case ALLIEE -> "alliés";
+            case PROTEGEE -> "sous bouclier";
+            case MARCHE -> "troupes en marche";
+            case BATAILLE -> "bataille";
+        };
+        final String cote = !etat.guerre() ? "" : Wars.get(server).declaredBy(me, you) ? " (attaquant)" : " (défenseur)";
+        ctx.getSource().sendSuccess(() -> Component.literal(a.getName() + " → " + b.getName() + " : " + nom + cote).withStyle(ChatFormatting.GOLD), false);
         return 1;
     }
 }

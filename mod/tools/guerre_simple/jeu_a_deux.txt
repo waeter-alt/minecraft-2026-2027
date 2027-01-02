@@ -1,0 +1,553 @@
+# Deux joueurs, par les vrais écrans et les vraies touches : Duncan tient la ville 1 (Attaquante), Luca la ville 2 (Grisemont, murée).
+# Les commandes ne font que préparer (villes, garnisons, Trésor, Relais, place des joueurs) et lire l'état.
+== Départ : deux villes sur relief naturel, sans route
+monde
+serveur-start
+rcon war banc charger true
+rcon garnison poser $A academie 3
+rcon garnison poser $A tir 3
+rcon garnison poser $A caserne 1
+rcon war banc garnison $A 10 8 3
+ok-rcon ^Garnison :: garnison de l'attaquante
+rcon war banc garnison $D 8 6 3
+ok-rcon ^Garnison :: garnison de la défenseure
+client-start 1
+1: connect localhost:$PORT
+ok connecté :: Duncan rejoint le serveur
+client-start 2
+2: connect localhost:$PORT
+ok connecté :: Luca rejoint le serveur
+1: wait 100
+1: tuto off
+2: tuto off
+rcon minecolonies colony setowner $A Duncan
+rcon minecolonies colony setowner $D Luca
+# un client n'apprend sa ville qu'en y mettant les pieds
+rcon tp Duncan 56 75 -540
+rcon tp Luca 317 75 -700
+rcon war banc charger false
+rcon influence donner $A 40
+rcon influence donner $D 40
+rcon commerce tresor $A 4000
+rcon commerce tresor $D 2000
+rcon commerce etat
+rcon minecolonies colony list
+dors 30
+rcon influence
+capte IA Attaquante : (\d+)
+calcul IB $IA-20
+rcon commerce etat
+capte TA,TD Ville 1 .*?trésor (\d+)[\s\S]*?Ville 2 .*?trésor (\d+)
+== Bataille entière, de la Diplomatie au bilan
+1: tape 71
+1: wait 20
+1: clickat 31 160
+1: wait 20
+1: click Attaquer
+1: wait 20
+1: screen
+ok AttaquerScreen :: bataille : l'écran du choix des troupes s'ouvre
+marque
+1: click Attaquer
+1: wait 40
+1: screen
+ok MarcheScreen :: bataille : les troupes partent
+rcon influence
+ok-rcon Attaquante : $IB\b :: attaquer coûte 20 Influence
+capture 1 marche-attaquante
+2: tape 71
+2: wait 15
+2: screen
+ok t'attaque.*Se rendre :: Luca voit la marche
+capture 2 marche-defenseure
+2: close
+1: close
+attends 220 \[war\] départ .*\d+ troupes à \d blocs au plus, route=oui :: départ de la bataille entière
+cadre 1 Duncan rassemblement
+== Les deux joueurs se battent en pleine guerre
+rcon gamemode survival Duncan
+rcon gamemode survival Luca
+rcon tp Luca 330 66 -690
+rcon execute as Duncan at Luca run tp Duncan ~2 ~ ~
+1: wait 20
+1: slot 1
+rcon execute as Duncan at Duncan run tp Duncan ~ ~ ~ facing entity Luca
+1: wait 3
+1: press key.attack
+2: wait 5
+2: state
+ko vie 20\.0 :: le coup de Duncan blesse Luca
+rcon execute as Luca at Duncan run tp Luca ~-2 ~ ~
+2: wait 20
+2: slot 1
+rcon execute as Luca at Luca run tp Luca ~ ~ ~ facing entity Duncan
+2: wait 3
+2: press key.attack
+1: wait 5
+1: state
+ko vie 20\.0 :: le coup de Luca blesse Duncan
+capture 1 duel
+rcon gamemode creative Duncan
+rcon gamemode creative Luca
+attends 780 \[bataille\] fin :: la bataille se termine
+1: wait 60
+1: screen
+ok WarRecapScreen :: bilan chez Duncan
+2: screen
+ok WarRecapScreen :: bilan chez Luca
+capture 1 bilan-bataille-duncan
+capture 2 bilan-bataille-luca
+rcon commerce etat
+rcon influence
+1: click Fermer
+2: click Fermer
+2: tape 71
+2: wait 20
+2: screen
+capture 2 apres-bataille
+2: close
+== Le monde repart à neuf pour la suite
+client-quit 1
+client-quit 2
+serveur-stop
+monde
+serveur-start
+rcon war banc charger true
+rcon garnison poser $A academie 3
+rcon garnison poser $A tir 3
+rcon garnison poser $A caserne 1
+rcon war banc garnison $A 10 8 3
+ok-rcon ^Garnison :: garnison de l'attaquante
+rcon war banc garnison $D 8 6 3
+ok-rcon ^Garnison :: garnison de la défenseure
+client-start 1
+1: connect localhost:$PORT
+ok connecté :: Duncan rejoint le serveur
+client-start 2
+2: connect localhost:$PORT
+ok connecté :: Luca rejoint le serveur
+1: wait 100
+1: tuto off
+2: tuto off
+rcon minecolonies colony setowner $A Duncan
+rcon minecolonies colony setowner $D Luca
+# un client n'apprend sa ville qu'en y mettant les pieds
+rcon tp Duncan 56 75 -540
+rcon tp Luca 317 75 -700
+rcon war banc charger false
+rcon influence donner $A 200
+rcon influence donner $D 40
+rcon commerce tresor $A 4000
+rcon commerce tresor $D 2000
+rcon commerce etat
+rcon minecolonies colony list
+config warShieldSeconds 60
+config warMarchSeconds 30
+config warRoadSeconds 3600
+dors 30
+== Sans route : étendard et troupes ensemble, puis l'attaquante se rend en bataille
+1: tape 71
+1: wait 20
+1: clickat 31 160
+1: wait 20
+1: click Attaquer
+1: wait 20
+1: screen
+ok AttaquerScreen :: sans route : l'écran du choix des troupes s'ouvre
+marque
+1: click Attaquer
+1: wait 40
+1: screen
+ok MarcheScreen :: sans route : les troupes partent
+attends 120 \[war\] départ .*étendard (?P<EX>-?\d+) -?\d+ (?P<EZ>-?\d+), \d+ troupes à \d blocs au plus, route=non :: départ sans route, troupes autour de l'étendard
+1: close
+cadre 1 Duncan rassemblement sans-route
+rcon gamemode creative Duncan
+attends 150 \[bataille\] contact :: la bataille s'engage
+1: screen
+si 1 aucun 2
+1: tape 71
+1: wait 15
+1: click Se rendre
+1: wait 15
+1: screen
+ok Confirmer.*Continuer :: attaquante en bataille : « Se rendre » se confirme
+capture 1 att-bataille-confirmer
+rcon commerce etat
+capte TA,TD Ville 1 .*?trésor (\d+)[\s\S]*?Ville 2 .*?trésor (\d+)
+calcul RESTE $TA-$TA//4
+calcul GAGNE $TD+$TA//4
+1: click Confirmer
+1: wait 40
+1: screen
+ok WarRecapScreen :: attaquante en bataille : bilan chez celui qui se rend
+2: screen
+ok WarRecapScreen :: attaquante en bataille : bilan chez l'autre
+capture 1 att-bataille-bilan-perdu
+capture 2 att-bataille-bilan-gagne
+rcon commerce etat
+ok-rcon Ville 1 .*?trésor $RESTE,.*?Ville 2 .*?trésor $GAGNE, :: attaquante en bataille : un quart du Trésor change de main
+1: click Fermer
+2: click Fermer
+2: tape 71
+2: wait 20
+2: clickat 31 160
+2: wait 20
+2: screen
+ok \(Attaquer\) :: attaquante en bataille : bouclier, plus attaquable
+2: close
+config warMarchSeconds 40
+dors 62
+== Se rendre pendant la marche, puis la défenseure en bataille
+1: tape 71
+1: wait 20
+1: clickat 31 160
+1: wait 20
+1: click Attaquer
+1: wait 20
+1: screen
+ok AttaquerScreen :: marche 1 : l'écran du choix des troupes s'ouvre
+marque
+1: click Attaquer
+1: wait 40
+1: screen
+ok MarcheScreen :: marche 1 : les troupes partent
+1: screen
+si 1 aucun 2
+1: tape 71
+1: wait 15
+1: click Se rendre
+1: wait 15
+1: screen
+ok Confirmer.*Continuer :: attaquante en marche : « Se rendre » se confirme
+capture 1 att-marche-confirmer
+rcon commerce etat
+capte TA,TD Ville 1 .*?trésor (\d+)[\s\S]*?Ville 2 .*?trésor (\d+)
+calcul RESTE $TA-$TA//4
+calcul GAGNE $TD+$TA//4
+1: click Confirmer
+1: wait 40
+1: screen
+ok WarRecapScreen :: attaquante en marche : bilan chez celui qui se rend
+2: screen
+ok WarRecapScreen :: attaquante en marche : bilan chez l'autre
+capture 1 att-marche-bilan-perdu
+capture 2 att-marche-bilan-gagne
+rcon commerce etat
+ok-rcon Ville 1 .*?trésor $RESTE,.*?Ville 2 .*?trésor $GAGNE, :: attaquante en marche : un quart du Trésor change de main
+1: click Fermer
+2: click Fermer
+2: tape 71
+2: wait 20
+2: clickat 31 160
+2: wait 20
+2: screen
+ko \(Attaquer\) :: attaquante en marche : aucun coup échangé, pas de bouclier
+2: close
+1: tape 71
+1: wait 20
+1: clickat 31 160
+1: wait 20
+1: click Attaquer
+1: wait 20
+1: screen
+ok AttaquerScreen :: marche 2 : l'écran du choix des troupes s'ouvre
+marque
+1: click Attaquer
+1: wait 40
+1: screen
+ok MarcheScreen :: marche 2 : les troupes partent
+2: screen
+si 2 aucun 2
+2: tape 71
+2: wait 15
+2: click Se rendre
+2: wait 15
+2: screen
+ok Confirmer.*Continuer :: défenseure en marche : « Se rendre » se confirme
+capture 2 def-marche-confirmer
+rcon commerce etat
+capte TA,TD Ville 1 .*?trésor (\d+)[\s\S]*?Ville 2 .*?trésor (\d+)
+calcul RESTE $TD-$TD//4
+calcul GAGNE $TA+$TD//4
+2: click Confirmer
+2: wait 40
+2: screen
+ok WarRecapScreen :: défenseure en marche : bilan chez celui qui se rend
+1: screen
+ok WarRecapScreen :: défenseure en marche : bilan chez l'autre
+capture 2 def-marche-bilan-perdu
+capture 1 def-marche-bilan-gagne
+rcon commerce etat
+ok-rcon Ville 1 .*?trésor $GAGNE,.*?Ville 2 .*?trésor $RESTE, :: défenseure en marche : un quart du Trésor change de main
+2: click Fermer
+1: click Fermer
+1: tape 71
+1: wait 20
+1: clickat 31 160
+1: wait 20
+1: screen
+ok \(Attaquer\) :: défenseure en marche : bouclier, plus attaquable
+1: close
+dors 62
+1: tape 71
+1: wait 20
+1: clickat 31 160
+1: wait 20
+1: click Attaquer
+1: wait 20
+1: screen
+ok AttaquerScreen :: marche 3 : l'écran du choix des troupes s'ouvre
+marque
+1: click Attaquer
+1: wait 40
+1: screen
+ok MarcheScreen :: marche 3 : les troupes partent
+1: close
+attends 200 \[bataille\] contact :: la bataille s'engage
+2: screen
+si 2 aucun 2
+2: tape 71
+2: wait 15
+2: click Se rendre
+2: wait 15
+2: screen
+ok Confirmer.*Continuer :: défenseure en bataille : « Se rendre » se confirme
+capture 2 def-bataille-confirmer
+rcon commerce etat
+capte TA,TD Ville 1 .*?trésor (\d+)[\s\S]*?Ville 2 .*?trésor (\d+)
+calcul RESTE $TD-$TD//4
+calcul GAGNE $TA+$TD//4
+2: click Confirmer
+2: wait 40
+2: screen
+ok WarRecapScreen :: défenseure en bataille : bilan chez celui qui se rend
+1: screen
+ok WarRecapScreen :: défenseure en bataille : bilan chez l'autre
+capture 2 def-bataille-bilan-perdu
+capture 1 def-bataille-bilan-gagne
+rcon commerce etat
+ok-rcon Ville 1 .*?trésor $GAGNE,.*?Ville 2 .*?trésor $RESTE, :: défenseure en bataille : un quart du Trésor change de main
+2: click Fermer
+1: click Fermer
+1: tape 71
+1: wait 20
+1: clickat 31 160
+1: wait 20
+1: screen
+ok \(Attaquer\) :: défenseure en bataille : bouclier, plus attaquable
+1: close
+== Alliance : proposer, accepter, rompre
+1: tape 71
+1: wait 20
+1: clickat 31 160
+1: wait 20
+1: click S'allier
+1: wait 30
+1: screen
+ok \(Proposée\) :: alliance proposée
+2: tape 71
+2: wait 20
+2: screen
+ok Accepter :: Luca reçoit la proposition
+capture 2 alliance-recue
+2: click Accepter
+2: wait 30
+rcon diplomatie etat 1 2
+ok-rcon alliés :: l'alliance est conclue
+capture 1 alliees
+1: click Rompre
+1: wait 15
+1: click Confirmer
+1: wait 30
+rcon diplomatie etat 1 2
+ok-rcon aucun lien|sous bouclier :: l'alliance est rompue
+1: screen
+ok WarRecapScreen :: rupture annoncée chez Duncan
+2: screen
+ok WarRecapScreen :: rupture annoncée chez Luca
+1: click Fermer
+2: click Fermer
+1: close
+2: close
+== Caravane de Luca vers l'Empire
+rcon tp Luca 317 67 -724
+2: wait 40
+rcon execute as Luca at Luca run caravane_banc
+dors 5
+rcon commerce relais 2 1
+rcon commerce caisses 2 bois 30
+ok-rcon 30 / 30 :: l'entrepôt de Luca est garni
+marque
+rcon commerce empire 2 route
+attends 120 route commerciale terminée \(Grisemont\) :: la route de l'Empire est faite
+rcon commerce empire 2 vendre bois 4
+ok-rcon partie :: la caravane part
+1: slot 1
+# sans joueur à moins de 96 blocs, la caravane n'est qu'un compteur : Duncan la suit jusque hors de la ville
+rcon gamemode creative Duncan
+rcon tp Duncan 317 80 -724
+dors 9
+rcon execute at @e[type=interregne:conducteur,limit=1] run tp Duncan ~ ~12 ~
+dors 9
+rcon execute at @e[type=interregne:conducteur,limit=1] run tp Duncan ~ ~12 ~
+dors 9
+rcon execute at @e[type=interregne:conducteur,limit=1] run tp Duncan ~ ~12 ~
+dors 9
+rcon execute at @e[type=interregne:conducteur,limit=1] run tp Duncan ~ ~12 ~
+dors 9
+rcon execute at @e[type=interregne:conducteur,limit=1] run tp Duncan ~ ~12 ~
+rcon gamemode survival Duncan
+== Pillages refusés : alliée, tuto, bouclier
+rcon diplomatie allier 1 2
+rcon execute as Duncan at @e[type=interregne:conducteur,limit=1] run tp Duncan ~-2 ~ ~
+1: wait 3
+rcon execute as Duncan at Duncan run tp Duncan ~ ~ ~ facing entity @e[type=interregne:conducteur,limit=1]
+1: press key.attack
+1: waitbar 10 alliée
+ok romps d'abord l'alliance :: alliée : pillage refusé
+rcon diplomatie rompre 1 2
+rcon execute as Luca at Luca run interregne dev tuto niveau2
+dors 1
+rcon execute as Duncan at @e[type=interregne:conducteur,limit=1] run tp Duncan ~-2 ~ ~
+1: wait 3
+rcon execute as Duncan at Duncan run tp Duncan ~ ~ ~ facing entity @e[type=interregne:conducteur,limit=1]
+1: press key.attack
+1: waitbar 10 tutoriel
+ok sa caravane est protégée :: ville en tuto : pillage refusé
+rcon execute as Luca at Luca run tuto passer
+dors 1
+marque
+== Pillage permis
+rcon execute as Duncan at @e[type=interregne:conducteur,limit=1] run tp Duncan ~-2 ~ ~
+1: wait 3
+rcon execute as Duncan at Duncan run tp Duncan ~ ~ ~ facing entity @e[type=interregne:conducteur,limit=1]
+1: press key.attack
+1: wait 8
+rcon execute as Duncan at @e[type=interregne:conducteur,limit=1] run tp Duncan ~-2 ~ ~
+1: wait 3
+rcon execute as Duncan at Duncan run tp Duncan ~ ~ ~ facing entity @e[type=interregne:conducteur,limit=1]
+1: press key.attack
+1: wait 8
+rcon execute as Duncan at @e[type=interregne:conducteur,limit=1] run tp Duncan ~-2 ~ ~
+1: wait 3
+rcon execute as Duncan at Duncan run tp Duncan ~ ~ ~ facing entity @e[type=interregne:conducteur,limit=1]
+1: press key.attack
+1: wait 8
+rcon execute as Duncan at @e[type=interregne:conducteur,limit=1] run tp Duncan ~-2 ~ ~
+1: wait 3
+rcon execute as Duncan at Duncan run tp Duncan ~ ~ ~ facing entity @e[type=interregne:conducteur,limit=1]
+1: press key.attack
+1: wait 8
+rcon execute as Duncan at @e[type=interregne:conducteur,limit=1] run tp Duncan ~-2 ~ ~
+1: wait 3
+rcon execute as Duncan at Duncan run tp Duncan ~ ~ ~ facing entity @e[type=interregne:conducteur,limit=1]
+1: press key.attack
+1: wait 8
+rcon execute as Duncan at @e[type=interregne:conducteur,limit=1] run tp Duncan ~-2 ~ ~
+1: wait 3
+rcon execute as Duncan at Duncan run tp Duncan ~ ~ ~ facing entity @e[type=interregne:conducteur,limit=1]
+1: press key.attack
+1: wait 8
+rcon execute as Duncan at @e[type=interregne:conducteur,limit=1] run tp Duncan ~-2 ~ ~
+1: wait 3
+rcon execute as Duncan at Duncan run tp Duncan ~ ~ ~ facing entity @e[type=interregne:conducteur,limit=1]
+1: press key.attack
+1: wait 8
+ok-log \[caravane\] ville 2 pillée par Duncan \(ville 1\) :: pillage sans guerre, pilleur enregistré
+capture 1 pillage
+rcon gamemode creative Duncan
+== Revanche sans Influence
+1: close
+2: close
+rcon garnison poser 2 academie 3
+rcon garnison poser 2 tir 3
+rcon garnison poser 2 caserne 1
+rcon war banc garnison 2 8 6 3
+rcon influence
+capte ID Grisemont : (\d+)
+2: tape 71
+2: wait 20
+2: clickat 31 160
+2: wait 20
+capture 2 revanche-carte
+2: close
+2: tape 71
+2: wait 20
+2: clickat 31 160
+2: wait 20
+2: click Attaquer
+2: wait 20
+2: screen
+ok AttaquerScreen :: revanche : l'écran du choix des troupes s'ouvre
+marque
+2: click Attaquer
+2: wait 40
+2: screen
+ok MarcheScreen :: revanche : les troupes partent
+rcon influence
+ok-rcon Grisemont : $ID\b :: la revanche ne coûte pas d'Influence
+2: click Se rendre
+2: wait 15
+2: click Confirmer
+2: wait 40
+1: click Fermer
+2: click Fermer
+== Ville sous bouclier
+config warShieldSeconds 600
+dors 3
+1: tape 71
+1: wait 20
+1: clickat 31 160
+1: wait 20
+1: click Attaquer
+1: wait 20
+1: screen
+ok AttaquerScreen :: avant bouclier : l'écran du choix des troupes s'ouvre
+marque
+1: click Attaquer
+1: wait 40
+1: screen
+ok MarcheScreen :: avant bouclier : les troupes partent
+2: tape 71
+2: wait 15
+2: click Se rendre
+2: wait 15
+2: click Confirmer
+2: wait 40
+1: click Fermer
+2: click Fermer
+rcon commerce empire 2 vendre bois 4
+rcon gamemode creative Duncan
+rcon tp Duncan 317 80 -724
+dors 9
+rcon execute at @e[type=interregne:conducteur,limit=1] run tp Duncan ~ ~12 ~
+dors 9
+rcon execute at @e[type=interregne:conducteur,limit=1] run tp Duncan ~ ~12 ~
+dors 9
+rcon execute at @e[type=interregne:conducteur,limit=1] run tp Duncan ~ ~12 ~
+dors 9
+rcon execute at @e[type=interregne:conducteur,limit=1] run tp Duncan ~ ~12 ~
+dors 9
+rcon execute at @e[type=interregne:conducteur,limit=1] run tp Duncan ~ ~12 ~
+rcon gamemode survival Duncan
+rcon execute as Duncan at @e[type=interregne:conducteur,limit=1] run tp Duncan ~-2 ~ ~
+1: wait 3
+rcon execute as Duncan at Duncan run tp Duncan ~ ~ ~ facing entity @e[type=interregne:conducteur,limit=1]
+1: press key.attack
+1: waitbar 10 protégée
+ok est protégée encore :: ville sous bouclier : pillage refusé
+== Deux membres de la même ville
+rcon minecolonies colony addOfficer 1 Luca
+rcon gamemode survival Luca
+rcon tp Luca 62 70 -540
+2: wait 60
+rcon execute as Duncan at Luca run tp Duncan ~2 ~ ~
+rcon execute as Duncan at Duncan run tp Duncan ~ ~ ~ facing entity Luca
+1: wait 3
+1: press key.attack
+1: waitbar 10 ville
+ok même ville :: coup refusé entre membres
+2: state
+ok vie 20\.0 :: Luca n'est pas blessé
+capture 1 meme-ville

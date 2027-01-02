@@ -6,7 +6,6 @@ import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.network.CampsPayload;
 import fr.kodistan.interregne.politics.Alliances;
-import fr.kodistan.interregne.politics.Diplomacy;
 import fr.kodistan.interregne.politics.Wars;
 import fr.kodistan.interregne.war.AssaultTroop;
 import fr.kodistan.interregne.war.Camps;
@@ -59,7 +58,7 @@ public final class CampsTests
         final IColony c = AdminTests.town(helper, pc, "Camp allié", new BlockPos(40, 2, 2));
         final Wars wars = Wars.get(server);
         final Alliances alliances = Alliances.get(server);
-        wars.declare(a.getID(), d.getID(), server.overworld().getGameTime() - Diplomacy.noticeTicks() - 1);
+        GuerreEssai.ouvrir(server, a, d);
         final int ccx = d.getCenter().getX() >> 4;
         final int ccz = d.getCenter().getZ() >> 4;
         forcer(helper, ccx, ccz, true);

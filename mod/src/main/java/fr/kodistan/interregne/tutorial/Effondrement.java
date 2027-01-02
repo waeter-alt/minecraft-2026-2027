@@ -8,6 +8,8 @@ import com.mojang.math.Transformation;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.ConstructionSite;
 import fr.kodistan.interregne.network.WarRecapPayload;
+import fr.kodistan.interregne.politics.WarRules;
+import fr.kodistan.interregne.politics.Wars;
 import fr.kodistan.interregne.terrain.AncreSol;
 import fr.kodistan.interregne.walls.Terrain;
 import fr.kodistan.interregne.walls.WallBlocks;
@@ -81,6 +83,8 @@ public final class Effondrement extends SavedData
     private static final int SURSIS = 100;
     /** How long a player back in the world settles before the recap opens. */
     private static final int PRESENT = 60;
+    /** Recaps kept for a player who is away. */
+    private static final int GARDES = 3;
     private static final int CHUTES_MAX = 32;
     private static final int CHUTE_TICKS = 14;
     private static final double VUE = 160;
@@ -153,6 +157,11 @@ public final class Effondrement extends SavedData
             if (b.getBuildingLevel() < 1)
             {
                 continue;
+            }
+            if (b instanceof fr.kodistan.interregne.region.BuildingDepotRegional depot)
+            {
+                // Its hidden motor is in no plan: nothing below would take it down
+                fr.kodistan.interregne.region.DepotDecor.retirer(level, depot);
             }
             final BoundingBox boite = batiment(level, b, b == hotel ? 0 : debut, pas);
             if (boite != null)
@@ -345,19 +354,22 @@ public final class Effondrement extends SavedData
     // --- The fall ---
 
     /**
-     * The recap of the taken rival, one per winner: it opens once there is nothing left to watch fall, and waits, saved, for
-     * a player who left meanwhile.
+     * A recap that waits, saved: the taken rival's, for each winner, until there is nothing left to watch fall; any other war's,
+     * for a member who was away when it ended.
      */
     private static final class Bilan
     {
         private final UUID joueur;
         private final WarRecapPayload recap;
         private int reste;
+        /** The town whose shield the recap tells, to say what is left of it when it opens; {@link WarRules#PERSONNE} for none. */
+        private final int abri;
         /** Ticks since the player is there and alive: a screen sent during the join is closed by the loading one. */
         private int present;
 
-        private Bilan(final UUID joueur, final WarRecapPayload recap, final int reste)
+        private Bilan(final UUID joueur, final WarRecapPayload recap, final int reste, final int abri)
         {
+            this.abri = abri;
             this.joueur = joueur;
             this.recap = recap;
             this.reste = reste;
@@ -365,11 +377,53 @@ public final class Effondrement extends SavedData
     }
 
     private final List<Bilan> bilans = new ArrayList<>();
+    /** « Tutoriel terminé », with the town's name, for the players who still have a recap to read before. */
+    private final Map<UUID, String> fins = new HashMap<>();
+
+    public static void finApresBilan(final MinecraftServer server, final ServerPlayer joueur, final String ville)
+    {
+        final Effondrement data = get(server);
+        data.fins.put(joueur.getUUID(), ville);
+        data.setDirty();
+    }
+
+    /** « Tutoriel terminé » is still to be told to this player, after the recap he has to read. */
+    public static boolean finAttendue(final MinecraftServer server, final UUID joueur)
+    {
+        return get(server).fins.containsKey(joueur);
+    }
+
+    private void annoncerFins(final MinecraftServer server)
+    {
+        final List<ServerPlayer> annonces = new ArrayList<>();
+        fins.entrySet().removeIf(fin -> {
+            final ServerPlayer joueur = server.getPlayerList().getPlayer(fin.getKey());
+            if (joueur == null || bilans.stream().anyMatch(b -> b.joueur.equals(fin.getKey())))
+            {
+                return false;
+            }
+            Tutorial.banner(joueur, "Tutoriel terminé", fin.getValue() + " tient debout ! La suite est facultative.", true);
+            annonces.add(joueur);
+            setDirty();
+            return true;
+        });
+        annonces.forEach(Tutorial::sync);
+    }
 
     public static void bilanApres(final MinecraftServer server, final ServerPlayer joueur, final WarRecapPayload recap)
     {
         final Effondrement data = get(server);
-        data.bilans.add(new Bilan(joueur.getUUID(), recap, ATTENTE + DUREE + 40));
+        data.bilans.add(new Bilan(joueur.getUUID(), recap, ATTENTE + DUREE + 40, WarRules.PERSONNE));
+        data.setDirty();
+    }
+
+    /** This player is away: he reads it once back. Only his last {@link #GARDES} are kept. */
+    public static void bilanAuRetour(final MinecraftServer server, final UUID joueur, final WarRecapPayload recap, final int abri)
+    {
+        final Effondrement data = get(server);
+        data.bilans.add(new Bilan(joueur, recap, 0, abri));
+        final List<Bilan> siens = data.bilans.stream().filter(b -> b.joueur.equals(joueur)).toList();
+        data.bilans.removeAll(siens.subList(0, Math.max(0, siens.size() - GARDES)));
         data.setDirty();
     }
 
@@ -394,7 +448,8 @@ public final class Effondrement extends SavedData
             {
                 return false;
             }
-            PacketDistributor.sendToPlayer(joueur, b.recap);
+            PacketDistributor.sendToPlayer(joueur, b.abri == WarRules.PERSONNE ? b.recap
+              : b.recap.abri(Wars.get(server).shieldLeft(b.abri, server.overworld().getGameTime())));
             return true;
         });
     }
@@ -415,6 +470,7 @@ public final class Effondrement extends SavedData
             return true;
         });
         data.ouvrirBilans(event.getServer());
+        data.annoncerFins(event.getServer());
         for (final Chantier c : List.copyOf(data.chantiers))
         {
             avancer(level, c, tick);
@@ -632,12 +688,16 @@ public final class Effondrement extends SavedData
             final CompoundTag t = new CompoundTag();
             t.putUUID("joueur", b.joueur);
             t.putInt("reste", b.reste);
+            t.putInt("abri", b.abri);
             final RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), (RegistryAccess) provider);
             WarRecapPayload.STREAM_CODEC.encode(buf, b.recap);
             t.putByteArray("recap", ByteBufUtil.getBytes(buf));
             attendent.add(t);
         }
         tag.put("bilans", attendent);
+        final CompoundTag termines = new CompoundTag();
+        fins.forEach((joueur, ville) -> termines.putString(joueur.toString(), ville));
+        tag.put("fins", termines);
         return tag;
     }
 
@@ -680,6 +740,8 @@ public final class Effondrement extends SavedData
             c.age = t.getInt("age");
             data.chantiers.add(c);
         }
+        final CompoundTag termines = tag.getCompound("fins");
+        termines.getAllKeys().forEach(joueur -> data.fins.put(UUID.fromString(joueur), termines.getString(joueur)));
         final ListTag attendent = tag.getList("bilans", Tag.TAG_COMPOUND);
         for (int i = 0; i < attendent.size(); i++)
         {
@@ -687,7 +749,7 @@ public final class Effondrement extends SavedData
             try
             {
                 data.bilans.add(new Bilan(t.getUUID("joueur"), WarRecapPayload.STREAM_CODEC.decode(
-                  new RegistryFriendlyByteBuf(Unpooled.wrappedBuffer(t.getByteArray("recap")), (RegistryAccess) provider)), t.getInt("reste")));
+                  new RegistryFriendlyByteBuf(Unpooled.wrappedBuffer(t.getByteArray("recap")), (RegistryAccess) provider)), t.getInt("reste"), t.getInt("abri")));
             }
             catch (final RuntimeException ex)
             {

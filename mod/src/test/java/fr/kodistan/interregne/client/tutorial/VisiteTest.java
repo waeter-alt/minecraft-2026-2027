@@ -54,7 +54,7 @@ class VisiteTest
     @Test
     void theAssaultIsReadOnItsBar()
     {
-        final String barre = "⚔ Assaut sur Grisemont — 4:59 · prise des ruines 12 %";
+        final String barre = "⚔ Bataille à Grisemont — 4:59 · prise des ruines 12 %";
         assertTrue(Visite.assaut(barre));
         assertTrue(Visite.assautSur(barre, "Grisemont"));
         assertFalse(Visite.assautSur(barre, "Gris"), "un nom qui commence pareil");

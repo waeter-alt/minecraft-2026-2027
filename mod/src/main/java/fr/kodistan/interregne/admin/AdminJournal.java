@@ -118,7 +118,7 @@ public final class AdminJournal extends SavedData
         safely(() -> {
             final MinecraftServer server = server();
             get(server).add(server, AdminJournalPayload.GUERRE_DECLAREE, attacker, defender, 0,
-              townName(server, attacker) + " déclare la guerre à " + townName(server, defender));
+              townName(server, attacker) + " attaque " + townName(server, defender));
         });
     }
 

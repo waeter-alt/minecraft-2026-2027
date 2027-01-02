@@ -346,7 +346,7 @@ public final class InstantBuilder
         {
             return "L'hôtel de ville ne se démolit pas.";
         }
-        return fr.kodistan.interregne.war.WarAssaults.hasAssault(colony) ? "Impossible de démolir pendant un assaut." : null;
+        return fr.kodistan.interregne.war.WarAssaults.hasAssault(colony) ? "Impossible de démolir pendant une bataille." : null;
     }
 
     /**

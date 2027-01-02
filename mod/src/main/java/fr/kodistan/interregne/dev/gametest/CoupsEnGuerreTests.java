@@ -11,8 +11,9 @@ import com.minecolonies.core.colony.buildings.modules.GuardBuildingModule;
 import com.minecolonies.core.entity.ai.workers.guard.AbstractEntityAIGuard;
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
-import fr.kodistan.interregne.politics.Diplomacy;
+import fr.kodistan.interregne.arena.ArenaDimensions;
 import fr.kodistan.interregne.politics.Wars;
+import fr.kodistan.interregne.pvp.PaixDesVilles;
 import fr.kodistan.interregne.war.AssaultTroop;
 import fr.kodistan.interregne.war.WarAssaults;
 import net.minecraft.core.BlockPos;
@@ -30,11 +31,13 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.entity.player.ArrowLooseEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -67,6 +70,7 @@ public final class CoupsEnGuerreTests
         final ServerPlayer attaquant = joueur(helper, "s16_a", new BlockPos(1, 2, 1));
         final ServerPlayer defenseur = joueur(helper, "s16_d", new BlockPos(LOIN - 2, 2, 39));
         final ServerPlayer passant = joueur(helper, "s16_p", new BlockPos(LOIN - 1, 2, 42));
+        final ServerPlayer ami = joueur(helper, "s16_b", new BlockPos(3, 2, 1));
         final IColony a = AdminTests.town(helper, attaquant, "Coups A " + NEXT.get(), new BlockPos(2, 2, 2));
         final IColony d = AdminTests.town(helper, defenseur, "Coups D " + NEXT.get(), new BlockPos(LOIN, 2, 40));
         final int cx = d.getCenter().getX() >> 4;
@@ -85,7 +89,7 @@ public final class CoupsEnGuerreTests
                 wars.removeColony(ville.getID());
                 IColonyManager.getInstance().deleteColonyByWorld(ville.getID(), false, level);
             }
-            for (final ServerPlayer each : new ServerPlayer[] {attaquant, defenseur, passant})
+            for (final ServerPlayer each : new ServerPlayer[] {attaquant, defenseur, passant, ami})
             {
                 ArenaSessionTests.leave(each);
             }
@@ -94,8 +98,21 @@ public final class CoupsEnGuerreTests
         final AbstractEntityCitizen[] gens = new AbstractEntityCitizen[2];
         helper.runAfterDelay(70, () -> etape(ranger, () -> {
             server.setPvpAllowed(true);
+            a.getPermissions().addPlayer(ami.getUUID(), ami.getGameProfile().getName(), a.getPermissions().getRankOfficer());
+            memeVille(helper, attaquant, ami, "en paix, dans leur ville");
+            final BlockPos dehors = helper.absolutePos(new BlockPos(LOIN / 2 + 10, 2, 20));
+            helper.assertTrue(IColonyManager.getInstance().getColonyByPosFromWorld(level, dehors) == null, "le terrain neutre est dans une ville");
+            List.of(attaquant, ami, defenseur).forEach(p -> p.teleportTo(level, dehors.getX() + 0.5, dehors.getY(), dehors.getZ() + 0.5, 0, 0));
+            memeVille(helper, attaquant, ami, "en paix, hors de toute ville");
+            helper.assertTrue(blesse(defenseur, attaquant) && fleche(attaquant, defenseur) && sort(defenseur, attaquant), "deux villes ne se battent plus hors des villes");
+            final ServerLevel arene = java.util.stream.StreamSupport.stream(server.getAllLevels().spliterator(), false).filter(ArenaDimensions::isArena).findFirst().orElse(null);
+            helper.assertTrue(arene != null, "aucune arène sur ce serveur");
+            helper.assertTrue(!PaixDesVilles.protege(new FakePlayer(arene, attaquant.getGameProfile()), new FakePlayer(arene, ami.getGameProfile())),
+              "deux joueurs d'une même ville ne se battent plus en arène");
+            final BlockPos chezLui = helper.absolutePos(new BlockPos(LOIN - 2, 2, 39));
+            defenseur.teleportTo(level, chezLui.getX() + 0.5, chezLui.getY(), chezLui.getZ() + 0.5, 0, 0);
             final BlockPos devant = helper.absolutePos(new BlockPos(LOIN - 2, 2, 42));
-            attaquant.teleportTo(level, devant.getX() + 0.5, devant.getY(), devant.getZ() + 0.5, 0, 0);
+            List.of(attaquant, ami).forEach(p -> p.teleportTo(level, devant.getX() + 0.5, devant.getY(), devant.getZ() + 0.5, 0, 0));
             for (int i = 0; i < 2; i++)
             {
                 final ICitizenData data = d.getCitizenManager().createAndRegisterCivilianData();
@@ -108,7 +125,7 @@ public final class CoupsEnGuerreTests
                 helper.assertTrue(gens[i] != null, "habitant " + i + " absent du monde");
             }
             final AbstractEntityCitizen garde = gens[0];
-            wars.declare(a.getID(), d.getID(), server.overworld().getGameTime() - Diplomacy.noticeTicks() - 1);
+            GuerreEssai.ouvrir(server, a, d);
 
             helper.assertTrue(d.isCoordInColony(level, attaquant.blockPosition()), "l'attaquant n'est pas sur les terres du défenseur");
             // At war, no assault yet: nothing changes
@@ -136,6 +153,8 @@ public final class CoupsEnGuerreTests
             helper.assertTrue(!refuse(defenseur, attaquant) && blesse(attaquant, defenseur), "le défenseur ne frappe pas l'attaquant");
             helper.assertTrue(fleche(attaquant, defenseur) && fleche(defenseur, attaquant), "une flèche entre joueurs ne blesse pas");
             helper.assertTrue(sort(defenseur, attaquant), "le sort de l'attaquant ne blesse pas le défenseur pendant l'assaut");
+
+            memeVille(helper, attaquant, ami, "en pleine bataille");
 
             // The defender against the assault's troops
             final AssaultTroop troupe = WarAssaults.troopsOf(d).get(0);
@@ -173,6 +192,14 @@ public final class CoupsEnGuerreTests
         final IBuilding tour = ville.getBuildingManager().addNewBuilding(hutte, level);
         tour.setBuildingLevel(1);
         return tour;
+    }
+
+    /** Neither the hand, nor an arrow, nor a spell, either way. */
+    private static void memeVille(final GameTestHelper helper, final ServerPlayer un, final ServerPlayer deux, final String quand)
+    {
+        helper.assertTrue(!blesse(un, deux) && !fleche(un, deux) && !sort(un, deux) && !blesse(deux, un) && !fleche(deux, un) && !sort(deux, un),
+          quand + " : deux joueurs d'une même ville se blessent");
+        helper.assertTrue(PaixDesVilles.protege(un, deux) && PaixDesVilles.protege(deux, un), quand + " : un sort nuisible passe entre deux joueurs d'une même ville");
     }
 
     private static boolean refuse(final ServerPlayer frappeur, final Entity cible)

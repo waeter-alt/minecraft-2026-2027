@@ -109,7 +109,7 @@ public final class WallsNetwork
             }
         });
         Net.toClient(r, HersePayload.TYPE, HersePayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.walls.HerseAnimation.recevoir(p));
-        Net.toClient(r, HerseGuerrePayload.TYPE, HerseGuerrePayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.walls.HerseBandeau.montrer(p.ennemi()));
+        Net.toClient(r, HerseGuerrePayload.TYPE, HerseGuerrePayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.war.BandeauGuerre.portes(p.ennemi()));
         r.playToServer(EtatDemandePayload.TYPE, EtatDemandePayload.STREAM_CODEC, Walls::onEtat);
         Net.toClient(r, EtatPayload.TYPE, EtatPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.walls.ClientWalls.etat(p));
         r.playToServer(WallBuildPayload.TYPE, WallBuildPayload.STREAM_CODEC, Walls::onBuild);

@@ -23,6 +23,8 @@ import fr.kodistan.interregne.client.hut.HutScreen;
 import fr.kodistan.interregne.client.hut.MercenaryScreen;
 import fr.kodistan.interregne.client.hut.RelaisBody;
 import fr.kodistan.interregne.client.hut.StatsScreen;
+import fr.kodistan.interregne.network.DiplomacySyncPayload.Entry;
+import fr.kodistan.interregne.network.DiplomacySyncPayload.Etat;
 import fr.kodistan.interregne.network.IntendanceQuotePayload;
 import fr.kodistan.interregne.network.OpenBankPayload;
 import fr.kodistan.interregne.commerce.Contract;
@@ -84,7 +86,7 @@ import java.util.function.Supplier;
  * <li>{@code catalogue[:<town hall level>[:<category>]]}: the build catalogue, optionally with a faked town hall level.</li>
  * <li>{@code creatif[:<tab id>]}: the creative inventory on one tab, the city's {@code interregne:cite_kit} by default.</li>
  * <li>{@code deplacer}: moving a building, from its sheet to the banner, see {@link Deplacer}.</li>
- * <li>{@code war}: the end-of-war recap, as the winner, the loser, and after a capitulation.</li>
+ * <li>{@code war}: the end-of-war recap, as the winner, the loser, and after a surrender.</li>
  * <li>{@code liaison*}, {@code niveau*}: the Spell Binding Table and the level-up screen, see LiaisonUiShots and
  * NiveauUiShots.</li>
  * <li>{@code arene-respawn}: the arena respawn screen (countdown, spawn map), over the terrain around the player.</li>
@@ -474,6 +476,11 @@ public final class UiScenarios
                 case "maq" -> MaquetteCarte.add(targets, colony);
                 case "barre" -> BarreShots.add(targets, colony);
                 case "camps" -> CampsShots.add(targets, colony);
+                case "signal" ->
+                {
+                    SignalShots.add(targets, colony);
+                    SignalShots.sansBarres(targets);
+                }
                 case "terra" -> TerraShots.add(targets, colony);
                 case "chemin" -> CheminShots.add(targets, colony);
                 case "deplacer" -> Deplacer.add(targets, colony);
@@ -618,16 +625,31 @@ public final class UiScenarios
                 }
                 case "war" -> {
                     // Settled long enough for the title pop and every figure's count-up to finish
-                    targets.add(new Target("war-recap-victory", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.CONQUEST))));
-                    targets.add(new Target("war-recap-defeat", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(false, fr.kodistan.interregne.network.WarRecapPayload.CONQUEST))));
-                    targets.add(new Target("war-recap-capitulation", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.CAPITULATION))));
-                    targets.add(new Target("war-recap-abandon-win", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.ABANDON))));
-                    targets.add(new Target("war-recap-abandon-loss", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(false, fr.kodistan.interregne.network.WarRecapPayload.ABANDON))));
-                    targets.add(new Target("war-recap-reddition-win", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.REDDITION))));
-                    targets.add(new Target("war-recap-reddition-loss", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(false, fr.kodistan.interregne.network.WarRecapPayload.REDDITION))));
-                    targets.add(new Target("war-recap-repousse-loss", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(false, fr.kodistan.interregne.network.WarRecapPayload.REPOUSSE))));
-                    targets.add(new Target("war-recap-defense-aid", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(withAid(fakeRecap(false, fr.kodistan.interregne.network.WarRecapPayload.CONQUEST)))));
-                    targets.add(new Target("war-recap-defense-aid-win", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(withAid(fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.ABANDON)))));
+                    targets.add(new Target("war-recap-victory", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.CONQUETE))));
+                    targets.add(new Target("war-recap-defeat", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(false, fr.kodistan.interregne.network.WarRecapPayload.CONQUETE))));
+                    targets.add(new Target("war-recap-repoussee-win", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.REPOUSSEE))));
+                    targets.add(new Target("war-recap-repoussee-loss", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(false, fr.kodistan.interregne.network.WarRecapPayload.REPOUSSEE))));
+                    targets.add(new Target("war-recap-reddition-attaquante-win", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.REDDITION_ATTAQUANTE))));
+                    targets.add(new Target("war-recap-reddition-attaquante-loss", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(false, fr.kodistan.interregne.network.WarRecapPayload.REDDITION_ATTAQUANTE))));
+                    targets.add(new Target("war-recap-reddition-defenseure-win", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.REDDITION_DEFENSEURE))));
+                    targets.add(new Target("war-recap-reddition-defenseure-loss", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(false, fr.kodistan.interregne.network.WarRecapPayload.REDDITION_DEFENSEURE))));
+                    // Given up on the road: no battle, no figure of one
+                    for (final boolean gagne : new boolean[] {true, false})
+                    {
+                        targets.add(new Target(gagne ? "war-recap-reddition-marche-win" : "war-recap-reddition-marche-loss", 60, () -> {
+                            final var p = fakeRecap(gagne, fr.kodistan.interregne.network.WarRecapPayload.REDDITION_ATTAQUANTE);
+                            fr.kodistan.interregne.client.war.WarRecapScreen.open(new fr.kodistan.interregne.network.WarRecapPayload(p.victory(), p.outcome(), p.winner(), p.loser(),
+                              p.winnerFlag(), p.loserFlag(), 20L * 50, 18, 0, 0, 0, 0, p.tribute(), 0, 0));
+                        }));
+                    }
+                    targets.add(new Target("war-recap-rivale", 60, () -> {
+                        final var p = fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.CONQUETE);
+                        fr.kodistan.interregne.client.war.WarRecapScreen.open(new fr.kodistan.interregne.network.WarRecapPayload(true, p.outcome(), p.winner(), "Sombreval",
+                          p.winnerFlag(), p.loserFlag(), 20L * 140, 11, 3, 5, fr.kodistan.interregne.tutorial.Butin.COURONNES, 4, 0, 50, 0, 0, 0,
+                          fr.kodistan.interregne.tutorial.Butin.CAISSES));
+                    }));
+                    targets.add(new Target("war-recap-defense-aid", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(withAid(fakeRecap(false, fr.kodistan.interregne.network.WarRecapPayload.CONQUETE)))));
+                    targets.add(new Target("war-recap-defense-aid-win", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(withAid(fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.REPOUSSEE)))));
                     targets.add(new Target("war-recap-break", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.BREAK))));
                 }
                 default -> {
@@ -723,86 +745,20 @@ public final class UiScenarios
         {
             if (page.equals("diplomacy"))
             {
-                targets.add(new Target("hub-diplomacy", () -> {
-                    final var fake = new java.util.ArrayList<fr.kodistan.interregne.network.DiplomacySyncPayload.Entry>();
-                    fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(11, "Port-Sombrebois", "Alix", 14, 410, -120, 3, 0, 0, 0));
-                    fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(12, "Haute-Garde", "Brenn", 31, -300, 260, 1, 0, 2, 0));
-                    fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(13, "Les Trois Moulins", "Cassandre", 8, 150, 520, 2, 0, 0, 0));
-                    fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(14, "Val-de-Cendre", "Dorian", 22, -640, -90, 0, 0, 0, 0));
-                    fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(15, "Fort-Écarlate avec un nom très long", "Eloïse", 40, 900, 900, 0, 0, 0, 0));
-                    fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(16, "Rive-Noire", "Fenn", 12, 200, 700, 4, 150, 1, 0));
-                    fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(17, "Mont-Cuivre", "Gaël", 19, -500, 400, 5, 0, 2, 0));
-                    fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(18, "Bourg-Ferrant", "Hugo", 9, 700, -300, 5, 0, 2, 1));
-                    fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(19, "Crête-Grise", "Inès", 15, -200, -800, 7, 0, 1, 2));
-                    fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, 1240L, fake, HUB_INFLUENCE));
-                    ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
-                }));
-                // Wars sit below the fold on the full list: this target shows only them.
-                targets.add(new Target("hub-diplomacy-war", () -> {
-                    final var fake = new java.util.ArrayList<fr.kodistan.interregne.network.DiplomacySyncPayload.Entry>();
-                    fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(16, "Rive-Noire", "Fenn", 12, 200, 700, 4, 150, 1, 0));
-                    fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(17, "Mont-Cuivre", "Gaël", 19, -500, 400, 5, 0, 2, 0));
-                    fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(18, "Bourg-Ferrant", "Hugo", 9, 700, -300, 5, 0, 2, 1));
-                    fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(19, "Crête-Grise", "Inès", 15, -200, -800, 7, 0, 1, 2));
-                    fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(20, "Roc-aux-Corbeaux", "Jade", 27, 380, 610, 6, 240, 1, 0));
-                    // Treasury short of the tribute: shows the grey « Capituler » with have/cost in red.
-                    fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, 320L, fake, HUB_INFLUENCE));
-                    ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
-                }));
-                // Only the wars waged on us, so the « Capituler » buttons are above the fold: payable, then short.
-                for (final long treasury : new long[] {1240L, 320L})
-                {
-                    targets.add(new Target(treasury >= 500L ? "hub-diplomacy-surrender" : "hub-diplomacy-surrender-short", () -> {
-                        final var fake = new java.util.ArrayList<fr.kodistan.interregne.network.DiplomacySyncPayload.Entry>();
-                        fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(19, "Crête-Grise", "Inès", 15, -200, -800, 7, 0, 1, 2));
-                        fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(20, "Roc-aux-Corbeaux", "Jade", 27, 380, 610, 6, 240, 1, 0));
-                        fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, treasury, fake, HUB_INFLUENCE));
-                        ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
-                    }));
-                }
-                // « Exiger la reddition » on the wars suffered: available, then waiting out the attacker's idleness, then troops out
-                for (final String state : new String[] {"ready", "wait", "out"})
-                {
-                    targets.add(new Target("hub-diplomacy-demand-" + state, () -> {
-                        final int seconds = state.equals("ready") ? 0 : state.equals("wait") ? 5 * 3600 + 12 * 60 : -1;
-                        final var fake = new java.util.ArrayList<fr.kodistan.interregne.network.DiplomacySyncPayload.Entry>();
-                        fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(19, "Crête-Grise", "Inès", 15, -200, -800, 7, 0, 1, 0, 0, 0, -1, -1, seconds, "", 0));
-                        fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(20, "Roc-aux-Corbeaux", "Jade", 27, 380, 610, 7, 0, 1, 2, 0, 0, -1, -1,
-                          fr.kodistan.interregne.network.DiplomacySyncPayload.SURRENDER_NO, "", 0));
-                        fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, 1240L, fake, HUB_INFLUENCE));
-                        ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
-                    }));
-                }
-                // « Guerre » without a road: both prices inside, payable then short of couronnes
-                for (final long treasury : new long[] {1240L, 120L})
-                {
-                    targets.add(new Target(treasury >= 300L ? "hub-diplomacy-war" : "hub-diplomacy-war-short", () -> {
-                        final var fake = new java.util.ArrayList<fr.kodistan.interregne.network.DiplomacySyncPayload.Entry>();
-                        fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(41, "Fort-Écarlate avec un nom très long", "Eloïse", 40, 900, 900, 0, 0, 0, 0));
-                        fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(42, "Haute-Garde", "Brenn", 31, -300, 260, 0, 0, 0, 0));
-                        fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(43, "Port-Sombrebois", "Alix", 14, 410, -120, 0, 0, 2, 0));
-                        fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, treasury, fake, HUB_INFLUENCE));
-                        ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
-                    }));
-                }
-                // Assault launcher while another colony holds the defender (grey button, hover says why)
-                targets.add(new Target("hub-diplomacy-locked", () -> {
-                    final var fake = new java.util.ArrayList<fr.kodistan.interregne.network.DiplomacySyncPayload.Entry>();
-                    fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(17, "Mont-Cuivre", "Gaël", 19, -500, 400, 5, 0, 2, 0, 0, 0, -1, -1, -1, "Bourg-Ferrant", 4000));
-                    fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, 1240L, fake, HUB_INFLUENCE));
-                    ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
-                }));
+                // Nothing made up: what the server sends of the other towns of the world
+                targets.add(new Target("hub-diplomacy-vraie", () -> ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0)));
+                diplomatie(targets, colony);
                 // Aide de clan: only allies, so the contingent lines are above the fold. « Remplir » payable (900 of
                 // 1240), then short; a full contingent, an engaged one, and reinforcements kept for us.
                 for (final long treasury : new long[] {1240L, 320L})
                 {
                     targets.add(new Target(treasury >= 900L ? "hub-diplomacy-aid" : "hub-diplomacy-aid-short", () -> {
                         final var fake = new java.util.ArrayList<fr.kodistan.interregne.network.DiplomacySyncPayload.Entry>();
-                        fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(21, "Haute-Garde", "Brenn", 31, -300, 260, 1, 0, 2, 0, 4, 5, -1, -1));
-                        fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(22, "Fort-Écarlate avec un nom très long", "Eloïse", 40, 900, 900, 1, 0, 2, 0, 0, 0, -1, -1));
-                        fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(23, "Port-Sombrebois", "Alix", 14, 410, -120, 1, 0, 2, 0, 3, 0, 7, -1));
-                        fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(24, "Mont-Cuivre", "Gaël", 19, -500, 400, 1, 0, 2, 0, 10, 0, -1, 6));
-                        fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, treasury, 150L, 10, fake, 200L, HUB_INFLUENCE, 300L));
+                        fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(21, "Haute-Garde", "Brenn", 31, -300, 260, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.ALLIEE, 2).aide(4, 5, -1, -1));
+                        fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(22, "Fort-Écarlate avec un nom très long", "Eloïse", 40, 900, 900, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.ALLIEE, 2).aide(0, 0, -1, -1));
+                        fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(23, "Port-Sombrebois", "Alix", 14, 410, -120, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.ALLIEE, 2).aide(3, 0, 7, -1));
+                        fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(24, "Mont-Cuivre", "Gaël", 19, -500, 400, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.ALLIEE, 2).aide(10, 0, -1, 6));
+                        fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, treasury, 150L, 10, fake, 200L, HUB_INFLUENCE));
                         ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
                     }));
                 }
@@ -812,29 +768,20 @@ public final class UiScenarios
                 {
                     targets.add(new Target("hub-diplomacy-road-" + state, () -> {
                         final var fake = new java.util.ArrayList<fr.kodistan.interregne.network.DiplomacySyncPayload.Entry>();
-                        final int none = fr.kodistan.interregne.network.DiplomacySyncPayload.SURRENDER_NO;
                         if (state.startsWith("todo"))
                         {
-                            fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(31, "Fort-Écarlate avec un nom très long", "Eloïse", 40, 900, 900, 1, 0,
-                              fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_NONE, 0, 0, 0, -1, -1, none, "", 0, 1, 0));
-                            fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(32, "Haute-Garde", "Brenn", 31, -300, 260, 1, 0,
-                              fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_STUDYING, 0, 4, 5, -1, -1, none, "", 0, 1, 0));
-                            fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(33, "Port-Sombrebois", "Alix", 14, 410, -120, 1, 0,
-                              fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_BUILDING, 0, 3, 0, -1, -1, none, "", 0, 1, 0));
+                            fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(31, "Fort-Écarlate avec un nom très long", "Eloïse", 40, 900, 900, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.ALLIEE, fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_NONE));
+                            fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(32, "Haute-Garde", "Brenn", 31, -300, 260, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.ALLIEE, fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_STUDYING).aide(4, 5, -1, -1));
+                            fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(33, "Port-Sombrebois", "Alix", 14, 410, -120, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.ALLIEE, fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_BUILDING).aide(3, 0, -1, -1));
                         }
                         else
                         {
-                            fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(34, "Mont-Cuivre", "Gaël", 19, -500, 400, 1, 0,
-                              fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_READY, 0, 10, 0, -1, -1, none, "", 0, 3, 0));
-                            fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(35, "Fort-Écarlate avec un nom très long", "Eloïse", 40, 900, 900, 1, 0,
-                              fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_IMPOSSIBLE, 0, 0, 0, -1, -1, none, "", 0, 1,
-                              fr.kodistan.interregne.routes.AllianceRoad.WHY_NO_PATH));
-                            fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(36, "Rive-Lointaine", "Fenn", 12, 2900, 700, 1, 0,
-                              fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_IMPOSSIBLE, 0, 0, 0, -1, -1, none, "", 0, 1,
-                              fr.kodistan.interregne.routes.AllianceRoad.WHY_TOO_FAR));
+                            fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(34, "Mont-Cuivre", "Gaël", 19, -500, 400, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.ALLIEE, fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_READY).route(3, 0).aide(10, 0, -1, -1));
+                            fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(35, "Fort-Écarlate avec un nom très long", "Eloïse", 40, 900, 900, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.ALLIEE, fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_IMPOSSIBLE).route(1, fr.kodistan.interregne.routes.AllianceRoad.WHY_NO_PATH));
+                            fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(36, "Rive-Lointaine", "Fenn", 12, 2900, 700, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.ALLIEE, fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_IMPOSSIBLE).route(1, fr.kodistan.interregne.routes.AllianceRoad.WHY_TOO_FAR));
                         }
-                        fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L,
-                          state.equals("todo-short") ? 120L : 1240L, 150L, 10, fake, 200L, HUB_INFLUENCE, 300L));
+                        fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3,
+                          state.equals("todo-short") ? 120L : 1240L, 150L, 10, fake, 200L, HUB_INFLUENCE));
                         ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
                     }));
                 }
@@ -845,15 +792,15 @@ public final class UiScenarios
                 // The war banner and « Tout reconstruire » after an assault: only players' walls pierced, then everything at once
                 final String key = fr.kodistan.interregne.economy.RegionalTreasury.keyOf(colony.getDimension(), colony.getID());
                 targets.add(new Target("hub-overview-murs", () -> {
-                    fr.kodistan.interregne.client.war.ClientWarRuins.put(new fr.kodistan.interregne.network.WarRuinsSyncPayload(key, 0, 0, false, 0, 12, 1));
+                    fr.kodistan.interregne.client.war.ClientWarRuins.put(new fr.kodistan.interregne.network.WarRuinsSyncPayload(key, List.of(), 0, false, 0, 12, 1));
                     ColonyHubScreen.openDev(colony.getTownHall(), page, 0);
                 }));
                 targets.add(new Target("hub-overview-guerre", () -> {
-                    fr.kodistan.interregne.client.war.ClientWarRuins.put(new fr.kodistan.interregne.network.WarRuinsSyncPayload(key, 2, 8, true, 40, 137, 2));
+                    fr.kodistan.interregne.client.war.ClientWarRuins.put(new fr.kodistan.interregne.network.WarRuinsSyncPayload(key, List.of(BlockPos.ZERO, BlockPos.ZERO.above()), 8, true, 40, 137, 2));
                     ColonyHubScreen.openDev(colony.getTownHall(), page, 0);
                 }));
                 targets.add(new Target("hub-overview", () -> {
-                    fr.kodistan.interregne.client.war.ClientWarRuins.put(new fr.kodistan.interregne.network.WarRuinsSyncPayload(key, 0, 0, false, 0, 0, 0));
+                    fr.kodistan.interregne.client.war.ClientWarRuins.put(new fr.kodistan.interregne.network.WarRuinsSyncPayload(key, List.of(), 0, false, 0, 0, 0));
                     ColonyHubScreen.openDev(colony.getTownHall(), page, 0);
                 }));
                 continue;
@@ -871,6 +818,117 @@ public final class UiScenarios
                 }));
             }
         }
+    }
+
+    /** Every state of a town on the Diplomatie page, then the windows « Attaquer » and of the war, each from both sides. */
+    private static void diplomatie(final List<Target> targets, final IColonyView colony)
+    {
+        // The mock-up's five towns, one state each
+        targets.add(new Target("hub-diplomacy", () -> {
+            villes(colony, 1240L, ville(11, "Morteval", Etat.RECUE), ville(12, "Corbière", Etat.NEUTRE), revanche(ville(13, "Malbourg", Etat.NEUTRE), 42 * 60),
+              ville(14, "Sombreval", Etat.ALLIEE), ville(15, "Noirval", Etat.PROTEGEE).protegee(4800));
+            ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
+        }));
+        targets.add(new Target("hub-diplomacy-longs", () -> {
+            villes(colony, 1240L, ville(11, LONG, Etat.RECUE), ville(12, LONG, Etat.PROPOSEE), revanche(ville(13, LONG, Etat.NEUTRE).prix(0, 300), 3600),
+              ville(15, LONG, Etat.PROTEGEE).protegee(7200));
+            ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
+        }));
+        targets.add(new Target("hub-diplomacy-war", () -> {
+            villes(colony, 1240L, ville(11, "Corbière", Etat.MARCHE).enGuerre(162, true, 9, 310), ville(12, LONG, Etat.MARCHE).enGuerre(95, false, 12, 310),
+              ville(13, "Malbourg", Etat.BATAILLE).enGuerre(0, true, 7, 310), ville(14, "Noirval", Etat.BATAILLE).enGuerre(0, false, 12, 310));
+            ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
+        }));
+        targets.add(new Target("hub-diplomacy-rompre", () -> {
+            villes(colony, 1240L, ville(14, "Sombreval", Etat.ALLIEE), ville(12, "Corbière", Etat.PROPOSEE));
+            ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 14);
+        }));
+        targets.add(new Target("hub-diplomacy-vide", () -> {
+            villes(colony, 1240L);
+            ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
+        }));
+
+        attaquer(targets, colony, "attaquer", 8, 5, 430L, ville(12, "Corbière", Etat.NEUTRE).prix(20, 0));
+        attaquer(targets, colony, "attaquer-route", 8, 5, 1240L, ville(12, LONG, Etat.NEUTRE).prix(20, 300));
+        attaquer(targets, colony, "attaquer-manque", 8, 5, 120L, ville(12, "Corbière", Etat.NEUTRE).prix(200, 300));
+        attaquer(targets, colony, "attaquer-gratuit", 8, 0, 430L, revanche(ville(12, "Malbourg", Etat.NEUTRE).prix(0, 0), 42 * 60));
+        attaquer(targets, colony, "attaquer-sans-garde", 0, 0, 0L, ville(12, "Corbière", Etat.NEUTRE).prix(20, 0));
+        attaquer(targets, colony, "attaquer-protegee", 8, 5, 430L, ville(12, "Noirval", Etat.PROTEGEE).protegee(4800));
+        attaquer(targets, colony, "attaquer-deja", 8, 5, 430L, ville(12, "Corbière", Etat.NEUTRE).prix(20, 0), ville(13, LONG, Etat.BATAILLE).enGuerre(0, true, 7, 107));
+
+        marche(targets, colony, "marche", false, ville(12, "Corbière", Etat.MARCHE).enGuerre(128, true, 13, 107));
+        marche(targets, colony, "marche-rendre", true, ville(12, LONG, Etat.MARCHE).enGuerre(40, true, 2, 12_345));
+        // The ground still loading at the hour: the clock stays at 0:00
+        marche(targets, colony, "marche-report", false, ville(12, "Corbière", Etat.MARCHE).enGuerre(0, true, 13, 107));
+        marche(targets, colony, "marche-attaque", false, ville(12, "Corbière", Etat.MARCHE).enGuerre(128, false, 13, 107));
+        marche(targets, colony, "marche-attaque-rendre", true, ville(12, LONG, Etat.MARCHE).enGuerre(40, false, 13, 107));
+        marche(targets, colony, "bataille", false, ville(12, "Corbière", Etat.BATAILLE).enGuerre(0, true, 7, 107));
+        marche(targets, colony, "bataille-attaque", false, ville(12, LONG, Etat.BATAILLE).enGuerre(0, false, 12, 107));
+        // The countdown under the key of the town
+        targets.add(new Target("hud-marche", 0, () -> {
+            villes(colony, 430L, ville(12, "Corbière", Etat.MARCHE).enGuerre(128, false, 13, 107));
+            Minecraft.getInstance().setScreen(null);
+        }, java.util.Objects::isNull));
+    }
+
+    private static final String LONG = "Fort-Écarlate avec un nom très long";
+
+    private static Entry ville(final int id, final String nom, final Etat etat)
+    {
+        return new Entry(id, nom, "Alix", 14, 410, -120, etat, fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_READY).enGuerre(0, false, 0, 107);
+    }
+
+    /** A town that plundered this one's caravan: free to attack for so long. */
+    private static Entry revanche(final Entry e, final int secondes)
+    {
+        return new Entry(e.id(), e.name(), e.owner(), e.citizens(), e.x(), e.z(), e.etat(), 0, 0, false, 0, secondes, e.tributSiPerdu(), 0, e.prixRoute(), e.roadState(),
+          e.roadLevel(), e.roadWhy(), 0, 0, -1, -1, e.banniere());
+    }
+
+    private static void attaquer(final List<Target> targets, final IColonyView colony, final String nom, final int legionnaires, final int archeres, final long tresor,
+      final Entry... villes)
+    {
+        targets.add(new Target(nom, 20, () -> {
+            villes(colony, legionnaires, archeres, tresor, villes);
+            fr.kodistan.interregne.client.hut.guerre.AttaquerScreen.ouvrir(colony, villes[0], null);
+        }));
+    }
+
+    private static void marche(final List<Target> targets, final IColonyView colony, final String nom, final boolean rendre, final Entry guerre)
+    {
+        targets.add(new Target(nom, 20, () -> {
+            villes(colony, 430L, guerre);
+            fr.kodistan.interregne.client.hut.guerre.MarcheScreen.ouvrir(colony, guerre, null);
+            if (rendre && Minecraft.getInstance().screen instanceof fr.kodistan.interregne.client.hut.guerre.MarcheScreen ecran)
+            {
+                ecran.devConfirmer();
+            }
+        }));
+    }
+
+    private static void villes(final IColonyView colony, final long tresor, final Entry... villes)
+    {
+        villes(colony, 6, 3, tresor, villes);
+    }
+
+    private static void villes(final IColonyView colony, final int legionnaires, final int archeres, final long tresor, final Entry... villes)
+    {
+        DevOverrides.purse = 0L;
+        DevOverrides.influence = HUB_INFLUENCE;
+        fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), legionnaires, archeres, tresor, 150L, 10,
+          java.util.Arrays.stream(villes).map(ville -> ville.banniere(drapeau(ville.id()))).toList(), 200L, HUB_INFLUENCE));
+    }
+
+    /** A banner with our own charges, as the founding menu makes them. */
+    private static net.minecraft.world.level.block.entity.BannerPatternLayers drapeau(final int id)
+    {
+        final var motifs = Minecraft.getInstance().level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BANNER_PATTERN);
+        final net.minecraft.world.item.DyeColor[] couleurs = net.minecraft.world.item.DyeColor.values();
+        final String[] charges = {"dragon", "region_pierre", "region_minerai", "couronne", "chaines"};
+        return new net.minecraft.world.level.block.entity.BannerPatternLayers.Builder()
+          .add(motifs.getHolderOrThrow(net.minecraft.world.level.block.entity.BannerPatterns.BASE), couleurs[(id * 5 + 2) % 16])
+          .add(motifs.getHolderOrThrow(net.minecraft.world.level.block.entity.BannerPatterns.HALF_HORIZONTAL), couleurs[(id * 3 + 7) % 16])
+          .add(motifs.getHolderOrThrow(fr.kodistan.interregne.heraldry.Heraldry.pattern(charges[id % charges.length])), couleurs[(id * 7) % 16]).build();
     }
 
     private static void intendance(final String state, final int id)
@@ -1676,8 +1734,24 @@ public final class UiScenarios
         blocks.put("relais-refus", () -> relais(colony, null, 1, 2, 20, "L'entrepôt n'a pas assez de caisses de bois.", List.of(), cid -> List.of(), tiers, 0));
         blocks.put("garnison", () -> ownBody(colony, "combatacademy", null, b -> HutBodies.preview(
           new fr.kodistan.interregne.garrison.GarrisonStatePayload(b.getColony().getID(), 0, 3, 220, 5_000, 4, 7, 12, ""))));
+        for (final String ecole : new String[] {"combatacademy", "archery"})
+        {
+            // Put in place by /garnison poser, at level 1 to 4 for « Au niveau suivant »
+            blocks.put("garnison-aide-" + ecole, () -> fr.kodistan.interregne.client.hut.HelpScreen.open(firstOfEachType(colony).get(ecole), null));
+        }
         blocks.put("garnison-chere", () -> ownBody(colony, "combatacademy", null, b -> HutBodies.preview(
           new fr.kodistan.interregne.garrison.GarrisonStatePayload(b.getColony().getID(), 0, 5, 550, 140, 9, 11, 16, ""))));
+        for (final String ecole : new String[] {"combatacademy", "archery", "guardtower"})
+        {
+            blocks.put("ruine-" + ecole, () -> {
+                final String key = fr.kodistan.interregne.economy.RegionalTreasury.keyOf(colony.getDimension(), colony.getID());
+                fr.kodistan.interregne.client.war.ClientWarRuins.put(new fr.kodistan.interregne.network.WarRuinsSyncPayload(key,
+                  List.of(firstOfEachType(colony).get(ecole).getPosition()), 4, false, 0, 0, 0));
+                apresCapture(() -> fr.kodistan.interregne.client.war.ClientWarRuins.put(new fr.kodistan.interregne.network.WarRuinsSyncPayload(key, List.of(), 0, false, 0, 0, 0)));
+                ownBody(colony, ecole, null, b -> HutBodies.preview(
+                  new fr.kodistan.interregne.garrison.GarrisonStatePayload(b.getColony().getID(), "archery".equals(ecole) ? 1 : 0, 3, 220, 5_000, 4, 7, 12, "")));
+            });
+        }
         blocks.put("garnison-pleine", () -> ownBody(colony, "archery", null, b -> HutBodies.preview(
           new fr.kodistan.interregne.garrison.GarrisonStatePayload(b.getColony().getID(), 1, 2, 120, 5_000, 6, 12, 12,
             "Plus de place dans la garnison : construisez une tour de garde ou agrandissez la caserne."))));
@@ -1785,7 +1859,7 @@ public final class UiScenarios
     private static fr.kodistan.interregne.network.WarRecapPayload withAid(final fr.kodistan.interregne.network.WarRecapPayload p)
     {
         return new fr.kodistan.interregne.network.WarRecapPayload(p.victory(), p.outcome(), p.winner(), p.loser(), p.winnerFlag(), p.loserFlag(), p.durationTicks(),
-          p.assaults(), p.sent(), p.lost(), p.destroyed(), p.loot(), p.fallen(), p.tribute(), p.influence(), p.shieldTicks(), 14, 5);
+          p.sent(), p.lost(), p.destroyed(), p.loot(), p.fallen(), p.tribute(), p.influence(), p.shieldTicks(), 14, 5, 0);
     }
 
     private static fr.kodistan.interregne.network.WarRecapPayload fakeRecap(final boolean victory, final int outcome)
@@ -1797,17 +1871,15 @@ public final class UiScenarios
         final var blue = new net.minecraft.world.level.block.entity.BannerPatternLayers.Builder()
           .add(patterns.getHolderOrThrow(net.minecraft.world.level.block.entity.BannerPatterns.STRIPE_CENTER), net.minecraft.world.item.DyeColor.BLUE)
           .add(patterns.getHolderOrThrow(net.minecraft.world.level.block.entity.BannerPatterns.TRIANGLE_TOP), net.minecraft.world.item.DyeColor.YELLOW).build();
-        // The winner is always the attacker: sent / lost are its troops, destroyed / loot / fallen the loser's losses
+        // sent / lost are the attacker's troops, destroyed / loot / fallen the defender's losses
         if (outcome == fr.kodistan.interregne.network.WarRecapPayload.BREAK)
         {
             return new fr.kodistan.interregne.network.WarRecapPayload(victory, outcome, "Hautebrume-sur-Loire", "Valdorée", red, blue,
-              0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+              0, 0, 0, 0, 0, 0, 0, 0, 0);
         }
-        final boolean capitulation = outcome == fr.kodistan.interregne.network.WarRecapPayload.CAPITULATION
-                                       || outcome == fr.kodistan.interregne.network.WarRecapPayload.REDDITION
-                                       || outcome == fr.kodistan.interregne.network.WarRecapPayload.REPOUSSE;
+        final boolean conquete = outcome == fr.kodistan.interregne.network.WarRecapPayload.CONQUETE;
         return new fr.kodistan.interregne.network.WarRecapPayload(victory, outcome, "Hautebrume-sur-Loire", "Valdorée", red, blue,
-          20L * 60 * 72, capitulation ? 2 : 4, 38, 11, capitulation ? 3 : 7, 18_450, 9, capitulation ? 25_000 : 0,
+          20L * 60 * 9, 18, 11, conquete ? 7 : 3, conquete ? 18_450 : 2_300, 9, conquete ? 0 : 25_000,
           120, 20L * 60 * 60 * 2);
     }
 

@@ -1,0 +1,23 @@
+# Sans client : la ville sans muraille, attaquée par des archères de niveau 3 qui tirent à 24 blocs ; les gardes repliés vont-ils les chercher ?
+monde
+serveur-start
+rcon war banc charger true
+rcon garnison poser $A academie 3
+rcon garnison poser $A tir 3
+rcon garnison poser $A caserne 1
+rcon war banc garnison $A $GARDES_LEG $GARDES_ARC 3
+ok-rcon ^Garnison :: garnison complète
+rcon war banc charger $CHARGER
+dors 30
+marque
+heure LANCE
+rcon war banc attaque $D $A $LEG $ARC 90 3
+ok-rcon ^Troupes en marche :: troupes envoyées
+attends 90 \[défense\] .* RASSEMBLEMENT :: les gardes se rassemblent
+attends 150 \[bataille\] début .*heure=(?P<DEBUT>\d+) :: bataille commencée
+attends 300 \[bataille\] repli :: la défense se replie
+attends 780 \[bataille\] fin .*heure=(?P<FIN>\d+) :: bataille finie d'elle-même
+attends 10 \[bataille\] résumé :: relevé des positions écrit
+fenetre bataille $LANCE $FIN
+serveur-stop
+ticks

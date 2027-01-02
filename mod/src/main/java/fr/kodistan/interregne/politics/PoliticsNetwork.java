@@ -14,6 +14,7 @@ public final class PoliticsNetwork
         Net.toClient(r, InfluenceSyncPayload.TYPE, InfluenceSyncPayload.STREAM_CODEC,
           p -> fr.kodistan.interregne.client.hud.InterregneHud.setInfluence(p.influence(), p.delta(), p.colony()));
         r.playToServer(DiplomacyActionPayload.TYPE, DiplomacyActionPayload.STREAM_CODEC, Alliances::onAction);
+        r.playToServer(AttaquerPayload.TYPE, AttaquerPayload.STREAM_CODEC, Guerres::onAttaquer);
         Net.toClient(r, DiplomacySyncPayload.TYPE, DiplomacySyncPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.hut.ClientDiplomacy.put(p));
     }
 

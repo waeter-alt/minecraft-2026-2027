@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -61,6 +62,8 @@ public class EntLegionnaire extends AssaultTroop implements IMeleeBarbarianEntit
         this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
         this.targetSelector.addGoal(2, new SeekFoeGoal(this, SEEK_RANGE));
     }
+
+    private final Force.Charge charge = new Force.Charge();
 
     /** How far a légionnaire looks for a guard or an enemy player to go after. */
     private static final double SEEK_RANGE = 16.0D;
@@ -139,15 +142,19 @@ public class EntLegionnaire extends AssaultTroop implements IMeleeBarbarianEntit
 
     /**
      * Vanilla melee hits with ATTACK_DAMAGE; the raider damage scaled to the colony lives in MOB_ATTACK_DAMAGE
-     * (what the stock RaiderMeleeAI dealt). Same blow strength as a stock barbarian.
+     * (what the stock RaiderMeleeAI dealt), which {@link Force} sets.
      */
     @Override
     public boolean doHurtTarget(final Entity target)
     {
-        final boolean hit = target.hurt(this.damageSources().mobAttack(this), (float) this.getAttributeValue(RaiderMobUtils.MOB_ATTACK_DAMAGE));
+        final DamageSource source = this.damageSources().mobAttack(this);
+        final float damage = (float) this.getAttributeValue(RaiderMobUtils.MOB_ATTACK_DAMAGE);
+        final boolean hit = target.hurt(source, damage);
         if (hit && target instanceof LivingEntity living)
         {
             living.setLastHurtByMob(this);
+            charge.percuter(this, living);
+            Force.coupLarge(this, living, getTroopLevel(), source, damage);
         }
         return hit;
     }
@@ -161,6 +168,9 @@ public class EntLegionnaire extends AssaultTroop implements IMeleeBarbarianEntit
      */
     private static final class RetaliateGoal extends MeleeAttackGoal
     {
+        /** Kept by the clock: the base forgets it each time the goal starts again. */
+        private long prochainCoup;
+
         private RetaliateGoal(final PathfinderMob troop)
         {
             super(troop, 1.2D, true);
@@ -176,6 +186,30 @@ public class EntLegionnaire extends AssaultTroop implements IMeleeBarbarianEntit
         public boolean canContinueToUse()
         {
             return super.canContinueToUse() && ((AssaultTroop) this.mob).keepsChasing(this.mob.getTarget());
+        }
+
+        @Override
+        public void tick()
+        {
+            final EntLegionnaire troop = (EntLegionnaire) this.mob;
+            if (troop.getTarget() != null)
+            {
+                troop.charge.lancer(troop, troop.getTarget(), troop.getTroopLevel());
+            }
+            super.tick();
+        }
+
+        @Override
+        protected void resetAttackCooldown()
+        {
+            super.resetAttackCooldown();
+            prochainCoup = this.mob.level().getGameTime() + Force.CADENCE_MELEE;
+        }
+
+        @Override
+        protected boolean isTimeToAttack()
+        {
+            return this.mob.level().getGameTime() >= prochainCoup;
         }
     }
 }

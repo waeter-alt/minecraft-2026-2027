@@ -22,6 +22,10 @@ config="${mod_id}.spellengine.mixins.json"
 [[mixins]]
 config="${mod_id}.combatroll.mixins.json"
 
+# La défense automatique des villes : à part pour se retirer d'un bloc (docs/defense-automatique.md)
+[[mixins]]
+config="${mod_id}.defense.mixins.json"
+
 [[accessTransformers]]
 file="META-INF/accesstransformer.cfg"
 

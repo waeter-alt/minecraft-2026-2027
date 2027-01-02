@@ -151,9 +151,10 @@ ok-rcon \[(3[5-9]|4[0-9]|5[0-6])\.\d+d, [\d.]+d, 30[45] :: la caravane est sur l
 rcon execute as @e[tag=interregne_caravan,nbt={Tame:1b}] run data merge entity @s {BH_Coat:4}
 
 == L'assaut de la ville 2 sur la ville 1 : le jeu cerne lui-même Luca de rouge chez Duncan
-rcon diplomatie guerre 2 1 true
 rcon war assaut-de 2 1 1 0
-ok-rcon Assaut lancé
+ok-rcon Attaque lancée
+# La bataille commence une fois le terrain chargé et le point de départ trouvé
+1: wait 200
 
 == Les prises, placées par rapport au conducteur
 rcon execute at @e[type=interregne:conducteur,limit=1] run fill ~-3 ~ ~1 ~4 ~2 ~5 air replace #minecraft:replaceable

@@ -40,6 +40,7 @@ public final class Garrison
     /** Ticks after the start before the guards cut off by a crash come home: the colonies' buildings are read by then. */
     private static final int STRANDED_DELAY = 100;
     private static int strandedIn = -1;
+    private static final int RELOGER = 100;
 
     public static final int LEGIONNAIRE = 0;
     public static final int ARCHERE = 1;
@@ -54,17 +55,21 @@ public final class Garrison
      */
     private static final int[] SKILL = {10, 20, 30, 40, 50};
 
-    /*
-     * Troops carry no equipment: their stats are fixed by kind and troop level, the same for every colony. Placeholder
-     * values, to be tuned in playtest. The arrow damage is the base before vanilla multiplies it by the arrow's speed.
-     */
-    private static final double[] MELEE_DAMAGE = {5, 6, 7, 8, 10};
-    private static final double[] ARROW_DAMAGE = {2, 2.5, 3, 3.5, 4};
-    private static final double[][] HEALTH = {{24, 28, 32, 36, 40}, {20, 22, 26, 30, 34}};
-    private static final double[][] ARMOR = {{4, 8, 12, 16, 20}, {2, 4, 6, 8, 12}};
-
     private Garrison()
     {
+    }
+
+    /** Called once at common setup. A dead guard leaves the roster at once: the next citizen takes his number, and MineColonies draws the UUID from it. */
+    public static void subscribe()
+    {
+        com.minecolonies.api.IMinecoloniesAPI.getInstance().getEventBus().subscribe(
+          com.minecolonies.api.eventbus.events.colony.citizens.CitizenDiedModEvent.class, mort -> {
+              final MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+              if (server != null && mort.getCitizen() instanceof ICitizenData garde && garde.getColony() != null)
+              {
+                  GarrisonRoster.get(server).remove(garde.getColony(), garde);
+              }
+          });
     }
 
     /**
@@ -89,24 +94,13 @@ public final class Garrison
         return Math.max(1, troopLevel(colony, kind));
     }
 
-    public static double meleeDamage(final int level)
-    {
-        return MELEE_DAMAGE[clamp(level)];
-    }
+    /** Why a school that fell in a battle recruits nobody; read on its button as well. */
+    public static final String EN_RUINES = "En ruines : aucune recrue avant sa réparation.";
 
-    public static double arrowDamage(final int level)
-    {
-        return ARROW_DAMAGE[clamp(level)];
-    }
-
+    /** Every figure of a soldier is in {@link fr.kodistan.interregne.war.Force}. */
     public static double health(final int kind, final int level)
     {
-        return HEALTH[kind][clamp(level)];
-    }
-
-    public static double armor(final int kind, final int level)
-    {
-        return ARMOR[kind][clamp(level)];
+        return fr.kodistan.interregne.war.Force.vie(kind, level);
     }
 
     public static int skill(final int level)
@@ -243,12 +237,17 @@ public final class Garrison
         // The garrison that defends is the one the colony had before: no topping it up mid-assault (stall rule).
         if (fr.kodistan.interregne.war.WarAssaults.hasAssault(colony))
         {
-            return "Impossible pendant un assaut : la garnison est figée.";
+            return "Impossible pendant une bataille : la garnison est figée.";
         }
         final int level = troopLevel(colony, kind);
         if (level <= 0)
         {
             return kind == ARCHERE ? "Construis d'abord l'Archerie." : "Construis d'abord l'Académie de combat.";
+        }
+        if (colony.getBuildingManager().getBuildings().values().stream().noneMatch(b -> b.getBuildingLevel() > 0
+              && b.getBuildingType().getRegistryName().getPath().equals(hut(kind)) && !fr.kodistan.interregne.war.WarAssaults.isRuined(player.server.overworld(), b.getID())))
+        {
+            return EN_RUINES;
         }
         final GuardBuildingModule module = freePlace(colony, kind);
         if (module == null)
@@ -325,9 +324,51 @@ public final class Garrison
         strandedIn = STRANDED_DELAY;
     }
 
+    /** Bought guards whose tower is gone: paid for, and ready to march, but with no place to guard. */
+    public static List<ICitizenData> sansPoste(final MinecraftServer server, final IColony colony)
+    {
+        final java.util.Set<Integer> loges = new java.util.HashSet<>();
+        for (final IBuilding building : colony.getBuildingManager().getBuildings().values())
+        {
+            building.getModulesByType(GuardBuildingModule.class).forEach(module -> module.getAssignedCitizen().forEach(c -> loges.add(c.getId())));
+        }
+        final List<ICitizenData> gardes = new ArrayList<>();
+        for (final Integer id : GarrisonRoster.get(server).guardsOf(colony).keySet())
+        {
+            final ICitizenData citizen = colony.getCitizenManager().getCivilian(id);
+            if (citizen != null && !loges.contains(id))
+            {
+                gardes.add(citizen);
+            }
+        }
+        return gardes;
+    }
+
+    /** Those guards take the free places left, or the next ones built; never in the middle of a battle. */
+    static void reloger(final MinecraftServer server, final IColony colony)
+    {
+        if (fr.kodistan.interregne.war.WarAssaults.hasAssault(colony))
+        {
+            return;
+        }
+        for (final ICitizenData citizen : sansPoste(server, colony))
+        {
+            final GarrisonRoster.Guard garde = GarrisonRoster.get(server).of(colony, citizen);
+            final GuardBuildingModule place = garde == null || citizen.getWorkBuilding() != null ? null : freePlace(colony, garde.kind());
+            if (place != null && place.assignCitizen(citizen))
+            {
+                InterregneMod.LOGGER.info("[garnison] {} : {} sans poste, logé en {}", colony.getName(), citizen.getName(), place.getBuilding().getPosition().toShortString());
+            }
+        }
+    }
+
     @SubscribeEvent
     public static void onServerTick(final ServerTickEvent.Post event)
     {
+        if (event.getServer().getTickCount() % RELOGER == 0)
+        {
+            IColonyManager.getInstance().getColonies(event.getServer().overworld()).forEach(colony -> reloger(event.getServer(), colony));
+        }
         if (strandedIn < 0 || --strandedIn > 0)
         {
             return;

@@ -328,10 +328,9 @@ wait 60
 ok-log Arène ouverte :: l'arène du jour rouvre (journal du serveur)
 
 == Guerres : fin forcée en plein assaut, bouclier
-rcon diplomatie guerre 1 2 true
 rcon war assaut-de 1 2
-ok-rcon Assaut lancé :: assaut lancé (console)
-wait 60
+ok-rcon Attaque lancée :: assaut lancé (console)
+wait 200
 click onglet Guerres
 wait 40
 screen
@@ -357,9 +356,8 @@ wait 12
 click Confirmer
 waitnote 100 [admin]
 ok \[admin\] ok : Bouclier retiré :: bouclier retiré
-rcon diplomatie guerre 1 2 true
 rcon war assaut-de 1 2
-wait 40
+wait 200
 click Le défenseur gagne
 wait 12
 click Confirmer
@@ -423,16 +421,15 @@ wait 25
 shot j-bandeau
 
 == Serveur : pause avec un assaut, plaque, déconnexion, redémarrage en pause, reprise
-rcon diplomatie guerre 1 2 true
 rcon war assaut-de 1 2
-wait 60
+wait 200
 say /admin
 waitscreen 100 AdminScreen
 wait 10
 click onglet Serveur
 wait 30
 screen
-ok Pause · 1 assaut :: le bouton annonce l'assaut rappelé
+ok Pause · 1 guerre annulée :: le bouton annonce la guerre annulée
 click Pause
 wait 12
 click Confirmer
@@ -441,7 +438,7 @@ ok \[admin\] ok : Jeu en pause :: pause
 rcon war etendard 2
 ok-rcon aucun étendard :: assaut rappelé par la pause
 rcon diplomatie etat 1 2
-ok-rcon en guerre :: la guerre reste déclarée
+ok-rcon aucun lien :: la guerre est annulée par la pause
 close
 wait 40
 shot h-pause-plaque

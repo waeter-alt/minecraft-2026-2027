@@ -101,25 +101,34 @@ public final class Batiments
     }
 
     /**
-     * The war act in the hub (tuto n°2): the rival's line of the Diplomatie
-     * page, its war button and its « Lancer l'assaut » (again, its troops fallen). Frames only: each button says what it does,
-     * and the line says who joins the assault. Its tab first when the hub is on another page.
+     * The war act in the hub (tuto n°2): « Attaquer » on the rival's card of the Diplomatie page, its tab first when the hub
+     * is on another page. Frames only: the button says what it does.
      */
     @Nullable
     static Conseil guerre(final Contexte ctx)
     {
-        final Parcours.Tache tache = ctx.tache();
-        final String bouton = action(tache, Parcours.GUERRE) ? Anchors.DIPLO_WAR
-          : action(tache, Parcours.ASSAUT) || action(tache, Parcours.CONQUETE) && ctx.oui(Cartes.RELANCER) ? Anchors.DIPLO_ASSAULT : null;
-        if (bouton == null)
+        if (!aAttaquer(ctx))
         {
             return null;
         }
-        if (ctx.visible(bouton))
+        if (ctx.visible(Anchors.DIPLO_ATTAQUER))
         {
-            return Conseil.cadre(bouton.equals(Anchors.DIPLO_WAR) ? "diplomatie.guerre" : "diplomatie.assaut", bouton);
+            return Conseil.cadre("diplomatie.attaquer", Anchors.DIPLO_ATTAQUER);
         }
         return ctx.visible(PAGE_DIPLOMATIE) && !"DIPLOMACY".equals(ctx.fait("page", "")) ? Conseil.cadre("hub.page.diplomatie", PAGE_DIPLOMATIE) : null;
+    }
+
+    /** The window « Attaquer » of the rival town: the button that sends the troops. */
+    @Nullable
+    public static Conseil attaquer(final Contexte ctx)
+    {
+        return aAttaquer(ctx) && ctx.visible(Anchors.ATTAQUER_VALIDER) ? Conseil.cadre("attaquer.valider", Anchors.ATTAQUER_VALIDER) : null;
+    }
+
+    private static boolean aAttaquer(final Contexte ctx)
+    {
+        final Parcours.Tache tache = ctx.tache();
+        return action(tache, Parcours.ATTAQUE);
     }
 
     /**

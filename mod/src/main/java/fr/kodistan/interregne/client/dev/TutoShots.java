@@ -42,6 +42,7 @@ import fr.kodistan.interregne.network.TutorialSyncPayload;
 import fr.kodistan.interregne.client.tutorial.PremierChevalClient;
 import fr.kodistan.interregne.ecurie.PremierCheval;
 import fr.kodistan.interregne.ecurie.PremierChevalPayload;
+import fr.kodistan.interregne.tutorial.Butin;
 import fr.kodistan.interregne.tutorial.Parcours;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -314,11 +315,25 @@ public final class TutoShots
         // --- The war act (tuto n°2): each task of the card, the rival 300 blocks away ---
         carte(targets, "tuto-carte-repousse", () -> guerre(key, Set.of(), fr.kodistan.interregne.network.RivaleSyncPayload.APPROCHE));
         carte(targets, "tuto-carte-repousse-assaut", () -> guerre(key, Set.of(), fr.kodistan.interregne.network.RivaleSyncPayload.ASSAUT));
+        carte(targets, "tuto-carte-signal", () -> {
+            guerre(key, Set.of(), fr.kodistan.interregne.network.RivaleSyncPayload.ASSAUT);
+            SignalShots.figer(fr.kodistan.interregne.network.SignalDefensePayload.Genre.REPLI, fr.kodistan.interregne.network.SignalDefensePayload.Camp.SIEN);
+            UiScenarios.apresCapture(() -> fr.kodistan.interregne.client.war.BandeauGuerre.figer(null));
+        });
+        carte(targets, "tuto-carte-signal-assaut", () -> {
+            guerre(key, Set.of(), fr.kodistan.interregne.network.RivaleSyncPayload.ASSAUT);
+            CarteHud.forcerBarres(null);
+            final Runnable ranger = SignalShots.barres(Minecraft.getInstance());
+            SignalShots.figer(fr.kodistan.interregne.network.SignalDefensePayload.Genre.REPLI, fr.kodistan.interregne.network.SignalDefensePayload.Camp.SIEN);
+            UiScenarios.apresCapture(() -> {
+                fr.kodistan.interregne.client.war.BandeauGuerre.figer(null);
+                ranger.run();
+            });
+        });
         carte(targets, "tuto-carte-reconstruire", () -> guerre(key, Set.of(), fr.kodistan.interregne.network.RivaleSyncPayload.RECONSTRUIRE));
-        carte(targets, "tuto-carte-declarer", () -> guerre(key, Set.of(Parcours.REPOUSSE), fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE));
-        carte(targets, "tuto-carte-lancer", () -> guerre(key, Set.of(Parcours.REPOUSSE, Parcours.GUERRE), fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE));
+        carte(targets, "tuto-carte-attaquer", () -> guerre(key, Set.of(Parcours.REPOUSSE), fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE));
         carte(targets, "tuto-carte-prendre",
-          () -> guerre(key, Set.of(Parcours.REPOUSSE, Parcours.GUERRE, Parcours.ASSAUT), fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE));
+          () -> guerre(key, Set.of(Parcours.REPOUSSE, Parcours.ATTAQUE), fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE));
         // --- The hard states of the card (tuto-interface, lot A) ---
         final Set<String> debut = Set.of(Parcours.FONDER, Parcours.DIRIGER);
         carte(targets, "tuto-carte-diriger", () -> etat(key, Map.of("townhall", List.of(1)), Set.of(), Set.of(), Set.of(Parcours.FONDER), Parcours.DIRIGER));
@@ -514,22 +529,49 @@ public final class TutoShots
                 apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE, Parcours.DECORE), Parcours.FIN);
                 ColonyHubScreen.open(hall);
             });
-            // The war act on the Diplomatie page: the rival's war button, then its « Lancer l'assaut » at 0/0
+            // The war act: the rival's « Attaquer » on the Diplomatie page, then on its window without a soldier, and its war
             target(targets, "tuto-diplo-onglet", "hub.page.diplomatie", List.of(), () -> {
                 guerre(key, Set.of(Parcours.REPOUSSE), fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE);
-                rivale(rivaleForce, diplomatie(colony, 0, 0));
+                rivale(rivaleForce, diplomatie(colony, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.NEUTRE));
                 ColonyHubScreen.openOn(hall, ColonyHubScreen.Page.OVERVIEW);
             });
-            target(targets, "tuto-diplo-guerre", "diplomatie.guerre", List.of(), () -> {
+            target(targets, "tuto-diplo-attaquer", "diplomatie.attaquer", List.of(), () -> {
                 guerre(key, Set.of(Parcours.REPOUSSE), fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE);
-                rivale(rivaleForce, diplomatie(colony, 0, 0));
+                rivale(rivaleForce, diplomatie(colony, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.NEUTRE));
                 ColonyHubScreen.openOn(hall, ColonyHubScreen.Page.DIPLOMACY);
             });
-            target(targets, "tuto-diplo-assaut", "diplomatie.assaut", List.of(), () -> {
-                guerre(key, Set.of(Parcours.REPOUSSE, Parcours.GUERRE), fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE);
-                rivale(rivaleForce, diplomatie(colony, 5, 0));
+            // Its own attack not repelled yet: the button is off and the card says why
+            target(targets, "tuto-diplo-repousse", null, List.of(), () -> {
+                guerre(key, Set.of(), fr.kodistan.interregne.network.RivaleSyncPayload.ASSAUT);
+                rivale(rivaleForce, diplomatie(colony, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.NEUTRE));
                 ColonyHubScreen.openOn(hall, ColonyHubScreen.Page.DIPLOMACY);
             });
+            target(targets, "tuto-attaquer-valider", "attaquer.valider", List.of(), () -> {
+                guerre(key, Set.of(Parcours.REPOUSSE), fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE);
+                rivale(rivaleForce, diplomatie(colony, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.NEUTRE));
+                fr.kodistan.interregne.client.hut.guerre.AttaquerScreen.ouvrir(colony, diploForce.entries().get(1), null);
+            });
+            // Its crates taken by an attack that failed
+            target(targets, "tuto-attaquer-caisses-prises", null, List.of(), () -> {
+                guerre(key, Set.of(Parcours.REPOUSSE), fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE);
+                rivale(pris(Butin.COURONNES - Butin.PAR_BATIMENT), diplomatie(colony, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.NEUTRE));
+                fr.kodistan.interregne.client.hut.guerre.AttaquerScreen.ouvrir(colony, diploForce.entries().get(1), null);
+            });
+            for (final boolean attaque : new boolean[] {true, false})
+            {
+                target(targets, attaque ? "tuto-marche-rivale" : "tuto-marche-defense", null, List.of(), () -> {
+                    guerre(key, attaque ? Set.of(Parcours.REPOUSSE, Parcours.ATTAQUE) : Set.of(), attaque
+                      ? fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE : fr.kodistan.interregne.network.RivaleSyncPayload.APPROCHE);
+                    final var liste = diplomatie(colony, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.MARCHE);
+                    final var ligne = liste.entries().get(1).enGuerre(fr.kodistan.interregne.network.DiplomacySyncPayload.ATTEND_LE_JOUEUR, attaque, 9, 0);
+                    rivale(rivaleForce, new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 0, 0, 1240L, 150L, 10, List.of(liste.entries().get(0), ligne), 200L, 0L));
+                    fr.kodistan.interregne.client.hut.guerre.MarcheScreen.ouvrir(colony, ligne, null);
+                    if (attaque && mc.screen instanceof fr.kodistan.interregne.client.hut.guerre.MarcheScreen marche)
+                    {
+                        marche.devConfirmer();
+                    }
+                });
+            }
             // The page the pauses are read again from, all their buttons there
             targets.add(new UiScenarios.Target("tuto-page-revoir", SETTLE, () -> {
                 explication(key, "ble", 2);
@@ -625,6 +667,13 @@ public final class TutoShots
             Bandeaux.vider();
             Bandeaux.montrer("Tes habitants sont logés", "+1 caisse de bois", false);
         }));
+        targets.add(new UiScenarios.Target("tuto-bandeau-fin", SETTLE, () -> {
+            final Set<String> faites = new java.util.HashSet<>(Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE, Parcours.DECORE, Parcours.BILAN_ATTENDU));
+            apres(key, faites, Parcours.FIN);
+            mc.setScreen(null);
+            Bandeaux.vider();
+            Bandeaux.montrer("Tutoriel terminé", "Bourg-Épine tient debout ! La suite est facultative.", true);
+        }));
         // The visit of the counters top right, bubble by bubble
         for (int i = 0; i < Visite.etapes(0).size(); i++)
         {
@@ -647,7 +696,7 @@ public final class TutoShots
                 {
                     targets.add(new UiScenarios.Target("tuto-" + quoi.id().replace('.', '-') + "-" + (i + 1) + (regions.size() > 1 ? "-" + region : ""), SETTLE, () -> {
                         explication(key, region, 2);
-                        if (quoi == Explication.GUERRE)
+                        if (quoi == Explication.GUERRE || quoi == Explication.BUTIN)
                         {
                             rivale(sombreval(fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE), null);
                         }
@@ -665,8 +714,33 @@ public final class TutoShots
         {
             targets.add(new UiScenarios.Target("tuto-pause-guerre-1-" + (nom.isEmpty() ? "sans-nom" : "nom-long"), SETTLE, () -> {
                 explication(key, "ble", 2);
-                rivale(new fr.kodistan.interregne.network.RivaleSyncPayload(nom, 0L, fr.kodistan.interregne.network.RivaleSyncPayload.DETRUITE, 0L), null);
+                rivale(new fr.kodistan.interregne.network.RivaleSyncPayload(nom, 0L, fr.kodistan.interregne.network.RivaleSyncPayload.DETRUITE, 0L, true, Butin.COURONNES, Butin.CAISSES), null);
                 ExplicationScreen.montrer(Explication.GUERRE, 0);
+            }));
+        }
+        // What a war brings in: its cards coming one after the other, its crates falling, and a rival without a Dépôt
+        for (int i = 0; i < 3; i++)
+        {
+            final int image = i;
+            targets.add(new UiScenarios.Target("tuto-pause-butin-t" + (i + 1), 4, () -> {
+                explication(key, "ble", 2);
+                rivale(sombreval(fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE), null);
+                ExplicationScreen.montrerA(Explication.BUTIN, image * 1000L);
+            }));
+        }
+        targets.add(new UiScenarios.Target("tuto-pause-butin-sans-depot", SETTLE, () -> {
+            explication(key, "ble", 2);
+            final var sombreval = sombreval(fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE);
+            rivale(new fr.kodistan.interregne.network.RivaleSyncPayload(sombreval.nom(), sombreval.pos(), sombreval.phase(), sombreval.messager(), false, Butin.COURONNES, Butin.CAISSES), null);
+            ExplicationScreen.montrer(Explication.BUTIN, 0);
+        }));
+        // An earlier attack took its crates, then all it had but the Influence
+        for (final int couronnes : new int[] {Butin.COURONNES - 2 * Butin.PAR_BATIMENT, 0})
+        {
+            targets.add(new UiScenarios.Target("tuto-pause-butin-" + (couronnes > 0 ? "caisses-prises" : "tout-pris"), SETTLE, () -> {
+                explication(key, "ble", 2);
+                rivale(pris(couronnes), null);
+                ExplicationScreen.montrer(Explication.BUTIN, 0);
             }));
         }
         // The relay's road already open: no last line. Its cart and the kitchen's belt at four moments of their turn, still running
@@ -890,7 +964,8 @@ public final class TutoShots
         if (r == null)
         {
             // A change of task: the central plate
-            if (boites.isEmpty() && (fr.kodistan.interregne.client.zone.PanneauZone.carteCede() || fr.kodistan.interregne.client.hud.ColonyBanner.carteCede()))
+            if (boites.isEmpty() && (fr.kodistan.interregne.client.zone.PanneauZone.carteCede() || fr.kodistan.interregne.client.hud.ColonyBanner.carteCede()
+                                       || fr.kodistan.interregne.client.war.BandeauGuerre.carteCede()))
             {
                 out.add("    carte effacée le temps de l'enseigne du haut (aucune place libre à cette taille)");
             }
@@ -1066,7 +1141,7 @@ public final class TutoShots
         if (Parcours.FIN.equals(suivi) || suivi.isEmpty())
         {
             // The war act (tuto n°2) comes between the five and the end
-            faites.addAll(Set.of(Parcours.REPOUSSE, Parcours.GUERRE, Parcours.ASSAUT, Parcours.CONQUETE));
+            faites.addAll(Set.of(Parcours.REPOUSSE, Parcours.ATTAQUE, Parcours.CONQUETE));
         }
         if (faites.contains(Parcours.REPOUSSE))
         {
@@ -1135,17 +1210,25 @@ public final class TutoShots
     private static fr.kodistan.interregne.network.RivaleSyncPayload sombreval(final int phase)
     {
         final Minecraft mc = Minecraft.getInstance();
-        return new fr.kodistan.interregne.network.RivaleSyncPayload("Sombreval", mc.player.blockPosition().offset(300, 0, 0).asLong(), phase, mc.player.blockPosition().offset(6, 0, 0).asLong());
+        return new fr.kodistan.interregne.network.RivaleSyncPayload("Sombreval", mc.player.blockPosition().offset(300, 0, 0).asLong(), phase, mc.player.blockPosition().offset(6, 0, 0).asLong(), true,
+          Butin.COURONNES, Butin.CAISSES);
     }
 
-    /** The diplomacy list: another town, and the rival at peace (status 0) or at war with no troops out (5). */
-    private static fr.kodistan.interregne.network.DiplomacySyncPayload diplomatie(final IColonyView colony, final int statut, final int soldats)
+    /** The same after an attack that took its crates and left these Couronnes. */
+    private static fr.kodistan.interregne.network.RivaleSyncPayload pris(final int couronnes)
+    {
+        final var sombreval = sombreval(fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE);
+        return new fr.kodistan.interregne.network.RivaleSyncPayload(sombreval.nom(), sombreval.pos(), sombreval.phase(), sombreval.messager(), false, couronnes, 0);
+    }
+
+    /** The diplomacy list: another town, and the rival in this state. */
+    private static fr.kodistan.interregne.network.DiplomacySyncPayload diplomatie(final IColonyView colony, final fr.kodistan.interregne.network.DiplomacySyncPayload.Etat etat)
     {
         final net.minecraft.core.BlockPos pos = net.minecraft.core.BlockPos.of(rivaleForce.pos());
         final List<fr.kodistan.interregne.network.DiplomacySyncPayload.Entry> lignes = List.of(
-          new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(11, "Port-Sombrebois", "Alix", 14, 410, -120, 0, 0, 0, 0),
-          new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(21, "Sombreval", "", 9, pos.getX(), pos.getZ(), statut, 0, 2, 0));
-        return new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), soldats, 0, 20, 500L, 1240L, lignes, 0L);
+          new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(11, "Port-Sombrebois", "Alix", 14, 410, -120, fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.NEUTRE, 0),
+          new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(21, "Sombreval", "", 9, pos.getX(), pos.getZ(), etat, 2).prix(0, 0));
+        return new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 0, 0, 1240L, 150L, 10, lignes, 200L, 0L);
     }
 
     /** Act 3 done: the war act, these of its actions done, the rival in this phase. */

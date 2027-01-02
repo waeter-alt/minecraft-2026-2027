@@ -240,15 +240,18 @@ public final class SabotageBCaravaneTests
                 fail(helper, contracts, contract, "no escort of two at least on the road (" + before + ")");
                 return;
             }
+            // What a town razed by a neighbouring test left on the ground is not the soldier's
+            final Ground avant = ground(helper);
             killedByRaider(helper, soldier);
             final Ground ground = ground(helper);
+            avant.others().forEach(ground.others()::remove);
             final int after = contract.swordsmenLeft + contract.archersLeft;
             final boolean alive = contracts.byId(contract.id) != null;
             final Entity mule = level.getEntity(contract.puppet);
             final boolean muleAlive = mule != null && mule.isAlive();
             clean(helper, contracts, contract);
-            EcoTests.check(helper, ground.others().isEmpty() && ground.crates() == 0, "a soldier drops nothing, found " + ground.others() + " and " + ground.crates() + " crates");
-            EcoTests.expect(helper, 0, ground.experience(), "experience from a soldier of the escort");
+            EcoTests.check(helper, ground.others().isEmpty() && ground.crates() == avant.crates(), "a soldier drops nothing, found " + ground.others() + " and " + (ground.crates() - avant.crates()) + " crates");
+            EcoTests.expect(helper, avant.experience(), ground.experience(), "experience from a soldier of the escort");
             EcoTests.expect(helper, before - 1, after, "soldiers left");
             EcoTests.check(helper, alive, "the caravan goes on");
             EcoTests.check(helper, muleAlive, "the mule is still there");

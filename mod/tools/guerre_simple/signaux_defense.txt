@@ -1,0 +1,38 @@
+# Un client, du côté de la ville attaquée : les deux appels des gardes vus et entendus à hauteur de joueur (environ 10 min)
+monde
+serveur-start
+rcon war banc charger true
+rcon war banc garnison $D $GARDES_LEG $GARDES_ARC $NIVEAU
+ok-rcon ^Garnison :: garnison complète
+client-start 1
+1: connect localhost:$PORT
+ok connecté :: Duncan rejoint le serveur
+1: wait 100
+1: tuto off
+rcon minecolonies colony setowner $D Duncan
+rcon time set 2000
+rcon gamemode creative Duncan
+rcon item replace entity Duncan weapon.mainhand with minecraft:diamond_sword
+rcon tp Duncan 279 66 -695 90 0
+dors 20
+1: shot avant
+marque
+heure LANCE
+rcon war banc attaque $A $D $LEG $ARC 90
+ok-rcon ^Troupes en marche :: troupes envoyées
+attends 120 \[défense\] .* signal FORMATION :: signal de la formation
+capture 1 formation
+dors 1
+capture 1 formation-suite
+rcon tp Duncan 290 66 -684 -90 -5
+attends 150 \[bataille\] début .*heure=(?P<DEBUT>\d+) :: bataille commencée
+attends 300 \[défense\] .* signal REPLI :: signal du repli
+capture 1 repli
+dors 1
+capture 1 repli-suite
+dors 2
+capture 1 repli-fin
+attends 780 \[bataille\] fin .*heure=(?P<FIN>\d+) :: bataille finie d'elle-même
+attends 10 \[bataille\] résumé :: relevé des positions écrit
+client-quit 1
+serveur-stop

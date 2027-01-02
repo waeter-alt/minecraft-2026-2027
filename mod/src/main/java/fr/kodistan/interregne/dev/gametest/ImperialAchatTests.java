@@ -290,7 +290,7 @@ public final class ImperialAchatTests
         contract.progress = 2.5;
         try
         {
-            contracts.plunder(level, contract, at, id -> id == 9721 ? town : null);
+            contracts.plunder(level, contract, at, id -> id == 9721 ? town : null, null);
             EcoTests.expect(helper, 0, EcoCaravanLossTests.pickUpCrates(helper, at), "nothing drops from an empty caravan");
             EcoTests.expect(helper, 360, treasury.balance(town), "the price goes back to the treasury");
             EcoTests.expect(helper, 40, market.stock(crate), "the crates go back to the Empire's stock");
@@ -325,7 +325,7 @@ public final class ImperialAchatTests
         contract.progress = 2.5;
         try
         {
-            contracts.plunder(level, contract, at, id -> id == 9731 ? town : null);
+            contracts.plunder(level, contract, at, id -> id == 9731 ? town : null, null);
             EcoTests.expect(helper, 4, EcoCaravanLossTests.pickUpCrates(helper, at), "the 4 crates drop where the caravan fell");
             EcoTests.expect(helper, 0, treasury.balance(town), "nothing given back once loaded");
             EcoTests.expect(helper, 36, market.stock(crate), "the Empire keeps its sale");

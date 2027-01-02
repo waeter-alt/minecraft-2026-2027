@@ -214,6 +214,12 @@ public final class CampsSync
         return new Front(defenseur.getID(), true, attaque, defense, places);
     }
 
+    /** The side of this player in an assault of one on the other, begun or on its way. */
+    static Camps.Camp camp(final MinecraftServer server, final IColony attaquant, final IColony defenseur, final ServerPlayer player)
+    {
+        return place(server, attaquant, defenseur, player).camp();
+    }
+
     /** Real members only: MineColonies' isColonyMember also counts a player registered as Neutral or Hostile. */
     private static Place place(final MinecraftServer server, final IColony attaquant, final IColony defenseur, final ServerPlayer player)
     {

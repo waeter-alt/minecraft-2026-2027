@@ -20,6 +20,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BannerPatternLayers;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -45,14 +46,6 @@ public final class Alliances extends SavedData
     public static final int SENT = 2;
     /** The other colony proposed to this one. */
     public static final int RECEIVED = 3;
-    /** This colony declared war, the notice still runs. */
-    public static final int WAR_OUT_NOTICE = 4;
-    /** This colony is at war as the attacker. */
-    public static final int WAR_OUT = 5;
-    /** The other colony declared war on this one, the notice still runs. */
-    public static final int WAR_IN_NOTICE = 6;
-    /** The other colony is at war with this one as the attacker. */
-    public static final int WAR_IN = 7;
 
     private final Set<Long> allied = new HashSet<>();
     /** Proposals as {@code from << 32 | to}. */
@@ -164,10 +157,6 @@ public final class Alliances extends SavedData
             }
             return;
         }
-        if (payload.action() == DiplomacyActionPayload.DECLARE_WAR && !mayAct(colony, player, payload.action()))
-        {
-            player.sendSystemMessage(Component.literal(Membership.REFUSED_WAR).withStyle(net.minecraft.ChatFormatting.RED));
-        }
         if (!colony.getPermissions().isColonyMember(player))
         {
             return;
@@ -177,16 +166,11 @@ public final class Alliances extends SavedData
         {
             final String refusal = switch (payload.action())
             {
-                case DiplomacyActionPayload.LAUNCH_ASSAULT -> WarMarches.start(player.server, colony, other, payload.amount() / 1000, payload.amount() % 1000);
-                case DiplomacyActionPayload.RECALL_TROOPS -> WarMarches.marching(colony.getID(), other.getID())
-                  ? WarMarches.recall(player.server, colony, other.getID())
-                  : WarAssaults.recall(colony, other.getID());
                 case DiplomacyActionPayload.REFILL_AID -> AllyAid.refill(player, colony, other);
                 case DiplomacyActionPayload.TRACE_ROAD -> AllianceRoad.request(player.server, player, colony, other);
                 default -> Diplomacy.apply(player, colony, other, payload.action());
             };
-            if (refusal == null && (payload.action() == DiplomacyActionPayload.LAUNCH_ASSAULT || payload.action() == DiplomacyActionPayload.RECALL_TROOPS
-                                      || payload.action() == DiplomacyActionPayload.REFILL_AID || payload.action() == DiplomacyActionPayload.TRACE_ROAD))
+            if (refusal == null && (payload.action() == DiplomacyActionPayload.REFILL_AID || payload.action() == DiplomacyActionPayload.TRACE_ROAD))
             {
                 broadcast(player.server, colony, other);
             }
@@ -233,7 +217,7 @@ public final class Alliances extends SavedData
 
     static DiplomacySyncPayload syncOf(final MinecraftServer server, final IColony colony, final net.minecraft.server.level.ServerLevel level)
     {
-        final Alliances alliances = get(server);
+        final Wars wars = Wars.get(server);
         final RouteRegistry routes = RouteRegistry.get(server);
         final AllyAid aid = AllyAid.get(server);
         final List<DiplomacySyncPayload.Entry> entries = new ArrayList<>();
@@ -251,23 +235,30 @@ public final class Alliances extends SavedData
             }
             final int me = colony.getID();
             final int you = other.getID();
-            final int[] relation = Diplomacy.relation(server, alliances, me, you);
+            final Wars.War war = wars.entre(me, you);
+            final long now = server.overworld().getGameTime();
+            final PrixAttaque prix = PrixAttaque.pour(server, me, you);
             final int roadWhy = WarRoad.impossible(me, you) ? AllianceRoad.WHY_NO_PATH : AllianceRoad.impossible(me, you);
             final int road = DiplomacySyncPayload.roadState(AllianceRoad.studying(me, you), WarRoad.building(me, you) || AllianceRoad.building(me, you),
               routes.pathBetween(me, you) != null, roadWhy);
             final int roadIndex = routes.roadBetween(me, you);
-            final int campaign = WarMarches.marching(me, you) ? DiplomacySyncPayload.CAMPAIGN_MARCHING
-              : WarAssaults.assaulting(me, you) ? DiplomacySyncPayload.CAMPAIGN_ASSAULTING : DiplomacySyncPayload.CAMPAIGN_NONE;
             entries.add(new DiplomacySyncPayload.Entry(you, other.getName(), other.getPermissions().getOwnerName(),
-              other.getCitizenManager().getCurrentCitizenCount(), other.getCenter().getX(), other.getCenter().getZ(), relation[0], relation[1], road, campaign,
+              other.getCitizenManager().getCurrentCitizenCount(), other.getCenter().getX(), other.getCenter().getZ(), Diplomacy.etat(server, me, you),
+              secondes(wars.shieldLeft(you, now)),
+              war == null || war.etat() == Wars.Etat.BATAILLE ? 0 : war.arrivee() == Wars.SANS_ARRIVEE ? DiplomacySyncPayload.ATTEND_LE_JOUEUR : secondes(war.arrivee() - now),
+              war != null && war.attacker() == me,
+              war == null ? 0 : war.etat() == Wars.Etat.MARCHE ? WarMarches.attendus(server, war.attacker(), war.defender()) : WarAssaults.troopsOf(war.defender() == you ? other : colony).size(),
+              war == null ? secondes(prix.revanche()) : 0, WarRules.tributSiPerdu(server, colony, other), prix.influence(), prix.route(), road, roadIndex >= 0 ? routes.level(roadIndex) : 1, roadWhy,
               aid.reserve(me, you), aid.reserve(you, me), aid.isEngaged(me, you) ? aid.alive(me, you) : -1, aid.isEngaged(you, me) ? aid.alive(you, me) : -1,
-              relation[0] == WAR_IN ? WarRules.surrenderSeconds(server, you, me) : DiplomacySyncPayload.SURRENDER_NO,
-              relation[0] == WAR_OUT ? WarRules.lockHolderName(server, me, you) : "", relation[0] == WAR_OUT ? WarRules.lockSeconds(server, me, you) : 0,
-              roadIndex >= 0 ? routes.level(roadIndex) : 1, roadWhy));
+              other.getColonyFlag() == null ? BannerPatternLayers.EMPTY : other.getColonyFlag()));
         }
         return new DiplomacySyncPayload(colony.getID(), Garrison.available(server, colony, Garrison.LEGIONNAIRE), Garrison.available(server, colony, Garrison.ARCHERE),
-          Config.WAR_DECLARATION_COST.get().intValue(), WarRules.tribute(Config.WAR_TRIBUTE_PERCENT.get(), RegionalTreasury.get(server).balance(colony), 0L), RegionalTreasury.get(server).balance(colony), AllyAid.price(), AllyAid.max(), entries,
-          Config.ALLIANCE_ROAD_COST.get(), Influence.get(server, colony.getID()), Config.WAR_ROAD_COST.get());
+          RegionalTreasury.get(server).balance(colony), AllyAid.price(), AllyAid.max(), entries, Config.ALLIANCE_ROAD_COST.get(), Influence.get(server, colony.getID()));
+    }
+
+    private static int secondes(final long ticks)
+    {
+        return (int) ((Math.max(0, ticks) + 19) / 20);
     }
 
     // Package-private moves for Diplomacy, which holds the rules.
@@ -294,7 +285,7 @@ public final class Alliances extends SavedData
     }
 
     /**
-     * Clears an alliance and any proposal between the two, e.g. when one declares war on the other.
+     * Clears an alliance and any proposal between the two, e.g. when one attacks the other.
      */
     void clearBetween(final int a, final int b)
     {

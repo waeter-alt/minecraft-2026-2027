@@ -62,14 +62,14 @@ public final class RevueTutoTests
     }
 
 
-    /** La rivale prête à être attaquée en représailles : défense gagnée, guerre déclarée. */
+    /** La rivale prête à être attaquée en représailles : défense gagnée, troupes devant elle. */
     private static RivaleData.Entree vengeance(final GameTestHelper helper, final Monde m)
     {
         final RivaleData.Entree e = m.data().entree(m.ville.getID());
         helper.assertTrue(Rivale.fonder(m.level, m.ville, e), "la rivale n'a pas pu être fondée");
         e.phase = RivaleData.VENGEANCE;
-        final String refus = Diplomacy.apply(m.joueur, m.ville, rivale(m, e), DiplomacyActionPayload.DECLARE_WAR);
-        helper.assertTrue(refus == null, "déclaration refusée : " + refus);
+        final String refus = GuerreEssai.attaquer(m.joueur, m.ville, rivale(m, e), 0, 0);
+        helper.assertTrue(refus == null, "attaque refusée : " + refus);
         return e;
     }
 
@@ -81,9 +81,11 @@ public final class RevueTutoTests
             final RivaleData.Entree e = vengeance(helper, m);
             RegionalTreasury.get(m.server).credit(m.ville, 1000);
             final long avant = RegionalTreasury.get(m.server).balance(m.ville);
+            // The march gave way to the assault just repelled
+            fr.kodistan.interregne.war.WarMarches.recall(m.server, m.ville, e.rivale);
             Diplomacy.assaultRepelled(m.server, m.ville, rivale(m, e), true);
             helper.assertTrue(!Wars.get(m.server).between(m.ville.getID(), e.rivale), "la guerre dure après l'assaut repoussé");
-            helper.assertTrue(!actions(m).contains(Parcours.GUERRE) && !actions(m).contains(Parcours.ASSAUT), "la carte ne redemande pas la guerre : " + actions(m));
+            helper.assertTrue(!actions(m).contains(Parcours.ATTAQUE), "la carte ne redemande pas la guerre : " + actions(m));
             helper.assertTrue(RegionalTreasury.get(m.server).balance(m.ville) == avant, "la rivale a pris un tribut");
             redeclarer(helper, m, e);
             helper.succeed();
@@ -92,14 +94,23 @@ public final class RevueTutoTests
     }
 
     @GameTest(template = "empty", batch = "revue_paix", timeoutTicks = 600)
-    public static void paixPendantLaVengeance(final GameTestHelper helper)
+    public static void seRendreALaRivaleNeCouteRien(final GameTestHelper helper)
     {
         final Monde m = monde(helper, "px");
         etape(helper, m, () -> {
             final RivaleData.Entree e = vengeance(helper, m);
-            final String paix = Diplomacy.apply(m.joueur, m.ville, rivale(m, e), DiplomacyActionPayload.MAKE_PEACE);
-            helper.assertTrue(paix == null, "paix refusée : " + paix);
-            helper.assertTrue(!actions(m).contains(Parcours.GUERRE), "la carte ne redemande pas la guerre après la paix");
+            RegionalTreasury.get(m.server).credit(m.ville, 1000);
+            final long avant = RegionalTreasury.get(m.server).balance(m.ville);
+            final long influence = fr.kodistan.interregne.politics.Influence.get(m.server, m.ville.getID());
+            final String refus = Diplomacy.apply(m.joueur, m.ville, rivale(m, e), DiplomacyActionPayload.SE_RENDRE);
+            helper.assertTrue(refus == null, "reddition refusée : " + refus);
+            helper.assertTrue(!Wars.get(m.server).between(m.ville.getID(), e.rivale) && e.phase == RivaleData.VENGEANCE, "la guerre dure, ou phase " + e.phase);
+            helper.assertTrue(!actions(m).contains(Parcours.ATTAQUE), "la carte ne redemande pas l'attaque après la reddition");
+            helper.assertTrue(RegionalTreasury.get(m.server).balance(m.ville) == avant && fr.kodistan.interregne.politics.Influence.get(m.server, m.ville.getID()) == influence,
+              "se rendre à la rivale coûte quelque chose");
+            final long now = m.server.overworld().getGameTime();
+            helper.assertTrue(Wars.get(m.server).shieldLeft(m.ville.getID(), now) == 0 && Wars.get(m.server).shieldLeft(e.rivale, now) == 0, "un bouclier après la reddition du tuto");
+            helper.assertTrue(fr.kodistan.interregne.politics.Influence.get(m.server, e.rivale) == 0, "la rivale gagne de l'Influence");
             redeclarer(helper, m, e);
             helper.succeed();
             m.nettoyer.run();
@@ -116,11 +127,12 @@ public final class RevueTutoTests
             e.phase = RivaleData.DEFENSE;
             final IColony rival = rivale(m, e);
             Diplomacy.victory(m.server, rival, m.ville);
-            final String refus = Diplomacy.apply(m.joueur, m.ville, rival, DiplomacyActionPayload.DECLARE_WAR);
+            final String refus = GuerreEssai.attaquer(m.joueur, m.ville, rival, 0, 0);
             helper.assertTrue(refus != null && refus.contains("Repousse d'abord"), "riposte acceptée avant la défense : " + refus);
             helper.assertTrue(!Wars.get(m.server).declaredBy(m.ville.getID(), rival.getID()), "guerre déclarée malgré le refus");
             // Même par un autre chemin (guerre ouverte par l'Intendance), la rivale prise ne laisse rien d'infaisable
-            Diplomacy.adminDeclare(m.server, m.ville, rival, true);
+            helper.assertTrue(fr.kodistan.interregne.politics.Guerres.attaquerGratuitement(m.server, m.ville, rival) == null, "attaque de l'Intendance refusée");
+            fr.kodistan.interregne.war.WarMarches.recall(m.server, m.ville, rival.getID());
             Diplomacy.victory(m.server, m.ville, rival);
             helper.assertTrue(e.phase == RivaleData.DETRUITE && actions(m).contains(Parcours.REPOUSSE) && actions(m).contains(Parcours.CONQUETE),
               "rivale prise, phase " + e.phase + ", actions " + actions(m));
@@ -129,8 +141,8 @@ public final class RevueTutoTests
         });
     }
 
-    @GameTest(template = "empty", batch = "revue_capitule", timeoutTicks = 600)
-    public static void capitulerDevantLaRivale(final GameTestHelper helper)
+    @GameTest(template = "empty", batch = "revue_se_rendre", timeoutTicks = 600)
+    public static void seRendreQuandLaRivaleAttaque(final GameTestHelper helper)
     {
         final Monde m = monde(helper, "cp");
         etape(helper, m, () -> {
@@ -142,8 +154,8 @@ public final class RevueTutoTests
             helper.assertTrue(assaut == null, "assaut refusé : " + assaut);
             RegionalTreasury.get(m.server).credit(m.ville, 1000);
             final long avant = RegionalTreasury.get(m.server).balance(m.ville);
-            final String refus = Diplomacy.apply(m.joueur, m.ville, rival, DiplomacyActionPayload.CAPITULATE);
-            helper.assertTrue(refus != null, "capitulation acceptée devant la rivale");
+            final String refus = Diplomacy.apply(m.joueur, m.ville, rival, DiplomacyActionPayload.SE_RENDRE);
+            helper.assertTrue(refus != null && refus.contains("repousse son attaque"), "reddition acceptée par la rivale : " + refus);
             helper.assertTrue(RegionalTreasury.get(m.server).balance(m.ville) == avant, "tribut payé à la rivale");
             helper.assertTrue(WarAssaults.hasAssault(m.ville), "l'assaut s'est arrêté");
             helper.succeed();
@@ -303,9 +315,9 @@ public final class RevueTutoTests
 
     private static void redeclarer(final GameTestHelper helper, final Monde m, final RivaleData.Entree e)
     {
-        final String refus = Diplomacy.apply(m.joueur, m.ville, rivale(m, e), DiplomacyActionPayload.DECLARE_WAR);
-        helper.assertTrue(refus == null, "guerre redéclarée refusée : " + refus);
-        helper.assertTrue(actions(m).contains(Parcours.GUERRE), "« guerre » pas recomptée");
+        final String refus = GuerreEssai.attaquer(m.joueur, m.ville, rivale(m, e), 0, 0);
+        helper.assertTrue(refus == null, "nouvelle attaque refusée : " + refus);
+        helper.assertTrue(actions(m).contains(Parcours.ATTAQUE), "« attaque » pas recomptée");
     }
 
     // --- Set-up ---

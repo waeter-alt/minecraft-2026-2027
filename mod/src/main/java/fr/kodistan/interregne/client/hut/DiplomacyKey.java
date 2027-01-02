@@ -21,7 +21,7 @@ import org.lwjgl.glfw.GLFW;
 
 /**
  * The key that opens the player's colony hub from anywhere (G by default), on its Diplomacy tab unless another page is of
- * more use ({@link PageTouche}): an attacker far from home can give up a war, a besieged defender can capitulate, without walking back to a building of their colony.
+ * more use ({@link PageTouche}), and straight on the war when there is one: either side can surrender without walking back to a building of its town.
  * Not K: that is the Skill Tree of the RPG mods (Puffish Skills).
  */
 public final class DiplomacyKey
@@ -71,8 +71,8 @@ public final class DiplomacyKey
     private static boolean attendu(final IColonyView view)
     {
         final fr.kodistan.interregne.network.DiplomacySyncPayload sync = ClientDiplomacy.of(view.getID());
-        return sync != null && sync.entries().stream().anyMatch(e -> e.status() >= fr.kodistan.interregne.politics.Alliances.WAR_OUT_NOTICE
-          || e.status() == fr.kodistan.interregne.politics.Alliances.RECEIVED);
+        return sync != null && sync.entries().stream().anyMatch(e -> e.etat().guerre()
+          || e.etat() == fr.kodistan.interregne.network.DiplomacySyncPayload.Etat.RECUE);
     }
 
     @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
@@ -114,7 +114,19 @@ public final class DiplomacyKey
                         AlertesHud.vue();
                         ColonyHubScreen.openOn(view.getTownHall(), ColonyHubScreen.Page.INTENDANCE);
                     }
-                    case DIPLOMATIE -> ColonyHubScreen.openOn(view.getTownHall(), ColonyHubScreen.Page.DIPLOMACY);
+                    case DIPLOMATIE ->
+                    {
+                        // A war is what he presses the key for: straight to it, its back button leads to the list
+                        final fr.kodistan.interregne.network.DiplomacySyncPayload.Entry guerre = ClientDiplomacy.seuleGuerre(view.getID());
+                        if (guerre != null)
+                        {
+                            fr.kodistan.interregne.client.hut.guerre.MarcheScreen.ouvrir(view, guerre, null);
+                        }
+                        else
+                        {
+                            ColonyHubScreen.openOn(view.getTownHall(), ColonyHubScreen.Page.DIPLOMACY);
+                        }
+                    }
                     case BATIMENT ->
                     {
                         final com.minecolonies.api.colony.buildings.views.IBuildingView batiment = ClientTutorial.building(ClientTutorial.aOuvrir());

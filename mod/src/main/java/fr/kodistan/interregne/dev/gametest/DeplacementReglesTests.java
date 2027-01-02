@@ -288,7 +288,7 @@ public final class DeplacementReglesTests
             assauts.put(cas.ville.getID(), null);
             try
             {
-                cas.refus("Impossible de déplacer pendant un assaut.");
+                cas.refus("Impossible de déplacer pendant une bataille.");
             }
             finally
             {

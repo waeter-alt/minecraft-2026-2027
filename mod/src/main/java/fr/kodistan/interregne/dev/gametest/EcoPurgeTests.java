@@ -53,8 +53,7 @@ public final class EcoPurgeTests
         WarRuinsData.mark(server, key);
         Empire.get(server).deliveredBy(Tithe.colonyKey(gone)).put(Crate.BOIS.id(), 12);
         Alliances.get(server).firstSigning(id, other.getID());
-        Wars.get(server).startLock(id, other.getID(), 0, 1_000_000_000L);
-        Wars.get(server).startLock(other.getID(), id, 0, 1_000_000_000L);
+        Wars.get(server).shield(id, Long.MAX_VALUE);
         TutorialData.get(server).colony(key, "0,0,0");
         Farms.setCrop(server, farm(gone), Farms.Crop.RIZ);
         EcoTests.road(helper, id, other.getID());
@@ -94,7 +93,7 @@ public final class EcoPurgeTests
         EcoTests.check(helper, !WarRuinsData.marked(server, key), "'wall breached' flag kept");
         EcoTests.check(helper, Empire.get(server).deliveredBy(Tithe.colonyKey(gone)).isEmpty(), "tithe deliveries kept");
         EcoTests.check(helper, Alliances.get(server).firstSigning(id, other.getID()), "first-signing mark kept");
-        EcoTests.check(helper, Wars.get(server).lockHolder(other.getID(), 0) < 0 && Wars.get(server).lockHolder(id, 0) < 0, "assault locks kept");
+        EcoTests.check(helper, Wars.get(server).shieldLeft(id, 0) == 0, "war shield kept");
         EcoTests.check(helper, Farms.cropOf(server, farm(gone)) == Farms.Crop.BLE, "farm crop kept");
         final RouteRegistry routes = RouteRegistry.get(server);
         EcoTests.check(helper, routes.hooks(id).isEmpty(), "road ends still hooked to the gone id");

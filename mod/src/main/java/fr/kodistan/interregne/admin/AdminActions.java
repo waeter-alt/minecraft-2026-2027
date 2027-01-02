@@ -224,7 +224,7 @@ public final class AdminActions
                                    : Result.ok(done, AdminRequestPayload.SERVEUR);
             }
             case PLACES -> places(server, town, (int) p.n());
-            case GUERRE_DECLARER -> AdminPilotage.declare(server, town, AdminPilotage.other(server, p.arg()), p.n() == 1);
+            case GUERRE_DECLARER -> AdminPilotage.declare(server, town, AdminPilotage.other(server, p.arg()));
             case GUERRE_OUVRIR -> AdminPilotage.openNow(server, town, AdminPilotage.other(server, p.arg()));
             case ASSAUT_LANCER -> AdminPilotage.launchAssault(server, town, AdminPilotage.other(server, p.arg()));
             case ASSAUT_FINIR -> AdminPilotage.endAssault(town, AdminPilotage.other(server, p.arg()));
@@ -316,7 +316,7 @@ public final class AdminActions
         {
             if (pair[1].getID() == town.getID())
             {
-                return Result.no(town.getName() + " subit un assaut : ses chantiers finissent d'eux-mêmes.");
+                return Result.no(town.getName() + " est attaquée : ses chantiers finissent d'eux-mêmes.");
             }
         }
         return ConstructionManager.finishNow(town, BlockPos.of(anchor)) ? Result.ok("Chantier fini.", AdminRequestPayload.TESTS)

@@ -328,11 +328,11 @@ public final class CaisseOfferteTests
                 int tombees = 0;
                 switch (cas)
                 {
-                    case 0 -> s.contracts.plunder(s.level, contract, at, i -> town);
+                    case 0 -> s.contracts.plunder(s.level, contract, at, i -> town, null);
                     case 1 ->
                     {
                         contract.phase = Contract.RETOUR;
-                        s.contracts.plunder(s.level, contract, at, i -> town);
+                        s.contracts.plunder(s.level, contract, at, i -> town, null);
                         tombees = 1;
                     }
                     case 2 ->

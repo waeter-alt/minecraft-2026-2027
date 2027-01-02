@@ -90,8 +90,6 @@ public final class Cartes
     public static final String RIVALE_PHASE = "rivalePhase";
     /** The rival's messenger, as a target of the arrow. */
     public static final String MESSAGER = "messager";
-    /** Fact: « oui » when the town is at war with it and has no troops out (an assault lost): « Lance l'assaut » again. */
-    public static final String RELANCER = "relancer";
     /** The troops wait before the rival for the player: the assault starts when he gets there. */
     public static final String ATTENDU = "attendu";
     public static final String DIPLOMATIE = "Hôtel de ville › Diplomatie";
@@ -255,6 +253,11 @@ public final class Cartes
         }
         if (suivi.id().equals(Parcours.FIN))
         {
+            if (etat.actions().contains(Parcours.BILAN_ATTENDU))
+            {
+                // The victory is read first, like the big banner
+                return null;
+            }
             final List<Consigne.Pas> idees = new ArrayList<>();
             FIN.forEach(each -> idees.add(new Consigne.Pas(each, Consigne.Etat.IDEE)));
             if (etat.niveau("townhall") >= Parcours.NIVEAU_CUISINE)
@@ -430,7 +433,7 @@ public final class Cartes
                     {
                         texte = "Construis une décoration";
                     }
-                    case Parcours.REPOUSSE, Parcours.GUERRE, Parcours.ASSAUT, Parcours.CONQUETE ->
+                    case Parcours.REPOUSSE, Parcours.ATTAQUE, Parcours.CONQUETE ->
                     {
                         return guerre(ctx, t, vers, icone, pas, ch);
                     }
@@ -584,8 +587,8 @@ public final class Cartes
     }
 
     /**
-     * The war act's tasks. The rival's phase picks the line of « Repousse l'assaut »: coming, under way (no arrow: the
-     * fight is at home), lost (rebuild first, it comes back after). Its troops gone without its town hall taken: launch again.
+     * The war act's tasks. The rival's phase picks the line of « Repousse l'attaque »: coming, under way (no arrow: the
+     * fight is at home), lost (rebuild first, it comes back after). An attack lost brings back « Attaque ».
      */
     private static Consigne guerre(final Contexte ctx, final Parcours.Tache t, @Nullable final Consigne.Cible vers, final Function<String, Consigne.Icone> icone,
       final List<Consigne.Pas> pas, final Chapitre ch)
@@ -600,7 +603,7 @@ public final class Cartes
                 final Consigne.Icone bouclier = icone.apply("bouclier");
                 return switch (ctx.nombre(RIVALE_PHASE))
                 {
-                    case RivaleSyncPayload.ASSAUT -> new Consigne("Repousse l'assaut", "Abats ses soldats, ou tiens jusqu'au bout.", null, bouclier, null, List.of(), null, null,
+                    case RivaleSyncPayload.ASSAUT -> new Consigne("Repousse l'attaque", "Abats ses soldats, ou tiens jusqu'au bout.", null, bouclier, null, List.of(), null, null,
                       null, ch.nom(), ch.faites(), ch.total(), false, ch.pret());
                     case RivaleSyncPayload.RECONSTRUIRE -> new Consigne("Ta ville se relève…", "Sans frais.", null, icone.apply("townhall"), null, List.of(), null, null, null,
                       ch.nom(), ch.faites(), ch.total(), true, ch.pret());
@@ -612,29 +615,18 @@ public final class Cartes
                     case RivaleSyncPayload.SANS_SOLDAT -> new Consigne("Recrute un légionnaire", (nom.isEmpty() ? "Une ville rivale" : nom) + " va attaquer, et tu n'as aucun soldat.", null,
                       icone.apply("combatacademy"), null, List.of(), vers, null, null, ch.nom(), ch.faites(), ch.total(), false, ch.pret());
                     // Posed only once a member stands in his town
-                    default -> new Consigne("Repousse l'assaut", "Une ville rivale va attaquer la tienne.", "Rentre dans ta ville.", bouclier, null, List.of(), vers,
+                    default -> new Consigne("Repousse l'attaque", "Une ville rivale va attaquer la tienne.", "Rentre dans ta ville.", bouclier, null, List.of(), vers,
                       null, null, ch.nom(), ch.faites(), ch.total(), false, ch.pret());
                 };
             }
-            case Parcours.GUERRE ->
+            case Parcours.ATTAQUE ->
             {
-                // The name in the reason: « Déclare la guerre à Sombreval » passed the card's 25 characters
-                return new Consigne("Déclare la guerre", nom.isEmpty() ? null : "Venge-toi de " + nom + ".", null, epee, null, pas, vers, diplomatie, null,
-                  ch.nom(), ch.faites(), ch.total(), false, ch.pret());
-            }
-            case Parcours.ASSAUT ->
-            {
-                // Said here: a town without soldiers would go and recruit first
-                return new Consigne("Lance l'assaut", "Des renforts se joignent à toi.", null, epee, null, pas, vers, diplomatie, null, ch.nom(), ch.faites(),
+                // Its name when the card has room for it. The reinforcements said here: a town without soldiers would go and recruit first
+                return new Consigne(nom.isEmpty() || nom.length() > 17 ? "Attaque la ville rivale" : "Attaque " + nom, "Des renforts se joignent à toi.", null, epee, null, pas, vers, diplomatie, null, ch.nom(), ch.faites(),
                   ch.total(), false, ch.pret());
             }
             default ->
             {
-                if (ctx.oui(RELANCER))
-                {
-                    return new Consigne("Relance l'assaut", "Des renforts se joignent à toi.", null, epee, null, pas, vers, diplomatie, null, ch.nom(), ch.faites(),
-                      ch.total(), false, ch.pret());
-                }
                 return new Consigne("Prends son hôtel de ville", ctx.oui(ATTENDU) ? "Tes troupes t'attendent devant" + (nom.isEmpty() ? "" : " " + nom) + "." : "Tes troupes l'attaquent en dernier.", null, epee, null, pas, vers, null, null, ch.nom(),
                   ch.faites(), ch.total(), false, ch.pret());
             }
@@ -646,7 +638,7 @@ public final class Cartes
      * Diplomatie page and « Tout reconstruire » are there), {@link #RIVALE} to take its town hall, nothing during its assault.
      */
     @Nullable
-    public static String cibleGuerre(final String action, final int phase, final boolean relancer)
+    public static String cibleGuerre(final String action, final int phase)
     {
         return switch (action)
         {
@@ -659,8 +651,8 @@ public final class Cartes
                 case RivaleSyncPayload.AUCUNE -> "townhall";
                 default -> null;
             };
-            case Parcours.GUERRE, Parcours.ASSAUT -> "townhall";
-            case Parcours.CONQUETE -> relancer ? "townhall" : RIVALE;
+            case Parcours.ATTAQUE -> "townhall";
+            case Parcours.CONQUETE -> RIVALE;
             default -> null;
         };
     }

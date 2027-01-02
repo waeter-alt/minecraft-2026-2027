@@ -5,9 +5,12 @@ import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.client.ui.FermetureEtape;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
+import fr.kodistan.interregne.client.war.ClientWarRuins;
+import fr.kodistan.interregne.garrison.Garrison;
 import fr.kodistan.interregne.garrison.GarrisonActionPayload;
 import fr.kodistan.interregne.garrison.GarrisonStatePayload;
 import fr.kodistan.interregne.tutorial.Parcours;
+import fr.kodistan.interregne.war.Force;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -66,6 +69,12 @@ final class GarrisonBody implements HutBody
     }
 
     @Override
+    public List<String> upgradeGains(final IBuildingView building, final int target)
+    {
+        return Force.gains(kind(building), target);
+    }
+
+    @Override
     public void tick(final IBuildingView building)
     {
         if (live && ++ticks % 20 == 0)
@@ -97,12 +106,18 @@ final class GarrisonBody implements HutBody
         final ItemStack icon = new ItemStack(archers ? Items.BOW : Items.IRON_SWORD);
         final int heroTop = y;
         y = kit.hero(graphics, x, y, width, icon, archers ? "ARCHÈRES" : "LÉGIONNAIRES", String.valueOf(garrison.count()),
-          "Places dans la garnison : " + garrison.total() + " / " + garrison.cap());
+          "Places (tours et caserne) : " + garrison.total() + "\u00A0/\u00A0" + garrison.cap());
         kit.anchor(Anchors.GARRISON_PLACES, x, heroTop, width, y - 6 - heroTop);
-        y = kit.note(graphics, x, y, width, "Recrues de niveau " + garrison.level(), Palette.MUTED);
+        final StringBuilder recrues = new StringBuilder("Recrues de niveau " + garrison.level());
+        for (int niveau = 1; niveau <= garrison.level(); niveau++)
+        {
+            final String bonus = Force.bonus(kind, niveau);
+            recrues.append(bonus == null ? "" : " · " + bonus);
+        }
+        y = kit.note(graphics, x, y, width, recrues.toString(), Palette.MUTED);
         y += 4;
-        final String why = garrison.total() >= garrison.cap()
-          ? "Plus de place : construis une tour de garde ou agrandis la caserne."
+        final String why = ClientWarRuins.enRuines(building) ? Garrison.EN_RUINES : garrison.total() >= garrison.cap()
+          ? "Plus de place : construis ou améliore une Tour de garde ou la Caserne."
           : null;
         kit.anchor(Anchors.GARRISON_RECRUIT, x, y, width, 20);
         return kit.priceButton(graphics, mouseX, mouseY, x, y, width, archers ? "Recruter une archère" : "Recruter un légionnaire", garrison.price(),

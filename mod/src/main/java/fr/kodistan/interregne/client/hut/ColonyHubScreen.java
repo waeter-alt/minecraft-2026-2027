@@ -194,7 +194,8 @@ public final class ColonyHubScreen extends ParchmentScreen
     }
 
     /**
-     * Dev captures only: opens the hub straight on a page (by its enum name, any case), with an Intendance list unfolded.
+     * Dev captures only: opens the hub straight on a page (by its enum name, any case), with an Intendance list unfolded;
+     * on the Diplomacy page, that number is the ally whose « Rompre » was just clicked.
      */
     public static void openDev(final IBuildingView townHall, final String page, final int intendanceList)
     {
@@ -203,6 +204,7 @@ public final class ColonyHubScreen extends ParchmentScreen
             final ColonyHubScreen screen = new ColonyHubScreen(view);
             screen.page = Page.valueOf(page.toUpperCase(java.util.Locale.ROOT));
             screen.intendanceList = intendanceList;
+            screen.diplomacyPage.confirmBreak = intendanceList == 0 ? -1 : intendanceList;
             screen.diplomacyPage.asked = ClientDiplomacy.of(view.getColony().getID()) != null;
             screen.revealList = intendanceList != 0;
             Minecraft.getInstance().setScreen(screen);

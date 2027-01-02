@@ -41,6 +41,6 @@ public final class GarrisonDesk
     {
         final int level = Garrison.troopLevel(colony, kind);
         PacketDistributor.sendToPlayer(player, new GarrisonStatePayload(colony.getID(), kind, level, Garrison.price(colony, level), TreasuryPayment.available(player, colony),
-          Garrison.count(colony, kind), Garrison.count(colony, -1), Garrison.cap(colony), notice == null ? "" : notice));
+          Garrison.available(player.server, colony, kind), Garrison.count(colony, -1) + Garrison.sansPoste(player.server, colony).size(), Garrison.cap(colony), notice == null ? "" : notice));
     }
 }

@@ -255,8 +255,12 @@ public final class Config
       .define("coinsDrop", true);
 
     public static final ModConfigSpec.LongValue WAR_DECLARATION_COST = BUILDER
-      .comment("Influence the town that declares war on another town pays (refused if they cannot)")
+      .comment("Influence a town pays to attack another one (refused if it cannot), given back if the war is called off without a winner")
       .defineInRange("warDeclarationCost", 20L, 0L, Long.MAX_VALUE);
+
+    public static final ModConfigSpec.IntValue CARAVAN_REVENGE_SECONDS = BUILDER
+      .comment("Seconds a town whose caravan was plundered may attack the plunderer's town once without paying the Influence (a missing war road is still paid)")
+      .defineInRange("caravanRevengeSeconds", 3600, 0, 604800);
 
     public static final ModConfigSpec.IntValue CARAVAN_BLOCKS_PER_SECOND = BUILDER
       .comment("How fast a trade caravan walks its road, in blocks per second")
@@ -291,9 +295,9 @@ public final class Config
       BUILDER.comment("Archers in a tier 4 escort").defineInRange("escortArchersTier4", 3, 0, 32),
       BUILDER.comment("Archers in a tier 5 escort").defineInRange("escortArchersTier5", 4, 0, 32));
 
-    public static final ModConfigSpec.IntValue WAR_NOTICE_SECONDS = BUILDER
-      .comment("Seconds between a declaration of war and the war being open (assaults allowed)")
-      .defineInRange("warNoticeSeconds", 180, 0, 86400);
+    public static final ModConfigSpec.IntValue WAR_MARCH_SECONDS = BUILDER
+      .comment("Seconds between « Attaquer » and the battle: how long the troops march, whether the war road is finished or not")
+      .defineInRange("warMarchSeconds", 180, 0, 86400);
 
     public static final ModConfigSpec.IntValue SIEGE_BANNER_CAPTURE_SECONDS = BUILDER
       .comment("Seconds one lone defender needs to bring the siege banner down (2 defenders twice as fast, capped at 3)")
@@ -312,11 +316,11 @@ public final class Config
       .defineInRange("roadDecaySeconds", 300, 10, 86400);
 
     public static final ModConfigSpec.LongValue WAR_ROAD_COST = BUILDER
-      .comment("Couronnes taken from the declaring town's treasury to build the war road when the two towns have no road yet (the war is refused without them)")
+      .comment("Couronnes taken from the attacking town's treasury to build the war road when the two towns have no road yet (the attack is refused without them)")
       .defineInRange("warRoadCost", 300L, 0L, Long.MAX_VALUE);
 
     public static final ModConfigSpec.IntValue WAR_ROAD_SECONDS = BUILDER
-      .comment("Seconds the war road takes to build; troops wait for it before marching")
+      .comment("Seconds the war road takes to build; the troops arrive on time without it")
       .defineInRange("warRoadSeconds", 60, 5, 3600);
 
     public static final ModConfigSpec.LongValue ALLIANCE_ROAD_COST = BUILDER
@@ -326,20 +330,12 @@ public final class Config
       .defineInRange("allianceRoadCost", 200L, 0L, Long.MAX_VALUE);
 
     public static final ModConfigSpec.IntValue WAR_TRIBUTE_PERCENT = BUILDER
-      .comment("Percent of its own treasury the loser pays the winner: the defender to capitulate, or the attacker when its surrender is demanded. A share rather than a fixed sum, so it hurts a young town as much as a rich one")
+      .comment("Percent of its own treasury the loser pays the winner: whoever surrenders, or the attacker whose assault is repelled (a fallen town hall is looted instead). A share rather than a fixed sum, so it hurts a young town as much as a rich one")
       .defineInRange("warTributePercent", 25, 0, 100);
 
     public static final ModConfigSpec.IntValue WAR_SHIELD_SECONDS = BUILDER
-      .comment("Seconds a town that lost a war (town hall taken or capitulation) cannot be declared war on")
+      .comment("Seconds a town that lost a war cannot be attacked")
       .defineInRange("warShieldSeconds", 7200, 0, 604800);
-
-    public static final ModConfigSpec.IntValue WAR_ASSAULT_LOCK_MINUTES = BUILDER
-      .comment("Minutes of game time a defender is reserved for the town that first assaulted it: the others at war with it cannot assault it meanwhile")
-      .defineInRange("warAssaultLockMinutes", 120, 0, 10080);
-
-    public static final ModConfigSpec.IntValue WAR_IDLE_SURRENDER_HOURS = BUILDER
-      .comment("Hours of game time without any assault from the attacker (counted from the end of the notice or of its last assault) after which the defender may demand its surrender")
-      .defineInRange("warIdleSurrenderHours", 6, 0, 720);
 
     public static final ModConfigSpec.IntValue WAR_RUIN_CAPTURE_SECONDS = BUILDER
       .comment("Seconds of cumulated presence of an assault troop around a ruined town hall to take it (the war is then won)")
@@ -358,7 +354,7 @@ public final class Config
       .defineInRange("warTreasuryReserve", 200L, 0L, Long.MAX_VALUE);
 
     public static final ModConfigSpec.LongValue WAR_VICTORY_INFLUENCE = BUILDER
-      .comment("Influence given to the winning town's owner when the enemy town hall falls or the enemy capitulates")
+      .comment("Influence given to the winning town's owner when the enemy town hall falls or the enemy surrenders")
       .defineInRange("warVictoryInfluence", 50L, 0L, Long.MAX_VALUE);
 
     public static final ModConfigSpec.LongValue INFLUENCE_REPELLED = BUILDER

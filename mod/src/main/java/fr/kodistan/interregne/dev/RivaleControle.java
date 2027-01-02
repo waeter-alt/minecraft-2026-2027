@@ -42,9 +42,9 @@ public final class RivaleControle
     {
         final List<String> out = new ArrayList<>();
         final List<IBuilding> batiments = new ArrayList<>(rival.getBuildingManager().getBuildings().values());
-        if (batiments.size() != 4)
+        if (batiments.size() != 5)
         {
-            out.add(batiments.size() + " bâtiments au lieu de 4");
+            out.add(batiments.size() + " bâtiments au lieu de 5");
         }
         final IBuilding hotel = rival.getBuildingManager().getTownHall();
         final BlockPos c = rival.getCenter();

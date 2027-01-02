@@ -67,7 +67,7 @@ public final class EcoCaravanLossTests
         final Contract pillaged = caravan(9_631_001, 9631, 9632, at);
         pillaged.left = 24;
         contracts.all().add(pillaged);
-        contracts.plunder(helper.getLevel(), pillaged, at, colonies);
+        contracts.plunder(helper.getLevel(), pillaged, at, colonies, null);
         EcoTests.expect(helper, 24, pickUpCrates(helper, at), "crates dropped by the pillaged caravan");
         EcoTests.expect(helper, 24 * 5, treasury.balance(buyer), "price given back to the buyer");
         EcoTests.expect(helper, 40 * 5, treasury.balance(seller), "price of the crates delivered, for the seller");
@@ -121,7 +121,7 @@ public final class EcoCaravanLossTests
                 contracts.all().add(contract);
                 if (cas == 0)
                 {
-                    contracts.plunder(helper.getLevel(), contract, at, colonies);
+                    contracts.plunder(helper.getLevel(), contract, at, colonies, null);
                 }
                 else
                 {

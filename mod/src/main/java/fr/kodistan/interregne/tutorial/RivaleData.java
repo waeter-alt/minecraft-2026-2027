@@ -54,6 +54,9 @@ public final class RivaleData extends SavedData
         public BlockPos messagerPos = BlockPos.ZERO;
         /** Times the rival took the player's town hall: each one makes its next attack smaller. */
         public int defaites;
+        /** What the player's attacks have already taken from it ({@link Butin}): a second one gives no more. */
+        public int couronnesPrises;
+        public int caissesPrises;
         /** Chunks forced around the rival (x, z pairs), to forget when it is gone. */
         public final List<long[]> forces = new ArrayList<>();
 
@@ -129,6 +132,8 @@ public final class RivaleData extends SavedData
             t.putBoolean("batie", e.batie);
             t.putLong("prochain", e.prochain);
             t.putInt("defaites", e.defaites);
+            t.putInt("couronnesPrises", e.couronnesPrises);
+            t.putInt("caissesPrises", e.caissesPrises);
             t.putBoolean("pret", e.pret);
             t.putBoolean("aRelever", e.aRelever);
             if (e.messager != null)
@@ -166,6 +171,8 @@ public final class RivaleData extends SavedData
             e.batie = t.getBoolean("batie") || !t.contains("batie") && e.phase != A_BATIR;
             e.prochain = t.getLong("prochain");
             e.defaites = t.getInt("defaites");
+            e.couronnesPrises = t.getInt("couronnesPrises");
+            e.caissesPrises = t.getInt("caissesPrises");
             e.pret = t.getBoolean("pret");
             e.aRelever = t.getBoolean("aRelever");
             if (t.hasUUID("messager"))

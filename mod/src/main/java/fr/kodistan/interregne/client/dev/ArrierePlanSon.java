@@ -23,6 +23,16 @@ public final class ArrierePlanSon
     {
     }
 
+    /** Each horn the sound engine is asked for, once per line: what a hidden client would have been heard playing. */
+    @SubscribeEvent
+    public static void onPlay(final net.neoforged.neoforge.client.event.sound.PlaySoundEvent event)
+    {
+        if (ArrierePlan.ACTIF && event.getSound() != null && event.getSound().getLocation().getPath().contains("horn"))
+        {
+            InterregneMod.LOGGER.info("[son] joué : {}", event.getSound().getLocation());
+        }
+    }
+
     @SubscribeEvent
     public static void onTick(final ClientTickEvent.Post event)
     {

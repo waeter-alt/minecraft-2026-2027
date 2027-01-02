@@ -318,7 +318,7 @@ final class MineBody implements HutBody
     private static String shortWhy(final BuildingMineCouronnes.View mine, final long stock, final long room)
     {
         return !mine.bank() ? "Banque requise"
-          : mine.assault() && !MineTuning.COLLECT_DURING_ASSAULT ? "Assaut en cours"
+          : mine.assault() && !MineTuning.COLLECT_DURING_ASSAULT ? "Bataille en cours"
           : stock <= 0 ? "Rien à ramasser"
             : room <= 0 ? "Trésor plein" : "Rien à ramasser";
     }
@@ -446,7 +446,7 @@ final class MineBody implements HutBody
     {
         if (mine.ruined())
         {
-            return kit.note(graphics, x + 2, y, width - 4, "En ruines depuis l'assaut : plus rien n'est extrait avant la reconstruction.", Palette.RED) + 5;
+            return kit.note(graphics, x + 2, y, width - 4, "En ruines depuis la bataille : plus rien n'est extrait avant la reconstruction.", Palette.RED) + 5;
         }
         if (!mine.staffed())
         {

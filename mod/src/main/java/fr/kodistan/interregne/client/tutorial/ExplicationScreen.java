@@ -32,7 +32,7 @@ import java.util.Map;
 
 /**
  * A pause of the tutorial that explains ({@link Explication}), at the middle of the screen, the rest darkened: a drawing and a
- * sentence or two per bubble, or one page of its own for the depot, the war, the relay, the caravans and the kitchen (mock-ups
+ * sentence or two per bubble, or one page of its own for the depot, the spoils, the war, the relay, the caravans and the kitchen (mock-ups
  * of 2026-12-28). As for the counters'
  * visit ({@link VisiteScreen}), the game goes on behind: a blow closes it, and it comes back at the same bubble.
  */
@@ -55,6 +55,13 @@ public final class ExplicationScreen extends Screen
     private static final int PAGE_DEDANS = PAGE_W - 2 * PAGE_MARGE;
     private static final int DEPOT_H = 223;
     private static final int GUERRE_H = 201;
+    private static final int BUTIN_W = 348;
+    private static final int BUTIN_H = 194;
+    /** Its three cards, wider than the mock-up's for their lines to keep the interface's size. */
+    private static final int CARTE_W = 103;
+    private static final int CARTE_H = 82;
+    private static final int CARTE_PAS = 109;
+    private static final int CARTE_Y = 43;
     private static final int RELAIS_H = 205;
     private static final int CARAVANES_H = 227;
     private static final int CUISINE_H = 217;
@@ -90,6 +97,7 @@ public final class ExplicationScreen extends Screen
     private static final int FUMEE = 0xFFD8CFC0;
     private static final int OR = 0xFFF2B430;
     private static final int OR_CLAIR = 0xFFFFDD80;
+    private static final int RAYON = 0x21FFCD5A;
 
     private static final Map<Explication, Visite> POSITIONS = new EnumMap<>(Explication.class);
 
@@ -339,33 +347,35 @@ public final class ExplicationScreen extends Screen
     /** Laid out from its own corner; made smaller as a whole when the window is too small for it, never cut. */
     private void page(final GuiGraphics g, final long now)
     {
+        final int pw = quoi == Explication.BUTIN ? BUTIN_W : PAGE_W;
         final List<FormattedCharSequence> annonce = new ArrayList<>();
         for (final String ligne : quoi.annonce(ClientTutorial.region(), ClientTutorial.nomRivale()))
         {
             // Two lines, more only for a town's name too long for one
             annonce.addAll(font.split(gras(ligne.replace(" !", "\u00A0!")), PAGE_DEDANS));
         }
-        final int plus = (annonce.size() - (quoi == Explication.CARAVANES || quoi == Explication.CUISINE ? 1 : 2)) * ANNONCE_LIGNE;
+        final int plus = (annonce.size() - (quoi == Explication.BUTIN || quoi == Explication.CARAVANES || quoi == Explication.CUISINE ? 1 : 2)) * ANNONCE_LIGNE;
         final int sansRoute = routeOuverte ? RELAIS_ROUTE : 0;
         final int h = plus + switch (quoi)
         {
             case DEPOT -> DEPOT_H;
+            case BUTIN -> BUTIN_H;
             case RELAIS -> RELAIS_H - sansRoute;
             case CARAVANES -> CARAVANES_H;
             case CUISINE -> CUISINE_H;
             default -> GUERRE_H;
         };
-        final float k = Math.min(1, Math.min((width - 6) / (float) PAGE_W, (height - 6) / (float) h));
-        final int ox = Math.round((width - PAGE_W * k) / 2);
+        final float k = Math.min(1, Math.min((width - 6) / (float) pw, (height - 6) / (float) h));
+        final int ox = Math.round((width - pw * k) / 2);
         final int oy = Math.round((height - h * k) / 2);
         g.pose().pushPose();
         g.pose().translate(ox, oy, 0);
         g.pose().scale(k, k, 1);
 
-        Dessin.parchemin(g, 0, 0, PAGE_W, h, false);
-        g.fill(2, 1, PAGE_W - 2, 2, Dessin.alpha(Dessin.GOLD_DARK, 0.55f));
+        Dessin.parchemin(g, 0, 0, pw, h, false);
+        g.fill(2, 1, pw - 2, 2, Dessin.alpha(Dessin.GOLD_DARK, 0.55f));
         g.drawString(font, quoi.titre(), PAGE_MARGE, 9, Palette.MUTED, false);
-        croix = ecran(croix(g, PAGE_W - PAGE_MARGE - 8, 9), ox, oy, k);
+        croix = ecran(croix(g, pw - PAGE_MARGE - 8, 9), ox, oy, k);
         int ty = switch (quoi)
         {
             case DEPOT -> 79;
@@ -373,7 +383,7 @@ public final class ExplicationScreen extends Screen
             case CARAVANES -> 111;
             default -> 26;
         };
-        for (final FormattedCharSequence ligne : annonce)
+        for (final FormattedCharSequence ligne : quoi == Explication.BUTIN ? List.<FormattedCharSequence>of() : annonce)
         {
             g.drawString(font, ligne, (PAGE_W - font.width(ligne)) / 2, ty, Palette.INK, false);
             ty += ANNONCE_LIGNE;
@@ -381,6 +391,7 @@ public final class ExplicationScreen extends Screen
         switch (quoi)
         {
             case DEPOT -> depot(g, now - depuis, plus);
+            case BUTIN -> butin(g, annonce.getFirst(), (now - depuis) / 1000.0, ox, oy, k);
             case RELAIS -> relais(g, now - depuis, plus, ox, oy, k);
             case CARAVANES -> caravanes(g, plus);
             case CUISINE -> cuisine(g, now - depuis, plus, ox, oy, k);
@@ -391,6 +402,7 @@ public final class ExplicationScreen extends Screen
         final Box b = switch (quoi)
         {
             case DEPOT -> bouton(g, label, PAGE_W - PAGE_MARGE, 197 + plus);
+            case BUTIN -> bouton(g, label, BUTIN_W - PAGE_MARGE, 173);
             case RELAIS -> bouton(g, label, PAGE_W - PAGE_MARGE, 180 + plus - sansRoute);
             case CARAVANES -> bouton(g, label, milieu, 200 + plus);
             case CUISINE -> bouton(g, label, milieu, 192 + plus);
@@ -652,6 +664,144 @@ public final class ExplicationScreen extends Screen
                 g.pose().popPose();
             }
         }
+    }
+
+    // --- The spoils ---
+
+    private void butin(final GuiGraphics g, final FormattedCharSequence annonce, final double t, final int ox, final int oy, final float k)
+    {
+        g.pose().pushPose();
+        g.pose().translate(BUTIN_W / 2f, 23, 0);
+        g.pose().scale(1.5f, 1.5f, 1);
+        g.drawString(font, annonce, -font.width(annonce) / 2, 0, Palette.INK, false);
+        g.pose().popPose();
+
+        final String[] noms = {"Couronnes", "Caisses", "Influence"};
+        final var rivale = fr.kodistan.interregne.network.RivaleSyncPayload.lastReceived;
+        final List<List<String>> gains = Explication.gains(rivale.depot(), rivale.couronnes(), rivale.caisses());
+        for (int i = 0; i < noms.length; i++)
+        {
+            // One after the other, a little too large before they settle
+            final double v = Math.min(1, (t - 0.2 - i * 0.18) / 0.35);
+            if (v <= 0)
+            {
+                continue;
+            }
+            final float a = (float) rebond(v);
+            final float cx = PAGE_MARGE + 1 + i * CARTE_PAS + CARTE_W / 2f;
+            final float cy = CARTE_Y + CARTE_H / 2f;
+            g.pose().pushPose();
+            g.pose().translate(cx, cy, 0);
+            g.pose().scale(a, a, 1);
+            g.pose().translate(-CARTE_W / 2f, -CARTE_H / 2f, 0);
+            g.fill(0, 0, CARTE_W, CARTE_H, Palette.EDGE);
+            g.fill(1, 1, CARTE_W - 1, CARTE_H - 1, BRUN);
+            final float demiW = (CARTE_W / 2f - 1) * a;
+            final float demiH = (CARTE_H / 2f - 1) * a;
+            g.enableScissor(ox + (int) Math.ceil((cx - demiW) * k), oy + (int) Math.ceil((cy - demiH) * k), ox + (int) Math.floor((cx + demiW) * k),
+              oy + (int) Math.floor((cy + demiH) * k));
+            // From here in the mock-up's pixels, from the card's middle
+            g.pose().translate(CARTE_W / 2f, CARTE_H / 2f, 0);
+            g.pose().scale(1 / 3f, 1 / 3f, 1);
+            rayons(g, t * 0.3);
+            switch (i)
+            {
+                case 0 -> fontaine(g, t);
+                case 1 -> pile(g, (t + 0.7) % 3);
+                default -> ronde(g, t);
+            }
+            g.disableScissor();
+            g.pose().popPose();
+
+            g.pose().pushPose();
+            g.pose().translate(cx, 0, 0);
+            final Component nom = gras(noms[i]);
+            g.drawString(font, nom, -font.width(nom) / 2, CARTE_Y + CARTE_H + 6, Palette.INK, false);
+            for (int l = 0; l < gains.get(i).size(); l++)
+            {
+                final String ligne = gains.get(i).get(l);
+                g.drawString(font, ligne, -font.width(ligne) / 2, CARTE_Y + CARTE_H + 20 + l * 11, Palette.INK, false);
+            }
+            g.pose().popPose();
+        }
+    }
+
+    /** From 0 to 1, a little past it on the way. */
+    private static double rebond(final double v)
+    {
+        return 1 + 2.2 * Math.pow(v - 1, 3) + 1.2 * Math.pow(v - 1, 2);
+    }
+
+    /** Ten beams of light turning behind a card's drawing. */
+    private static void rayons(final GuiGraphics g, final double angle)
+    {
+        g.flush();
+        final org.joml.Matrix4f m = g.pose().last().pose();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableCull();
+        final com.mojang.blaze3d.vertex.BufferBuilder buffer = com.mojang.blaze3d.vertex.Tesselator.getInstance()
+          .begin(com.mojang.blaze3d.vertex.VertexFormat.Mode.TRIANGLES, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR);
+        for (int i = 0; i < 10; i++)
+        {
+            final double a = i / 10.0 * 2 * Math.PI + angle;
+            buffer.addVertex(m, 0, 0, 0).setColor(RAYON);
+            buffer.addVertex(m, (float) Math.cos(a) * 220, (float) Math.sin(a) * 220, 0).setColor(RAYON);
+            buffer.addVertex(m, (float) Math.cos(a + 0.3) * 220, (float) Math.sin(a + 0.3) * 220, 0).setColor(RAYON);
+        }
+        RenderSystem.setShader(net.minecraft.client.renderer.GameRenderer::getPositionColorShader);
+        com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(buffer.buildOrThrow());
+        RenderSystem.enableCull();
+    }
+
+    private static double tirage(final int n)
+    {
+        final double v = Math.sin(n * 127.1 + 311.7) * 43758.5;
+        return v - Math.floor(v);
+    }
+
+    /** A large Couronne, small ones spouting from behind it. */
+    private static void fontaine(final GuiGraphics g, final double t)
+    {
+        for (int i = 0; i < 22; i++)
+        {
+            final double q = (t * 0.55 + tirage(i)) % 1;
+            final double a = -Math.PI / 2 + (tirage(i + 40) - 0.5) * 2.2;
+            final double r = q * 150;
+            sprite(g, Ui.COIN, 16, 16, Math.cos(a) * r, 42 + Math.sin(a) * r * 1.15 + q * q * 110, 24, 3 - q * 3, false);
+        }
+        sprite(g, Ui.COIN, 16, 16, 0, 8 + Math.sin(t * 3) * 5, 104, 1, false);
+    }
+
+    /** Three crates fall one on the others, and start again. */
+    private static void pile(final GuiGraphics g, final double t)
+    {
+        final Crate[] sortes = Crate.values();
+        final int[] lesquelles = {0, 3, 1};
+        final int[][] places = {{-44, 46}, {44, 46}, {0, -26}};
+        // An item drawn as a block takes no transparency: they shrink instead of fading
+        final float taille = (float) Math.min(1, (3 - t) * 6) * 88 / 16;
+        for (int i = 0; i < lesquelles.length && t > i * 0.22; i++)
+        {
+            final double chute = (1 - rebond(Math.min(1, (t - i * 0.22) / 0.4))) * 170;
+            g.pose().pushPose();
+            g.pose().translate(places[i][0], places[i][1] - chute, i * 20);
+            g.pose().scale(taille, taille, 1);
+            g.renderItem(sortes[lesquelles[i]].stack(1), -8, -8);
+            g.pose().popPose();
+        }
+    }
+
+    /** The star of Influence beating, twelve small ones around it. */
+    private static void ronde(final GuiGraphics g, final double t)
+    {
+        for (int i = 0; i < 12; i++)
+        {
+            final double a = i / 12.0 * 2 * Math.PI + t * 0.8;
+            final double r = 74 + Math.sin(t * 3 + i) * 9;
+            sprite(g, Ui.INFLUENCE, 16, 16, Math.cos(a) * r, Math.sin(a) * r, 18, 0.75, false);
+        }
+        sprite(g, Ui.INFLUENCE, 16, 16, 0, 0, (int) Math.round(96 + Math.sin(t * 3.4) * 9), 1, false);
     }
 
     private void guerre(final GuiGraphics g, final int plus)

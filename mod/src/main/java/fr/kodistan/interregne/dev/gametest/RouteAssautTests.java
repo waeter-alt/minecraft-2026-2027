@@ -7,20 +7,19 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.ConstructionManager;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.network.WallBuildPayload;
-import fr.kodistan.interregne.politics.Diplomacy;
 import fr.kodistan.interregne.politics.Wars;
 import fr.kodistan.interregne.routes.RouteBuilder;
 import fr.kodistan.interregne.routes.RouteEnds;
 import fr.kodistan.interregne.routes.RouteRegistry;
 import fr.kodistan.interregne.routes.RouteStep;
 import fr.kodistan.interregne.routes.plan.RoutePlan;
-import fr.kodistan.interregne.tutorial.Rivale;
 import fr.kodistan.interregne.walls.Herses;
 import fr.kodistan.interregne.walls.WallRegistry;
 import fr.kodistan.interregne.walls.WallTrace;
 import fr.kodistan.interregne.walls.Walls;
 import fr.kodistan.interregne.war.AssaultTroop;
 import fr.kodistan.interregne.war.PlayerWalls;
+import fr.kodistan.interregne.war.PointDeDepart;
 import fr.kodistan.interregne.war.WarAssaults;
 import fr.kodistan.interregne.war.WarRuinsData;
 import net.minecraft.core.BlockPos;
@@ -96,7 +95,7 @@ public final class RouteAssautTests
         assaut(helper, "mur", FIN - 4, Blocks.COBBLED_DEEPSLATE);
     }
 
-    /** The tutorial's troops gather on open ground, never at the bottom of a ravine they could not climb out of. */
+    /** Troops start from open ground, never at the bottom of a ravine they could not climb out of. */
     @GameTest(template = "empty", batch = "route_assaut_ravin", timeoutTicks = 200)
     public static void leRalliementEviteUnRavin(final GameTestHelper helper)
     {
@@ -116,16 +115,18 @@ public final class RouteAssautTests
             vider(helper);
         };
         etape(nettoyer, () -> {
-            final BlockPos plat = Rivale.ralliementAttaque(level, a, d);
-            helper.assertTrue(plat != null && plat.getY() == d.getCenter().getY(), "ralliement attendu sur le plat : " + plat);
+            BancRoutes.terres(level, a, 1);
+            BancRoutes.terres(level, d, 1);
+            final BlockPos plat = PointDeDepart.immediat(level, a, d, 6, 3, null).etendard();
+            helper.assertTrue(plat.getY() == d.getCenter().getY(), "ralliement attendu sur le plat : " + plat);
             for (final int demi : new int[] {1, 12})
             {
                 for (final BlockPos pos : BlockPos.betweenClosed(plat.offset(-20, -6, -demi), plat.offset(20, -1, demi)))
                 {
                     level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                 }
-                final BlockPos choisi = Rivale.ralliementAttaque(level, a, d);
-                helper.assertTrue(choisi != null && choisi.getY() >= plat.getY(),
+                final BlockPos choisi = PointDeDepart.immediat(level, a, d, 6, 3, null).etendard();
+                helper.assertTrue(choisi.getY() >= plat.getY(),
                   "les troupes se rallient au fond d'un ravin large de " + (2 * demi + 1) + " : " + choisi + " au lieu de " + plat);
             }
             // The same spot in a valley a troop walks up on both sides is no ravine
@@ -134,8 +135,8 @@ public final class RouteAssautTests
                 final boolean plein = pos.getY() - plat.getY() < Math.min(9, Math.abs(pos.getX() - plat.getX()));
                 level.setBlock(pos, (plein ? Blocks.DIRT : Blocks.AIR).defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             }
-            final BlockPos vallon = Rivale.ralliementAttaque(level, a, d);
-            helper.assertTrue(plat.equals(vallon), "un vallon praticable est écarté : " + vallon + " au lieu de " + plat);
+            final BlockPos vallon = PointDeDepart.immediat(level, a, d, 6, 3, null).etendard();
+            helper.assertTrue(plat.getX() == vallon.getX() && plat.getZ() == vallon.getZ(), "un vallon praticable est écarté : " + vallon + " au lieu de " + plat);
         });
         nettoyer.run();
         helper.succeed();
@@ -245,7 +246,7 @@ public final class RouteAssautTests
                 }
             }
         });
-        Wars.get(server).declare(a.getID(), d.getID(), server.overworld().getGameTime() - Diplomacy.noticeTicks() - 1);
+        GuerreEssai.ouvrir(server, a, d);
         helper.runAfterDelay(70, () -> etape(nettoyer, () -> {
             final BlockPos rally = new BlockPos(hall.getX() + ecart(depart), hall.getY(), hall.getZ() + depart);
             final String refus = WarAssaults.launch(level, a, d, null, Collections.nCopies(6, 2), Collections.nCopies(3, 2), rally, false);

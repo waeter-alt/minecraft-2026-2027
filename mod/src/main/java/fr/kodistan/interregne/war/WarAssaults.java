@@ -4,7 +4,6 @@ import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.buildings.IBuilding;
 import com.minecolonies.api.entity.citizen.AbstractEntityCitizen;
-import com.minecolonies.api.entity.mobs.RaiderMobUtils;
 import com.minecolonies.api.util.BlockPosUtil;
 import net.minecraft.util.Tuple;
 import com.minecolonies.core.entity.citizen.EntityCitizen;
@@ -195,6 +194,8 @@ public final class WarAssaults
         long loot;
         /** The part of {@link #loot} taken from the defender's mines' stock, which the per-assault loot cap leaves out. */
         long pillaged;
+        /** Crates taken from the defender's Dépôt and brought home. */
+        int caisses;
         /** Defending citizens killed while the assault ran. */
         int fallen;
         boolean engaged;
@@ -213,6 +214,8 @@ public final class WarAssaults
         BlockPos rallyPoint;
         /** Game time at which the assault is pushed back if it hasn't won. */
         long deadline;
+        /** Game time until which the troops stay drawn up before their banner, the clock stopped: the town's guards gather. */
+        long enRangs;
         ServerBossEvent clock;
         /** Players sampled near the defender's town hall while the assault ran, per side: the siege XP goes to the winners'. */
         final Set<UUID> presentsAttaque = new HashSet<>();
@@ -237,7 +240,7 @@ public final class WarAssaults
      * footprint, the troops' stand slots along it, the stand/wall points melee and ranged siege spots use — is
      * computed from these five numbers; nothing here touches {@link com.minecolonies.api.colony.buildings.IBuilding}.
      */
-    private record WallBreach(BlockPos center, int alongX, int alongZ, int outX, int outZ) {}
+    record WallBreach(BlockPos center, int alongX, int alongZ, int outX, int outZ) {}
 
     /** A garrison guard on the assault: its {@link Garrison} kind and troop level. */
     private record Marched(int kind, int level) {}
@@ -265,8 +268,8 @@ public final class WarAssaults
     }
 
     /**
-     * Launches an assault with one entry per troop, its level (0 = the default level). {@code rally} is where the
-     * troops appear (the end of the war road), or null for a spot on the ring around the colony. {@code fromGarrison}
+     * Launches an assault with one entry per troop, its level (0 = the default level), at once and on the ground loaded
+     * now (commands, tests). {@code rally} imposes where it starts, null leaves it to {@link PointDeDepart}. {@code fromGarrison}
      * troops go back to the attacker's garrison when the assault ends, if they survived.
      *
      * @return a human-readable refusal, or null when the assault is on.
@@ -285,46 +288,60 @@ public final class WarAssaults
       final List<Integer> ownLegion, final List<Integer> ownArchers, @Nullable final BlockPos rally, final boolean fromGarrison,
       final List<Integer> extraLegion, final List<Integer> extraArchers)
     {
-        final List<Integer> legionLevels = ownLegion;
-        final List<Integer> archerLevels = ownArchers;
-        final int legionnaires = legionLevels.size() + extraLegion.size();
-        final int archers = archerLevels.size() + extraArchers.size();
+        final String refus = refus(level, attacker, defender);
+        return refus != null ? refus : lancer(level, attacker, defender, commander, ownLegion, ownArchers,
+          PointDeDepart.immediat(level, attacker, defender, ownLegion.size() + extraLegion.size(), ownArchers.size() + extraArchers.size(), rally),
+          fromGarrison, extraLegion, extraArchers, false);
+    }
+
+    /** What forbids an assault on this town now, or null: read before the search for its starting place, which is long. */
+    @Nullable
+    static String refus(final ServerLevel level, final IColony attacker, final IColony defender)
+    {
         if (fr.kodistan.interregne.admin.Pause.active())
         {
             return fr.kodistan.interregne.admin.Pause.REFUS;
         }
         if (BY_DEFENDER.containsKey(defender.getID()))
         {
-            return "Cette ville subit déjà un assaut.";
+            return "Cette ville est déjà attaquée.";
         }
-        // The dev slice attacks as the defender itself; a real attacker needs a war it declared, its notice over
+        // The dev slice attacks as the defender itself; a real attacker needs its war
         if (attacker.getID() != defender.getID()
               && !fr.kodistan.interregne.politics.Diplomacy.mayAssault(level.getServer(), attacker.getID(), defender.getID()))
         {
-            return "Aucune guerre ouverte contre cette ville.";
-        }
-        if (attacker.getID() != defender.getID())
-        {
-            final String locked = fr.kodistan.interregne.politics.WarRules.lockRefusal(level.getServer(), attacker.getID(), defender.getID());
-            if (locked != null)
-            {
-                return locked;
-            }
+            return "Aucune guerre contre cette ville.";
         }
         if (SafeZones.get(level.getServer()).at(level.dimension(), defender.getCenter()) != null)
         {
             return "Cette ville est en zone sûre.";
         }
-        if (defender.getBuildingManager().getBuildings().isEmpty())
-        {
-            return "Cette ville n'a aucun bâtiment.";
-        }
+        return defender.getBuildingManager().getBuildings().isEmpty() ? "Cette ville n'a aucun bâtiment." : null;
+    }
 
-        final BlockPos spawnPos = rally != null ? rally : pickSpawn(level, defender);
-        if (spawnPos == null)
+    /**
+     * Same, from a starting place already found: the banner and the troops come from it alone. {@code enRangs}: when the town was
+     * not warned, they stay in ranks while its guards gather ({@link DefenseVille#EN_RANGS}).
+     */
+    public static String lancer(final ServerLevel level, final IColony attacker, final IColony defender, @Nullable final Player commander,
+      final List<Integer> ownLegion, final List<Integer> ownArchers, @Nullable final PointDeDepart.Depart depart, final boolean fromGarrison,
+      final List<Integer> extraLegion, final List<Integer> extraArchers, final boolean enRangs)
+    {
+        final List<Integer> legionLevels = ownLegion;
+        final List<Integer> archerLevels = ownArchers;
+        final int legionnaires = legionLevels.size() + extraLegion.size();
+        final int archers = archerLevels.size() + extraArchers.size();
+        final String refus = refus(level, attacker, defender);
+        if (refus != null)
         {
-            return "Aucun point de ralliement autour de la ville.";
+            return refus;
         }
+        if (depart == null)
+        {
+            ZoneDeBataille.ouvrirPourUnEssai(level, attacker, defender);
+            return "Le terrain autour de cette ville se charge : réessaie dans quelques secondes.";
+        }
+        final BlockPos spawnPos = depart.etendard();
 
         final AssautEvent event = new AssautEvent(defender);
         event.setSpawnPoint(spawnPos);
@@ -339,12 +356,11 @@ public final class WarAssaults
         STRIKES.remove(defender.getID());
         GARRISON_WINS.remove(defender.getID());
 
-        spawnTroops(level, WarEntities.LEGIONNAIRE.get(), legionLevels, Garrison.LEGIONNAIRE, 0, spawnPos, defender, event, assault, fromGarrison);
-        spawnTroops(level, WarEntities.ARCHER.get(), archerLevels, Garrison.ARCHERE, legionLevels.size(), spawnPos, defender, event, assault, fromGarrison);
-        spawnTroops(level, WarEntities.LEGIONNAIRE.get(), extraLegion, Garrison.LEGIONNAIRE, legionLevels.size() + archerLevels.size(), spawnPos, defender, event,
-          assault, false);
-        spawnTroops(level, WarEntities.ARCHER.get(), extraArchers, Garrison.ARCHERE, legionLevels.size() + archerLevels.size() + extraLegion.size(), spawnPos,
-          defender, event, assault, false);
+        // The ranks begin with every légionnaire, wherever he comes from
+        spawnTroops(level, WarEntities.LEGIONNAIRE.get(), legionLevels, Garrison.LEGIONNAIRE, 0, depart, defender, event, assault, fromGarrison);
+        spawnTroops(level, WarEntities.LEGIONNAIRE.get(), extraLegion, Garrison.LEGIONNAIRE, legionLevels.size(), depart, defender, event, assault, false);
+        spawnTroops(level, WarEntities.ARCHER.get(), archerLevels, Garrison.ARCHERE, legionnaires, depart, defender, event, assault, fromGarrison);
+        spawnTroops(level, WarEntities.ARCHER.get(), extraArchers, Garrison.ARCHERE, legionnaires + archerLevels.size(), depart, defender, event, assault, false);
         if (assault.troopIds.isEmpty())
         {
             BY_DEFENDER.remove(defender.getID());
@@ -352,6 +368,10 @@ public final class WarAssaults
             return "Les troupes n'ont pas pu apparaître.";
         }
 
+        ZoneDeBataille.ouvrir(level, attacker, defender);
+        ZoneDeBataille.planter(attacker.getID(), defender.getID(), spawnPos);
+        InterregneMod.LOGGER.info("[war] départ de {} vers {} : étendard {} {} {}, {} troupes à {} blocs au plus, route={}", attacker.getName(), defender.getName(),
+          spawnPos.getX(), spawnPos.getY(), spawnPos.getZ(), assault.troopIds.size(), depart.ecart(), depart.route());
         CampsSync.presser();
         assault.rallyPoint = spawnPos;
         planTargets(assault, level, spawnPos);
@@ -363,27 +383,27 @@ public final class WarAssaults
         }
         if (attacker.getID() != defender.getID())
         {
-            fr.kodistan.interregne.politics.WarRules.onAssaultLaunched(level.getServer(), attacker.getID(), defender.getID());
-            fr.kodistan.interregne.politics.AllyAid.onAssault(level.getServer(), defender);
+            Wars.get(level.getServer()).combattre(attacker.getID(), defender.getID());
             SiegeBanners.plant(level, attacker, defender, spawnPos);
         }
+        final long rassemblee = DefenseVille.assaut(level, attacker.getID(), defender, spawnPos);
+        assault.enRangs = enRangs ? rassemblee : 0;
         if (commander != null)
         {
             commander.sendSystemMessage(Component.literal(
-              "§6Assaut lancé§r : " + legionnaires + (legionnaires > 1 ? " légionnaires, " : " légionnaire, ") + archers + (archers > 1 ? " archères" : " archère") + " en route vers " + defender.getName() + "."));
+              "§6Bataille lancée§r : " + legionnaires + (legionnaires > 1 ? " légionnaires, " : " légionnaire, ") + archers + (archers > 1 ? " archères" : " archère") + " en route vers " + defender.getName() + "."));
         }
         if (attacker.getID() != defender.getID())
         {
-            Diplomacy.notifyMembers(level.getServer(), defender, "§c⚔ " + attacker.getName() + " lance un assaut sur " + defender.getName()
+            Diplomacy.notifyMembers(level.getServer(), defender, "§c⚔ " + attacker.getName() + " attaque " + defender.getName()
               + "§r : " + (legionnaires + archers) + (legionnaires + archers > 1 ? " soldats en approche." : " soldat en approche."));
         }
         return null;
     }
 
-    /** Spawns {@code count} troops of one type, rallied around {@code spawnPos} — {@code offset} just keeps two
-      * calls for two troop types (see {@link #launch}) from spawning on top of each other. */
+    /** Spawns the troops of one type on their places of {@code depart}, from the {@code offset}-th on. */
     private static <T extends AssaultTroop> void spawnTroops(final ServerLevel level, final EntityType<T> type, final List<Integer> levels,
-      final int kind, final int offset, final BlockPos spawnPos, final IColony defender, final AssautEvent event, final Assault assault,
+      final int kind, final int offset, final PointDeDepart.Depart depart, final IColony defender, final AssautEvent event, final Assault assault,
       final boolean fromGarrison)
     {
         for (int i = 0; i < levels.size(); i++)
@@ -401,12 +421,10 @@ public final class WarAssaults
             {
                 troop.setTroopLevel(levels.get(i));
             }
-            final int slot = offset + i;
-            final BlockPos place = spawnPos.offset(slot % 3, 0, slot / 3);
-            final BlockPos libre = debout(level, place, 4, 3);
-            // Nothing to stand on nearby (water, a cliff): the surface right there, or the assault would crash
-            final BlockPos at = libre != null ? libre : level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, place);
-            troop.absMoveTo(at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D, level.random.nextFloat() * 360.0F, 0.0F);
+            final BlockPos at = depart.rangs().get(offset + i);
+            troop.absMoveTo(at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D, depart.face().toYRot(), 0.0F);
+            troop.setYHeadRot(depart.face().toYRot());
+            troop.setYBodyRot(depart.face().toYRot());
             // Colony and event before the first tick: aiStep registers the troop with the event, and an
             // unregistered (eventID 0) raider discards itself.
             troop.setColony(defender);
@@ -420,7 +438,7 @@ public final class WarAssaults
             // snapped back off within a tick). The effect itself is what has to be applied. Everyone sees it, neutrals
             // in the attacker's colour, the two sides in blue or red (see CampsSync).
             troop.addEffect(new MobEffectInstance(MobEffects.GLOWING, Integer.MAX_VALUE, 0, true, false));
-            RaiderMobUtils.setMobAttributes(troop, defender);
+            Force.equiper(troop, defender);
             assault.troopIds.add(troop.getId());
             if (fromGarrison)
             {
@@ -432,48 +450,6 @@ public final class WarAssaults
                 assault.sansGarnison++;
             }
         }
-    }
-
-    /**
-     * Rally ring for the troops. Building claims (3-4 chunks per hut) can push the colony far past its
-     * nominal radius, so the ring walks outwards 90 to 180 blocks; outside-the-claim spots win, any
-     * solid-air spot is a last resort so an assault never refuses to exist.
-     */
-    private static BlockPos pickSpawn(final ServerLevel level, final IColony defender)
-    {
-        BlockPos outside = null;
-        BlockPos anywhere = null;
-        for (final int margin : new int[] {Walls.COLONY_RADIUS * 16 + 10, 120, 150, 180})
-        {
-            for (int attempt = 0; attempt < 24; attempt++)
-            {
-                final double angle = level.random.nextDouble() * Math.PI * 2.0D;
-                final int x = defender.getCenter().getX() + (int) (Math.cos(angle) * margin);
-                final int z = defender.getCenter().getZ() + (int) (Math.sin(angle) * margin);
-                // The real ground, not the colony centre's height ± a few blocks (found nothing on a superflat test
-                // world); loading the chunk first, since on a fresh world nobody has been out on the ring yet.
-                level.getChunkAt(new BlockPos(x, 0, z));
-                final int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-                final BlockPos found = standable(level, x, y, z) ? new BlockPos(x, y, z) : null;
-                if (found == null)
-                {
-                    continue;
-                }
-                if (anywhere == null)
-                {
-                    anywhere = found;
-                }
-                if (outside == null && !defender.isCoordInColony(level, found))
-                {
-                    outside = found;
-                }
-            }
-            if (outside != null)
-            {
-                return outside;
-            }
-        }
-        return anywhere;
     }
 
     /** Every building is a target, nearest to the rally point first so the band advances through the colony, the
@@ -529,17 +505,39 @@ public final class WarAssaults
       * still stands. A no-op when there's no wall, or it has no trace yet. */
     private static void planWallBreach(final Assault assault, final ServerLevel level, final BlockPos rallyPoint)
     {
-        final WallRegistry.Wall wall = WallRegistry.get(level.getServer()).of(assault.defender);
-        if (wall == null || wall.points().isEmpty())
+        final WallBreach breach = viserMur(level, assault.defender, rallyPoint);
+        if (breach == null)
         {
             return;
         }
-        final WallBreach breach = fr.kodistan.interregne.walls.Herses.viser(level, assault.defender, pickWallBreach(level, wall, rallyPoint, assault.defender.getCenter()), WallBreach::center, WallBreach::new);
+        final WallRegistry.Wall wall = WallRegistry.get(level.getServer()).of(assault.defender);
         assault.wallBreach = breach;
         final int sp = SP_BASE + SP_LEVEL * wall.level();
         assault.targets.add(breach.center());
         assault.structure.put(breach.center(), sp);
         assault.spTotal.put(breach.center(), sp);
+    }
+
+    @Nullable
+    static WallBreach viserMur(final ServerLevel level, final IColony defender, final BlockPos from)
+    {
+        final WallRegistry.Wall wall = WallRegistry.get(level.getServer()).of(defender);
+        return wall == null || wall.points().isEmpty() ? null : fr.kodistan.interregne.walls.Herses.viser(level, defender,
+          pickWallBreach(level, wall, from, defender.getCenter()), WallBreach::center, WallBreach::new);
+    }
+
+    /** Outside, at the foot of the wall or the gate that troops starting from {@code from} would attack; null without a wall. */
+    @Nullable
+    static BlockPos piedDuMur(final ServerLevel level, final IColony defender, final BlockPos from)
+    {
+        final WallBreach breach = viserMur(level, defender, from);
+        return breach == null ? null : breach.center().offset(breach.outX() * (WALL_OUTER_HALF + 3), 0, breach.outZ() * (WALL_OUTER_HALF + 3));
+    }
+
+    /** Whether a building of this town is still falling, block by block. */
+    static boolean effondrement(final int ville)
+    {
+        return PENDING_SWEEPS.stream().anyMatch(job -> job.ville == ville);
     }
 
     /** Nearest point of the wall's trace to {@code from} (the troops' rally point): projects {@code from} onto
@@ -616,7 +614,7 @@ public final class WarAssaults
           c -> c.isAlive() && isGuardOf(assault.defender, c)))
         {
             final double distSq = troop.distanceToSqr(citizen);
-            if (distSq <= bestSq && !troop.shuns(citizen) && (fighting(assault, citizen, now) || troop.hasLineOfSight(citizen)))
+            if (distSq <= bestSq && !troop.shuns(citizen) && !derriereLeMur(troop, citizen) && (fighting(assault, citizen, now) || troop.hasLineOfSight(citizen)))
             {
                 bestSq = distSq;
                 best = citizen;
@@ -629,7 +627,7 @@ public final class WarAssaults
         for (final ServerPlayer player : level.players())
         {
             final double distSq = troop.distanceToSqr(player);
-            if (distSq <= bestSq && !troop.shuns(player) && isEnemyPlayer(assault, player) && troop.hasLineOfSight(player))
+            if (distSq <= bestSq && !troop.shuns(player) && isEnemyPlayer(assault, player) && !derriereLeMur(troop, player) && troop.hasLineOfSight(player))
             {
                 bestSq = distSq;
                 best = player;
@@ -874,7 +872,7 @@ public final class WarAssaults
             {
                 continue;
             }
-            if (attendSonTour(assault, troop, cible, level.getGameTime()))
+            if (level.getGameTime() < assault.enRangs || attendSonTour(assault, troop, cible, level.getGameTime()))
             {
                 troop.avance();
                 continue;
@@ -903,7 +901,7 @@ public final class WarAssaults
             }
             InterregneMod.LOGGER.info("[war] troupe {} bloquée en {}, remise en {}", id, troop.blockPosition().toShortString(), at.toShortString());
             troop.getNavigation().stop();
-            troop.teleportTo(at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D);
+            troop.remettre(at);
             if (blocages > 1 && assault.wallBreach == null)
             {
                 troop.poster(cible);
@@ -1013,6 +1011,7 @@ public final class WarAssaults
             return false;
         }
         troop.avance();
+        troop.entame = troop.level().getGameTime();
         final boolean isWall = assault.wallBreach != null && hut.equals(assault.wallBreach.center());
         // The wall can be breached under fire; a building can't lose structure while a guard fights near it.
         if (!isWall && assault.defender.getWorld() instanceof ServerLevel held && guardHolds(assault, held, hut))
@@ -1061,7 +1060,7 @@ public final class WarAssaults
             if (gagne >= 20 && !assault.townHallTaken)
             {
                 // The clock going up without a word reads as a bug
-                announce(assault, "Assaut prolongé de " + gagne / 1200 + ":" + String.format(java.util.Locale.ROOT, "%02d", gagne / 20 % 60) + ".");
+                announce(assault, "Bataille prolongée de " + gagne / 1200 + ":" + String.format(java.util.Locale.ROOT, "%02d", gagne / 20 % 60) + ".");
             }
         }
         return showEffects;
@@ -1380,6 +1379,10 @@ public final class WarAssaults
         {
             return 0;
         }
+        if (fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, assault.attacker.getID(), assault.defender.getID()))
+        {
+            return fr.kodistan.interregne.tutorial.Butin.batiment(server, assault.attacker, assault.defender);
+        }
         final RegionalTreasury treasury = RegionalTreasury.get(server);
         long loot = Math.min(Config.WAR_LOOT_PER_BUILDING.get(), Config.WAR_LOOT_PER_ASSAULT.get() - (assault.loot - assault.pillaged));
         if (assault.attacker != assault.defender)
@@ -1466,18 +1469,29 @@ public final class WarAssaults
             assault.pillaged += pillaged;
             // The Dépôt's reserve falls with it too, in crates: loot and pillaged (Couronnes) stay as they are. Only the
             // active Dépôt (the one whose position is saved), so that a spare one falling takes nothing twice.
+            final boolean tuto = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(level.getServer(), assault.attacker.getID(), assault.defender.getID());
             final RegionData regions = RegionData.get(level.getServer());
-            final RegionData.Comptoir depot = !sansPillage && building instanceof BuildingDepotRegional ? regions.existingComptoir(assault.defender) : null;
-            final String depotLine = depot != null && hut.equals(depot.pos)
-              ? DepotPillage.describe(DepotPillage.pillage(level.getServer(), assault.defender, assault.attacker), assault.attacker.getName())
-              : "";
+            final RegionData.Comptoir depot = !sansPillage && !tuto && building instanceof BuildingDepotRegional ? regions.existingComptoir(assault.defender) : null;
+            String depotLine = "";
+            if (depot != null && hut.equals(depot.pos))
+            {
+                final DepotPillage.Pillage pris = DepotPillage.pillage(level.getServer(), assault.defender, assault.attacker);
+                assault.caisses += pris.toReserve() + pris.toWarehouse();
+                depotLine = DepotPillage.describe(pris, assault.attacker.getName());
+            }
+            else if (tuto && building instanceof BuildingDepotRegional)
+            {
+                final int prises = fr.kodistan.interregne.tutorial.Butin.depot(level.getServer(), assault.attacker, assault.defender);
+                assault.caisses += prises;
+                depotLine = prises > 0 ? prises + (prises > 1 ? " caisses prises" : " caisse prise")
+                  : fr.kodistan.interregne.tutorial.Butin.reste(level.getServer(), assault.defender) ? "ses caisses sont à toi si tu gagnes" : "";
+            }
             // One deep crash reads "building coming down" from anywhere in the colony.
             level.playSound(null, hut, net.minecraft.world.level.block.SoundType.STONE.getBreakSound(),
               net.minecraft.sounds.SoundSource.HOSTILE, 3.0F, 0.6F);
-            // In the tutorial neither side has anything to take from the other
-            final boolean tuto = sansPillage || fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(level.getServer(), assault.attacker.getID(), assault.defender.getID());
+            // The rival takes nothing, and once all it had is taken, a building without loot goes without saying
             final Component suite = Component.literal("§r en ruines" + (loot > 0 ? " — butin " + loot + " couronnes"
-                : tuto || pillaged > 0 || !depotLine.isEmpty() ? "" : " — rien à piller")
+                : sansPillage || tuto || pillaged > 0 || !depotLine.isEmpty() ? "" : " — rien à piller")
                 + (pillaged > 0 ? " — pillé dans la mine : " + pillaged + " couronnes" : "")
                 + (depotLine.isEmpty() ? "" : " — " + depotLine) + ".");
             final Component nom = Component.translatableEscape(building.getBuildingDisplayName());
@@ -1706,6 +1720,64 @@ public final class WarAssaults
         return assault != null && assault.wallBreach != null && hut.equals(assault.wallBreach.center());
     }
 
+    /** What the town's defence reads of the assault ({@link DefenseVille}): {@code brecheOuverte} once the last block of the gap is down. */
+    record Etat(int envoyes, boolean enRangs, boolean brecheOuverte) {}
+
+    @Nullable
+    static Etat etat(final int defender)
+    {
+        final Assault assault = BY_DEFENDER.get(defender);
+        return assault == null ? null : new Etat(assault.sent + assault.sansGarnison, enRangs(assault.defender),
+          assault.breche != null && PENDING_SWEEPS.stream().noneMatch(job -> job.mur && job.ville == defender));
+    }
+
+    /** Whether the troops storming this town still wait in ranks before their banner. */
+    public static boolean enRangs(final IColony defender)
+    {
+        final Assault assault = BY_DEFENDER.get(defender.getID());
+        return assault != null && defender.getWorld() != null && defender.getWorld().getGameTime() < assault.enRangs;
+    }
+
+    /** Game time of this guard's last blow exchanged with a troop. */
+    static long dernierCoup(final int defender, final int garde)
+    {
+        final Assault assault = BY_DEFENDER.get(defender);
+        return assault == null ? Long.MIN_VALUE / 2 : assault.guardFights.getOrDefault(garde, Long.MIN_VALUE / 2);
+    }
+
+    /** Whether the rampart this troop has just breached is still coming down, block by block: nobody gets through yet. */
+    static boolean breche(final AssaultTroop troop)
+    {
+        final Assault assault = BY_DEFENDER.get(colonyOf(troop));
+        return assault != null && PENDING_SWEEPS.stream().anyMatch(job -> job.mur && job.ville == assault.defender.getID());
+    }
+
+    /** At arm's length the rampart is no longer between them. */
+    private static final double CORPS_A_CORPS = 3;
+
+    /**
+     * Whether the rampart still stands between this troop and that foe. The guards stand right behind it: chasing them, the
+     * troops ran along the wall under their arrows for four minutes instead of battering it. An archer may still shoot over.
+     */
+    static boolean derriereLeMur(final AssaultTroop troop, final LivingEntity foe)
+    {
+        final Assault assault = BY_DEFENDER.get(colonyOf(troop));
+        if (assault == null || assault.wallBreach == null && !breche(troop) || troop.distanceTo(foe) < CORPS_A_CORPS)
+        {
+            return false;
+        }
+        final WallRegistry.Wall mur = WallRegistry.get(((ServerLevel) troop.level()).getServer()).of(assault.defender);
+        // An open trace has no inside: what counts is whether it stands between the two
+        final boolean separes = mur != null && (mur.closed()
+          ? DefenseVille.dedans(mur.points(), foe.getX(), foe.getZ()) && !DefenseVille.dedans(mur.points(), troop.getX(), troop.getZ())
+          : DefenseVille.coupe(mur.points(), troop.getX(), troop.getZ(), foe.getX(), foe.getZ()));
+        if (!separes)
+        {
+            return false;
+        }
+        return !(troop instanceof EntArcher) || troop.distanceTo(foe) > Force.portee(troop.getTroopLevel(), troop, foe) || !troop.hasLineOfSight(foe);
+    }
+
     private static BlockPos wallPoint(final WallBreach breach, final int along, final int out, final int y)
     {
         return new BlockPos(breach.center().getX() + breach.alongX() * along + breach.outX() * out, y,
@@ -1922,11 +1994,16 @@ public final class WarAssaults
                     assault.deadline++;
                     assault.wallDelay++;
                 }
+                else if (level.getGameTime() < assault.enRangs || !ZoneDeBataille.active(assault.attacker.getID(), assault.defender.getID()))
+                {
+                    // Nobody moves in ranks, nor on a ground asleep: the time spent there is nobody's
+                    assault.deadline++;
+                }
                 final long left = assault.deadline - level.getGameTime();
                 if (left <= 0)
                 {
                     recompenserSiege(event.getServer(), assault, false);
-                    end(assault, "§aTemps écoulé§r : l'assaut sur " + assault.defender.getName() + " est repoussé.", true);
+                    end(assault, "§aTemps écoulé§r : l'attaque sur " + assault.defender.getName() + " est repoussée.", true);
                 }
                 else
                 {
@@ -2089,7 +2166,7 @@ public final class WarAssaults
         final long seconds = (left + 19) / 20;
         final boolean taking = capturing(assault);
         assault.clock.setColor(taking ? BossEvent.BossBarColor.RED : BossEvent.BossBarColor.YELLOW);
-        assault.clock.setName(Component.literal("⚔ Assaut sur " + assault.defender.getName() + " — "
+        assault.clock.setName(Component.literal("⚔ Bataille à " + assault.defender.getName() + " — "
           + seconds / 60 + ":" + String.format(java.util.Locale.ROOT, "%02d", seconds % 60)
           + (taking ? " · prise des ruines " + Math.round(assault.capture.progress() * 100) + " %" : "")
           + (wallPaused(assault, level.getGameTime()) ? " · arrêté (mur attaqué)" : "")));
@@ -2160,7 +2237,7 @@ public final class WarAssaults
         {
             GARRISON_WINS.put(assault.defender.getID(), assault.guardKills == assault.troopsDead);
             recompenserSiege(troop.level().getServer(), assault, false);
-            end(assault, "§aAssaut repoussé§r : " + assault.defender.getName() + " tient toujours.", true);
+            end(assault, "§aAttaque repoussée§r : " + assault.defender.getName() + " tient toujours.", true);
         }
     }
 
@@ -2261,7 +2338,7 @@ public final class WarAssaults
         // don't survive a restart.
         for (final Assault assault : new ArrayList<>(BY_DEFENDER.values()))
         {
-            end(assault, "Assaut interrompu (arrêt du serveur).");
+            end(assault, "Bataille interrompue (arrêt du serveur).");
         }
     }
 
@@ -2318,21 +2395,44 @@ public final class WarAssaults
       * and the flat price to fix it (the town hall's "Tout reconstruire"). */
     private static void syncRuins(final ServerLevel level, final IColony colony)
     {
+        PacketDistributor.sendToAllPlayers(ruinsOf(level, colony));
+    }
+
+    /** What a town still has to rebuild outlives the connection and the server: nobody else says it to a player who comes back. */
+    @SubscribeEvent
+    public static void onLogin(final net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event)
+    {
+        if (!(event.getEntity() instanceof ServerPlayer player))
+        {
+            return;
+        }
+        final ServerLevel level = player.server.overworld();
+        for (final IColony colony : IColonyManager.getInstance().getColonies(level))
+        {
+            final WarRuinsSyncPayload ruins = ruinsOf(level, colony);
+            if (ruins.count() > 0 || ruins.wallDamaged() || ruins.pierced() > 0)
+            {
+                PacketDistributor.sendToPlayer(player, ruins);
+            }
+        }
+    }
+
+    public static WarRuinsSyncPayload ruinsOf(final ServerLevel level, final IColony colony)
+    {
         final WarRuinsData ruins = WarRuinsData.get(level);
-        int count = 0;
+        final List<BlockPos> ruines = new ArrayList<>();
         for (final IBuilding b : colony.getBuildingManager().getBuildings().values())
         {
             if (ruins.isRuined(b.getID()))
             {
-                count++;
+                ruines.add(b.getID());
             }
         }
         final String key = RegionalTreasury.keyOf(colony);
         final boolean wallDamaged = ruins.isWallDamaged(key);
         final long wallPrice = wallDamaged ? Walls.repairPrice(level, colony) : 0;
         final int pierced = PlayerWalls.pierced(level, colony);
-        PacketDistributor.sendToAllPlayers(new WarRuinsSyncPayload(key, count, (long) count * BuildCosts.forRepair(), wallDamaged, wallPrice,
-          pierced, PlayerWalls.piercedPrice(pierced)));
+        return new WarRuinsSyncPayload(key, ruines, (long) ruines.size() * BuildCosts.forRepair(), wallDamaged, wallPrice, pierced, PlayerWalls.piercedPrice(pierced));
     }
 
     /** Sends this colony's ruins, breach and pierced walls to every client again (after a corridor broke something). */
@@ -2384,7 +2484,7 @@ public final class WarAssaults
         // leave the troops pushing on a wall the assault thinks open
         if (hasAssault(colony))
         {
-            player.sendSystemMessage(Component.literal("Impossible pendant un assaut : reconstruis une fois le combat fini.")
+            player.sendSystemMessage(Component.literal("Impossible pendant une bataille : reconstruis une fois le combat fini.")
               .withStyle(net.minecraft.ChatFormatting.RED));
             return;
         }
@@ -2506,6 +2606,16 @@ public final class WarAssaults
     public static boolean hasAssault(final IColony defender)
     {
         return BY_DEFENDER.containsKey(defender.getID());
+    }
+
+    /** Tests: opens the wall of the attacked town at once, as its last blow does. */
+    public static void debugPercer(final IColony defender)
+    {
+        final Assault assault = BY_DEFENDER.get(defender.getID());
+        if (assault.wallBreach != null)
+        {
+            breachWall(assault, assault.wallBreach.center());
+        }
     }
 
     /** Debug-only: forces every archer to skip its guard scan and bombard its assigned building regardless —
@@ -2654,7 +2764,7 @@ public final class WarAssaults
         final Assault assault = BY_DEFENDER.get(defender.getID());
         if (assault == null)
         {
-            return "assaut terminé";
+            return "bataille terminée";
         }
         int alive = 0;
         if (assault.defender.getWorld() instanceof ServerLevel level)
@@ -2674,16 +2784,17 @@ public final class WarAssaults
 
     static void stopAll(final MinecraftServer server, final Player reporter)
     {
-        int troops = 0;
+        final int troops = BY_DEFENDER.values().stream().mapToInt(assault -> assault.troopIds.size()).sum() + WarMarches.soldats();
+        WarCommands.oublierAttentes();
+        // The wars first, those still on the march too: their battles end with them. What is left has no war (/war assault)
+        fr.kodistan.interregne.politics.Guerres.annulerTout(server, "L'Intendance l'a arrêtée.");
         for (final Assault assault : new ArrayList<>(BY_DEFENDER.values()))
         {
-            troops += assault.troopIds.size();
-            end(assault, "Assaut stoppé par un intendant.");
+            end(assault, "Bataille stoppée par un intendant.");
         }
-        BY_DEFENDER.clear();
         if (reporter != null)
         {
-            reporter.sendSystemMessage(Component.literal("Assauts stoppés, " + troops + " troupes retirées."));
+            reporter.sendSystemMessage(Component.literal("Batailles stoppées, " + troops + " troupes retirées."));
         }
     }
 
@@ -2697,7 +2808,7 @@ public final class WarAssaults
         final Assault assault = BY_DEFENDER.get(defenderId);
         if (assault == null || assault.over || assault.attacker.getID() != attacker.getID())
         {
-            return "Aucun assaut de ta ville en cours contre elle.";
+            return "Aucune attaque de ta ville en cours contre elle.";
         }
         end(assault, "Les troupes sont rappelées.");
         return null;
@@ -2840,6 +2951,8 @@ public final class WarAssaults
     {
         assault.over = true;
         BY_DEFENDER.remove(assault.defender.getID());
+        DefenseVille.fermer(assault.defender.getID());
+        ZoneDeBataille.fermer(assault.attacker.getID(), assault.defender.getID());
         PlayerWalls.forget(assault.defender.getID());
         if (assault.clock != null)
         {
@@ -2933,8 +3046,7 @@ public final class WarAssaults
         {
             Wars.get(level.getServer()).record(assault.attacker.getID(), assault.defender.getID(), assault.sent + assault.sansGarnison,
               perdus,
-              assault.destroyed, assault.loot, assault.fallen);
-            Wars.get(level.getServer()).finishAssault(assault.attacker.getID(), assault.defender.getID(), level.getGameTime(), repelled);
+              assault.destroyed, assault.loot, assault.fallen, assault.caisses);
             // No blow struck, no Influence (Duncan, 2026-12-22): two complicit towns could otherwise farm it by letting the
             // chrono run out again and again (GUE-06)
             if (repelled && assault.engaged)
@@ -2943,7 +3055,7 @@ public final class WarAssaults
             }
             Alliances.broadcast(level.getServer(), assault.attacker, assault.defender);
             fr.kodistan.interregne.tutorial.Rivale.onAssautFini(level.getServer(), assault.attacker, assault.defender, repelled);
-            // After the rival's own ending: a repelled assault loses the attacker its war (Duncan, 2026-12-24)
+            // After the rival's own ending
             if (repelled)
             {
                 Diplomacy.assaultRepelled(level.getServer(), assault.attacker, assault.defender, assault.engaged);

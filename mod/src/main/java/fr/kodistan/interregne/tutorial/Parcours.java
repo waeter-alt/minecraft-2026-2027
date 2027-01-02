@@ -187,16 +187,16 @@ public final class Parcours
     public static final String DECORE      = "decoration";
     /** The rival town's assault repelled (objective {@link #DEFENSE}). */
     public static final String REPOUSSE    = "repousse";
-    /** War declared on the rival town from the diplomacy page. */
-    public static final String GUERRE      = "guerre";
-    /** Troops sent against the rival town. */
-    public static final String ASSAUT      = "assaut";
+    /** The player's troops sent against the rival town. */
+    public static final String ATTAQUE     = "attaque";
     /** The rival town's town hall taken. */
     public static final String CONQUETE    = "conquete";
     /** « Améliore une habitation » let go: the town spent what {@link Amelioration} topped up, too many times. */
     public static final String AMELIORATION_LACHEE = "ameliorer.lachee";
     /** The end card was read (also the action of {@link #FIN}). */
     public static final String LUE         = "fin";
+    /** Told to the client only, never kept: the recap of the last war is still to open, the end card waits for it. */
+    public static final String BILAN_ATTENDU = "bilan_attendu";
 
     /** Habitations the « loger » objective asks, placed. */
     public static final int HABITATIONS = 5;
@@ -260,10 +260,10 @@ public final class Parcours
         add(new Objectif(DECORATION, Acte.DEFENDRE, "Décore ta ville", "Choisis celle qui te plaît.",
           List.of(action(DECORE, "Construis une décoration")), List.of(NIVEAU2), false));
         // Tuto n°2 (tutoriel-2): a rival town attacks once the town can defend itself, then the player takes revenge
-        add(new Objectif(DEFENSE, Acte.GUERRE, "Repousse l'assaut", "Une ville rivale attaque la tienne.",
-          List.of(action(REPOUSSE, "Repousse l'assaut")), List.of(AMELIORER, DOLEANCES, GARNISON, MURAILLES, CAISSES, DECORATION), false));
+        add(new Objectif(DEFENSE, Acte.GUERRE, "Repousse l'attaque", "Une ville rivale attaque la tienne.",
+          List.of(action(REPOUSSE, "Repousse l'attaque")), List.of(AMELIORER, DOLEANCES, GARNISON, MURAILLES, CAISSES, DECORATION), false));
         add(new Objectif(VENGEANCE, Acte.GUERRE, "Venge-toi", "Des renforts t'attendent.",
-          List.of(action(GUERRE, "Déclare la guerre"), action(ASSAUT, "Lance l'assaut"), action(CONQUETE, "Prends son hôtel de ville")),
+          List.of(action(ATTAQUE, "Attaque la ville rivale"), action(CONQUETE, "Prends son hôtel de ville")),
           List.of(DEFENSE), false));
         add(new Objectif(FIN, Acte.DEFENDRE, "Et maintenant ?", "Ta ville tient debout !",
           List.of(action(LUE, "Lis la suite")), List.of(VENGEANCE), false));

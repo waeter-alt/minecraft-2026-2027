@@ -32,12 +32,12 @@
 
 Ajouté pour le test multijoueur V1 (26/12). Tout est gratuit et passe outre les règles des joueurs (coûts, rangs), sauf ce qui casserait l'état du jeu.
 
-- **Guerres** (onglet Guerres, « Entre deux villes ») : deux villes choisies (attaquant, défenseur). « Déclarer » (préavis normal) ou « Sans préavis » : ni Influence ni couronnes, une route de guerre gratuite si les villes n'en ont pas, une alliance entre elles rompue ; un bouclier ne l'empêche pas. Sur chaque guerre, le bouton d'étape suit son état : « Lever le préavis », puis « Lancer un assaut » (4 légionnaires et 2 archers neufs aux portes du défenseur, sans marche), puis « Finir l'assaut » (le chrono tombe à zéro : l'assaut se termine comme à la fin du temps, la guerre continue). Le reste ne change pas : fin de guerre avec ou sans vainqueur.
+- **Guerres** (onglet Guerres, « Entre deux villes ») : deux villes choisies (attaquant, défenseur). « Attaquer » envoie toute la garnison de l'attaquant (refusé si elle est vide), « Bataille immédiate » ouvre la guerre et l'assaut d'un coup avec 4 légionnaires et 2 archers neufs, sans marche. Ni Influence ni couronnes, une route de guerre gratuite si les villes n'en ont pas, une alliance entre elles rompue ; un bouclier ne l'empêche pas. Sur chaque guerre, le bouton d'étape suit son état : « Faire arriver » pendant la marche, puis « Finir l'assaut » (le chrono tombe à zéro : assaut repoussé, l'attaquant perd). Fin de guerre : avec un vainqueur, ou « Sans vainqueur », qui l'annule et rend l'Influence payée.
 - **Alliances** : « Allier » signe tout de suite, avec l'Influence d'une première signature et la route d'alliance, comme en jeu (la commande `/diplomatie allier` ne donne pas l'Influence). Refusé entre deux villes en guerre. « Rompre » agit comme une rupture par l'une d'elles : la route reste.
-- **Influence** (onglet Tests) : « Retirer ★ », jamais sous zéro. Il en faut 20 pour qu'un joueur déclare une guerre.
+- **Influence** (onglet Tests) : « Retirer ★ », jamais sous zéro. Il en faut 20 pour qu'un joueur attaque une ville.
 - **Un joueur** (onglet Joueurs, menu déroulant ou clic sur sa ligne) : Y aller, Faire venir (refusé en partie d'arène ou s'il est mort), Équipement de départ (le kit de première connexion, en plus de ce qu'il porte), Retirer de sa ville (sans préavis ; refusé s'il en est le seul membre ou si la ville est en guerre), Ajouter à la ville choisie (comme une invitation acceptée ; refusé si elle est pleine).
 - **Une ville** (onglet Villes) : niveau de l'hôtel de ville de 1 à 5 en un clic (chaque niveau franchi est validé comme par un bâtisseur, donc ses déblocages suivent ; le bâtiment garde son apparence), habitants avec malades et affamés, membres avec « Retirer ».
-- **Vitesse** (onglet Tests) : le serveur tourne ×1, ×2, ×5 ou ×10. Tout accélère (villes, chantiers, préavis, assauts) ; un serveur chargé ne suit pas. Revient à ×1 au redémarrage.
+- **Vitesse** (onglet Tests) : le serveur tourne ×1, ×2, ×5 ou ×10. Tout accélère (villes, chantiers, marches, assauts) ; un serveur chargé ne suit pas. Revient à ×1 au redémarrage.
 
 ## Tablette
 
@@ -58,8 +58,8 @@ Ajouté pour le test multijoueur V1 (26/12). Tout est gratuit et passe outre les
 
 ## Pause
 
-- Les échéances persistées glissent de la durée de la pause, une fois par seconde : préavis de guerre, boucliers, verrous d'assaut, dîme (en temps réel), alliances, marchés et boutiques de la cité. Ce qui reste d'une échéance ne bouge pas pendant la pause et ne recule jamais, quel que soit le nombre de pauses. Une guerre s'ouvre donc toujours, juste plus tard.
-- À l'activation : assauts et marches rappelés. Pendant la pause, pas de déclaration de guerre, de marche, d'assaut, de nouvelle partie de mini-jeu, d'immigration, de production ni de gain d'Influence ; les chantiers et les files des portails attendent.
+- Les échéances persistées glissent de la durée de la pause, une fois par seconde : boucliers, dîme (en temps réel), alliances, marchés et boutiques de la cité. Ce qui reste d'une échéance ne bouge pas pendant la pause et ne recule jamais, quel que soit le nombre de pauses.
+- À l'activation : toutes les guerres sont annulées (`Guerres.annuler` : troupes rentrées, Influence payée rendue). Pendant la pause, pas d'attaque, d'assaut, de nouvelle partie de mini-jeu, d'immigration, de production ni de gain d'Influence ; les chantiers et les files des portails attendent.
 - Deux pauses de suite : la seconde est refusée (« déjà en pause »). Les paquets sont traités un par un sur le fil du serveur : deux admins ne peuvent rien casser.
 - La pause survit à un redémarrage ; le temps serveur éteint pendant la pause est rattrapé pour la dîme.
 - **Ne gèle pas** : l'arène (calendrier réel, mais sans gain d'Influence en pause ; pour l'arrêter, la fermer) et MineColonies (faim, maladie, naissances). C'est écrit dans l'écran.

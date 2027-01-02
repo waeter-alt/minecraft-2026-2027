@@ -389,9 +389,9 @@ public final class ClientAdmin
         joueur = new UUID(0, 8);
 
         guerres = new AdminGuerresPayload(List.of(
-          new AdminGuerresPayload.GuerreRow(1, 2, towns.get(0).nom(), towns.get(1).nom(), true, 0, true, 252, 35, false),
-          new AdminGuerresPayload.GuerreRow(3, 4, towns.get(2).nom(), towns.get(3).nom(), true, 0, false, 0, 0, true),
-          new AdminGuerresPayload.GuerreRow(7, 2, towns.get(6).nom(), towns.get(1).nom(), false, 1500, false, 0, 0, false)),
+          new AdminGuerresPayload.GuerreRow(1, 2, towns.get(0).nom(), towns.get(1).nom(), 0, true, 252, 35),
+          new AdminGuerresPayload.GuerreRow(3, 4, towns.get(2).nom(), towns.get(3).nom(), 95, false, 0, 0),
+          new AdminGuerresPayload.GuerreRow(7, 2, towns.get(6).nom(), towns.get(1).nom(), AdminGuerresPayload.ATTEND, false, 0, 0)),
           List.of(new AdminGuerresPayload.BouclierRow(6, towns.get(5).nom(), 7200), new AdminGuerresPayload.BouclierRow(9, towns.get(8).nom(), 86_000)),
           List.of(new AdminGuerresPayload.AllianceRow(1, 5, towns.get(0).nom(), towns.get(4).nom()),
             new AdminGuerresPayload.AllianceRow(9, 10, towns.get(8).nom(), towns.get(9).nom())));
@@ -420,7 +420,7 @@ public final class ClientAdmin
           new AdminChantiersPayload.ChantierRow(1L, AdminChantiersPayload.BATIMENT, "Résidence des Tanneurs du Levant", 2, 88, true),
           new AdminChantiersPayload.ChantierRow(2L, AdminChantiersPayload.MURAILLE, "Muraille", 1, 10, false)));
 
-        final String[] texts = {"Les Tanneurs de Haute-Brume +3 ★ (présence)", "Bourg-Épine déclare la guerre à Valcendre",
+        final String[] texts = {"Les Tanneurs de Haute-Brume +3 ★ (présence)", "Bourg-Épine attaque Valcendre",
           "Joueur_4 a tué Joueur_9 près de Mornegarde", "Bartholomew_1987 : don de 500 couronnes à Bourg-Épine",
           "Alliance signée entre Fontbrune et Gué-Morel", "Joueur_2 a éliminé Joueur_7 dans l'arène Jungle",
           "La guerre entre Roche-Aiguë et Clairefontaine est close par l'Intendance (sans vainqueur)"};

@@ -4,8 +4,10 @@ import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.Defaults;
 import fr.kodistan.interregne.commerce.ImperialMarketSeed;
 import fr.kodistan.interregne.network.DiplomacySyncPayload;
-import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.neoforged.neoforge.network.connection.ConnectionType;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -65,12 +67,14 @@ class AllianceRoadTest
     @Test
     void theRoadStateReachesTheClient()
     {
-        final DiplomacySyncPayload.Entry ally = new DiplomacySyncPayload.Entry(7, "Haute-Garde", "Brenn", 31, -300, 260, 1, 0, DiplomacySyncPayload.ROAD_READY, 0, 4, 5,
-          -1, -1, DiplomacySyncPayload.SURRENDER_NO, "", 0, 3, AllianceRoad.WHY_NONE);
-        final DiplomacySyncPayload.Entry failed = new DiplomacySyncPayload.Entry(8, "Rive-Noire", "Fenn", 12, 200, 700, 1, 0, DiplomacySyncPayload.ROAD_IMPOSSIBLE, 0, 0, 0,
-          -1, -1, DiplomacySyncPayload.SURRENDER_NO, "", 0, 1, AllianceRoad.WHY_TOO_FAR);
-        final DiplomacySyncPayload sent = new DiplomacySyncPayload(3, 6, 3, 20, 500L, 1240L, 150L, 10, List.of(ally, failed), 250L, 47L, 300L);
-        final ByteBuf buf = Unpooled.buffer();
+        final DiplomacySyncPayload.Entry ally = new DiplomacySyncPayload.Entry(7, "Haute-Garde", "Brenn", 31, -300, 260, DiplomacySyncPayload.Etat.ALLIEE, DiplomacySyncPayload.ROAD_READY)
+          .route(3, AllianceRoad.WHY_NONE).aide(4, 5, -1, 6);
+        final DiplomacySyncPayload.Entry failed = new DiplomacySyncPayload.Entry(8, "Rive-Noire", "Fenn", 12, 200, 700, DiplomacySyncPayload.Etat.PROTEGEE, DiplomacySyncPayload.ROAD_IMPOSSIBLE)
+          .route(1, AllianceRoad.WHY_TOO_FAR).protegee(4800).prix(20, 300);
+        final DiplomacySyncPayload.Entry enemy = new DiplomacySyncPayload.Entry(9, "Val-Gris", "Ines", 15, -7, 9, DiplomacySyncPayload.Etat.MARCHE, DiplomacySyncPayload.ROAD_NONE)
+          .enGuerre(DiplomacySyncPayload.ATTEND_LE_JOUEUR, true, 9, 310);
+        final DiplomacySyncPayload sent = new DiplomacySyncPayload(3, 6, 3, 1240L, 150L, 10, List.of(ally, failed, enemy), 250L, 47L);
+        final RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY, ConnectionType.NEOFORGE);
         DiplomacySyncPayload.STREAM_CODEC.encode(buf, sent);
         final DiplomacySyncPayload got = DiplomacySyncPayload.STREAM_CODEC.decode(buf);
         assertEquals(sent, got);

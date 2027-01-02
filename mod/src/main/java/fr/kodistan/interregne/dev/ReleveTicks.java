@@ -38,6 +38,8 @@ public final class ReleveTicks
     private static final String FICHIER = System.getenv("INTERREGNE_TICKS");
 
     private static final double LONG_MS = 25;
+    /** Entre deux ticks, le serveur attend le reste des 50 ms : au-delà, autre chose l'a retenu. */
+    private static final double ATTENTE_MS = 75;
     private static final List<StackTraceElement[]> PILES = new ArrayList<>();
 
     @Nullable
@@ -47,6 +49,7 @@ public final class ReleveTicks
     @Nullable
     private static List<Tick> releve;
     private static long debut;
+    private static long fin;
     private static long memoire;
     private static long calcul;
 
@@ -82,6 +85,12 @@ public final class ReleveTicks
         debut = System.nanoTime();
         if (FICHIER != null)
         {
+            final double attente = (debut - fin) / 1e6;
+            if (fin != 0 && attente > ATTENTE_MS)
+            {
+                InterregneMod.LOGGER.info("[ticks] avant le {} : {} ms entre deux ticks, {} de mémoire, {} de calcul du fil principal, {}", event.getServer().getTickCount() + 1, Math.round(attente),
+                  memoire() - memoire, (ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime() - calcul) / 1_000_000, pourquoi());
+            }
             if (guetteur == null)
             {
                 guetteur = new Thread(() -> guetter(Thread.currentThread(), event.getServer().getRunningThread()), "Relevé des ticks");
@@ -153,6 +162,13 @@ public final class ReleveTicks
                 InterregneMod.LOGGER.info("[ticks] {} : {} ms dont {} de déplacement ({}), {} de mémoire, {} de calcul du fil principal, {}", event.getServer().getTickCount(), Math.round(t.total()), Math.round(t.deplacement()), t.etape(),
                   memoire() - memoire, (ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime() - calcul) / 1_000_000, pourquoi());
             }
+            synchronized (PILES)
+            {
+                PILES.clear();
+            }
+            memoire = memoire();
+            calcul = ManagementFactory.getThreadMXBean().getCurrentThreadCpuTime();
+            fin = System.nanoTime();
         }
     }
 
