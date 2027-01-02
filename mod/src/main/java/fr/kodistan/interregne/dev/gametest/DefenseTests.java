@@ -1092,6 +1092,24 @@ public final class DefenseTests
         }).lancer();
     }
 
+    /** Nobody else tells it to a player who comes back: « Tout reconstruire » and « En ruines » were gone with the connection. */
+    @GameTest(template = "empty", batch = "defense_ruines_connexion", timeoutTicks = 400)
+    public static void lesRuinesSeDisentALaConnexion(final GameTestHelper helper)
+    {
+        final Siege s = new Siege(helper, "Ruines");
+        final BlockPos hotel = s.d.getBuildingManager().getTownHall().getID();
+        final ServerPlayer maire = s.banc.joueurs.get(1);
+        s.apres(20, "la ville prête", () -> {
+            WarAssaults.debugMarkRuined(s.banc.level, hotel);
+            WarAssaults.onLogin(new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent(maire));
+        }).apres(5, "les ruines dites", () -> {
+            helper.assertTrue(((EmbeddedChannel) maire.connection.getConnection().channel()).outboundMessages().stream()
+              .anyMatch(p -> p instanceof ClientboundCustomPayloadPacket c && c.payload() instanceof fr.kodistan.interregne.network.WarRuinsSyncPayload r && r.ruines().equals(List.of(hotel))),
+              "le joueur qui revient ne sait rien des ruines");
+            WarAssaults.onRepairCompleted(s.banc.level, s.d, hotel);
+        }).lancer();
+    }
+
     /** The deaths of citizens told to this player, a tick ago at least. */
     private static int morts(final ServerPlayer joueur)
     {

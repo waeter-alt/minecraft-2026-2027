@@ -476,7 +476,11 @@ public final class UiScenarios
                 case "maq" -> MaquetteCarte.add(targets, colony);
                 case "barre" -> BarreShots.add(targets, colony);
                 case "camps" -> CampsShots.add(targets, colony);
-                case "signal" -> SignalShots.add(targets, colony);
+                case "signal" ->
+                {
+                    SignalShots.add(targets, colony);
+                    SignalShots.sansBarres(targets);
+                }
                 case "terra" -> TerraShots.add(targets, colony);
                 case "chemin" -> CheminShots.add(targets, colony);
                 case "deplacer" -> Deplacer.add(targets, colony);

@@ -54,6 +54,16 @@ final class SignalShots
         }
     }
 
+    /** Before the battle there is no bar yet: the banner stands at the very top, level with the counters. */
+    static void sansBarres(final List<UiScenarios.Target> targets)
+    {
+        targets.add(new UiScenarios.Target("signal-formation-sans-barres", 30, () -> {
+            Minecraft.getInstance().setScreen(null);
+            figer(SignalDefensePayload.Genre.FORMATION, SignalDefensePayload.Camp.SIEN);
+            UiScenarios.apresCapture(() -> BandeauGuerre.figer(null));
+        }, Objects::isNull));
+    }
+
     static void figer(final SignalDefensePayload.Genre genre, final SignalDefensePayload.Camp camp)
     {
         BandeauGuerre.figer(new SignalDefensePayload(genre, camp, "Saint-Aubin-des-Bruyères", BlockPos.ZERO, List.of(1, 2, 3)));
