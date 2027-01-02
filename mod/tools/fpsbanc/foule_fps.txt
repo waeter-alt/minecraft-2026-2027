@@ -7,6 +7,10 @@ mesure place_midi 8 fixe
 tp 55 74.7 2096 180 0
 attendre 200
 mesure rue_midi 8 fixe
+heure 12900
+tp 61.5 77.2 2032.5 -52 5
+attendre 300
+mesure portes_soir 8 fixe
 heure 18000
 tp 56 81 1995 180 5
 attendre 3600
