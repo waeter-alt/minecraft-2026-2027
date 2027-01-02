@@ -171,6 +171,11 @@ public final class ReleveBataille
     private static final Map<Integer, Long> COUPS = new HashMap<>();
     /** Pour cadrer une caméra : le dernier trou visé dans le mur, gardé après la bataille. */
     private static final Map<Integer, BlockPos> BRECHES = new HashMap<>();
+    /** La ville de la dernière bataille finie, et d'où venaient ses assaillants : le champ de bataille se montre aussi après. */
+    @Nullable
+    private static IColony derniere;
+    @Nullable
+    private static BlockPos dernierRalliement;
 
     private ReleveBataille()
     {
@@ -410,6 +415,7 @@ public final class ReleveBataille
     private static void finir(final MinecraftServer server, final Bataille b)
     {
         BATAILLES.remove(b.defenseure.getID());
+        derniere = b.defenseure;
         b.sortie.close();
         final ServerLevel level = server.overworld();
         dire(level, b, "fin", b.dernier);
@@ -932,7 +938,7 @@ public final class ReleveBataille
     {
         final ServerLevel level = source.getServer().overworld();
         final IColony ville = WarAssaults.running().stream().map(paire -> paire[1]).findFirst().orElseGet(() -> IColonyManager.getInstance().getAllColonies().stream()
-          .filter(c -> DefenseVille.phase(c.getID()) != null).findFirst().orElse(null));
+          .filter(c -> DefenseVille.phase(c.getID()) != null).findFirst().orElse(derniere));
         if (ville == null)
         {
             source.sendFailure(Component.literal("Aucune bataille en cours."));
@@ -942,7 +948,8 @@ public final class ReleveBataille
         final List<AssaultTroop> troupes = WarAssaults.troopsOf(ville);
         final List<AbstractEntityCitizen> gardes = WarAssaults.guardsOf(ville);
         final BlockPos trou = BRECHES.get(ville.getID());
-        final BlockPos ralliement = WarAssaults.rallyPoint(ville);
+        final BlockPos ralliement = WarAssaults.rallyPoint(ville) == null ? dernierRalliement : WarAssaults.rallyPoint(ville);
+        dernierRalliement = ralliement;
         final Vec3 vise = switch (moment)
         {
             case "breche", "dedans" -> trou == null ? mediane(troupes) : Vec3.atCenterOf(trou);
