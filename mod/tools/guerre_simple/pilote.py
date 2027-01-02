@@ -1,7 +1,8 @@
 # Pilote de la guerre simple (tools/guerre_simple.sh) : le pilote de la partie finale (tools/partie_finale.py, mêmes ordres),
 # sur un monde à part, avec ce qu'une bataille demande de plus :
 #   monde                       recopie le monde gardé dans run/server/guerre_simple ; serveur arrêté
-#   garde-monde                 garde run/server/guerre_simple pour les passages suivants ; serveur arrêté
+#   garde-monde [nom]           garde run/server/guerre_simple pour les passages suivants ; serveur arrêté. Avec un nom : dans
+#                               run/client/saves/<nom>, commandes permises, pour un client seul (banc de fluidité)
 #   attends <s> <regex>         jusqu'à ce que le journal du serveur, depuis « marque », contienne regex ; ses groupes nommés
 #                               deviennent des variables ; FAIL si rien n'est venu
 #   calme <s> <nom>             laisse tourner et retient ces secondes comme fenêtre de ticks
@@ -13,7 +14,7 @@
 #   montre <fichier>            recopie un fichier du dossier du passage dans le compte rendu
 #   cadre N <joueur> <moment> [nom]   place le client N devant le rassemblement, la brèche ou le repli, puis en garde l'image
 # Lancé par guerre_simple.sh, jamais seul (verrou, drapeau, ménage).
-import json, os, re, shutil, sys, time
+import gzip, json, os, re, shutil, sys, time
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(ICI))
@@ -106,11 +107,17 @@ class Guerre(pf.Partie):
             nu = nu.replace("$" + k, str(self.vars[k]))
         nu, _, label = nu.partition(" :: ")
         arg = nu.partition(" ")[2]
-        garde = os.path.join(self.R, "..", "monde")
+        garde = os.path.join("run", "client", "saves", arg) if verbe == "garde-monde" and arg else os.path.join(self.R, "..", "monde")
         if verbe in ("monde", "garde-monde"):
             de, vers = (garde, self.actif) if verbe == "monde" else (self.actif, garde)
             shutil.rmtree(pf.longp(vers), ignore_errors=True)
             shutil.copytree(pf.longp(de), pf.longp(vers), ignore=shutil.ignore_patterns("session.lock"))
+            if verbe == "garde-monde" and arg:
+                niveau = os.path.join(garde, "level.dat")
+                with gzip.open(niveau) as f:
+                    nbt = f.read()
+                with gzip.open(niveau, "wb") as f:
+                    f.write(nbt.replace(b"\x01\x00\x0dallowCommands\x00", b"\x01\x00\x0dallowCommands\x01"))
             self.say(verbe + " -> ok")
         elif verbe == "attends":
             self.attends(arg, label)

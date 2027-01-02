@@ -1,0 +1,12 @@
+# Le monde du banc de fluidité : la ville murée et sa garnison, gardés dans run/client/saves/Guerre_fps (environ 2 min)
+#   DEROULE=tools/guerre_simple/monde_fps.txt ... guerre_simple.sh reduit, puis MONDE=Guerre_fps tools/fps_banc.sh guerre
+monde
+serveur-start
+rcon war banc charger true
+rcon war banc garnison $D $GARDES_LEG $GARDES_ARC $NIVEAU
+ok-rcon ^Garnison :: garnison complète
+dors 20
+rcon war banc charger false
+rcon save-all flush
+serveur-stop
+garde-monde Guerre_fps

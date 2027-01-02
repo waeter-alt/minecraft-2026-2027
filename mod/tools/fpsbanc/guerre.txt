@@ -1,0 +1,21 @@
+# Une bataille de 20 troupes contre 14 gardes, même vue avant, pendant et après : MONDE=Guerre_fps, fait par
+# tools/guerre_simple/monde_fps.txt. « assaut » couvre la marche et la brèche, « bataille » la mêlée dans la ville.
+mode spectator
+tp 270 100 -660 180 40
+heure 6000
+attendre 400
+image paix
+mesure paix 15 fixe
+tp 279 110 -720 65 40
+attendre 200
+image ville
+mesure ville 15 fixe
+dire war assault 12 8
+attendre 120
+image assaut_debut
+mesure assaut 15 fixe
+image assaut_fin
+mesure bataille 20 fixe
+image bataille_fin
+mesure suite 20 fixe
+image suite_fin
