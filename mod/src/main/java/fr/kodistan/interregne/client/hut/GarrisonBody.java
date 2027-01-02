@@ -104,7 +104,7 @@ final class GarrisonBody implements HutBody
         final ItemStack icon = new ItemStack(archers ? Items.BOW : Items.IRON_SWORD);
         final int heroTop = y;
         y = kit.hero(graphics, x, y, width, icon, archers ? "ARCHÈRES" : "LÉGIONNAIRES", String.valueOf(garrison.count()),
-          "Places (tours et caserne) : " + garrison.total() + " / " + garrison.cap());
+          "Places (tours et caserne) : " + garrison.total() + "\u00A0/\u00A0" + garrison.cap());
         kit.anchor(Anchors.GARRISON_PLACES, x, heroTop, width, y - 6 - heroTop);
         final StringBuilder recrues = new StringBuilder("Recrues de niveau " + garrison.level());
         for (int niveau = 1; niveau <= garrison.level(); niveau++)

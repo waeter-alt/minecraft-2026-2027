@@ -322,7 +322,7 @@ public final class BodyKit
 
     /**
      * The page's paid action, its price inside like the hub's: green when payable; otherwise grey with « have / cost » in
-     * red. When narrow, « have / » goes first, then the verb. {@code why} (when not null) blocks it for another reason.
+     * red. When narrow, « have / » goes first, then all but the verb, then the verb. {@code why} (when not null) blocks it for another reason.
      */
     public int priceButton(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width, final String fullVerb,
       final long cost, final long have, @Nullable final String why, final Runnable action)
@@ -353,7 +353,8 @@ public final class BodyKit
             }
             else if (!verb.isEmpty())
             {
-                verb = "";
+                // « Recruter un légionnaire », then « Recruter »
+                verb = verb.contains(" ") ? verb.substring(0, verb.indexOf(' ')) : "";
             }
             else
             {
