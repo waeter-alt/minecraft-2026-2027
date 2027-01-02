@@ -71,6 +71,9 @@ public final class FouleSim
     public static final double RAYON_VEILLEE = 14;
     private static final double CHANCE_PAUSE_VEILLEE = 1.0 / 10;
     private static final int PAUSE_VEILLEE = 300;
+    private static final int ATTENTE_VEILLEE = 4;
+    /** One who stays up and stops turns to whoever stands this close. */
+    private static final double COMPAGNIE = 4;
     /** A change of hour by more than this in a tick is a skip (a night slept, a command), not the clock. */
     private static final int SAUT_HEURE = 200;
     /** After a skip, each one sets off within this many ticks (the evening itself takes three times longer). */
@@ -111,6 +114,8 @@ public final class FouleSim
         int logis = -1;
         /** Walking back toward the door it stays up in front of. */
         boolean revient;
+        /** Whom it faces while stopped with company (an index), or -1. */
+        int voisin = -1;
         /** Walks on through whoever blocks, after too long a wait on its way home. */
         int passe;
         private long rng;
@@ -772,7 +777,9 @@ public final class FouleSim
     {
         attentes++;
         p.attente++;
-        if (p.attente > ATTENTE_MAX + Math.floorMod(p.index * 7, 23))
+        // In front of the tavern most stand about: waiting behind them would line people up
+        final int max = p.habitude == FouleHeures.Habitude.VEILLEE && p.etat == Etat.DEHORS ? ATTENTE_VEILLEE : ATTENTE_MAX;
+        if (p.attente > max + Math.floorMod(p.index * 7, 23))
         {
             p.attente = 0;
             if (p.etat != Etat.DEHORS)
@@ -791,7 +798,10 @@ public final class FouleSim
     {
         if (p.pause > 0)
         {
-            p.pause--;
+            if (--p.pause == 0)
+            {
+                p.voisin = -1;
+            }
             return;
         }
         final double oldS = p.s;
@@ -868,6 +878,7 @@ public final class FouleSim
             if (p.unit() < (veille ? CHANCE_PAUSE_VEILLEE : CHANCE_PAUSE))
             {
                 p.pause = PAUSE_MIN + (int) (p.unit() * (PAUSE_MAX - PAUSE_MIN)) + (veille ? (int) (p.unit() * PAUSE_VEILLEE) : 0);
+                p.voisin = veille ? compagnie(p) : -1;
             }
         }
         final double ox = p.x;
@@ -973,6 +984,35 @@ public final class FouleSim
             bifurcations++;
         }
         return true;
+    }
+
+    /** The nearest other one standing close by, or -1. */
+    private int compagnie(final Passant p)
+    {
+        int meilleur = -1;
+        double d = COMPAGNIE;
+        for (final Passant q : passants)
+        {
+            final double e = Math.hypot(q.x - p.x, q.z - p.z);
+            if (q != p && !q.dedans() && q.pause > 0 && e < d && Math.abs(q.y - p.y) < 1.5)
+            {
+                d = e;
+                meilleur = q.index;
+            }
+        }
+        // The other one turns too, if it was facing nobody
+        if (meilleur >= 0 && passants[meilleur].voisin < 0)
+        {
+            passants[meilleur].voisin = p.index;
+        }
+        return meilleur;
+    }
+
+    /** Whom this one faces while it stands, or null. */
+    @org.jetbrains.annotations.Nullable
+    public Passant voisin(final Passant p)
+    {
+        return p.pause > 0 && p.voisin >= 0 && !passants[p.voisin].dedans() ? passants[p.voisin] : null;
     }
 
     /** Off a door's walk, onto the way it starts from. */

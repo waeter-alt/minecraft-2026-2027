@@ -6,6 +6,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import fr.kodistan.interregne.cite.foule.FouleGraphe.Voie;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -50,6 +52,67 @@ public final class FoulePortes
     /** The doors of the city these raw ways belong to, in the ways' coordinates; empty when they are another city's. */
     public static List<Porte> de(final FouleGraphe brut)
     {
+        final JsonObject root = releve(brut);
+        if (root == null)
+        {
+            return List.of();
+        }
+        final Voie v0 = brut.voies().get(0);
+        final int ox = v0.x()[0];
+        final int oy = v0.y()[0];
+        final int oz = v0.z()[0];
+        final List<Porte> portes = new ArrayList<>();
+        for (final JsonElement e : root.getAsJsonArray("portes"))
+        {
+            final JsonObject o = e.getAsJsonObject();
+            final JsonArray c = o.getAsJsonArray("chemin");
+            final int n = c.size();
+            final int[] x = new int[n];
+            final int[] y = new int[n];
+            final int[] z = new int[n];
+            final double[] h = new double[n];
+            for (int i = 0; i < n; i++)
+            {
+                final JsonArray p = c.get(i).getAsJsonArray();
+                x[i] = ox + p.get(0).getAsInt();
+                h[i] = oy + p.get(1).getAsDouble();
+                y[i] = (int) Math.floor(h[i]);
+                z[i] = oz + p.get(2).getAsInt();
+            }
+            final JsonArray b = o.getAsJsonArray("porte");
+            portes.add(new Porte(ox + b.get(0).getAsInt(), oy + b.get(1).getAsInt(), oz + b.get(2).getAsInt(),
+              o.get("veillee").getAsBoolean(), new Voie(x, y, z), h));
+        }
+        return List.copyOf(portes);
+    }
+
+    /**
+     * These raw ways with the cells the paving was raised or lowered under, after they were laid, back on the ground: in
+     * front of the tavern the crowd walked sunk to the chest. Another city's ways come back as they are.
+     */
+    public static FouleGraphe auSol(final FouleGraphe brut)
+    {
+        final JsonObject root = releve(brut);
+        if (root == null)
+        {
+            return brut;
+        }
+        final List<Voie> voies = new ArrayList<>(brut.voies());
+        for (final JsonElement e : root.getAsJsonArray("sols"))
+        {
+            final JsonArray s = e.getAsJsonArray();
+            final Voie v = voies.get(s.get(0).getAsInt());
+            final int[] y = v.y().clone();
+            y[s.get(1).getAsInt()] += s.get(2).getAsInt();
+            voies.set(s.get(0).getAsInt(), new Voie(v.x(), y, v.z()));
+        }
+        return new FouleGraphe(List.copyOf(voies));
+    }
+
+    /** What was read in the city these raw ways belong to, or null for another city's. */
+    @Nullable
+    private static JsonObject releve(final FouleGraphe brut)
+    {
         try (InputStream in = FoulePortes.class.getResourceAsStream(RESOURCE))
         {
             if (in == null)
@@ -57,37 +120,7 @@ public final class FoulePortes
                 throw new IllegalStateException("missing " + RESOURCE);
             }
             final JsonObject root = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
-            if (brut.voies().size() != root.get("voies").getAsInt() || brut.points() != root.get("cases").getAsInt())
-            {
-                return List.of();
-            }
-            final Voie v0 = brut.voies().get(0);
-            final int ox = v0.x()[0];
-            final int oy = v0.y()[0];
-            final int oz = v0.z()[0];
-            final List<Porte> portes = new ArrayList<>();
-            for (final JsonElement e : root.getAsJsonArray("portes"))
-            {
-                final JsonObject o = e.getAsJsonObject();
-                final JsonArray c = o.getAsJsonArray("chemin");
-                final int n = c.size();
-                final int[] x = new int[n];
-                final int[] y = new int[n];
-                final int[] z = new int[n];
-                final double[] h = new double[n];
-                for (int i = 0; i < n; i++)
-                {
-                    final JsonArray p = c.get(i).getAsJsonArray();
-                    x[i] = ox + p.get(0).getAsInt();
-                    h[i] = oy + p.get(1).getAsDouble();
-                    y[i] = (int) Math.floor(h[i]);
-                    z[i] = oz + p.get(2).getAsInt();
-                }
-                final JsonArray b = o.getAsJsonArray("porte");
-                portes.add(new Porte(ox + b.get(0).getAsInt(), oy + b.get(1).getAsInt(), oz + b.get(2).getAsInt(),
-                  o.get("veillee").getAsBoolean(), new Voie(x, y, z), h));
-            }
-            return List.copyOf(portes);
+            return brut.voies().size() == root.get("voies").getAsInt() && brut.points() == root.get("cases").getAsInt() ? root : null;
         }
         catch (final IOException e)
         {

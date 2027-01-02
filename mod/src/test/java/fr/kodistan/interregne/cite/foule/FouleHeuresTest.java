@@ -27,6 +27,7 @@ class FouleHeuresTest
 {
     private static final int MIDI = 6000;
     private static final int MINUIT = 18000;
+    private static FouleGraphe enregistre;
     private static FouleGraphe brut;
     private static FouleZones zones;
     private static FouleGraphe voies;
@@ -40,7 +41,8 @@ class FouleHeuresTest
         try (InputStream in = FouleHeuresTest.class.getResourceAsStream("/cite/couronne_vacante_foule.dat"))
         {
             final CompoundTag tag = NbtIo.readCompressed(in, NbtAccounter.unlimitedHeap()).getCompound("data");
-            brut = FouleGraphe.deOctets(tag.getByteArray("voies"));
+            enregistre = FouleGraphe.deOctets(tag.getByteArray("voies"));
+            brut = FoulePortes.auSol(enregistre);
             final List<FouleZones.Repere> reperes = new ArrayList<>();
             for (final Tag t : tag.getList("reperes", Tag.TAG_COMPOUND))
             {
@@ -129,6 +131,26 @@ class FouleHeuresTest
             }
         }
         assertEquals(0, sim.refus(), "steps refused at a zone's edge");
+    }
+
+    @Test
+    void theWaysAreOnTheGroundInFrontOfTheTavern()
+    {
+        lire();
+        int corrigees = 0;
+        boolean taverne = false;
+        for (int v = 0; v < brut.voies().size(); v++)
+        {
+            final FouleGraphe.Voie w = brut.voies().get(v);
+            for (int i = 0; i < w.size(); i++)
+            {
+                corrigees += w.y()[i] != enregistre.voies().get(v).y()[i] ? 1 : 0;
+                taverne |= w.x()[i] == -19 && w.z()[i] == 1966 && w.y()[i] == 81;
+                assertTrue(i == 0 || Math.abs(w.y()[i] - w.y()[i - 1]) <= 1, "a way climbs more than a step at " + w.x()[i] + " " + w.z()[i]);
+            }
+        }
+        assertEquals(35, corrigees, "cells put back on the ground");
+        assertTrue(taverne, "the crowd walks sunk in front of the tavern");
     }
 
     @Test

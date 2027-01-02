@@ -112,7 +112,7 @@ public final class FouleClient
         {
             return;
         }
-        brut = donnees.graphe();
+        brut = FoulePortes.auSol(donnees.graphe());
         portes = FoulePortes.de(brut);
         niveau = level;
         lie = niveau != null;
@@ -274,7 +274,9 @@ public final class FouleClient
             }
             else
             {
-                lacet1[i] = p.lacet();
+                final FouleSim.Passant v = s.voisin(p);
+                lacet1[i] = v == null ? p.lacet()
+                  : Mth.approachDegrees(lacet1[i], (float) Math.toDegrees(Math.atan2(-(l.x1(v.index) - l.x1(i)), l.z1(v.index) - l.z1(i))), 12);
             }
             if (saut)
             {

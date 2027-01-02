@@ -11,6 +11,6 @@ heure 18000
 tp 56 81 1995 180 5
 attendre 3600
 mesure place_nuit 8 fixe
-tp -18 81 1958 150 5
+tp -19 81 1963 30 5
 attendre 200
 mesure taverne_nuit 8 fixe

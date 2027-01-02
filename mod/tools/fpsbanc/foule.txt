@@ -7,7 +7,7 @@ image midi_place
 tp 55 74.7 2096 180 0
 attendre 100
 image midi_rue
-tp -14 81 1957 35 5
+tp -19 81 1964 35 5
 attendre 100
 image midi_taverne
 tp 10 81 1966 0 5
@@ -21,26 +21,76 @@ image soir_1_place_12700
 tp 55 74.7 2096 180 0
 attendre 60
 image soir_1_rue_12760
-tp -45 76 2045 180 8
+# De près : la porte de la taverne, toutes les demi-secondes
+tp -19 81 1963 30 5
 attendre 30
-image soir_porte_a
+image porte_taverne_00
+attendre 10
+image porte_taverne_01
+attendre 10
+image porte_taverne_02
+attendre 10
+image porte_taverne_03
+attendre 10
+image porte_taverne_04
+attendre 10
+image porte_taverne_05
+attendre 10
+image porte_taverne_06
+attendre 10
+image porte_taverne_07
+attendre 10
+image porte_taverne_08
+attendre 10
+image porte_taverne_09
+attendre 10
+image porte_taverne_10
+attendre 10
+image porte_taverne_11
+attendre 10
+image porte_taverne_12
+attendre 10
+image porte_taverne_13
+attendre 10
+image porte_taverne_14
+attendre 10
+image porte_taverne_15
+attendre 10
+tp -34.5 77 2046 157 5
+attendre 30
+image porte_maison_00
 attendre 20
-image soir_porte_b
+image porte_maison_01
 attendre 20
-image soir_porte_c
+image porte_maison_02
 attendre 20
-image soir_porte_d
+image porte_maison_03
 attendre 20
-image soir_porte_e
+image porte_maison_04
+attendre 20
+image porte_maison_05
+attendre 20
+image porte_maison_06
+attendre 20
+image porte_maison_07
+attendre 20
+image porte_maison_08
+attendre 20
+image porte_maison_09
+attendre 20
+image porte_maison_10
+attendre 20
+image porte_maison_11
+attendre 20
 tp 55 74.7 2096 180 0
-attendre 500
+attendre 100
 image soir_2_rue_13450
 tp 56 81 1995 180 5
 attendre 60
 image soir_2_place_13500
 heure 18000
 attendre 300
-tp -14 81 1957 35 5
+tp -19 81 1964 35 5
 attendre 100
 image nuit_taverne
 tp 10 81 1966 0 5

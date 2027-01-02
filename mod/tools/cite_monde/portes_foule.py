@@ -134,6 +134,19 @@ def main():
                 out.append(h)
         return out
 
+    # ---- cases de voie enregistrées à côté du sol (pavé relevé ou abaissé après leur tracé) : un passant y marcherait
+    # enfoncé d'un bloc ou en l'air ; le mod les remet au sol
+    sols = []
+    for i, v in enumerate(voies):
+        for j, (x, y, z) in enumerate(v):
+            hs = pose(x, z, y) + pose(x, z, y - 2)
+            h = min(hs, key=lambda q: abs(q - y)) if hs else y
+            if abs(h - y) >= 0.9:
+                sol = math.ceil(h - 0.1)
+                sols.append([i, j, sol - y])
+                v[j] = (x, sol, z)
+    print(len(sols), 'cases de voie remises au sol')
+
     # ---- portes du monde
     x0, z0, x1, z1 = data['bornes']
     portes = []
@@ -218,7 +231,7 @@ def main():
     if '--sec' not in sys.argv:
         with open(SORTIE, 'w', encoding='utf-8', newline='\n') as f:
             f.write('{\n  "_doc": "Écrit par tools/cite_monde/portes_foule.py, ne pas modifier à la main. Cases relatives à la première case de la première voie.",\n')
-            f.write(f'  "voies": {len(voies)},\n  "cases": {sum(map(len, voies))},\n  "portes": [\n')
+            f.write(f'  "voies": {len(voies)},\n  "cases": {sum(map(len, voies))},\n  "sols": {json.dumps(sols, separators=(",", ":"))},\n  "portes": [\n')
             f.write(',\n'.join('    ' + json.dumps(r, separators=(',', ':')) for r in res))
             f.write('\n  ]\n}\n')
 
