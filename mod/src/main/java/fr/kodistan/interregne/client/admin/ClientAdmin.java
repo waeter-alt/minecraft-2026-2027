@@ -420,7 +420,7 @@ public final class ClientAdmin
           new AdminChantiersPayload.ChantierRow(1L, AdminChantiersPayload.BATIMENT, "Résidence des Tanneurs du Levant", 2, 88, true),
           new AdminChantiersPayload.ChantierRow(2L, AdminChantiersPayload.MURAILLE, "Muraille", 1, 10, false)));
 
-        final String[] texts = {"Les Tanneurs de Haute-Brume +3 ★ (présence)", "Bourg-Épine déclare la guerre à Valcendre",
+        final String[] texts = {"Les Tanneurs de Haute-Brume +3 ★ (présence)", "Bourg-Épine attaque Valcendre",
           "Joueur_4 a tué Joueur_9 près de Mornegarde", "Bartholomew_1987 : don de 500 couronnes à Bourg-Épine",
           "Alliance signée entre Fontbrune et Gué-Morel", "Joueur_2 a éliminé Joueur_7 dans l'arène Jungle",
           "La guerre entre Roche-Aiguë et Clairefontaine est close par l'Intendance (sans vainqueur)"};

@@ -12,10 +12,10 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 /**
- * « Guerres »: two towns chosen, a war declared between them (with or without its notice) or an alliance; then every
- * war with its notice or its assault running, opened at once, assaulted, its assault ended, the war ended by the
- * Intendance with or without a winner (two clicks: troops and marches are called back first); the alliances, broken one
- * by one; then the shields, set or taken away town by town.
+ * « Guerres »: two towns chosen, an attack (with or without its march) or an alliance between them; then every war
+ * marching or in battle, brought on at once, its battle ended, or the war ended by the Intendance with or without a
+ * winner (two clicks: troops and marches are called back first); the alliances, broken one by one; then the shields,
+ * set or taken away town by town.
  */
 final class AdminGuerresPage extends AdminPage
 {
@@ -47,7 +47,7 @@ final class AdminGuerresPage extends AdminPage
         return shields(g, mx, my, x, y + 4, width, p);
     }
 
-    /** The two towns, then « Déclarer », « Déclarer sans préavis » and « Allier » (or « Rompre ») between them. */
+    /** The two towns, then « Attaquer », « Bataille immédiate » and « Allier » (or « Rompre ») between them. */
     private int declare(final GuiGraphics g, final int mx, final int my, final int x, int y, final int width, final AdminGuerresPayload p)
     {
         y = s.section(g, x, y, width, "Entre deux villes");

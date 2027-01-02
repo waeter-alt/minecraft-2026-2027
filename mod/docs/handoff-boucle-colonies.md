@@ -23,8 +23,8 @@ Projet Kodistan / mod NeoForge « Interrègne » (`mod/`), serveur communautaire
 ## 2. Décisions validées (ne pas rouvrir)
 
 **Guerre**
-- Déclaration : coûte de l'Influence (existe), plus une **route de guerre niveau 1 bâtie automatiquement aux frais du déclarant** s'il n'existe pas déjà de route entre les deux colonies. Pas les fonds = pas de guerre. La **marche des troupes attend la fin de la route**. Les routes **restent** à jamais, y compris après une rupture d'alliance.
-- Fin de guerre, trois issues : (1) la paix du déclarant (existe), (2) la **capitulation** du défenseur, qui paie un tribut en couronnes, (3) la **chute de l'hôtel de ville** : victoire immédiate, la guerre se ferme.
+- Attaque : coûte de l'Influence, plus une **route de guerre niveau 1 bâtie automatiquement aux frais de l'attaquant** s'il n'existe pas déjà de route entre les deux colonies. Pas les fonds = pas d'attaque. Les routes **restent** à jamais, y compris après une rupture d'alliance.
+- Une guerre = une bataille, trois issues : **chute de l'hôtel de ville**, **attaque repoussée**, ou « Se rendre » (règles : `assaut.md`).
 - Victoire : le **butin est pris au trésor régional du perdant**, plafonné, avec une **réserve inviolable** (aujourd'hui il est créé de rien), plus de l'**Influence** pour le vainqueur.
 - **Bouclier de 2 h** pour le perdant : plus d'assaut possible contre lui pendant ce temps.
 - Raids de pillards MineColonies : coupés.
@@ -35,8 +35,8 @@ Projet Kodistan / mod NeoForge « Interrègne » (`mod/`), serveur communautaire
 
 ## 3. Ce qui existe (vérifié le 2026-11-23, à reconfirmer en lisant le code)
 
-- `politics/Diplomacy.java` : règles entre colonies (proposer, accepter, retirer, rompre, déclarer la guerre, paix). `Alliances.java` et `Wars.java` ne gardent que l'état. `Diplomacy.mayAssault` est le verrou côté guerre. `Config.WAR_DECLARATION_COST` et `Config.WAR_NOTICE_SECONDS`.
-- `war/WarAssaults.java` : lancement (`launch`, refuse sans guerre ouverte ni en zone sûre), destruction (`destroyBuilding`, butin `LOOT_PER_LEVEL = 25` par niveau, crédité via `RegionalTreasury.credit`, **sans débit du défenseur**), reconstruction (`onRebuildAll`, bouton « Tout reconstruire », déjà livré). Troupes : `EntLegionnaire`, `EntArcher`, `AssaultGoal`, `AssaultRangedGoal`.
+- `politics/Diplomacy.java` : règles entre colonies (proposer, accepter, retirer, rompre ; la guerre est dans `politics/Guerres.java`). `Alliances.java` et `Wars.java` ne gardent que l'état. `Diplomacy.mayAssault` est le verrou côté guerre. `Config.WAR_DECLARATION_COST` et `Config.WAR_MARCH_SECONDS`.
+- `war/WarAssaults.java` : lancement (`launch`, refuse sans guerre ni en zone sûre), destruction (`destroyBuilding`, butin `LOOT_PER_LEVEL = 25` par niveau, crédité via `RegionalTreasury.credit`, **sans débit du défenseur**), reconstruction (`onRebuildAll`, bouton « Tout reconstruire », déjà livré). Troupes : `EntLegionnaire`, `EntArcher`, `AssaultGoal`, `AssaultRangedGoal`.
 - `routes/RoadDecay.java` : fait **encore** disparaître la route à la rupture, appelé depuis `Diplomacy.apply` (cas `BREAK`) et la commande admin `rompre`. **Contraire à la décision.**
 - `commerce/Contracts.java` : le commerce exige une alliance et une route (`Alliances.areAllied` + `RouteRegistry.pathBetween`). `region/ImperialMarket.java` : marché impérial existant.
 - `politics/Influence.java` : sources actuelles trouvées dans le code = présence (+1), dîme, édits. **La guerre, le commerce, la diplomatie et l'arène n'en donnent pas aujourd'hui** (et je n'ai pas trouvé d'arène dans `pvp/`, qui ne contient que `DeathRule` et les zones sûres : à vérifier avant de la brancher).
@@ -49,7 +49,7 @@ Projet Kodistan / mod NeoForge « Interrègne » (`mod/`), serveur communautaire
 0. **Doc** : `mod/docs/boucle-de-jeu-colonies.md` + ce handoff, branche `docs/boucle-de-jeu-colonies`.
 1. **Cohérence** : `RoadDecay` ne s'applique plus à la rupture, raids coupés, état réel de la garnison (livrer ce qui manque ou le signaler à Duncan).
 2. **Route de guerre automatique** + marche sur route. Skin de route martial (deepslate, blackstone par touches, lanternes d'âme), à valider avec Duncan.
-3. **Fin de guerre** : capitulation + tribut, chute de l'hôtel de ville, bouclier de 2 h, butin pris au perdant avec plafond et réserve.
+3. **Fin de guerre** : reddition + tribut, chute de l'hôtel de ville, bouclier de 2 h, butin pris au perdant avec plafond et réserve.
 4. **Influence branchée** : victoire de guerre, diplomatie, arène seulement si elle existe.
 5. **Or de la citadelle** : vente au marché impérial, route commerciale automatique.
 6. **Aide de clan.**

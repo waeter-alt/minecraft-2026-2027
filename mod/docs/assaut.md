@@ -20,7 +20,7 @@ Les défenseurs tuent, les attaquants détruisent. Un assaut est un duel entre l
 Par ordre de priorité :
 
 1. les gardes du défenseur ;
-2. les joueurs ennemis : membres de la colonie qui défend, ou d'une colonie en guerre ouverte contre l'attaquant ;
+2. les joueurs ennemis : membres de la colonie qui défend, ou d'une colonie en guerre contre l'attaquant ;
 3. la muraille, puis les bâtiments, puis l'hôtel de ville.
 
 - Les neutres, les alliés qui ne sont pas eux-mêmes en guerre et les civils ne sont jamais ciblés, **sauf celui qui frappe le premier**.
@@ -116,7 +116,7 @@ Code : `politics/Guerres` (attaquer, se rendre, annuler), `politics/PrixAttaque`
 
 ### Guerre annulée
 
-`Guerres.annuler` est la seule annulation : pause du jeu, redémarrage du serveur, bataille impossible à l'arrivée, guerre sans marche ni bataille (vérifié chaque seconde), `/diplomatie paix`, « Sans vainqueur » dans la tablette. Pas de vainqueur, de tribut ni de bouclier ; les soldats rentrent et l'Influence **réellement payée** est rendue (rien pour une attaque gratuite de l'Intendance). La route payée reste.
+`Guerres.annuler` est la seule annulation : pause du jeu, redémarrage du serveur, bataille impossible à l'arrivée, guerre sans marche ni bataille (vérifié chaque seconde), `/diplomatie arreter`, « Sans vainqueur » dans la tablette. Pas de vainqueur, de tribut ni de bouclier ; les soldats rentrent et l'Influence **réellement payée** est rendue (rien pour une attaque gratuite de l'Intendance). La route payée reste.
 
 ### Tuto de la rivale
 

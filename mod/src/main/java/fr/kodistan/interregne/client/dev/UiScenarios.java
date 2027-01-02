@@ -86,7 +86,7 @@ import java.util.function.Supplier;
  * <li>{@code catalogue[:<town hall level>[:<category>]]}: the build catalogue, optionally with a faked town hall level.</li>
  * <li>{@code creatif[:<tab id>]}: the creative inventory on one tab, the city's {@code interregne:cite_kit} by default.</li>
  * <li>{@code deplacer}: moving a building, from its sheet to the banner, see {@link Deplacer}.</li>
- * <li>{@code war}: the end-of-war recap, as the winner, the loser, and after a capitulation.</li>
+ * <li>{@code war}: the end-of-war recap, as the winner, the loser, and after a surrender.</li>
  * <li>{@code liaison*}, {@code niveau*}: the Spell Binding Table and the level-up screen, see LiaisonUiShots and
  * NiveauUiShots.</li>
  * <li>{@code arene-respawn}: the arena respawn screen (countdown, spawn map), over the terrain around the player.</li>

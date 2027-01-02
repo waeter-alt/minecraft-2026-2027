@@ -354,7 +354,7 @@ public final class Config
       .defineInRange("warTreasuryReserve", 200L, 0L, Long.MAX_VALUE);
 
     public static final ModConfigSpec.LongValue WAR_VICTORY_INFLUENCE = BUILDER
-      .comment("Influence given to the winning town's owner when the enemy town hall falls or the enemy capitulates")
+      .comment("Influence given to the winning town's owner when the enemy town hall falls or the enemy surrenders")
       .defineInRange("warVictoryInfluence", 50L, 0L, Long.MAX_VALUE);
 
     public static final ModConfigSpec.LongValue INFLUENCE_REPELLED = BUILDER

@@ -4,7 +4,7 @@ Serveur Minecraft communautaire (Kodistan) et son mod NeoForge custom, **Interr�
 
 ## Statut : Alpha (depuis le 2026-11-27)
 
-La boucle complète d'une colonie se joue en survie, sur un monde neuf et à plusieurs : fondation, bâtiments, alliance et route, contrats et caravanes, guerre, assaut et étendard de siège, réapparitions, fin de guerre (capitulation, reddition, chute de l'hôtel de ville), bouclier et reconstruction. Elle a été validée par un pré-playtest à deux clients. On passe aux playtests multijoueurs.
+La boucle complète d'une colonie se joue en survie, sur un monde neuf et à plusieurs : fondation, bâtiments, alliance et route, contrats et caravanes, guerre (une seule bataille) et étendard de siège, réapparitions, fin de guerre (chute de l'hôtel de ville, attaque repoussée, reddition), bouclier et reconstruction. Elle a été validée par un pré-playtest à deux clients. On passe aux playtests multijoueurs.
 
 Ce que veut dire « Alpha » :
 - le contenu peut encore changer (équilibrage, règles, interface) et les mondes de playtest ne sont pas gardés d'une version à l'autre ;

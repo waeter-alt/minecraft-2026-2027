@@ -141,7 +141,7 @@ public final class RevueTutoTests
         });
     }
 
-    @GameTest(template = "empty", batch = "revue_capitule", timeoutTicks = 600)
+    @GameTest(template = "empty", batch = "revue_se_rendre", timeoutTicks = 600)
     public static void seRendreQuandLaRivaleAttaque(final GameTestHelper helper)
     {
         final Monde m = monde(helper, "cp");

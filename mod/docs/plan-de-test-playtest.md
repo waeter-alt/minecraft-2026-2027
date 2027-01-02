@@ -9,7 +9,7 @@ Cocher `[x]` quand c'est bon, noter ce qui cloche à côté (message exact, capt
 - **Monde** : `ColoniesV2` (2 colonies, « Vielle Ville » n° 1 et « Ville Neuve » n° 2, déjà reliées par une route de 480 blocs), à copier dans `mod/run/client/saves/` (ou le serveur de test). Pour la section guerre/pillage il faut une **troisième colonie** à plus de 128 blocs des autres (fondation en créatif possible, voir `outils-de-test.md`).
 - **Joueurs** : au moins 2 (un membre de chaque colonie). Idéalement 3 ou 4 pour la guerre.
 - **Argent** : un joueur sans Couronnes, un avec beaucoup. Raccourcis admin (op) : `/couronnes frapper`, `/commerce tresor <colonie> <montant>`, `/commerce caisses <colonie> <type> <n>`.
-- **Raccourcis de test** (op) : `/diplomatie allier|rompre|guerre|paix|etat <a> <b> [immediat]`, `/commerce relais|chantier|offre|accepter|retirer|etat`, `/routes liste|niveau|ameliorer|fixer`. Voir `outils-de-test.md`.
+- **Raccourcis de test** (op) : `/diplomatie allier|rompre|arreter|etat <a> <b>`, `/war assaut-de <attaquant> <défenseur>`, `/commerce relais|chantier|offre|accepter|retirer|etat`, `/routes liste|niveau|ameliorer|fixer`. Voir `outils-de-test.md`.
 - **Réglage utile** : dans la config serveur, mettre `caravanBlocksPerSecond` à 10 et `roadUpgradeSeconds` à 10 (minimum autorisé) pour ne pas attendre.
 - Noter la version du jeu et qui joue quoi. Garder la console serveur ouverte pour les erreurs.
 
@@ -30,10 +30,10 @@ Jamais cliqué dans le vrai écran. Hôtel de ville > onglet Diplomatie.
 - [ ] **A2 Accepter / refuser** : joueur 2 accepte → les deux sont « Alliés ». Refaire avec un refus, puis avec un retrait par l'émetteur.
 - [ ] **A3 Rompre** : bouton avec confirmation. Après rupture, la route entre les deux colonies disparaît progressivement (chunks chargés), plus d'alliance.
 - [ ] **A4 Droits** : un membre sans le rang requis ne peut-il pas agir ? (le code vérifie `EDIT_PERMISSIONS`, à confirmer avec un simple citoyen/visiteur.)
-- [ ] **A5 Guerre, coût** : « Guerre · 20 ★ » demande une 2e confirmation (« Confirmer · 20 ★ »). Avec moins de 20 d'Influence : bouton grisé ; le serveur refuse aussi si l'écran est périmé. L'Influence de la colonie qui déclare baisse de 20, chez tous ses membres ; celle des autres colonies ne bouge pas. Un simple membre peut déclarer.
-- [ ] **A6 Préavis** : compte à rebours « ouverte dans m:ss » côté attaquant et défenseur, message chat au départ, message « guerre ouverte » à la fin du préavis (3 min).
-- [ ] **A7 Règles** : pas de guerre contre un allié ; pas d'alliance en temps de guerre ; seul celui qui a déclaré voit « Faire la paix ».
-- [ ] **A8 Assaut** : un assaut contre une colonie sans guerre ouverte est refusé ; `/war assault` de dev reste possible. (Il n'y a **pas encore d'interface** pour lancer un assaut depuis une guerre : normal.)
+- [ ] **A5 Attaquer, coût** : « Attaquer » ouvre le choix des soldats ; un seul bouton porte tout le prix (20 d'Influence, plus la route de guerre s'il n'y en a pas), puis « Confirmer ». Avec trop peu : bouton grisé, le manque en rouge ; le serveur refuse aussi si l'écran est périmé. L'Influence de la ville qui attaque baisse, chez tous ses membres.
+- [ ] **A6 Marche** : les troupes arrivent 3 min après « Attaquer » (`warMarchSeconds`), temps affiché des deux côtés ; la bataille commence à l'arrivée et finit la guerre.
+- [ ] **A7 Règles** : pas d'attaque contre une alliée ni contre une ville sous bouclier ; pas d'alliance en temps de guerre ; « Se rendre » (deux clics) existe dans les deux camps.
+- [ ] **A8 Issues** : hôtel de ville pris, attaque repoussée, reddition ; bilan, tribut et bouclier conformes à `assaut.md`.
 - [ ] **A9 Disparition de l'ancien écran Alliances de MineColonies** : plus d'entrée « Alliances » dans le hub. La téléportation chez un allié n'existe plus (connu).
 
 ## 2. Relais commercial : construction (PR #36)
@@ -70,10 +70,10 @@ Prérequis : colonies alliées et reliées, Relais construit (niveau ≥ 1) dans
 - [ ] **D7 Escorte, comportement** : les soldats marchent avec la caravane, s'arrêtent pour combattre, ne reviennent pas une fois morts.
 - [ ] **D8 Escorte, force** : un joueur seul équipé de base peut-il vaincre le **palier 1** ? (le test simulé dit que presque jamais : à trancher, voir `equilibrage.md`). Essayer aussi le palier 3 contre 2 joueurs.
 
-## 5. Pillage et guerre (nécessite 3 colonies)
+## 5. Pillage (nécessite 3 colonies)
 
-- [ ] **E1 Sans guerre** : un joueur d'une colonie tierce ne peut **pas** blesser la mule ni le conducteur.
-- [ ] **E2 En guerre** : colonie tierce **en guerre ouverte** avec le vendeur ou l'acheteur : elle peut attaquer la caravane. Tant qu'un soldat vit, mule et conducteur sont intouchables ; après leur mort, tuer la mule ou le conducteur = contrat perdu, caisses au sol, prix rendu à l'acheteur, messages aux deux colonies.
+- [ ] **E1 Sans guerre** : un joueur d'une ville non alliée peut attaquer la caravane. Tant qu'un soldat vit, mule et conducteur sont intouchables ; après leur mort, tuer la mule ou le conducteur = contrat perdu, caisses au sol, prix rendu à l'acheteur, messages aux deux villes.
+- [ ] **E2 Refus et revanche** : refus pour une ville alliée, sous bouclier ou en tuto ; la ville pillée peut ensuite attaquer le pilleur une fois sans payer l'Influence, pendant 1 h (`pillage-caravanes.md`).
 - [ ] **E3 Membres des colonies du contrat** : le vendeur et l'acheteur ne peuvent pas blesser leur propre caravane.
 - [ ] **E4 Ramassage** : les caisses lâchées sont ramassables et utilisables normalement.
 

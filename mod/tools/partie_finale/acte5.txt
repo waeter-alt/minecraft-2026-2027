@@ -1,5 +1,5 @@
 # Acte 5 : guerre de Brumeval (1, Duncan) contre Valombre (2, Luca) : attaque par la Diplomatie, marche, garnison
-# recrutée à l'Académie, assaut lancé par l'interface, mort d'un défenseur et d'un assaillant, issue, bilan,
+# recrutée à l'Académie, bataille après la marche, mort d'un défenseur et d'un assaillant, issue, bilan,
 # reconstruction, bouclier. Commandes : Influence et argent de départ, huttes de garnison posées,
 # marche raccourcie (warMarchSeconds), chrono passé au /tick sprint.
 == Départ
@@ -42,11 +42,11 @@ rcon commerce etat
 1: waitscreen 100 Hub
 1: screen
 capture 1 attaque
-# sans garnison recrutée, « Attaquer » est grisé (affiché entre parenthèses) : la bataille part par la commande d'essai
-ok \(⚔ Attaquer :: « Attaquer » grisé tant qu'aucun soldat n'est recruté
+# la bataille part par la commande d'essai, avec des troupes neuves
+ok Attaquer :: « Attaquer » sur la carte de la ville voisine
 1: close
 rcon war assaut-de 1 2 2 0
-ok-rcon Assaut lancé :: guerre ouverte, bataille à suivre
+ok-rcon Assaut lancé :: guerre lancée, bataille à suivre
 1: wait 20
 1: close
 1: wait 600

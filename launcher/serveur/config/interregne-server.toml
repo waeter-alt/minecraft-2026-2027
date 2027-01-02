@@ -25,7 +25,7 @@
 	caravanBlocksPerSecond = 10
 	# Guerre : durée de la marche, de l'attaque à la bataille (défaut 180)
 	warMarchSeconds = 30
-	# Délai avant que la route de guerre s'efface (défaut 300)
+	# Temps que met une route à s'effacer après une rupture d'alliance (défaut 300)
 	roadDecaySeconds = 30
 	# Durée de construction de la route de guerre (défaut 60)
 	warRoadSeconds = 15

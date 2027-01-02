@@ -121,7 +121,7 @@ public enum Explication
         return switch (this)
         {
             case RELAIS -> routeOuverte ? List.of(echange, empire) : List.of(echange, empire, List.of("Commence par ouvrir", "la route impériale."));
-            case CARAVANES -> List.of(List.of("Si tu es en guerre contre un joueur,", "il peut la **piller**."),
+            case CARAVANES -> List.of(List.of("Toute ville non alliée", "peut la **piller**."),
               List.of("**Accompagne-la** pour la défendre."), List.of("**Pille** aussi les siennes !"));
             case CUISINE -> List.of(List.of("**Choisis** les plats à cuisiner", "avec les réserves de l'entrepôt."),
               List.of("Ils s'ajoutent **tout seuls**", "au menu du restaurant."), List.of("Des repas **variés** rendent", "tes habitants plus heureux."));

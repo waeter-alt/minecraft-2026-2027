@@ -495,7 +495,7 @@ public final class AllyAid extends SavedData
         return citizen != null && citizen.getUUID().equals(guest.uuid());
     }
 
-    /** A contingent goes home once its colony is no longer defending any war (peace, capitulation, conquest, admin). */
+    /** A contingent goes home once its colony is no longer defending any war (battle over, surrender, called off). */
     @SubscribeEvent
     public static void onServerTick(final ServerTickEvent.Post event)
     {

@@ -4,17 +4,17 @@
 
 ## L'idée en une phrase
 
-Une colonie prospère grâce à son économie et à ses routes. Elle peut s'allier, ce qui ouvre le commerce, ou déclarer la guerre, ce qui ouvre le siège. Chaque issue rapporte ou coûte de l'Influence, et l'Influence décide qui sera couronné.
+Une colonie prospère grâce à son économie et à ses routes. Elle peut s'allier, ce qui ouvre le commerce, ou attaquer, ce qui ouvre le siège. Chaque issue rapporte ou coûte de l'Influence, et l'Influence décide qui sera couronné.
 
 ## Ce qui existe déjà (vérifié dans le code le 2026-11-23)
 
 | Brique | État |
 |---|---|
 | Alliances (proposer, accepter, retirer, rompre) | En place, onglet Diplomatie de l'hôtel de ville |
-| Déclaration de guerre | En place : coûte de l'Influence, préavis, puis guerre ouverte jusqu'à la paix du déclarant |
-| Alliance ↔ guerre | En place : les deux s'excluent, on rompt avant de déclarer |
+| Guerre | En place : « Attaquer » coûte de l'Influence, marche de 3 min, puis une seule bataille |
+| Alliance ↔ guerre | En place : les deux s'excluent, on rompt avant d'attaquer |
 | Commerce (contrats, caravanes) | En place, exige une alliance **et** une route |
-| Siège (légionnaires, archères, murailles, ruines) | En place, refusé sans guerre ouverte ni en zone sûre |
+| Siège (légionnaires, archères, murailles, ruines) | En place, refusé sans guerre |
 | Butin | En place : 25 couronnes par niveau de bâtiment détruit, versées au trésor régional de l'attaquant |
 | Bouton « Tout reconstruire » | **Fait** (la note « à faire » de ma mémoire était périmée) |
 | Dîme, édits, présence | En place (sources d'Influence) |
@@ -26,14 +26,14 @@ Une colonie prospère grâce à son économie et à ses routes. Elle peut s'alli
 
 1. **Alliance** : proposition, acceptation, puis commerce possible dès qu'une route relie les deux colonies. La signature trace cette route toute seule, gratuitement (`AllianceRoad`). Si le tracé échoue, la ligne de l'allié (onglet Diplomatie) le dit et propose « Tracer la route » : `allianceRoadCost` (200 Couronnes, défaut) pris au trésor de la colonie qui clique, rendus si aucun tracé n'est possible. Ce prix est sous la route de guerre (300, imposée à un ennemi) et la route impériale (400, qui ouvre le marché de l'Empire), et laisse de quoi bâtir à une jeune colonie (trésor de fondation : 500). La même ligne montre l'étude, le chantier, puis le niveau de la route ; l'amélioration se fait toujours au Poste commercial (objet à fabriquer : lanterne, panneau, barrière en colonne).
 2. **Rupture** : l'alliance tombe, les contrats en cours sont remboursés, la route **reste** (décision du 19/11).
-3. **Déclaration de guerre** : coût en Influence, plus une route de guerre bâtie automatiquement aux frais du déclarant s'il n'y en a pas. Sans les fonds, pas de guerre. Un préavis court avant l'ouverture.
-4. **Guerre ouverte** : les troupes marchent sur la route, assiègent, détruisent, pillent.
+3. **Attaquer** : coût en Influence, plus une route de guerre bâtie automatiquement aux frais de l'attaquant s'il n'y en a pas. Sans les fonds, pas d'attaque. Les troupes marchent 3 min.
+4. **Bataille** : les troupes assiègent, détruisent, pillent. Elle finit la guerre.
 5. **Fin de guerre** ⚠ : voir plus bas.
 6. **Après-guerre** : le perdant reconstruit en un clic, protégé par un bouclier le temps de souffler.
 
 ## Ce qui manque pour que ce soit une vraie boucle
 
-1. **Fin de guerre.** Aujourd'hui seul le déclarant peut y mettre fin, par la paix. Le défenseur ne peut rien faire et il n'y a pas de victoire.
+1. **Fin de guerre** (réglé, voir A).
 2. **Bouclier du perdant.** Décidé en principe le 04/11, absent du code. Une colonie peut être rasée en boucle.
 3. **Butin créé de rien.** Le trésor de l'attaquant est crédité, celui du défenseur n'est pas débité. La décision du 03/11 prévoyait un pillage plafonné avec une réserve inviolable.
 4. **Influence non branchée** (réglé, voir « Sources d'Influence »). Elle ne venait que de la présence, de la dîme, des édits et de la victoire.
@@ -44,12 +44,11 @@ Une colonie prospère grâce à son économie et à ses routes. Elle peut s'alli
 ## Choix à trancher ⚠
 
 **A. Comment une guerre se termine-t-elle ?** ✅ Validé par Duncan : trois issues.
-- La paix, proposée par le déclarant (existe déjà).
-- La capitulation du défenseur, qui paie un tribut en couronnes.
-- La chute de l'hôtel de ville : victoire immédiate de l'attaquant, la guerre se ferme, le perdant reçoit un bouclier.
-- La **reddition imposée par le défenseur** ✅ (Duncan, 26/11) : une fois un assaut repoussé, ou après 6 h sans assaut de l'attaquant, le défenseur peut exiger la reddition ; il gagne l'Influence et un tribut plafonné pris au trésor de l'attaquant, qui reçoit le bouclier.
+- La chute de l'hôtel de ville : victoire immédiate de l'attaquant, le perdant reçoit un bouclier.
+- L'attaque repoussée (troupes tombées ou chrono à zéro) : le défenseur gagne et touche le tribut.
+- « Se rendre », pour les deux camps : on perd et on paie le tribut, un quart du Trésor.
 - Un hôtel de ville laissé **en ruine** ne protège plus : les troupes le prennent en restant 60 s cumulées sur place, ce qui vaut chute.
-- **Une colonie à la fois** : une défenseuse est réservée pendant 2 h à la première qui l'assaille ; les autres colonies en guerre contre elle attendent.
+- **Une guerre à la fois** : une ville n'attaque qu'une ville, et n'est attaquée que par une ville.
 
 **B. Que rapporte une victoire ?** ✅ Validé par Duncan : le butin est pris dans le trésor régional du perdant, plafonné, avec une réserve inviolable, plus de l'Influence pour le vainqueur. Le perdant garde de quoi reconstruire.
 
@@ -83,7 +82,7 @@ Puits d'or : constructions, Intendance, caisses de matériaux, frais de guerre, 
 
 1. **Cohérence** : les routes restent à la rupture, raids de pillards coupés, vérification de la garnison.
 2. **Route de guerre automatique** et marche sur route.
-3. **Fin de guerre** : capitulation, chute de l'hôtel de ville, bouclier, butin pris au perdant.
+3. **Fin de guerre** : chute de l'hôtel de ville, attaque repoussée, reddition, bouclier, butin pris au perdant.
 4. **Influence branchée** : victoire de guerre, arène, diplomatie (le commerce, lui, rapporte de l'or).
 5. **Or de la citadelle** : vente aux Entrepôts de la Couronne, route commerciale automatique vers la citadelle. *(Fait, voir « Or de la citadelle » ci-dessous.)*
 6. **Aide de clan** : contingent allié téléporté en défense.
@@ -97,13 +96,13 @@ L'Influence appartient à la **colonie** : toutes les sources ci-dessous lui son
 
 | Source | Défaut | Règle |
 |---|---|---|
-| Victoire de guerre, reddition (déjà là) | 50 | `warVictoryInfluence` |
+| Victoire de guerre (bataille ou reddition) | 50 | `warVictoryInfluence` |
 | Assaut repoussé | 12 | défenseur, à chaque assaut qui finit par la mort de toutes les troupes ou le chrono à zéro (`influenceRepelled`) ; rappel, `stopAll` et arrêt du serveur ne comptent pas |
 | Aide de clan utile | 12 | chaque allié dont le contingent était chez le défenseur à la fin d'un assaut repoussé, une fois par allié et par assaut (`influenceAllyAid`) |
 | Alliance signée | 10 | les deux colonies, une seule fois par paire et par partie, même après rupture et nouvelle alliance ; mémorisé dans `Alliances` (`influenceAllianceSigned`) |
 | Alliance qui dure | 1 | par jour Minecraft complet (24000 ticks) d'alliance active, pour chaque colonie de la paire ; un seul jour payé après une longue interruption, pas de rattrapage (`influenceAllianceDaily`) |
 
-Repères : la déclaration de guerre coûte 20. Un assaut repoussé vaut environ un quart d'une victoire ; l'alliance signée un peu moins. Le raccourci admin `/diplomatie allier` ne verse rien.
+Repères : attaquer coûte 20. Un assaut repoussé vaut environ un quart d'une victoire ; l'alliance signée un peu moins. Le raccourci admin `/diplomatie allier` ne verse rien.
 
 ## Or de la citadelle (livré)
 
@@ -112,7 +111,7 @@ Le commerce rapporte de l'or, jamais d'Influence. Une colonie vend ses surplus (
 **Route impériale et caravane.** Onglet « Empire » du Relais commercial :
 - « Ouvrir la route impériale » (prix `imperialRoadCost`, pris au trésor régional) trace et construit une route jusqu'à un bloc des Entrepôts de la Couronne (`marche_imperial`) avec le même mécanisme que la route de guerre (`RoutePlanning` puis `RouteSite`, `RouteBuilder`). Si aucun tracé n'est possible, le trésor est remboursé. Une route ouverte est réutilisée et ne disparaît jamais.
 - « Envoyer la caravane » prend jusqu'à `imperialMaxCrates` caisses de l'entrepôt. L'Empire accepte toujours, sans confirmation. À l'arrivée, les caisses vont au stock de l'Empire (`ImperialMarket`) au **prix de vente du Marché à cet instant** (chaque caisse baisse le prix de la suivante) et l'or est versé au trésor de la colonie. Le joueur voit une estimation au départ, avec l'avertissement que le prix final peut baisser.
-- La caravane suit les règles des autres : mule, conducteur, visible près d'un joueur, pillable par une colonie en guerre contre le vendeur (les caisses tombent au sol, rien n'est versé). Pas d'escorte pour l'instant. Un contrat impérial est un `Contract` dont l'acheteur vaut `Contract.IMPERIAL` (-1) ; il compte dans la capacité du Relais.
+- La caravane suit les règles des autres : mule, conducteur, visible près d'un joueur, pillable par toute ville non alliée (`pillage-caravanes.md` ; les caisses tombent au sol, rien n'est versé). Pas d'escorte pour l'instant. Un contrat impérial est un `Contract` dont l'acheteur vaut `Contract.IMPERIAL` (-1) ; il compte dans la capacité du Relais.
 
 **Point d'arrivée.** Tout ce qui sait où arrive la route est dans `commerce/ImperialGate` : aujourd'hui le bloc `marche_imperial` (Entrepôts de la Couronne) le plus proche (ou celui que le joueur choisit quand il y en a plusieurs), connu par `region/MarketSites` (inscrit à la pose ou au premier usage du bloc ; le comptoir `comptoir_entrepots` de la cité ouvre la même fenêtre mais n'est jamais un quai, pour qu'aucune route ne traverse les remparts). Le premier de ces blocs est posé par le serveur à son premier démarrage (`commerce/ImperialMarketSeed`, une fois par monde), juste après la protection du spawn : aucune commande d'op n'est nécessaire. Quand la route est impossible, le Relais dit pourquoi : trésor insuffisant (bouton gris, possédé/coût en rouge), Entrepôts à plus de 2600 blocs, dernière étude sans tracé (prix rendu, « Réessayer »), aucuns Entrepôts dans le monde. Quand la cité aura sa propre colonie admin, c'est cette seule classe qui change. Les routes ouvertes sont gardées par `commerce/ImperialRoutes` (colonie, Entrepôts, cellules du chemin).
 

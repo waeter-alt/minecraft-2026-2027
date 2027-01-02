@@ -519,13 +519,13 @@ public final class Diplomacy
 
     /**
      * Test and admin shortcuts, bypassing rank and cost:
-     * {@code /diplomatie allier|rompre|paix|etat <ville> <ville>}. A war is started by {@code /war assaut-de}.
+     * {@code /diplomatie allier|rompre|arreter|etat <ville> <ville>}. A war is started by {@code /war assaut-de}.
      */
     @SubscribeEvent
     public static void onCommands(final RegisterCommandsEvent event)
     {
         final var root = literal("diplomatie").requires(source -> source.hasPermission(2));
-        for (final String verb : new String[] {"allier", "rompre", "paix", "etat"})
+        for (final String verb : new String[] {"allier", "rompre", "arreter", "etat"})
         {
             root.then(literal(verb)
               .then(argument("a", IntegerArgumentType.integer(1))
@@ -535,7 +535,7 @@ public final class Diplomacy
         event.getDispatcher().register(root);
     }
 
-    private static void faireLaPaix(final MinecraftServer server, final int a, final int b)
+    private static void arreterGuerre(final MinecraftServer server, final int a, final int b)
     {
         final Wars.War war = Wars.get(server).entre(a, b);
         if (war != null)
@@ -562,7 +562,7 @@ public final class Diplomacy
         {
             case "allier" ->
             {
-                faireLaPaix(server, me, you);
+                arreterGuerre(server, me, you);
                 alliances.doPropose(me, you);
                 alliances.doAccept(you, me);
                 fr.kodistan.interregne.routes.AllianceRoad.start(server, a, b);
@@ -572,7 +572,7 @@ public final class Diplomacy
                 alliances.doBreak(me, you);
                 AllyAid.get(server).forget(me, you);
             }
-            case "paix" -> faireLaPaix(server, me, you);
+            case "arreter" -> arreterGuerre(server, me, you);
             default ->
             {
             }
