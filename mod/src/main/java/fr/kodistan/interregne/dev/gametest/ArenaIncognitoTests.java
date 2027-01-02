@@ -333,6 +333,31 @@ public final class ArenaIncognitoTests
         });
     }
 
+    /** An arena being placed: the admin inside is sent out first, with his things, and nobody comes in before the end. */
+    @GameTest(template = "empty", batch = BATCH + "_pose", timeoutTicks = ArenaImportTests.IMPORT_TICKS)
+    public static void nobodyInAnArenaBeingPlaced(final GameTestHelper helper)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        ArenaSessionTests.openPlain(helper);
+        markPlaced(server);
+        final ArenaDefinition arena = Arenas.get("croissant");
+        final ServerPlayer admin = admin(helper);
+        admin.getInventory().setItem(3, new ItemStack(Items.DIAMOND, 5));
+        helper.assertTrue(act(admin, AdminAction.TP_ARENE, "croissant").ok(), "entrée refusée avant la pose");
+        final ArenaImporter.Job job = ArenaImporter.start(server, arena, null);
+        check(helper, admin, "pose commencée");
+        helper.assertTrue(ArenaSessions.PREPARING.equals(ArenaSessions.enterHidden(admin, arena)), "entrée cachée permise pendant la pose");
+        final AdminActions.Result refused = act(admin, AdminAction.TP_ARENE, "croissant");
+        helper.assertTrue(!refused.ok() && refused.message().contains(ArenaSessions.PREPARING), "refus de la tablette : " + refused.message());
+        check(helper, admin, "entrée refusée");
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(job.done(), "pose en cours")).thenExecute(() -> {
+            helper.assertTrue(job.result().success(), job.result().message());
+            final AdminActions.Result in = act(admin, AdminAction.TP_ARENE, "croissant");
+            helper.assertTrue(in.ok(), "entrée refusée après la pose : " + in.message());
+            end(admin);
+        }).thenSucceed();
+    }
+
     private static void check(final GameTestHelper helper, final ServerPlayer admin, final String how)
     {
         helper.assertFalse(ArenaSessions.inGame(admin) || ArenaIncognito.is(admin), how + " : toujours dans l'arène ou invisible");

@@ -41,6 +41,8 @@ final class FeuFx
     private static final DustParticleOptions RING = new DustParticleOptions(new Vector3f(0.12F, 0.04F, 0.02F), 1.6F);
     private static final DustParticleOptions CLOSING = new DustParticleOptions(new Vector3f(1F, 0.45F, 0.05F), 1.3F);
     private static final float WARNING_SHAKE = 0.9F;
+    /** The ground shakes only this long before the eruption. */
+    private static final int SHAKE_TICKS = 60;
     private static final float ACTIVE_SHAKE = 0.3F;
     private static final float RED = 0.35F;
     private static final double IMPACT_FELT = 9;
@@ -109,8 +111,10 @@ final class FeuFx
         {
             if (state.phase() == ArenaGimmickPayload.WARNING)
             {
-                final float done = state.phaseTicks() <= 0 ? 1 : 1 - Mth.clamp(state.ticksLeft() / (float) state.phaseTicks(), 0, 1);
-                shakeTarget = WARNING_SHAKE * (0.3F + 0.7F * done);
+                final int left = GimmickHudLayer.ticksLeft(state.ticksLeft());
+                final float done = state.phaseTicks() <= 0 ? 1 : 1 - Mth.clamp(left / (float) state.phaseTicks(), 0, 1);
+                // The notice lasts 10 s: shaken all along, one could not fight any more
+                shakeTarget = left > SHAKE_TICKS ? 0 : WARNING_SHAKE * (0.3F + 0.7F * (1 - left / (float) SHAKE_TICKS));
                 redTarget = RED * 0.4F * done;
             }
             else if (state.phase() == ArenaGimmickPayload.ACTIVE)

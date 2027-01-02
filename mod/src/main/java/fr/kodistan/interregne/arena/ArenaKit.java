@@ -4,32 +4,26 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
 
 /**
- * One arena kit, as read from data/interregne/arene_kit/&lt;id&gt;.json (mod/docs/mode-pvp.md, 4.3 and 7.2). Pure: the
- * items are ids checked through the predicates given to {@link #parse}, the stacks are made when the kit is given
- * ({@link ArenaKits#stack}).
+ * The arenas' base kit, as read from data/interregne/arene_kit/base.json (mod/docs/mode-pvp.md, 4.3 and 7.2): what a
+ * player fights with when they came in with neither weapon nor armour. The other kits are the lent builds now
+ * ({@code arena/build}). Pure: the items are ids checked through the predicates given to {@link #parse}, the stacks are
+ * made when the kit is given ({@link ArenaKits#stack}).
  *
  * @param id     file name
- * @param name   display name
- * @param icon   item id of the class icon
- * @param price  Influence, 0 for a free kit
- * @param order  place in the menu, smallest first
  * @param items  what the kit holds, slot by slot
- * @param active false for a kit left out of the game (marked off in its file, or an item no mod provides)
+ * @param active false for a kit left out of the game (an item no mod provides)
  * @param why    why it is left out, empty when active
  */
-public record ArenaKit(String id, String name, String icon, int price, int order, List<Entry> items, boolean active, String why)
+public record ArenaKit(String id, List<Entry> items, boolean active, String why)
 {
-    /** The free kit every player has; its file is required. */
+    /** Its file is required. */
     public static final String BASE = "base";
-    /** The key the kits had for their ammunition, refused since there is none. */
-    static final String NO_AMMO = "munition";
 
     /**
      * @param slot        where it goes
@@ -117,15 +111,6 @@ public record ArenaKit(String id, String name, String icon, int price, int order
     }
 
     /**
-     * Every kit recharges its skills since the arena lost its ammunition (2026-12-11). Kept only for ArenaFrenzy, outside
-     * arenes-retours-2 T4: to delete with that call.
-     */
-    public boolean recharge()
-    {
-        return true;
-    }
-
-    /**
      * Reads a kit file. A malformed file throws, with the faulty field named; a file that reads but names an item no
      * mod provides gives a kit left out of the game ({@code active} false, {@code why} says which item).
      *
@@ -134,27 +119,6 @@ public record ArenaKit(String id, String name, String icon, int price, int order
      */
     public static ArenaKit parse(final String id, final JsonObject json, final Predicate<String> known, final Predicate<String> damageable)
     {
-        final String name = string(json, "nom");
-        final String icon = string(json, "icone");
-        final int price = integer(json, "prix");
-        if (price < 0)
-        {
-            throw new IllegalArgumentException("« prix » ne peut pas être négatif : " + price);
-        }
-        if (BASE.equals(id) && price != 0)
-        {
-            throw new IllegalArgumentException("le kit de base est toujours gratuit (« prix » : " + price + ")");
-        }
-        final int order = json.has("ordre") ? integer(json, "ordre") : 100;
-        boolean active = !json.has("actif") || bool(json, "actif");
-        String why = active ? "" : "marqué « actif » : false";
-
-        if (json.has(NO_AMMO))
-        {
-            // Duncan, 2026-12-11: no more ammunition in the arena; an old file would silently mean nothing
-            throw new IllegalArgumentException("« " + NO_AMMO + " » n'existe plus : les kits d'arène n'ont plus de munitions, retirez la clé");
-        }
-
         if (!json.has("objets") || !json.get("objets").isJsonArray() || json.getAsJsonArray("objets").isEmpty())
         {
             throw new IllegalArgumentException("« objets » manque ou est vide");
@@ -186,32 +150,8 @@ public record ArenaKit(String id, String name, String icon, int price, int order
             items.add(new Entry(slot, item, pile.deepCopy(), known.test(item) && damageable.test(item)));
         }
 
-        final List<String> unknown = new ArrayList<>();
-        if (!known.test(icon))
-        {
-            unknown.add(icon);
-        }
-        items.stream().map(Entry::item).filter(item -> !known.test(item)).forEach(unknown::add);
-        if (!unknown.isEmpty())
-        {
-            active = false;
-            why = "objet inconnu : " + String.join(", ", unknown.stream().distinct().toList());
-        }
-        return new ArenaKit(id, name, icon, price, order, List.copyOf(items), active, why);
-    }
-
-    /** The kits as a whole: the base kit must be there and in play, or nobody gets a kit. */
-    public static void checkSet(final Collection<ArenaKit> kits)
-    {
-        final ArenaKit base = kits.stream().filter(kit -> BASE.equals(kit.id())).findFirst().orElse(null);
-        if (base == null)
-        {
-            throw new IllegalArgumentException("le kit « base » manque (data/interregne/arene_kit/base.json)");
-        }
-        if (!base.active())
-        {
-            throw new IllegalArgumentException("le kit « base » est hors jeu : " + base.why());
-        }
+        final List<String> unknown = items.stream().map(Entry::item).filter(item -> !known.test(item)).distinct().toList();
+        return new ArenaKit(id, List.copyOf(items), unknown.isEmpty(), unknown.isEmpty() ? "" : "objet inconnu : " + String.join(", ", unknown));
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -244,16 +184,6 @@ public record ArenaKit(String id, String name, String icon, int price, int order
             throw new IllegalArgumentException("« " + name + " » doit être un nombre entier");
         }
         return value.getAsInt();
-    }
-
-    private static boolean bool(final JsonObject json, final String name)
-    {
-        final JsonElement value = field(json, name);
-        if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isBoolean())
-        {
-            throw new IllegalArgumentException("« " + name + " » doit valoir true ou false");
-        }
-        return value.getAsBoolean();
     }
 
     private static JsonObject object(final JsonObject json, final String name)

@@ -4,8 +4,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import fr.kodistan.interregne.arena.ArenaObjectiveParts;
 import fr.kodistan.interregne.arena.objective.ArenaCarriedEntity;
-import fr.kodistan.interregne.client.arena.GimmickHudLayer;
-import fr.kodistan.interregne.client.arena.ObjectiveHud;
 import fr.kodistan.interregne.client.arena.accueil.Accueil;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -22,7 +20,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 
 /**
- * Client side of the objectives: the relic on the ground, the HUD panel and the edge arrows ({@link ObjectiveHud}).
+ * Client side of the objectives: the relic on the ground. Their panel and markers are the match screen's ({@link MatchClientParts}).
  * Called once from {@link ArenaClientParts}.
  */
 public final class ObjectiveClientParts
@@ -35,8 +33,6 @@ public final class ObjectiveClientParts
     {
         modBus.addListener(EntityRenderersEvent.RegisterRenderers.class,
           event -> event.registerEntityRenderer(ArenaObjectiveParts.CARRIED.get(), CarriedRenderer::new));
-        GimmickHudLayer.add(new ObjectiveHud.Panel());
-        GimmickHudLayer.add(new ObjectiveHud.Arrows());
     }
 
     /**

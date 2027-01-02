@@ -230,6 +230,37 @@ public final class ArenaObjectiveTests
         });
     }
 
+    /** A place the event makes deadly (the Piège's trapdoor in a Surge): no hill is put on it while another is left. */
+    @GameTest(template = "empty", batch = "arene_objectif_menace", timeoutTicks = 400)
+    public static void noHillIsPutOnADeadlyPlace(final GameTestHelper helper)
+    {
+        final List<BlockPos> places = List.of(new BlockPos(-40, Y, -40), new BlockPos(-30, Y, -40), new BlockPos(-40, Y, -30));
+        final JsonObject options = new JsonObject();
+        options.addProperty("rayon", 2);
+        run(helper, objective("noyau", ArenaObjectives.ZONE, places, options), 1, setup -> {
+            final ServerPlayer alone = setup.players().get(0);
+            try
+            {
+                ArenaObjectives.menacedForTest(pos -> !pos.equals(places.get(1)));
+                setup.tick(1);
+                helper.assertTrue(ArenaObjectives.hillPlace("noyau", 0) == 1, "posé sur une case mortelle");
+                ArenaObjectives.menacedForTest(pos -> !pos.equals(places.get(2)));
+                helper.assertTrue(ArenaObjectives.trigger(setup.level(), setup.arena(), "noyau", alone), "capture forcée refusée");
+                helper.assertTrue(ArenaObjectives.hillPlace("noyau", 0) == 2, "déplacé sur une case mortelle");
+                // All deadly: it is put somewhere all the same
+                ArenaObjectives.menacedForTest(pos -> true);
+                helper.assertTrue(ArenaObjectives.trigger(setup.level(), setup.arena(), "noyau", alone), "seconde capture forcée refusée");
+                helper.assertTrue(ArenaObjectives.hillCount("noyau") == 1, "plus d'objectif quand tout est mortel");
+            }
+            finally
+            {
+                ArenaObjectives.menacedForTest(null);
+            }
+            setup.cleanup();
+            helper.succeed();
+        });
+    }
+
     /**
      * A drowned place (the Feu's rising lava): no hill is put on it; a hill in play that it reaches, open or waiting,
      * leaves at once and keeps its wait; with every place drowned, none opens and one in play stays where it is.

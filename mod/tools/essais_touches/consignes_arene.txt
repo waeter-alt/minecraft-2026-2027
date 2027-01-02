@@ -1,0 +1,123 @@
+# Les consignes de l'écran de match dans les vraies arènes : Forge du sous-sol pendant l'Éruption, trappe du Noyau pendant la
+# Surtension (immunisé), noms des bonus améliorés, aucune recette apprise, mort dite une seule fois.
+# bash tools/pilote_essai.sh SandboxV2 tools/essais_touches/consignes_arene.txt <images>   (places QWERTY : A=81 E=69 R=82 F=70)
+wait 40
+tuto off
+say /gamerule doMobSpawning false
+say /gamerule sendCommandFeedback false
+say /gamemode creative
+say /advancement revoke @s everything
+say /arene ouvrir feu
+wait 400
+say /gamemode survival
+say /arene rejoindre
+waitscreen 300 AccueilScreen
+key 256
+wait 40
+log === recettes : rien ne doit s'afficher en haut à droite
+say /give @s minecraft:iron_ingot 3
+say /give @s minecraft:oak_log 3
+wait 20
+shot co-recettes
+say /arene dev build voleur_assassin 2
+wait 20
+slot 0
+wait 10
+log === noms des bonus améliorés
+press key.inventory
+wait 10
+survol 167 217
+wait 10
+shot co-noms-arme
+survol 167 100
+wait 10
+shot co-noms-plastron
+survol 236 134
+wait 10
+shot co-noms-gauche
+key 256
+wait 10
+say /effect give @s minecraft:resistance infinite 4 true
+say /effect give @s minecraft:fire_resistance infinite 0 true
+say /tp @s 18.5 87 0.5 90 0
+log === cible manquante
+enfonce 81
+wait 10
+relache 81
+wait 4
+shot co-cible-a
+enfonce 69
+wait 10
+relache 69
+wait 4
+shot co-cible-e
+sorts
+wait 200
+shot co-prets
+log === éruption : la Forge est à une place puis à l'autre
+say /arene dev evenement eruption preavis
+wait 15
+shot co-feu-preavis-1
+say /arene dev objectif forge
+wait 25
+shot co-feu-preavis-2
+say /arene dev evenement eruption actif
+wait 15
+shot co-feu-actif-1
+wait 45
+shot co-feu-actif-2
+say /arene dev objectif forge
+wait 60
+shot co-feu-actif-3
+wait 60
+shot co-feu-actif-4
+wait 100
+shot co-feu-actif-5
+say /arene dev evenement eruption fin
+wait 40
+log === mort : dans le fil, pas dans le chat
+say /effect clear @s
+say /kill @s
+wait 20
+shot co-mort
+wait 200
+say /arene quitter
+wait 60
+log === piège
+say /gamemode creative
+say /arene ouvrir piege
+wait 400
+say /gamemode survival
+say /arene rejoindre
+wait 200
+key 256
+wait 40
+say /tp @s 0.5 87 0.5 0 0
+say /arene dev objectif noyau
+wait 20
+say /arene dev evenement surtension preavis
+wait 15
+shot co-piege-preavis-1
+say /arene dev objectif noyau
+wait 25
+shot co-piege-preavis-2
+say /arene dev evenement surtension fin
+wait 20
+say /tp @s 0.5 87 0.5 0 0
+say /arene dev gimmick surcharge
+wait 10
+shot co-noyau-pris
+wait 110
+state
+say /tp @s 5.5 87 5.5 0 20
+wait 5
+say /arene dev gimmick trappe
+wait 15
+shot co-trappe-signal
+wait 25
+state
+shot co-trappe-ouverte
+wait 60
+state
+shot co-trappe-sauve
+quit

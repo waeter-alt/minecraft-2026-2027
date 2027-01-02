@@ -2,6 +2,7 @@ package fr.kodistan.interregne.arena;
 
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.arena.build.ArenaBuildLoan;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -116,11 +117,18 @@ public final class ArenaKillCredit
           : "⚔ " + (by != null ? by.getGameProfile().getName() : "?") + " a éliminé " + victimName + (logout ? " (déconnexion)" : "");
         InterregneMod.LOGGER.info("Arène : {}", line);
         ArenaScoring.onDeath(victim, by, reinforcement);
-        // Until the kill feed of the PvP HUD (T5): one line in the chat of everyone in this arena
+        if (by != null && !reinforcement)
+        {
+            ArenaBuildLoan.onKill(by);
+        }
+        // The fighters read it in the feed of their HUD; who only watches has no such HUD
         final Component message = Component.literal(line).withStyle(ChatFormatting.GRAY);
         for (final ServerPlayer player : level.players())
         {
-            player.sendSystemMessage(message);
+            if (!ArenaCamps.hasSession(player))
+            {
+                player.sendSystemMessage(message);
+            }
         }
         return kill;
     }

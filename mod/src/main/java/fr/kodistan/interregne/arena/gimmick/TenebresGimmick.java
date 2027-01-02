@@ -41,7 +41,7 @@ import java.util.function.BiConsumer;
  *   enemies within {@link #WAVE_RANGE} (an {@link ArenaFxPayload} {@code tenebres / onde}, drawn through the walls by
  *   the client) and a heartbeat heard at {@link #HEARTBEAT_RANGE}. Crouching, or on a black carpet or black wool, the
  *   moves are silent; a blow never is.</li>
- *   <li><b>The blackout</b> ({@code panne}). Its warning is the flicker itself (3 s, drawn by the client); then, for its
+ *   <li><b>The blackout</b> ({@code panne}). Announced like every event, with a flicker drawn by the client; then, for its
  *   whole length, Darkness on every living player of the arena, put again every second (a death clears it), the waves
  *   twice as big. The Flame turns up at the sanctuary at the first one and stays.</li>
  *   <li><b>The Flame</b> (objective {@code flamme}, a relic). Its carrier glows (the objectives do it) and lights
@@ -69,8 +69,6 @@ public final class TenebresGimmick implements ArenaGimmick
     /** Key of the state's {@code extra}: who carries the Flame now (absent for nobody). */
     public static final String EXTRA_CARRIER = "tenebres_porteur";
 
-    /** The flicker before the dark: short, it is the warning. */
-    public static final int FLICKER_SECONDS = 3;
     public static final double FLAME_RADIUS = 6;
     public static final double WAVE_RANGE = 24;
     public static final double HEARTBEAT_RANGE = 28;
@@ -196,7 +194,7 @@ public final class TenebresGimmick implements ArenaGimmick
     public List<ArenaEventClock.Spec> events()
     {
         return List.of(ArenaEventClock.Spec.between(BLACKOUT, Config.ARENA_TENEBRES_BLACKOUT_MIN.get(), Config.ARENA_TENEBRES_BLACKOUT_MAX.get(),
-          FLICKER_SECONDS, Config.ARENA_TENEBRES_BLACKOUT_DURATION.get()));
+          Config.ARENA_EVENT_NOTICE_SECONDS.get(), Config.ARENA_TENEBRES_BLACKOUT_DURATION.get()));
     }
 
     @Override

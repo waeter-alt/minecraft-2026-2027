@@ -13,10 +13,13 @@ import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.arena.ArenaSounds;
 import fr.kodistan.interregne.arena.ArenaTargets;
 import fr.kodistan.interregne.arena.Arenas;
+import fr.kodistan.interregne.arena.objective.ArenaObjectives;
 import fr.kodistan.interregne.network.ArenaEventPayload;
 import fr.kodistan.interregne.network.ArenaGimmickPayload;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -46,7 +49,7 @@ import java.util.function.Supplier;
  */
 public final class ArenaEvents
 {
-    /** What a common event (not an arena's own) does at each of its phases. */
+    /** What a common event (not an arena's own) does at each of its phases; it plays its own sound at the warning. */
     @FunctionalInterface
     public interface CommonEvent
     {
@@ -65,6 +68,8 @@ public final class ArenaEvents
         final ArenaGimmick gimmick;
         final ArenaEventClock clock;
         int ticks;
+        /** Game time of the clock's last tick. */
+        long tickedAt = Long.MIN_VALUE;
 
         Open(final String arena, @Nullable final ArenaGimmick gimmick, final ArenaEventClock clock)
         {
@@ -80,6 +85,7 @@ public final class ArenaEvents
 
     private static final Map<String, Common> COMMON = new ConcurrentHashMap<>();
     private static final List<BiConsumer<ServerPlayer, ArenaGimmickPayload.Builder>> PROVIDERS = new CopyOnWriteArrayList<>();
+    /** What each player was last sent, as {@link #settled} sees it. */
     private static final Map<UUID, ArenaGimmickPayload> SENT = new ConcurrentHashMap<>();
     @Nullable
     private static volatile Open open;
@@ -204,6 +210,25 @@ public final class ArenaEvents
     {
         final Open state = open;
         return state == null ? ArenaEventClock.Status.REST : state.clock.status();
+    }
+
+    /** The next event of the open arena ({@link ArenaEventClock#next}), null without one. */
+    @Nullable
+    public static ArenaEventClock.Next next()
+    {
+        final Open state = open;
+        return state == null ? null : state.clock.next();
+    }
+
+    /**
+     * The game time the clock's countdowns are counted from: adding what is left to it gives the same time whether the
+     * clock has already ticked in this tick or not.
+     */
+    public static long clockTime(final ServerLevel level)
+    {
+        final Open state = open;
+        final long now = level.getGameTime();
+        return state != null && state.tickedAt == now ? now : now - 1;
     }
 
     /** Whether this event runs now (announced or active) in the open arena. */
@@ -331,6 +356,7 @@ public final class ArenaEvents
         }
         final ArenaLayout layout = ArenaLayouts.get(arena);
         state.ticks++;
+        state.tickedAt = level.getGameTime();
         apply(level, arena, layout, state, state.clock.tick(1));
         if (state.gimmick != null)
         {
@@ -354,7 +380,7 @@ public final class ArenaEvents
             InterregneMod.LOGGER.info("Arène {} : événement {} -> {}", arena.id(), transition.event(), transition.phase());
             if (transition.phase() == ArenaEventClock.Phase.WARNING)
             {
-                announce(level, arena, transition.event());
+                PacketDistributor.sendToPlayersInDimension(level, ArenaEventPayload.event(transition.event()));
             }
             final Common common = COMMON.get(transition.event());
             if (common != null)
@@ -369,21 +395,17 @@ public final class ArenaEvents
         }
         if (!transitions.isEmpty())
         {
-            for (final ServerPlayer player : ArenaSessions.playersIn(level.getServer(), arena.id()))
-            {
-                push(player);
-            }
+            pushAll(level.getServer(), arena.id());
         }
     }
 
-    /** The warning of an event: the low sound for everyone in the game, and the line in the feed. */
-    private static void announce(final ServerLevel level, final ArenaDefinition arena, final String event)
+    /** The warning of an event that has no sound of its own. */
+    static void noticeSound(final ServerLevel level, final ArenaDefinition arena)
     {
         for (final ServerPlayer player : ArenaSessions.playersIn(level.getServer(), arena.id()))
         {
             player.playNotifySound(WARNING_SOUND, SoundSource.MASTER, 1, 1);
         }
-        PacketDistributor.sendToPlayersInDimension(level, ArenaEventPayload.event(event));
     }
 
     private static void safely(final ArenaDefinition arena, final String what, final Runnable action)
@@ -440,9 +462,43 @@ public final class ArenaEvents
             return;
         }
         final ArenaGimmickPayload payload = state(player);
-        if (!payload.equals(SENT.put(player.getUUID(), payload)))
+        final ArenaGimmickPayload settled = settled(payload, player.serverLevel());
+        if (!settled.equals(SENT.put(player.getUUID(), settled)))
         {
             PacketDistributor.sendToPlayer(player, payload);
+        }
+    }
+
+    /**
+     * The state with each countdown turned into the time it ends at: the client runs them on by itself, so one that only
+     * went on is nothing new to send.
+     */
+    private static ArenaGimmickPayload settled(final ArenaGimmickPayload payload, final ServerLevel level)
+    {
+        final long objectives = ArenaObjectives.clockTime(level);
+        final CompoundTag extra = payload.extra().copy();
+        for (final Tag tag : extra.getList(ArenaObjectives.EXTRA_LIST, Tag.TAG_COMPOUND))
+        {
+            final CompoundTag detail = (CompoundTag) tag;
+            for (final String countdown : ArenaObjectives.COUNTDOWNS)
+            {
+                if (detail.contains(countdown))
+                {
+                    detail.putLong(countdown, objectives + detail.getInt(countdown));
+                }
+            }
+        }
+        return new ArenaGimmickPayload(payload.arena(), payload.event(), payload.phase(),
+          payload.eventRunning() ? (int) (clockTime(level) + payload.ticksLeft()) : 0, payload.phaseTicks(), payload.objectives(), payload.bounty(),
+          payload.inSafeZone(), extra);
+    }
+
+    /** {@link #push} to everyone in the arena, for a change they must not wait {@link #PUSH_TICKS} to see. */
+    public static void pushAll(final MinecraftServer server, final String arena)
+    {
+        for (final ServerPlayer player : ArenaSessions.playersIn(server, arena))
+        {
+            push(player);
         }
     }
 

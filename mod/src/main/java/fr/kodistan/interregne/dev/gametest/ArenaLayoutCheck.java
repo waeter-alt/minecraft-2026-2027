@@ -22,7 +22,7 @@ public final class ArenaLayoutCheck
     /** One batch for the seven placings, to keep the GameTests' length bounded. */
     public static final String BATCH = "arene_pose";
     /** Ticks a placing may take: the timeout of the tests that call this. */
-    public static final int IMPORT_TICKS = 1200;
+    public static final int IMPORT_TICKS = ArenaImportTests.IMPORT_TICKS;
 
     private ArenaLayoutCheck()
     {

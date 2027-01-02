@@ -1,0 +1,16 @@
+{
+  "classe": "paladin",
+  "rang": 1,
+  "sorts": ["rpg_series:flurry", "paladins:blessed_strikes", "paladins:judgement", "paladins:immolation"],
+  "ameliorations": {
+    "paladins:blessed_strikes": ["skill_tree_rpgs:paladin_tier_2_spell_2_modifier_2"],
+    "paladins:judgement": ["skill_tree_rpgs:paladin_tier_3_spell_2_modifier_1"],
+    "paladins:immolation": ["skill_tree_rpgs:paladin_tier_4_spell_2_modifier_1"]
+  },
+  "bonus": ["skill_tree_rpgs:paladin_tier_1_passive_2", "skill_tree_rpgs:paladin_tier_3_passive_2"],
+  "bonus_niveau_2": {
+    "skill_tree_rpgs:paladin_tier_1_passive_2": "interregne:arene/paladin_tier_1_passive_2_n2",
+    "skill_tree_rpgs:paladin_tier_3_passive_2": "interregne:arene/paladin_tier_3_passive_2_n2"
+  },
+  "bonus_ajoute": "skill_tree_rpgs:paladin_tier_2_passive_1"
+}

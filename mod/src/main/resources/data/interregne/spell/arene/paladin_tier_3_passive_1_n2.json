@@ -1,0 +1,136 @@
+{
+  "school": "spell_power:health",
+  "range": 0.0,
+  "tier": 1,
+  "type": "PASSIVE",
+  "passive": {
+    "triggers": [
+      {
+        "target_override": "CASTER",
+        "type": "DAMAGE_TAKEN",
+        "caster_conditions": [
+          {
+            "health_percent_above": 0.01,
+            "health_percent_below": 0.4
+          }
+        ]
+      },
+      {
+        "target_override": "CASTER",
+        "type": "DAMAGE_TAKEN",
+        "stage": "PRE",
+        "damage": {
+          "fatal": true
+        }
+      }
+    ]
+  },
+  "target": {
+    "type": "FROM_TRIGGER"
+  },
+  "impacts": [
+    {
+      "action": {
+        "type": "STATUS_EFFECT",
+        "status_effect": {
+          "effect_id": "skill_tree_rpgs:ardent_defender"
+        }
+      },
+      "visuals": {
+        "particles": [
+          {
+            "id": "spell_engine:magic_spark",
+            "appearance": {
+              "color": 4294954239,
+              "motion": "DECELERATE"
+            },
+            "batch": {
+              "count": 30.0,
+              "shape": "CIRCLE",
+              "anchor": "ENTITY",
+              "vertical_origin": 0.1,
+              "min_speed": 0.2,
+              "max_speed": 0.2
+            }
+          },
+          {
+            "id": "spell_engine:magic_spark",
+            "appearance": {
+              "color": 4294954239,
+              "motion": "DECELERATE"
+            },
+            "batch": {
+              "count": 20.0,
+              "shape": "CIRCLE",
+              "anchor": "ENTITY",
+              "vertical_origin": 0.1,
+              "min_speed": 0.3,
+              "max_speed": 0.3
+            }
+          },
+          {
+            "id": "spell_engine:magic_stripe",
+            "appearance": {
+              "color": 4294954239,
+              "motion": "FLOAT"
+            },
+            "batch": {
+              "count": 30.0,
+              "shape": "PIPE",
+              "anchor": "ENTITY",
+              "vertical_origin": 0.1,
+              "min_speed": 0.1,
+              "max_speed": 0.3
+            }
+          },
+          {
+            "id": "spell_engine:magic_stripe",
+            "appearance": {
+              "color": 4294954239,
+              "motion": "ASCEND"
+            },
+            "batch": {
+              "count": 30.0,
+              "shape": "PIPE",
+              "anchor": "ENTITY",
+              "vertical_origin": 0.1,
+              "min_speed": 0.1,
+              "max_speed": 0.2,
+              "width_factor": 2.0
+            }
+          },
+          {
+            "id": "spell_engine:area_effect_415",
+            "appearance": {
+              "color": 4294954239,
+              "scale": 1.5,
+              "facing": "CAMERA"
+            },
+            "batch": {
+              "count": 1.0,
+              "shape": "NONE",
+              "anchor": "GROUND"
+            }
+          }
+        ]
+      },
+      "sound": {
+        "id": "skill_tree_rpgs:paladin_ardent_defender"
+      }
+    },
+    {
+      "action": {
+        "type": "HEAL",
+        "heal": {
+          "spell_power_coefficient": 0.5
+        }
+      }
+    }
+  ],
+  "cost": {
+    "durability": 0,
+    "cooldown": {
+      "duration": 60.0
+    }
+  }
+}

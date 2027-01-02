@@ -328,7 +328,7 @@ public final class PortesGimmick implements ArenaGimmick
     public List<ArenaEventClock.Spec> events()
     {
         return List.of(ArenaEventClock.Spec.around(SCRAMBLE, Config.ARENA_PORTES_SCRAMBLE_PERIOD.get(), Config.ARENA_EVENT_JITTER.get(),
-          Config.ARENA_EVENT_WARNING_SECONDS.get(), Config.ARENA_PORTES_SCRAMBLE_DURATION.get()));
+          Config.ARENA_EVENT_NOTICE_SECONDS.get(), Config.ARENA_PORTES_SCRAMBLE_DURATION.get()));
     }
 
     @Override
@@ -344,7 +344,11 @@ public final class PortesGimmick implements ArenaGimmick
         {
             return;
         }
-        if (phase == ArenaEventClock.Phase.ACTIVE)
+        if (phase == ArenaEventClock.Phase.WARNING)
+        {
+            ArenaEvents.noticeSound(level, arena);
+        }
+        else if (phase == ArenaEventClock.Phase.ACTIVE)
         {
             scrambled = scramble(data.twin(), random);
             flicker(level, data);
