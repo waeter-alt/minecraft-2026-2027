@@ -60,7 +60,7 @@ public final class DarknessShots
             false, false))
           : List.of();
         GimmickHudLayer.demo(new ArenaGimmickPayload(TenebresGimmick.FX_CHANNEL, TenebresGimmick.BLACKOUT, ArenaGimmickPayload.ACTIVE, 1200,
-          2400, objectives, ArenaGimmickPayload.Bounty.NONE, -1, 0, extra));
+          2400, objectives, ArenaGimmickPayload.Bounty.NONE, false, extra));
     }
 
     /** A point of the ground this far in front of the player. */

@@ -35,8 +35,8 @@ import sys
 
 import nbtlib
 
-from arene_pvp_commun import (ANCRAGE, parcours, CAPTURES, CONSOLE, EXPORTS, GRIMPABLES, TREMPLIN, Origine, Structure, balcon, court,
-                              dans_boite, ecrire_json, ecrire_positions, est_passable, est_support, habiller_zone, palette_balcon,
+from arene_pvp_commun import (ANCRAGE, ARENES_JSON, parcours, CAPTURES, CONSOLE, EXPORTS, GRIMPABLES, TREMPLIN, Origine, Structure, balcon, court,
+                              dans_boite, ecrire_json, ecrire_positions, est_passable, est_support, facing_vers, habiller_zone, lire_json, palette_balcon,
                               pose_dedans, retirer_blocs_commande, theme_zone, vol_tremplin, zone_json)
 
 ARENE = "piege"
@@ -313,7 +313,7 @@ PIEGES = [
 PAL = palette_balcon(sol="minecraft:waxed_copper_block", mur="minecraft:waxed_cut_copper", toit="create:brass_casing",
                      vitre="minecraft:glass", comptoir="minecraft:polished_andesite")
 # Habillage (arene_pvp_commun.habiller_zone) : cabine d'atelier, plafond de froglight verte (pas d'ampoule de cuivre : la
-# Surtension et la vue des lampes les comptent), montants de cuivre oxyde, paratonnerre, balise sur socle de fer
+# Surtension et la vue des lampes les comptent), montants de cuivre oxyde, paratonnerre
 THEME = theme_zone(lumiere=("minecraft:verdant_froglight", {"axis": "y"}), montant="minecraft:waxed_oxidized_copper",
                    comptoir="minecraft:polished_andesite", comptoir_dalle="minecraft:polished_andesite_slab", bois="oak",
                    deco=("minecraft:lightning_rod", {"facing": "up", "powered": "false", "waterlogged": "false"}))
@@ -380,7 +380,7 @@ for a in (45 + 90 * k for k in range(4)):
         if choix:
             break
     assert choix, ("aucun tremplin vers les toits a", a)
-    s.poser(choix[0], TREMPLIN)
+    s.poser(choix[0], TREMPLIN, {"facing": facing_vers(*choix)})
     TREMPLINS.append({"pos": choix[0], "atterrissage": choix[1], "apogee": 3})
 print("[7] tremplins :", [(t["pos"], t["atterrissage"]) for t in TREMPLINS], flush=True)
 
@@ -658,6 +658,17 @@ for p in problemes:
 for p in AIR_EXPLICITE:
     if p not in s.blocs:
         s.poser(p, "minecraft:cave_air")
+# Deux retouches decidees apres coup, posees en dernier pour ne deplacer aucun des choix faits plus haut.
+# Le plafond du ressort : il ecrase ses victimes contre le toit au lieu de les jeter dehors (Duncan, 2026-12-11).
+for x in range(RESSORT_DE[0], RESSORT_A[0] + 1):
+    for z in range(RESSORT_DE[2], RESSORT_A[2] + 1):
+        s.poser((x, H_MUR, z), "minecraft:waxed_cut_copper")
+# Les consoles des pieges du toit (toit_*, ecrits a la main dans piege.json), tournees comme par mod/tools/piege_toit.py.
+for piege in lire_json(ARENES_JSON / f"{ARENE}.json")["gimmick"]["pieges"]:
+    if piege["id"].startswith("toit_"):
+        milieu = [(u + v) / 2 for u, v in zip(piege["volume"]["de"], piege["volume"]["a"])]
+        for c in piege["consoles"]:
+            s.poser(o.local(c), CONSOLE, {"facing": facing_vers(milieu, c), "pret": "true"})
 s.sauver(EXPORTS / "piege_pvp.nbt")
 print("ecrit", EXPORTS / "piege_pvp.nbt", len(s.blocs), "blocs", flush=True)
 

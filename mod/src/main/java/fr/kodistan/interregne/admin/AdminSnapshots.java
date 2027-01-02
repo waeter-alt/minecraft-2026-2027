@@ -187,12 +187,6 @@ public final class AdminSnapshots
           .toList();
     }
 
-    private static long attente(final MinecraftServer server, final UUID id)
-    {
-        final long left = fr.kodistan.interregne.politics.membres.MembresData.get(server).attenteFin(id) - fr.kodistan.interregne.politics.membres.Membres.now();
-        return left > 0 ? (left + 999) / 1000 : 0;
-    }
-
     public static AdminJoueursPayload joueurs(final MinecraftServer server)
     {
         final ImperialBank bank = ImperialBank.get(server);
@@ -205,7 +199,7 @@ public final class AdminSnapshots
             final IColony colony = Membership.colonyOf(server, online.getUUID());
             rows.add(new AdminJoueursPayload.JoueurRow(online.getUUID(), online.getGameProfile().getName(), colony == null ? "" : colony.getName(), true,
               Wallet.value(new PlayerMainInvWrapper(online.getInventory())), bank.balance(online.getUUID()), empire.isIntendant(online.getUUID()),
-              place(server, online), attente(server, online.getUUID())));
+              place(server, online)));
         }
         final Map<UUID, String> offline = new LinkedHashMap<>();
         for (final IColony colony : Membership.overworldColonies(server))
@@ -216,7 +210,7 @@ public final class AdminSnapshots
         offline.forEach((id, name) -> {
             final IColony colony = Membership.colonyOf(server, id);
             rows.add(new AdminJoueursPayload.JoueurRow(id, name, colony == null ? "" : colony.getName(), false, -1, bank.balance(id),
-              empire.isIntendant(id), "", attente(server, id)));
+              empire.isIntendant(id), ""));
         });
         return new AdminJoueursPayload(rows);
     }

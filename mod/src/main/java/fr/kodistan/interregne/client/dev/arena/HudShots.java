@@ -177,7 +177,7 @@ public final class HudShots
         final ArenaGimmickPayload.Bounty bounty = new ArenaGimmickPayload.Bounty(UUID.nameUUIDFromBytes("prime".getBytes()), "WWWWWWWWWWWWWWWW", 6, 3,
           player.position().add(new Vec3(-28, 2, -28).yRot((float) Math.toRadians(-player.getYRot()))));
         EventBannerHud.freeze(true);
-        GimmickHudLayer.demo(new ArenaGimmickPayload("portes", "maelstrom", ArenaGimmickPayload.ACTIVE, 260, 400, objectives, bounty, -1, 0, extra));
+        GimmickHudLayer.demo(new ArenaGimmickPayload("portes", "maelstrom", ArenaGimmickPayload.ACTIVE, 260, 400, objectives, bounty, false, extra));
         BountyHud.demoSince(400);
         HitMarkerHud.demo(ArenaHitPayload.Kind.KILL, 4);
         CommonClientParts.StreakRewardHud.demo("plein", 5);
@@ -204,7 +204,7 @@ public final class HudShots
           900, List.of(new Announcer.Announcement("interregne.arena.announce.shutdown", null, "Ragnhild", "interruption", false)));
         final ArenaGimmickPayload.Bounty bounty = new ArenaGimmickPayload.Bounty(UUID.nameUUIDFromBytes("prime".getBytes()), "WWWWWWWWWWWWWWWW", 6, 3,
           player.position().add(new Vec3(-28, 2, -28).yRot((float) Math.toRadians(-player.getYRot()))));
-        GimmickHudLayer.demo(new ArenaGimmickPayload("piege", "", ArenaGimmickPayload.REST, 0, 0, List.of(), bounty, -1, 0, new CompoundTag()));
+        GimmickHudLayer.demo(new ArenaGimmickPayload("piege", "", ArenaGimmickPayload.REST, 0, 0, List.of(), bounty, false, new CompoundTag()));
         BountyHud.demoSince(400);
         // As PiegeGimmick sends it at the Noyau's capture, kept up for the whole capture
         mc.gui.setTimes(0, 20 * 60, 0);
@@ -243,14 +243,14 @@ public final class HudShots
         extra.put(ArenaObjectives.EXTRA_LIST, details);
         final List<ArenaGimmickPayload.Objective> objectives = List.of(new ArenaGimmickPayload.Objective("forge", ArenaObjectives.ZONE,
           player.position(), 0.6F, -1, player.getGameProfile().getName(), false, false));
-        GimmickHudLayer.demo(new ArenaGimmickPayload("portes", "", ArenaGimmickPayload.REST, 0, 0, objectives, ArenaGimmickPayload.Bounty.NONE, -1, 0,
+        GimmickHudLayer.demo(new ArenaGimmickPayload("portes", "", ArenaGimmickPayload.REST, 0, 0, objectives, ArenaGimmickPayload.Bounty.NONE, false,
           extra));
     }
 
     /** Ticks given to the subtitles' capture: the sounds play 3 ticks in, the subtitles last 3 s. */
     private static final int SUBTITLE_SETTLE = 20;
     /** Arena sounds with the longest subtitles, and a few short ones, played around the player. */
-    private static final List<String> SUBTITLE_SOUNDS = List.of("arene.renforts.fumee", "arene.zone.ejection", "arene.socle.legendaire",
+    private static final List<String> SUBTITLE_SOUNDS = List.of("arene.renforts.fumee", "arene.zone.repousse", "arene.socle.legendaire",
       "arene.largage.annonce", "arene.cristal", "arene.batte.homerun", "arene.foule.grand", "arene.tremplin");
     /** A dark camp colour: the feed must lighten it. */
     private static final int NAVY = 0x1B2A6B;

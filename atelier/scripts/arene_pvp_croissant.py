@@ -32,7 +32,7 @@ import sys
 from pathlib import Path
 
 from arene_pvp_commun import (ANCRAGE, ARENES_JSON, CAPTURES, EXPORTS, TREMPLIN, Origine, Structure, balcon, ecrire_json, est_passable,
-                              est_support, habiller_zone, palette_balcon, pose_dedans, theme_zone, zone_json)
+                              est_support, facing_vers, habiller_zone, palette_balcon, pose_dedans, theme_zone, zone_json)
 
 NOM = "croissant"
 SOL = 6                                  # dessus du sol (Y86 monde), les pieds a SOL + 1
@@ -137,14 +137,6 @@ def bruit(x, z, cel, g):
 def polaire(f, r, cx=CEN, cz=CEN):
     """La case a l'angle f (degres) et au rayon r d'un centre."""
     return (math.floor(cx + r * math.cos(math.radians(f))), math.floor(cz + r * math.sin(math.radians(f))))
-
-
-def facing_vers(de, a):
-    """L'orientation (blockstate facing) d'un tremplin qui lance de de vers a."""
-    dx, dz = a[0] - de[0], a[2] - de[2]
-    if abs(dx) >= abs(dz):
-        return "east" if dx > 0 else "west"
-    return "south" if dz > 0 else "north"
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -509,9 +501,9 @@ def main():
     # 8. Bastions (zones sures) et glissieres
     pal = palette_balcon("polished_diorite", GLACE, NEIGE, "light_blue_stained_glass", "smooth_quartz", "soul_lantern")
     # Habillage (arene_pvp_commun.habiller_zone) : bastion de glace, plafond de lanternes aquatiques, montants de glace bleue,
-    # comptoir de quartz, balise sur socle de diamant
+    # comptoir de quartz
     THEME_BASTION = theme_zone(lumiere="minecraft:sea_lantern", montant="minecraft:blue_ice", comptoir="minecraft:smooth_quartz",
-                               comptoir_dalle="minecraft:smooth_quartz_slab", bois="spruce", socle_balise="minecraft:diamond_block",
+                               comptoir_dalle="minecraft:smooth_quartz_slab", bois="spruce",
                                deco=("minecraft:soul_lantern", {"hanging": "false", "waterlogged": "false"}))
     bastions = {}
     glissieres = {}
@@ -557,7 +549,6 @@ def main():
         haut = (seuil[0] + vx * 3, y_glissiere(3) + 1, seuil[2] + vz * 3)
         z_ = balcon(s, cote, seuil, pal, largeur=7, profondeur=5, hauteur=4, sortie="tremplin", atterrissage=haut, apogee=0.6,
                     tremplin_niveau="pieds")
-        s.poser(z_["tremplin"], TREMPLIN, {"facing": facing_vers(z_["tremplin"], haut)})
         # Ouverture de 3 de haut : le saut vers la glissiere passe la tete
         s.poser((seuil[0] + vx, seuil[1] + 2, seuil[2] + vz), "air")
         habiller_zone(s, z_, THEME_BASTION)

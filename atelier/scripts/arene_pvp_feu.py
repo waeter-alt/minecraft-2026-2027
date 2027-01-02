@@ -304,9 +304,9 @@ for cote in AXES:
 # ====================================================================== 6. zones sures : 4 loges d'obsidienne sur le rempart, Y100
 PAL = palette_balcon("minecraft:obsidian", "minecraft:obsidian", PBB, "minecraft:orange_stained_glass", PBB, "minecraft:soul_lantern")
 # Habillage (arene_pvp_commun.habiller_zone) : loge de forge, plafond de champilumiere, verre clair (le verre orange
-# assombrissait la loge et cachait l'arene), montants de blackstone doree, comptoir de blackstone, bougies, balise sur socle d'or
+# assombrissait la loge et cachait l'arene), montants de blackstone doree, comptoir de blackstone, bougies
 THEME = theme_zone(lumiere="minecraft:shroomlight", montant="minecraft:gilded_blackstone", comptoir="minecraft:polished_blackstone",
-                   comptoir_dalle="minecraft:polished_blackstone_slab", bois="crimson", socle_balise="minecraft:gold_block",
+                   comptoir_dalle="minecraft:polished_blackstone_slab", bois="crimson",
                    vitre="minecraft:glass", deco=("minecraft:orange_candle", {"candles": "3", "lit": "true", "waterlogged": "false"}))
 HB = SOL + 15                  # 45 : les pieds dans la loge, Y101 dans le monde (plancher Y100)
 SEUILS = {"est": (C + 41, HB, C), "ouest": (C - 1 - 41, HB, C - 1), "sud": (C, HB, C + 41), "nord": (C - 1, HB, C - 1 - 41)}
@@ -807,6 +807,10 @@ print(f"   erreurs : {len(erreurs)}")
 # ====================================================================== 12. sorties
 # Le fichier complet (terre comprise) pour les verificateurs, qui lisent l'absence comme de l'air ; celui du mod sans la
 # terre de remplissage, que la pose remet d'elle-meme
+# 4 bords des rives du lac, poses du temps ou l'Eruption y montait de 2 (avant « crue ») : l'arene en jeu les a gardes, on
+# les garde aussi pour qu'une regeneration rende exactement la meme arene
+for p in ((53, 10, 69), (54, 9, 69), (54, 10, 69), (55, 10, 37)):
+    s.poser(p, "minecraft:blackstone")
 COMPLET = Path(tempfile.gettempdir()) / "feu_pvp_complet.nbt"
 s.sauver(COMPLET)
 _terre_restee = {p: s.blocs.pop(p) for p in [q for q in _sol_pose if q in s.blocs

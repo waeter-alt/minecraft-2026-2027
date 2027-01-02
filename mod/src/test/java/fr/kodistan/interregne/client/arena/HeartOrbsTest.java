@@ -6,14 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The flight of a heart's orbs (retours 3, critères 7 and 10): where they leave, where they land, when the bars swell. */
+/** The flight of a heart's orbs (retours 3, critères 7 and 10): where they leave, where they land, when the bar swells. */
 class HeartOrbsTest
 {
     /** The three UiShot screens, in GUI pixels. */
     private static final int[][] SCREENS = {{389, 253}, {777, 506}, {427, 240}};
 
     @Test
-    void everyOrbLeavesTheSocleAndLandsInItsBar()
+    void everyOrbLeavesTheSocleAndLandsInTheHealthBar()
     {
         for (final int[] screen : SCREENS)
         {
@@ -26,23 +26,23 @@ class HeartOrbsTest
                 assertArrayEquals(new float[] {sx, sy}, HeartOrbs.at(orb, 0F, sx, sy, w, h), 0.01F);
                 final float[] landed = HeartOrbs.at(orb, 1F, sx, sy, w, h);
                 assertArrayEquals(HeartOrbs.end(orb, w, h), landed, 0.01F);
-                // The health hearts span width/2 - 91 to width/2 - 10, the food width/2 + 10 to width/2 + 91
-                final float fromCentre = (landed[0] - w / 2F) * HeartOrbs.side(orb);
-                assertTrue(fromCentre > 10 && fromCentre < 91, "orbe " + orb + " hors de sa barre : " + landed[0]);
+                // The health hearts span width/2 - 91 to width/2 - 10
+                final float leftOfCentre = w / 2F - landed[0];
+                assertTrue(leftOfCentre > 10 && leftOfCentre < 91, "orbe " + orb + " hors de la barre de vie : " + landed[0]);
                 assertTrue(landed[1] > h - 39 && landed[1] < h - 30, "orbe " + orb + " hors de la rangée : " + landed[1]);
             }
         }
     }
 
     @Test
-    void halfGoToHealthAndHalfToFood()
+    void halfBurstOutOnEachSide()
     {
-        int health = 0;
+        int left = 0;
         for (int orb = 0; orb < HeartOrbs.ORBS; orb++)
         {
-            health += HeartOrbs.side(orb) < 0 ? 1 : 0;
+            left += HeartOrbs.side(orb) < 0 ? 1 : 0;
         }
-        assertEquals(HeartOrbs.ORBS / 2, health);
+        assertEquals(HeartOrbs.ORBS / 2, left);
     }
 
     @Test
@@ -63,7 +63,7 @@ class HeartOrbsTest
     }
 
     @Test
-    void theOrbsLeaveOneAfterTheOtherAndAllLandBeforeTheBarsSettle()
+    void theOrbsLeaveOneAfterTheOtherAndAllLandBeforeTheBarSettles()
     {
         assertEquals(0F, HeartOrbs.progress(10, HeartOrbs.delay(10)));
         assertTrue(HeartOrbs.progress(0, 3F) > HeartOrbs.progress(10, 3F));
@@ -75,7 +75,7 @@ class HeartOrbsTest
     }
 
     @Test
-    void theBarsSwellEightTicksFromTheFirstLanding()
+    void theBarSwellsEightTicksFromTheFirstLanding()
     {
         assertEquals(1F, HeartOrbs.pulse(0F));
         assertEquals(1F, HeartOrbs.pulse(HeartOrbs.FLIGHT));
@@ -93,7 +93,7 @@ class HeartOrbsTest
         // To the right and a little low
         final float[] right = HeartOrbs.project(5, 2, -0.5, tan, 1.6);
         assertTrue(right[0] > 0.6F && right[1] > 0.5F && right[1] < HeartOrbs.LOWEST_START);
-        // At one's own feet, in front or behind the eyes: under the middle, never at the bars
+        // At one's own feet, in front or behind the eyes: under the middle, never at the bar
         assertEquals(HeartOrbs.LOWEST_START, HeartOrbs.project(0.3, 0, -1.6, tan, 1.6)[1]);
         assertEquals(HeartOrbs.LOWEST_START, HeartOrbs.project(-0.2, 0, -1.6, tan, 1.6)[1]);
         assertTrue(HeartOrbs.project(-3, -5, 0, tan, 1.6)[0] < 0.5F);

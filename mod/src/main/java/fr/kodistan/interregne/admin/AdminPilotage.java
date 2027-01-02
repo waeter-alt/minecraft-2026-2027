@@ -192,17 +192,6 @@ final class AdminPilotage
           AdminRequestPayload.JOUEURS);
     }
 
-    static AdminActions.Result liftWait(final MinecraftServer server, final String raw)
-    {
-        final UUID id = uuid(raw);
-        if (id == null)
-        {
-            return AdminActions.Result.no("Joueur inconnu.");
-        }
-        return Membres.leverAttente(server, id) ? AdminActions.Result.ok(nameOf(server, id) + " peut fonder ou rejoindre une ville.", AdminRequestPayload.JOUEURS)
-                                                : AdminActions.Result.no(nameOf(server, id) + " n'attend pas.");
-    }
-
     /** cible = town, arg = the player's UUID. */
     static AdminActions.Result addToTown(final MinecraftServer server, final IColony town, final String raw)
     {

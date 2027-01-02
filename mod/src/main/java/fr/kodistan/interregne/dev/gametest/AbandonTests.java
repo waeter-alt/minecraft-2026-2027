@@ -70,7 +70,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * leaves, the town keeps its id and its people, belongs to no one; a stranger opens its town hall (our screen), opens a
  * chest and takes from it, empties the treasury, but neither breaks nor leads; wars, alliances, contracts and Influence
  * are over, roads kept; no war may be declared on it; MineColonies' « fully abandoned » mode stays off; a player without
- * a town claims it (permissions back, huts closed again to others), the leaver may not before 24 h; our data survives
+ * a town claims it (permissions back, huts closed again to others), the leaver may at once; our data survives
  * a restart. Never a chat line from us.
  */
 @GameTestHolder(InterregneMod.MODID)
@@ -262,7 +262,7 @@ public final class AbandonTests
             egal(Membership.ABANDONED_OWNER, ville.getPermissions().getOwnerName(), "propriétaire technique");
             ok(Membership.members(ville).isEmpty(), "plus aucun membre");
             ok(Membership.colonyOf(server, a.getUUID()) == null, "A n'a plus de ville");
-            ok(MembresData.get(server).attenteFin(a.getUUID()) == NOW.get() + Regles.ATTENTE, "A attend 24 h");
+            ok(Membres.refusFondation(a) == null, "A peut fonder ou rejoindre tout de suite");
             ok(recus(a, MembresAvisPayload.class).stream().anyMatch(v -> v.titre().equals("Abandon Pillage est abandonnée")
                                                                         && v.detail().isEmpty()), "avis à A");
             // Relations over, roads kept
@@ -362,9 +362,8 @@ public final class AbandonTests
             ok(Membres.quitter(a) == null, "le dernier membre part");
             ok(Abandon.abandonnee(ville), "abandonnée");
 
-            // The leaver: 24 h; the member of another town: no; a stranger without a town: yes
-            final String attente = Abandon.revendiquer(a, id);
-            ok(attente != null && attente.startsWith("Tu pourras fonder ou rejoindre une ville dans"), "A attend 24 h : " + attente);
+            // The leaver: yes, at once; the member of another town: no; a stranger without a town: yes
+            ok(Abandon.refusRevendiquer(server, a.getUUID(), id) == null, "A peut revendiquer tout de suite");
             egal(Regles.DEJA_MEMBRE, Abandon.revendiquer(o, id), "O a déjà une ville");
             ok(Abandon.revendiquer(b, id) == null, "B revendique");
 
@@ -379,10 +378,6 @@ public final class AbandonTests
             ok(recus(b, MembresAvisPayload.class).stream().anyMatch(v -> v.titre().equals("Abandon Reprise est à toi")), "avis à B");
             ok(!AbandonData.get(server).abandonnee(id), "nos données l'oublient");
             egal(Abandon.PAS_ABANDONNEE, Abandon.revendiquer(c, id), "C ne peut plus la revendiquer");
-
-            // After 24 h, the leaver may found or join again
-            NOW.addAndGet(Regles.ATTENTE + 1000);
-            ok(Membres.refusFondation(a) == null, "A peut fonder après 24 h");
             sansChat(List.of(a, b, c));
             helper.succeed();
         }

@@ -46,7 +46,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Town members (politics/membres) on real towns and real players: invite, accept, decline, the offline invitation
- * delivered at login then expired, two invitations, full town, leaving and its 24 h, no leaving at war, sending away
+ * delivered at login then expired, two invitations, full town, leaving and joining again at once, no leaving at war, sending away
  * with notice (which waits for peace), the technical owner passed on both ways, the last member kept, the old
  * Permissions packet dropped, the second member leading diplomacy and treasury, and never a chat line.
  * <p>
@@ -414,7 +414,7 @@ public final class MembresTests
     }
 
     @GameTest(template = "empty", batch = "membres_quitter", timeoutTicks = 200)
-    public static void quitterPuisAttendre24h(final GameTestHelper helper)
+    public static void quitterPuisRejoindreOuFonderToutDeSuite(final GameTestHelper helper)
     {
         debut();
         final MinecraftServer server = helper.getLevel().getServer();
@@ -431,46 +431,11 @@ public final class MembresTests
             ok(!Membership.isMember(ville, b.getUUID()) && Membership.members(ville).size() == 1, "B n'est plus membre");
             ok(aRecuAvis(a, MembresAvisPayload.T_PARTI), "A apprend le départ dans l'interface");
             ok(aRecuAvis(b, MembresAvisPayload.T_QUITTE), "B voit « Tu as quitté »");
-            avance(server, 30_000);
-            refus("Tu pourras fonder ou rejoindre une ville dans 23 h 59.", Membres.refusFondation(b), "B ne fonde rien pendant 24 h");
-            reussi(Membres.inviter(c, b.getUUID()), "on peut inviter B pendant son attente");
-            avance(server, Regles.HEURE);
-            refus(Regles.attente(MembresData.get(server).attenteFin(b.getUUID()) - NOW.get()), Membres.accepter(b, invitationDe(b, autre)),
-              "B ne rejoint rien pendant 24 h");
-            avance(server, 23 * Regles.HEURE);
-            ok(Membres.refusFondation(b) == null, "B peut fonder après 24 h");
-            sansChat(List.of(a, b, c));
-            helper.succeed();
-        }
-        finally
-        {
-            fin(helper, List.of(a, b, c), ville, autre);
-        }
-    }
-
-    /** L'admin lève les 24 h d'attente : le joueur accepte aussitôt l'invitation d'une autre ville (cas du test à deux joueurs). */
-    @GameTest(template = "empty", batch = "membres_attente_levee", timeoutTicks = 200)
-    public static void lAdminLeveLAttenteEtLeJoueurRejoint(final GameTestHelper helper)
-    {
-        debut();
-        final MinecraftServer server = helper.getLevel().getServer();
-        final Joueur a = entre(helper);
-        final Joueur b = entre(helper);
-        final Joueur c = entre(helper);
-        IColony ville = null;
-        IColony autre = null;
-        try
-        {
-            ville = binome(helper, a, b, "Membres Levee");
-            autre = ville(helper, c, "Membres Levee C");
-            reussi(Membres.quitter(b), "quitter");
-            reussi(Membres.inviter(c, b.getUUID()), "C invite B pendant son attente");
-            ok(Membres.refusFondation(b) != null, "B attend");
-            ok(Membres.leverAttente(server, b.getUUID()), "l'admin lève l'attente");
-            ok(!Membres.leverAttente(server, b.getUUID()), "plus rien à lever");
             ok(Membres.refusFondation(b) == null, "B peut fonder tout de suite");
-            reussi(Membres.accepter(b, invitationDe(b, autre)), "B rejoint la ville de C");
+            reussi(Membres.inviter(c, b.getUUID()), "C invite B");
+            reussi(Membres.accepter(b, invitationDe(b, autre)), "B rejoint la ville de C tout de suite");
             ok(Membership.isMember(autre, b.getUUID()), "B est membre de la ville de C");
+            sansChat(List.of(a, b, c));
             helper.succeed();
         }
         finally

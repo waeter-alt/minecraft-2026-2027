@@ -26,12 +26,11 @@ import java.util.UUID;
  * @param phaseTicks    the whole length of that phase
  * @param objectives    the objectives active now
  * @param bounty        the player with a bounty on their head, {@link Bounty#NONE} without one
- * @param safeZoneTicks ticks before the player is thrown out of their safe zone, -1 when not in one
- * @param safeZoneTotal the whole stay allowed in it (for the bar), 0 when not in one
+ * @param inSafeZone    whether the player is sheltered in their safe zone
  * @param extra         what a gimmick tells its own client parts (golden door, carrier of the Flame…), empty by default
  */
 public record ArenaGimmickPayload(String arena, String event, int phase, int ticksLeft, int phaseTicks, List<Objective> objectives,
-  Bounty bounty, int safeZoneTicks, int safeZoneTotal, CompoundTag extra) implements CustomPacketPayload
+  Bounty bounty, boolean inSafeZone, CompoundTag extra) implements CustomPacketPayload
 {
     public static final int REST = -1;
     public static final int WARNING = 0;
@@ -93,28 +92,22 @@ public record ArenaGimmickPayload(String arena, String event, int phase, int tic
         ByteBufCodecs.VAR_INT.encode(buf, p.phaseTicks());
         Objective.STREAM_CODEC.apply(ByteBufCodecs.list()).encode(buf, p.objectives());
         Bounty.STREAM_CODEC.encode(buf, p.bounty());
-        ByteBufCodecs.VAR_INT.encode(buf, p.safeZoneTicks());
-        ByteBufCodecs.VAR_INT.encode(buf, p.safeZoneTotal());
+        ByteBufCodecs.BOOL.encode(buf, p.inSafeZone());
         ByteBufCodecs.COMPOUND_TAG.encode(buf, p.extra());
     }, buf -> new ArenaGimmickPayload(ByteBufCodecs.STRING_UTF8.decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf),
       ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
-      Objective.STREAM_CODEC.apply(ByteBufCodecs.list()).decode(buf), Bounty.STREAM_CODEC.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
-      ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.COMPOUND_TAG.decode(buf)));
+      Objective.STREAM_CODEC.apply(ByteBufCodecs.list()).decode(buf), Bounty.STREAM_CODEC.decode(buf), ByteBufCodecs.BOOL.decode(buf),
+      ByteBufCodecs.COMPOUND_TAG.decode(buf)));
 
     /** Nothing to show: no event, no objective, no bounty, out of the safe zones. */
     public static ArenaGimmickPayload empty(final String arena)
     {
-        return new ArenaGimmickPayload(arena, "", REST, 0, 0, List.of(), Bounty.NONE, -1, 0, new CompoundTag());
+        return new ArenaGimmickPayload(arena, "", REST, 0, 0, List.of(), Bounty.NONE, false, new CompoundTag());
     }
 
     public boolean eventRunning()
     {
         return phase != REST && !event.isEmpty();
-    }
-
-    public boolean inSafeZone()
-    {
-        return safeZoneTicks >= 0;
     }
 
     private static void vec(final ByteBuf buf, final Vec3 v)
@@ -142,8 +135,7 @@ public record ArenaGimmickPayload(String arena, String event, int phase, int tic
         public int phaseTicks;
         public final List<Objective> objectives = new ArrayList<>();
         public Bounty bounty = Bounty.NONE;
-        public int safeZoneTicks = -1;
-        public int safeZoneTotal;
+        public boolean inSafeZone;
         public final CompoundTag extra = new CompoundTag();
 
         public Builder(final String arena)
@@ -153,8 +145,8 @@ public record ArenaGimmickPayload(String arena, String event, int phase, int tic
 
         public ArenaGimmickPayload build()
         {
-            return new ArenaGimmickPayload(arena, event, phase, ticksLeft, phaseTicks, List.copyOf(objectives), bounty, safeZoneTicks,
-              safeZoneTotal, extra.copy());
+            return new ArenaGimmickPayload(arena, event, phase, ticksLeft, phaseTicks, List.copyOf(objectives), bounty, inSafeZone,
+              extra.copy());
         }
     }
 

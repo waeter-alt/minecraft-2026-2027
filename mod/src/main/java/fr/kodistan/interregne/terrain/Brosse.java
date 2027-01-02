@@ -1,10 +1,11 @@
 package fr.kodistan.interregne.terrain;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * La brosse de terraformation, 3e version (24/12/2026). Noyau pur, le même chez le client (aperçu sous le curseur) et le
@@ -318,7 +319,8 @@ public final class Brosse
     public static final class Geste
     {
         private final Mode mode;
-        private final Map<Long, Col> carte = new HashMap<>();
+        /** Clés primitives : lisser au pinceau 21 la consulte plus de dix mille fois par passe. */
+        private final Long2ObjectOpenHashMap<Col> carte = new Long2ObjectOpenHashMap<>();
         private int visee = SANS_VISEE;
         private int passes;
 
@@ -420,9 +422,9 @@ public final class Brosse
         public Apercu apercu(final Lecture lecture, final int cx, final int cz, final int diametre)
         {
             final Geste g = new Geste(mode);
-            for (final Map.Entry<Long, Col> e : carte.entrySet())
+            for (final Long2ObjectMap.Entry<Col> e : carte.long2ObjectEntrySet())
             {
-                g.carte.put(e.getKey(), new Col(e.getValue()));
+                g.carte.put(e.getLongKey(), new Col(e.getValue()));
             }
             g.visee = visee;
             g.passes = passes;

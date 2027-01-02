@@ -8,6 +8,7 @@ import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.cite.CiteGarde;
 import fr.kodistan.interregne.colony.ConstructionManager;
+import fr.kodistan.interregne.colony.PlacementOverlap;
 import fr.kodistan.interregne.tutorial.Tutorial;
 import fr.kodistan.interregne.walls.Terrain;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
@@ -27,6 +28,7 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -35,6 +37,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -84,7 +87,7 @@ public final class Terraformation
      */
     public static final long TEMPS_PAR_TICK = 6_000_000L;
     /** Les écritures se font par lots de cette taille, l'échéance revue entre deux lots. */
-    private static final int LOT_ECRITS = 256;
+    private static final int LOT_ECRITS = 64;
     /** Ce que coûte une colonne de pierre remise en herbe, en blocs écrits : le voisinage lu compris. */
     private static final int DALLE = 32;
     public static final int PLAFOND_JOUEUR = 600_000;
@@ -196,13 +199,13 @@ public final class Terraformation
         final LongOpenHashSet verdies = new LongOpenHashSet();
         boolean premiere = true;
 
-        Geste(final int id, final ServerLevel level, final IColony colony, final Brosse.Geste brosse)
+        Geste(final int id, final ServerLevel level, final IColony colony, final Brosse.Geste brosse, final Regle regle)
         {
             this.id = id;
             this.level = level;
             this.colony = colony;
             this.brosse = brosse;
-            this.regle = new Regle(level, colony);
+            this.regle = regle;
         }
     }
 
@@ -250,6 +253,11 @@ public final class Terraformation
                     return n;
                 }
                 arbres.poll();
+                // Un arbre se cherche avant d'écrire un bloc : six à la suite tenaient dans un lot et coûtaient 17 ms
+                if (System.nanoTime() > echeance)
+                {
+                    return n;
+                }
             }
             if (n < max)
             {
@@ -677,6 +685,56 @@ public final class Terraformation
     // ---------------------------------------------------------------------------------------------------------------
     // Le tick
 
+    /**
+     * Un geste à blanc près du point d'apparition, avant que quiconque soit connecté : il lit le monde et n'y écrit rien. Le
+     * premier geste après un démarrage chargeait lui-même toutes les classes de l'outil et gelait le serveur pour tout le
+     * monde : trois ticks de 30 à 170 ms (ouverture, première passe, premier arbre).
+     */
+    @SubscribeEvent
+    public static void onServerStarted(final ServerStartedEvent event)
+    {
+        final long t0 = System.nanoTime();
+        try
+        {
+            echauffer(event.getServer().overworld());
+        }
+        catch (final RuntimeException e)
+        {
+            InterregneMod.LOGGER.warn("[Terraformation] échauffement interrompu", e);
+        }
+        InterregneMod.LOGGER.info("[Terraformation] échauffement : {} ms", ms(System.nanoTime() - t0));
+    }
+
+    private static void echauffer(final ServerLevel level)
+    {
+        final BlockPos o = level.getSharedSpawnPos();
+        final Regle regle = new Regle(level, 0, List.of());
+        tempsGc();
+        Faconnage.get(level);
+        for (final Brosse.Mode mode : Brosse.Mode.values())
+        {
+            final Geste g = new Geste(0, level, null, new Brosse.Geste(mode), regle);
+            for (int i = 0; i < 16; i++)
+            {
+                // Des bosses : sur du plat, la brosse n'aurait rien à faire
+                final Brosse.Passe passe = g.brosse.passe(Brosse.Lecture.pres((x, z) -> {
+                    final int sol = regle.lire(x, z).sol() + Math.floorMod(x, 4) + Math.floorMod(z, 4);
+                    return new Sol.Colonne(sol, sol, 0);
+                }, regle.batiments), o.getX() + i, o.getZ(), 21);
+                new Ecriture(g, List.of(), dalles(g, passe, o.getX() + i, o.getZ(), 21)).travail.avancer(1);
+                for (final Sol.Cible c : passe.cibles())
+                {
+                    if (level.hasChunk(c.x() >> 4, c.z() >> 4))
+                    {
+                        Terrassier.blocs(level, c).forEach(b -> g.journal.ecrit(b.pos(), b.state(), b.state(), null, SOL));
+                    }
+                }
+            }
+        }
+        new Terrassier.Abattage(level, List.of(new Sol.Cible(o.getX(), o.getZ(), level.getMaxBuildHeight() - 2, level.getMaxBuildHeight() - 2, Sol.Nature.TALUS, true)), null).avancer(1);
+        Foret.echauffer(level, o.atY(level.getMaxBuildHeight() - 2));
+    }
+
     @SubscribeEvent
     public static void onServerTick(final ServerTickEvent.Post event)
     {
@@ -785,6 +843,10 @@ public final class Terraformation
                 }
                 continue;
             }
+            if (s.file.peek() != null && !plansLus(s, s.file.peek()))
+            {
+                return;
+            }
             final Recue r = s.file.poll();
             if (r == null)
             {
@@ -827,6 +889,13 @@ public final class Terraformation
         }
     }
 
+    /** Faux tant que les plans des bâtiments de la ville, qu'un geste qui s'ouvre consulte, se lisent hors du tick. */
+    private static boolean plansLus(final Session s, final Recue r)
+    {
+        final IColony colony = r.debut() && s.joueur != null ? IColonyManager.getInstance().getColonyByWorld(r.ville(), s.joueur.serverLevel()) : null;
+        return colony == null || PlacementOverlap.plateauxLus(colony.getWorld(), colony.getBuildingManager().getBuildings().values());
+    }
+
     private static void ouvrir(final Session s, final Recue r)
     {
         final ServerPlayer player = s.joueur;
@@ -840,7 +909,7 @@ public final class Terraformation
         {
             return;
         }
-        s.geste = new Geste(r.geste(), level, colony, new Brosse.Geste(r.mode()));
+        s.geste = new Geste(r.geste(), level, colony, new Brosse.Geste(r.mode()), new Regle(level, colony));
         s.bloque = false;
         s.gardees = 0;
     }
@@ -880,7 +949,7 @@ public final class Terraformation
             final long k = cle(x, z);
             if (!g.brosse.connue(x, z) && !g.cache.containsKey(k))
             {
-                if (b.lus <= 0)
+                if (b.lus <= 0 || System.nanoTime() > echeance)
                 {
                     tLecture += System.nanoTime() - t0;
                     return false;
@@ -892,6 +961,10 @@ public final class Terraformation
         }
         final long t1 = System.nanoTime();
         tLecture += t1 - t0;
+        if (t1 > echeance)
+        {
+            return false;
+        }
         final int[] lus = {0};
         final Brosse.Passe passe = g.brosse.passe(Brosse.Lecture.pres((x, z) -> {
             final Sol.Colonne c = g.cache.remove(cle(x, z));
@@ -1333,8 +1406,13 @@ public final class Terraformation
 
         Regle(final ServerLevel level, final IColony colony)
         {
+            this(level, colony.getID(), colony.getBuildingManager().getBuildings().values());
+        }
+
+        Regle(final ServerLevel level, final int ville, final Collection<IBuilding> debout)
+        {
             this.level = level;
-            for (final IBuilding b : colony.getBuildingManager().getBuildings().values())
+            for (final IBuilding b : debout)
             {
                 if (b.getCorners() != null && b.getCorners().getA() != null && b.getCorners().getB() != null)
                 {
@@ -1342,11 +1420,11 @@ public final class Terraformation
                     batiments.add(new RegleBrosse.Batiment(boite,
                       b.getBuildingLevel() == 0 || ConstructionManager.siteLevel(b) != null,
                       b.getStructurePack() == null || b.getBlueprintPath() == null ? Integer.MIN_VALUE
-                        : fr.kodistan.interregne.colony.PlacementOverlap.plateau(level, b.getPosition(), b.getStructurePack(), b.getBlueprintPath()),
+                        : PlacementOverlap.plateau(level, b.getPosition(), b.getStructurePack(), b.getBlueprintPath()),
                       new RegleBrosse.Murs(level, boite)));
                 }
             }
-            terres = RegleBrosse.terres(level, colony.getID(),
+            terres = RegleBrosse.terres(level, ville,
               (x, z) -> CiteGarde.chunkProtege(level, x >> 4, z >> 4) ? Brosse.Raison.CITE : Brosse.Raison.AUCUNE);
         }
 

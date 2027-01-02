@@ -749,7 +749,8 @@ public final class Config
 
     public static final ModConfigSpec.IntValue ARENA_RESPAWN_SECONDS = BUILDER
       .comment("Countdown between a death in the arena and the respawn at the chosen point")
-      .defineInRange("respawnSeconds", 4, 3, 5);
+      // Was respawnSeconds, 4: a new name, or the servers that already wrote their file would have kept the 4
+      .defineInRange("reapparitionSeconds", 5, 4, 10);
 
     public static final ModConfigSpec.IntValue ARENA_SPAWN_PROTECTION_TICKS = BUILDER
       .comment("Invulnerability after a respawn in the arena, lost at the first hit given")
@@ -888,14 +889,6 @@ public final class Config
       .defineInRange("reinforcementSeconds", 30, 1, 600);
 
     // Lots 5 to 8: safe zones, launchpads, objectives, common items, events, gimmicks (mod/docs/arenes-gameplay.md, 10)
-
-    public static final ModConfigSpec.IntValue ARENA_SAFE_ZONE_SECONDS = BUILDER
-      .comment("A player is thrown out of their safe zone (spawn balcony) this long after appearing there")
-      .defineInRange("safeZoneSeconds", 60, 3, 600);
-
-    public static final ModConfigSpec.IntValue ARENA_SAFE_ZONE_MENU_EXTRA_SECONDS = BUILDER
-      .comment("The kit menu open in a safe zone delays the throw-out by this much at most, once")
-      .defineInRange("safeZoneMenuExtraSeconds", 10, 0, 600);
 
     public static final ModConfigSpec.IntValue ARENA_LAUNCH_FALL_IMMUNITY_SECONDS = BUILDER
       .comment("After a launchpad or a drop out of a safe zone, no fall damage until the first landing or this long")

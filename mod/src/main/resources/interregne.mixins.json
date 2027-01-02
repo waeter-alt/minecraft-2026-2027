@@ -58,6 +58,8 @@
     "AbstractWorkOrderMixin",
     "ArenaCommandBlockMixin",
     "ArenaDeadPlayerMixin",
+    "ArenaFaimMixin",
+    "ArenaFaimPaisibleMixin",
     "ArenaIncognitoAdvancementsMixin",
     "ArenaIncognitoEntityMixin",
     "ArenaIncognitoPacketsMixin",

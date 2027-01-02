@@ -8,6 +8,7 @@ import com.minecolonies.api.colony.buildings.IBuilding;
 import com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding;
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.colony.PlacementOverlap;
 import fr.kodistan.interregne.terrain.Brosse;
 import fr.kodistan.interregne.terrain.RegleBrosse;
 import fr.kodistan.interregne.terrain.Faconnage;
@@ -264,6 +265,12 @@ public final class TerraformationTests
         Terraformation.recevoirPasse(j, new TerraPassePayload(s.ville.getID(), geste, debut, mode.ordinal(), d, false, x, z));
     }
 
+    /** Attend que les plans des bâtiments soient lus : sinon le geste s'ouvre quelques ticks plus tard, et un délai compté le manque. */
+    private static Script plansLus(final Script sc, final Scene s)
+    {
+        return sc.jusqua(() -> PlacementOverlap.plateauxLus(s.level, s.ville.getBuildingManager().getBuildings().values()));
+    }
+
     /** Un geste entier : une passe par tick sur ces centres (coordonnées relatives à o), la fin, puis l'attente qu'il soit écrit. */
     private static Script geste(final Script sc, final Scene s, final ServerPlayer j, final Brosse.Mode mode, final int d,
       final int[]... centres)
@@ -300,7 +307,7 @@ public final class TerraformationTests
         final int petit = prochainGeste++;
         final int grand = prochainGeste++;
         final Script sc = new Script();
-        sc.faire(() -> passe(s, s.joueur(), petit, true, Brosse.Mode.APLANIR, 9, s.x(0), s.z(0))).attendre(2)
+        plansLus(sc, s).faire(() -> passe(s, s.joueur(), petit, true, Brosse.Mode.APLANIR, 9, s.x(0), s.z(0))).attendre(2)
           .faire(() -> check(sol(s, 3, 0) == h + 1 && s.level.getBlockState(new BlockPos(s.x(3), h + 1, s.z(0))).is(Blocks.GRASS_BLOCK),
             "pinceau 9 : la passe n'est pas écrite 2 ticks après (sol " + sol(s, 3, 0) + " au lieu de " + (h + 1) + ")"))
           .faire(() -> Terraformation.recevoirFin(s.joueur(), new TerraFinPayload(petit))).jusqua(() -> !Terraformation.actif(s.joueur()))
@@ -558,7 +565,7 @@ public final class TerraformationTests
         check(!s.ville.isCoordInColony(s.level, new BlockPos(s.x(0), 0, s.z(loin))), "mise en place : le centre lointain est dans la ville");
         final Script sc = new Script();
         final int id = prochainGeste++;
-        sc.faire(() -> passe(s, s.joueur(), id, true, Brosse.Mode.APLANIR, 9, s.x(0), s.z(loin))).attendre(1)
+        plansLus(sc, s).faire(() -> passe(s, s.joueur(), id, true, Brosse.Mode.APLANIR, 9, s.x(0), s.z(loin))).attendre(1)
           .faire(() -> passe(s, s.joueur(), id, false, Brosse.Mode.APLANIR, 9, s.x(0), s.z(0))).attendre(3)
           .faire(() -> {
               check(!Terraformation.actif(s.joueur()) && Terraformation.etat(s.joueur()).annulables() == 0, "passe hors ville acceptée");
@@ -822,7 +829,7 @@ public final class TerraformationTests
         }
         final int id = prochainGeste++;
         final Script sc = new Script();
-        sc.faire(() -> passe(s, s.joueur(), id, true, Brosse.Mode.APLANIR, 3, s.x(0), s.z(0))).attendre(3).faire(() -> {
+        plansLus(sc, s).faire(() -> passe(s, s.joueur(), id, true, Brosse.Mode.APLANIR, 3, s.x(0), s.z(0))).attendre(3).faire(() -> {
             check(Terraformation.etat(s.joueur()).bloque(), "le bit bloque n'est pas levé");
             check(Terraformation.etat(s.joueur()).raison() == Brosse.Raison.CONSTRUCTION.ordinal(), "raison " + Terraformation.etat(s.joueur()).raison());
         }).faire(() -> Terraformation.recevoirFin(s.joueur(), new TerraFinPayload(id))).jusqua(() -> !Terraformation.actif(s.joueur()));
@@ -839,7 +846,7 @@ public final class TerraformationTests
         final Scene s = scene(helper, "terra_tuto", R, R, (dx, dz) -> 0, true);
         final int id = prochainGeste++;
         final Script sc = new Script();
-        sc.faire(() -> check(!Tutorial.entry(s.level.getServer(), s.ville).actions().contains(Parcours.TERRASSEMENT), "mise en place : étape déjà faite"))
+        plansLus(sc, s).faire(() -> check(!Tutorial.entry(s.level.getServer(), s.ville).actions().contains(Parcours.TERRASSEMENT), "mise en place : étape déjà faite"))
           .faire(() -> passe(s, s.joueur(), id, true, Brosse.Mode.APLANIR, 5, s.x(0), s.z(0))).attendre(2)
           .faire(() -> check(Tutorial.entry(s.level.getServer(), s.ville).actions().contains(Parcours.TERRASSEMENT), "l'étape n'est pas validée par la première passe"))
           .faire(() -> Terraformation.recevoirFin(s.joueur(), new TerraFinPayload(id))).jusqua(() -> !Terraformation.actif(s.joueur()))

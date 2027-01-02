@@ -16,24 +16,6 @@
       }
     ]
   },
-  "arene.zone.ejection": {
-    "subtitle": "subtitles.interregne.arene.zone.ejection",
-    "sounds": [
-      {
-        "name": "minecraft:entity.breeze.wind_burst",
-        "type": "event"
-      }
-    ]
-  },
-  "arene.zone.tictac": {
-    "subtitle": "subtitles.interregne.arene.zone.tictac",
-    "sounds": [
-      {
-        "name": "minecraft:block.note_block.hat",
-        "type": "event"
-      }
-    ]
-  },
   "arene.objectif.capture": {
     "subtitle": "subtitles.interregne.arene.objectif.capture",
     "sounds": [

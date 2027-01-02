@@ -74,7 +74,8 @@ public final class ArenaShots
         BatClientParts.demoHomeRun(false);
         BatClientParts.demoCharge(Double.NaN);
         GiantShots.reset();
-        GimmickHudLayer.demo(new ArenaGimmickPayload("", "", ArenaGimmickPayload.REST, 0, 0, List.of(), ArenaGimmickPayload.Bounty.NONE, -1, 0,
+        ReapparitionShots.reset();
+        GimmickHudLayer.demo(new ArenaGimmickPayload("", "", ArenaGimmickPayload.REST, 0, 0, List.of(), ArenaGimmickPayload.Bounty.NONE, false,
           new CompoundTag()));
     }
 
@@ -99,6 +100,7 @@ public final class ArenaShots
           || PickupFxShots.add(targets, spec)
           || GaugeShots.add(targets, spec)
           || WheelShots.add(targets, spec)
-          || DarknessShots.add(targets, spec);
+          || DarknessShots.add(targets, spec)
+          || ReapparitionShots.add(targets, spec);
     }
 }

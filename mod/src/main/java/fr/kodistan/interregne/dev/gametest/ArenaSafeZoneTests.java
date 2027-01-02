@@ -16,7 +16,6 @@ import fr.kodistan.interregne.arena.ArenaItemParts;
 import fr.kodistan.interregne.arena.ArenaPickups;
 import fr.kodistan.interregne.arena.ArenaSafeZones;
 import fr.kodistan.interregne.arena.ArenaSessions;
-import fr.kodistan.interregne.arena.LaunchArc;
 import fr.kodistan.interregne.arena.entity.ArenaVendor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -330,7 +329,6 @@ public final class ArenaSafeZoneTests
         helper.assertTrue(refusal == null, "guichet refusé dans la zone sûre : " + refusal);
         helper.runAfterDelay(3, () -> {
             helper.assertTrue(player.blockPosition().equals(spawn), "renvoyé de sa propre zone : " + player.blockPosition() + " au lieu de " + spawn);
-            helper.assertTrue(ArenaSafeZones.ticksLeft(player) > 0, "pas de compte à rebours d'éjection");
             done(player);
             helper.succeed();
         });
@@ -517,7 +515,7 @@ public final class ArenaSafeZoneTests
     }
 
     // ---------------------------------------------------------------------------------------------------------------
-    // Intruders, the throw-out, the exit
+    // Intruders, the stay, the exit
 
     @GameTest(template = "empty", batch = BATCH, timeoutTicks = 300)
     public static void anIntruderIsSentToTheWayOutUnprotected(final GameTestHelper helper)
@@ -546,25 +544,17 @@ public final class ArenaSafeZoneTests
         });
     }
 
-    @GameTest(template = "empty", batch = BATCH, timeoutTicks = 1500)
-    public static void theStayEndsWithAThrowOutByThePad(final GameTestHelper helper)
+    /** A8: nobody is thrown out of their room, well past the 25 s after which they used to be. */
+    @GameTest(template = "empty", batch = BATCH, timeoutTicks = 900)
+    public static void onesOwnRoomNeverThrowsOut(final GameTestHelper helper)
     {
         useZones(helper);
         final ServerPlayer player = fighter(helper);
-        final ArenaLayout.SafeZone zone = zone(player);
-        helper.runAfterDelay(Config.ARENA_SAFE_ZONE_SECONDS.get() * 20 - 10, () -> {
-            helper.assertTrue(ArenaSafeZones.sheltered(player), "éjecté avant la fin du séjour");
-            helper.assertTrue(player.getDeltaMovement().lengthSqr() < 1e-6, "lancé avant la fin du séjour : " + player.getDeltaMovement());
-        });
-        helper.runAfterDelay(Config.ARENA_SAFE_ZONE_SECONDS.get() * 20 + 5, () -> {
-            final ServerLevel level = player.serverLevel();
-            final Vec3 from = ArenaLaunch.standOn(level, zone.pad());
-            helper.assertTrue(player.position().distanceTo(from) < 1e-6, "pas posé sur le tremplin de la zone : " + player.position() + " au lieu de " + from);
-            final LaunchArc.Solution arc = ArenaLaunch.arc(level, from, zone.landing(), zone.apex());
-            final Vec3 speed = player.getDeltaMovement();
-            helper.assertTrue(Math.abs(speed.x - arc.vx()) < 1e-6 && Math.abs(speed.y - arc.vy()) < 1e-6 && Math.abs(speed.z - arc.vz()) < 1e-6,
-              "vitesse d'éjection " + speed + " au lieu de " + arc);
-            helper.assertTrue(ArenaLaunch.inFlight(player), "pas en vol après l'éjection");
+        final Vec3 spawn = player.position();
+        helper.runAfterDelay(800, () -> {
+            helper.assertTrue(ArenaSafeZones.sheltered(player), "plus à l'abri dans sa salle au bout de 40 s");
+            helper.assertTrue(player.position().distanceTo(spawn) < 1e-6, "déplacé de sa salle : " + player.position() + " au lieu de " + spawn);
+            helper.assertFalse(ArenaLaunch.inFlight(player), "lancé hors de sa salle");
             done(player);
             helper.succeed();
         });

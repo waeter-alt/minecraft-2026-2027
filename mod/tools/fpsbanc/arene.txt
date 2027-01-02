@@ -1,0 +1,32 @@
+# Arène du Feu ouverte (monde « Arene Hub ») : mêmes points de vue avant et après, depuis une salle, au-dessus, en traversant, puis de nouveau dans la salle
+mode creative
+dire arene quitter
+dire arene ouvrir feu
+attendre 900
+dire arene rejoindre
+attendre 300
+touche 256
+attendre 60
+etat
+dire gamemode spectator
+dire tp @s 46 103 0 90 5
+attendre 200
+image salle
+mesure salle 8 fixe
+dire tp @s 0 118 0 0 12
+attendre 160
+image haut_sud
+mesure haut_sud 8 fixe
+dire tp @s 0 118 0 90 12
+attendre 160
+image haut_ouest
+mesure haut_ouest 8 fixe
+dire tp @s 0 118 -40 0 12
+attendre 160
+image traversee
+mesure traversee 10 aller 0 118 40
+dire tp @s 46 103 0 90 5
+attendre 200
+image salle_bis
+mesure salle_bis 10 fixe
+etat

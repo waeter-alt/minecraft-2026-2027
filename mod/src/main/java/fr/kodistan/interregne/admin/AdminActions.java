@@ -234,7 +234,6 @@ public final class AdminActions
             case JOUEUR_FAIRE_VENIR -> AdminPilotage.bring(actor, p.cible());
             case JOUEUR_KIT -> AdminPilotage.starterKit(server, p.cible());
             case JOUEUR_RETIRER -> AdminPilotage.removeFromTown(server, p.cible());
-            case JOUEUR_ATTENTE -> AdminPilotage.liftWait(server, p.cible());
             case JOUEUR_AJOUTER -> AdminPilotage.addToTown(server, town, p.arg());
             case NIVEAU_HDV -> AdminPilotage.townHall(town, (int) p.n());
             case VITESSE -> AdminPilotage.speed(server, (int) p.n());

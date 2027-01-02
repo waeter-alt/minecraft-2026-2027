@@ -6,7 +6,6 @@ import fr.kodistan.interregne.client.arena.VendorRenderer;
 import fr.kodistan.interregne.network.ArenaKitsPayload;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import org.jetbrains.annotations.Nullable;
@@ -50,16 +49,5 @@ public final class KitClientParts
         {
             ArenaKitScreen.open(payload, Util.getMillis(), null);
         }
-    }
-
-    /** The respawn screen's « Changer de kit »: the menu with what the server sent at this death. */
-    public static boolean openFromRespawn(final Screen parent)
-    {
-        if (respawn == null)
-        {
-            return false;
-        }
-        ArenaKitScreen.open(respawn, respawnAt, parent);
-        return true;
     }
 }

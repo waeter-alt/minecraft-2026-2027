@@ -383,7 +383,7 @@ public final class ClientAdmin
             final boolean online = i < 12;
             players.add(new AdminJoueursPayload.JoueurRow(new UUID(0, i), i == 0 ? "Bartholomew_1987" : "Joueur_" + i,
               i % 9 == 8 ? "" : towns.get(i % towns.size()).nom(), online, online ? 1_388L * (i + 1) : -1, 25_000L * (i % 5), i < 2,
-              online ? places[i % places.length] : "", i == 8 ? 51_300 : 0));
+              online ? places[i % places.length] : ""));
         }
         joueurs = new AdminJoueursPayload(players);
         joueur = new UUID(0, 8);
