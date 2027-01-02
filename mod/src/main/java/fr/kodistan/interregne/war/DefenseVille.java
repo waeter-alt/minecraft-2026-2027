@@ -507,12 +507,12 @@ public final class DefenseVille
         {
             return;
         }
-        final BlockPos front = BlockPos.containing(cx, ville.getCenter().getY(), cz);
         if (phase == Phase.REPLI)
         {
-            SignalDefense.appeler(level, attaquante, ville, SignalDefensePayload.Genre.REPLI, repli, true, ville.getCenter(), front, debout);
+            appelerRepli();
             return;
         }
+        final BlockPos front = BlockPos.containing(cx, ville.getCenter().getY(), cz);
         // The guards of a town just loaded come in over a few seconds: the call waits for the last one
         if (debout.size() != ranges)
         {
@@ -524,6 +524,12 @@ public final class DefenseVille
         final BlockPos milieu = postes.values().stream().map(p -> p.place).min(Comparator.comparingDouble(p -> Math.hypot(p.getX() - x, p.getZ() - z))).orElse(front);
         final boolean enPlace = phase == Phase.TENIR || 2 * postes.values().stream().filter(p -> p.arrive).count() >= postes.size();
         SignalDefense.appeler(level, attaquante, ville, SignalDefensePayload.Genre.FORMATION, formation, enPlace, milieu, front, debout);
+    }
+
+    private void appelerRepli()
+    {
+        SignalDefense.appeler(level, attaquante, ville, SignalDefensePayload.Genre.REPLI, repli, true, ville.getCenter(),
+          BlockPos.containing(cx, ville.getCenter().getY(), cz), gardes.stream().filter(LivingEntity::isAlive).toList());
     }
 
     private boolean entree(final AssaultTroop troupe)
@@ -893,6 +899,11 @@ public final class DefenseVille
 
     private void chercher(final Phase pour)
     {
+        if (pour == Phase.REPLI)
+        {
+            // Said at once: the last guards of a small garrison may fall while the ground is read, and nobody was told
+            appelerRepli();
+        }
         champ = new Champ(pour);
     }
 

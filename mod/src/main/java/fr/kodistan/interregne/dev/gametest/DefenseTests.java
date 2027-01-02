@@ -949,6 +949,9 @@ public final class DefenseTests
         s.apres(20, "l'attaque sur une ville sans garde", () -> s.assaut(4, 0, true))
           .quand("la bataille", 20 * 60, () -> DefenseVille.phase(s.d.getID()) == DefenseVille.Phase.TENIR, () -> gardes.addAll(s.garder(s.d, 4, 0)))
           .apres(60, "quatre gardes arrivés", () -> tuer(s, gardes, 2))
+          // Before the ground is read: the last two may fall meanwhile
+          .quand("l'annonce du repli", 20, () -> signaux(s.banc.joueurs.get(1)).stream().anyMatch(p -> p.genre() == SignalDefensePayload.Genre.REPLI),
+            () -> helper.assertTrue(DefenseVille.phase(s.d.getID()) == DefenseVille.Phase.TENIR, "le repli n'est annoncé qu'une fois le terrain lu"))
           .quand("le repli de 2 sur 4", 40, () -> DefenseVille.phase(s.d.getID()) == DefenseVille.Phase.REPLI, () -> tuer(s, gardes, 1))
           .apres(5, "la fin", () -> WarAssaults.recall(s.a, s.d.getID()))
           .apres(40, "la paix", () -> {
