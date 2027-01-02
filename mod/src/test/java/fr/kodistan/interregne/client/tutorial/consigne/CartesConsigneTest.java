@@ -616,6 +616,7 @@ class CartesConsigneTest
     {
         // The victory first ends the course; once read, the optional ones, the Relais and its road before the others (T7)
         assertEquals("Tutoriel terminé", finAtteinte().consigne().texte());
+        assertNull(finAtteinte().action(Parcours.BILAN_ATTENDU).consigne(), "la carte de fin passe avant le bilan de la guerre");
         assertEquals(Cartes.COMMERCE, finAtteinte().consigne().pas().get(0).texte(), "le commerce n'est pas encore essayé");
         final E e = finAtteinte().paye(Parcours.FIN);
         final Consigne relais = e.consigne();

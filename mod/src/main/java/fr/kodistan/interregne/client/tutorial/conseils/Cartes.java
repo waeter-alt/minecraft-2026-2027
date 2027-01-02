@@ -253,6 +253,11 @@ public final class Cartes
         }
         if (suivi.id().equals(Parcours.FIN))
         {
+            if (etat.actions().contains(Parcours.BILAN_ATTENDU))
+            {
+                // The victory is read first, like the big banner
+                return null;
+            }
             final List<Consigne.Pas> idees = new ArrayList<>();
             FIN.forEach(each -> idees.add(new Consigne.Pas(each, Consigne.Etat.IDEE)));
             if (etat.niveau("townhall") >= Parcours.NIVEAU_CUISINE)

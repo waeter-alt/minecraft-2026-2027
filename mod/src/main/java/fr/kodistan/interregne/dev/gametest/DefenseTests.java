@@ -992,6 +992,28 @@ public final class DefenseTests
         s.lancer();
     }
 
+    /** MineColonies gives a dead citizen's number, and with it his UUID, to the next one: that newcomer is no soldier. */
+    @GameTest(template = "empty", batch = "defense_numero_repris", timeoutTicks = 1200)
+    public static void unHabitantNePrendPasLaPlaceDUnGardeMort(final GameTestHelper helper)
+    {
+        final Siege s = new Siege(helper, "Numéro repris");
+        final var server = s.banc.level.getServer();
+        final ICitizenData[] nouveau = {null};
+        s.apres(20, "deux gardes, un mort, un habitant", () -> {
+            final AbstractEntityCitizen mort = s.garder(s.d, 2, 0).getFirst();
+            final int numero = mort.getCitizenData().getId();
+            final java.util.UUID uuid = mort.getCitizenData().getUUID();
+            mort.setHealth(0.5F);
+            mort.hurt(s.banc.level.damageSources().generic(), 50);
+            helper.assertTrue(!mort.isAlive() && s.d.getCitizenManager().getCivilian(numero) == null, "le garde a survécu");
+            nouveau[0] = s.d.getCitizenManager().createAndRegisterCivilianData();
+            helper.assertTrue(nouveau[0].getId() == numero && nouveau[0].getUUID().equals(uuid), "le numéro n'est plus repris : essai sans objet");
+        }).apres(220, "onze secondes après", () -> {
+            helper.assertTrue(Garrison.kindOf(nouveau[0]) < 0 && nouveau[0].getWorkBuilding() == null, "l'habitant est devenu garde");
+            helper.assertTrue(Garrison.available(server, s.d, Garrison.LEGIONNAIRE) == 1, Garrison.available(server, s.d, Garrison.LEGIONNAIRE) + " légionnaires annoncés");
+        }).lancer();
+    }
+
     /** The deaths of citizens told to this player, a tick ago at least. */
     private static int morts(final ServerPlayer joueur)
     {

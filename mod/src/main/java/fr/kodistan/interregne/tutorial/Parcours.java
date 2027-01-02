@@ -195,6 +195,8 @@ public final class Parcours
     public static final String AMELIORATION_LACHEE = "ameliorer.lachee";
     /** The end card was read (also the action of {@link #FIN}). */
     public static final String LUE         = "fin";
+    /** Told to the client only, never kept: the recap of the last war is still to open, the end card waits for it. */
+    public static final String BILAN_ATTENDU = "bilan_attendu";
 
     /** Habitations the « loger » objective asks, placed. */
     public static final int HABITATIONS = 5;

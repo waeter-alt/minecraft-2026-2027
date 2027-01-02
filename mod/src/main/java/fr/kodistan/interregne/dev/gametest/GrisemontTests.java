@@ -352,6 +352,7 @@ public final class GrisemontTests
         helper.runAfterDelay(20, () -> {
             helper.assertTrue(bilans(avant) == 0, "le bilan s'ouvre avant la fin de la chute");
             helper.assertTrue(!finDite(avant, true), "« Tutoriel terminé » passe avant le bilan");
+            helper.assertTrue(attendBilan(server, avant), "la carte de fin n'attend pas le bilan");
             ArenaSessionTests.leave(avant);
             Effondrement.relire(server);
         });
@@ -364,6 +365,7 @@ public final class GrisemontTests
         helper.runAfterDelay(800, () -> {
             helper.assertTrue(bilans(apres[0]) == 1, bilans(apres[0]) + " bilans reçus au retour");
             helper.assertTrue(finDite(apres[0], false), "« Tutoriel terminé » n'est pas dit après le bilan");
+            helper.assertTrue(!attendBilan(server, apres[0]), "la carte de fin attend encore après le bilan");
             Effondrement.relire(server);
         });
         helper.runAfterDelay(900, () -> {
@@ -372,6 +374,11 @@ public final class GrisemontTests
             helper.assertTrue(recus == 1, recus + " bilans reçus en tout");
             helper.succeed();
         });
+    }
+
+    private static boolean attendBilan(final MinecraftServer server, final ServerPlayer joueur)
+    {
+        return fr.kodistan.interregne.tutorial.Tutorial.payload(server, joueur, null).actions().contains(fr.kodistan.interregne.tutorial.Parcours.BILAN_ATTENDU);
     }
 
     private static List<Object> recus(final ServerPlayer joueur)

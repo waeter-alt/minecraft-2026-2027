@@ -387,8 +387,15 @@ public final class Effondrement extends SavedData
         data.setDirty();
     }
 
+    /** « Tutoriel terminé » is still to be told to this player, after the recap he has to read. */
+    public static boolean finAttendue(final MinecraftServer server, final UUID joueur)
+    {
+        return get(server).fins.containsKey(joueur);
+    }
+
     private void annoncerFins(final MinecraftServer server)
     {
+        final List<ServerPlayer> annonces = new ArrayList<>();
         fins.entrySet().removeIf(fin -> {
             final ServerPlayer joueur = server.getPlayerList().getPlayer(fin.getKey());
             if (joueur == null || bilans.stream().anyMatch(b -> b.joueur.equals(fin.getKey())))
@@ -396,9 +403,11 @@ public final class Effondrement extends SavedData
                 return false;
             }
             Tutorial.banner(joueur, "Tutoriel terminé", fin.getValue() + " tient debout ! La suite est facultative.", true);
+            annonces.add(joueur);
             setDirty();
             return true;
         });
+        annonces.forEach(Tutorial::sync);
     }
 
     public static void bilanApres(final MinecraftServer server, final ServerPlayer joueur, final WarRecapPayload recap)

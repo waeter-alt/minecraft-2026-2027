@@ -59,6 +59,19 @@ public final class Garrison
     {
     }
 
+    /** Called once at common setup. A dead guard leaves the roster at once: the next citizen takes his number, and MineColonies draws the UUID from it. */
+    public static void subscribe()
+    {
+        com.minecolonies.api.IMinecoloniesAPI.getInstance().getEventBus().subscribe(
+          com.minecolonies.api.eventbus.events.colony.citizens.CitizenDiedModEvent.class, mort -> {
+              final MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+              if (server != null && mort.getCitizen() instanceof ICitizenData garde && garde.getColony() != null)
+              {
+                  GarrisonRoster.get(server).remove(garde.getColony(), garde);
+              }
+          });
+    }
+
     /**
      * {@link #LEGIONNAIRE} or {@link #ARCHERE} for a citizen working as knight or ranger, -1 otherwise.
      */

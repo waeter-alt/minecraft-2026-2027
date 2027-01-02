@@ -1135,8 +1135,13 @@ public final class Tutorial
         final TutorialData.Colony entry = colony == null ? null : entry(server, colony);
         final Parcours.Etat etat = etat(server, colony, player);
         final boolean actif = enabled() && (entry == null || !entry.horsTuto());
+        final Set<String> actions = new java.util.LinkedHashSet<>(etat.actions());
+        if (Effondrement.finAttendue(server, player.getUUID()))
+        {
+            actions.add(Parcours.BILAN_ATTENDU);
+        }
         return new TutorialSyncPayload(colony == null ? "" : RegionalTreasury.keyOf(colony), colony == null ? "" : colony.getName(), actif,
-          state.passe(), etat.fini(), etat.batiments(), etat.actions(), etat.ouverts(), etat.payes(), etat.vus(),
+          state.passe(), etat.fini(), etat.batiments(), actions, etat.ouverts(), etat.payes(), etat.vus(),
           suivi(state, entry, etat, routePayable(player, colony)), entry == null ? 0 : entry.caissesEnAttenteTotal(), region(server, colony));
     }
 
