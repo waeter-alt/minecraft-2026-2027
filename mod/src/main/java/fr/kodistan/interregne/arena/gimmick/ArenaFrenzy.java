@@ -2,9 +2,7 @@ package fr.kodistan.interregne.arena.gimmick;
 
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
-import fr.kodistan.interregne.arena.ArenaCooldowns;
 import fr.kodistan.interregne.arena.ArenaDefinition;
-import fr.kodistan.interregne.arena.ArenaLoadout;
 import fr.kodistan.interregne.arena.ArenaPickups;
 import fr.kodistan.interregne.arena.ArenaRuntime;
 import fr.kodistan.interregne.arena.ArenaSessions;
@@ -47,7 +45,7 @@ public final class ArenaFrenzy
     static ArenaEventClock.Spec spec()
     {
         return ArenaEventClock.Spec.around(ID, Config.ARENA_FRENZY_MINUTES.get() * 60, Config.ARENA_EVENT_JITTER.get(),
-          Config.ARENA_EVENT_WARNING_SECONDS.get(), Config.ARENA_FRENZY_SECONDS.get());
+          Config.ARENA_EVENT_NOTICE_SECONDS.get(), Config.ARENA_FRENZY_SECONDS.get());
     }
 
     /** Each phase: the horn at the warning, everything full at the start. Public for the GameTests. */
@@ -68,7 +66,7 @@ public final class ArenaFrenzy
                 final List<ServerPlayer> fighters = ArenaTargets.fighters(level, arena);
                 for (final ServerPlayer player : fighters)
                 {
-                    full(player);
+                    ArenaStreakRewards.refill(player);
                     level.sendParticles(ParticleTypes.FLAME, player.getX(), player.getY() + 1, player.getZ(), 12, 0.3, 0.5, 0.3, 0.02);
                     player.playNotifySound(HORN, SoundSource.MASTER, 0.6F, 1F);
                 }
@@ -90,23 +88,12 @@ public final class ArenaFrenzy
         refillAll(level, arena);
     }
 
-    /** One top-up of every fighter: full ammunition, no cooldowns. Public for the GameTests. */
+    /** One top-up of every fighter: no cooldowns. Public for the GameTests. */
     public static void refillAll(final ServerLevel level, final ArenaDefinition arena)
     {
         for (final ServerPlayer player : ArenaTargets.fighters(level, arena))
         {
-            full(player);
-        }
-    }
-
-    /** Full ammunition, and no cooldown at all whatever the kit (an archer's pearl, a mage's spells). */
-    private static void full(final ServerPlayer player)
-    {
-        ArenaStreakRewards.refill(player);
-        // A melee kit's cooldowns are already cleared by the refill
-        if (!ArenaLoadout.current(player).recharge())
-        {
-            ArenaCooldowns.reduce(player, 1.0);
+            ArenaStreakRewards.refill(player);
         }
     }
 }

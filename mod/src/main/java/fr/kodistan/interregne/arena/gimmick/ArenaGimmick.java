@@ -52,13 +52,25 @@ public interface ArenaGimmick
         return false;
     }
 
+    /**
+     * Whether this event kills whoever stands at this place, from its notice on: the screen then stops sending players to
+     * an objective there, while the event tells them to leave.
+     */
+    default boolean menaces(final ArenaLayout layout, final ArenaEventClock.Status status, final BlockPos pos)
+    {
+        return false;
+    }
+
     /** Its periodic events, read again at each opening (their periods come from the config). */
     default List<ArenaEventClock.Spec> events()
     {
         return List.of();
     }
 
-    /** One of its events changed phase (announcement, start, end). */
+    /**
+     * One of its events changed phase (announcement, start, end). At the announcement it plays its own sound, one only, or
+     * {@link ArenaEvents#noticeSound} without one.
+     */
     default void onEventPhase(final ServerLevel level, final ArenaDefinition arena, final ArenaLayout layout, final String event,
       final ArenaEventClock.Phase phase)
     {

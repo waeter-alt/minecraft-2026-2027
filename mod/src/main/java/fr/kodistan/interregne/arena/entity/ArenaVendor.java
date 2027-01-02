@@ -19,7 +19,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The arena counter clerk (mod/docs/mode-pvp.md, 4.1): stands at each spawn point and opens the kit menu on a right
+ * The arena counter clerk (mod/docs/mode-pvp.md, 4.1): stands at each spawn point and opens the builds' screen on a right
  * click. Ours alone, nothing of a villager nor of a MineColonies citizen (those froze the 2025 server): it never moves,
  * takes no damage, only looks at the players nearby, and is never saved (put back by the arena's fixtures, see
  * {@code ArenaKitParts}).

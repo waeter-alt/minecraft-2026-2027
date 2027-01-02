@@ -48,6 +48,8 @@ public final class ArenaSounds
     // The chest rising from the ground in a closed arena, and the reward wheel
     public static final SoundEvent CHEST_CRACK = of("arene.coffre.fissure");
     public static final SoundEvent CHEST_RISE = of("arene.coffre.sortie");
+    /** Each second of the notice before an event. */
+    public static final SoundEvent EVENT_TICK = of("arene.evenement.tic");
     public static final SoundEvent WHEEL_TICK = of("arene.roue.tic");
     public static final SoundEvent WHEEL_LOCK = of("arene.roue.verrou");
     public static final SoundEvent WHEEL_REWARD = of("arene.roue.recompense");

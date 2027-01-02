@@ -5,9 +5,7 @@ import fr.kodistan.interregne.client.arena.Announcer;
 import fr.kodistan.interregne.client.arena.EventBannerHud;
 import fr.kodistan.interregne.client.arena.GimmickHudLayer;
 import fr.kodistan.interregne.client.arena.HitMarkerHud;
-import fr.kodistan.interregne.client.arena.ObjectiveHud;
 import fr.kodistan.interregne.client.arena.parts.BatClientParts;
-import fr.kodistan.interregne.client.arena.parts.CommonClientParts;
 import fr.kodistan.interregne.client.dev.UiScenarios;
 import fr.kodistan.interregne.network.ArenaGimmickPayload;
 import net.minecraft.client.CameraType;
@@ -28,7 +26,7 @@ public final class ArenaShots
     }
 
     /**
-     * @param spec the whole spec, lower case ({@code arene-hud}, {@code arene-guichet}…)
+     * @param spec the whole spec, lower case ({@code arene-hud}, {@code arene-prime}…)
      * @return whether a feature knew the spec and added its targets
      */
     public static boolean add(final List<UiScenarios.Target> targets, final String spec)
@@ -68,12 +66,12 @@ public final class ArenaShots
         }
         Announcer.demo(null, 0, List.of());
         EventBannerHud.freeze(false);
-        ObjectiveHud.holdFlashForDemo(false);
         HitMarkerHud.demo(null, 0);
-        CommonClientParts.StreakRewardHud.demo("", 0);
         BatClientParts.demoHomeRun(false);
         BatClientParts.demoCharge(Double.NaN);
         GiantShots.reset();
+        BuildShots.reset();
+        MatchShots.reset();
         ReapparitionShots.reset();
         GimmickHudLayer.demo(new ArenaGimmickPayload("", "", ArenaGimmickPayload.REST, 0, 0, List.of(), ArenaGimmickPayload.Bounty.NONE, false,
           new CompoundTag()));
@@ -82,14 +80,14 @@ public final class ArenaShots
     private static boolean addOwn(final List<UiScenarios.Target> targets, final String spec)
     {
         return HudShots.add(targets, spec)
-          || KitShots.add(targets, spec)
+          || BuildShots.add(targets, spec)
+          || MatchShots.add(targets, spec)
           || PortalShots.add(targets, spec)
           || PickupShots.add(targets, spec)
           || BatShots.add(targets, spec)
           || ReinforcementShots.add(targets, spec)
           || AirdropShots.add(targets, spec)
           || SafeZoneShots.add(targets, spec)
-          || ObjectiveShots.add(targets, spec)
           || CommonShots.add(targets, spec)
           || TrapShots.add(targets, spec)
           || ModelShots.add(targets, spec)
@@ -98,7 +96,6 @@ public final class ArenaShots
           || ZoneShots.add(targets, spec)
           || HeartShots.add(targets, spec)
           || PickupFxShots.add(targets, spec)
-          || GaugeShots.add(targets, spec)
           || WheelShots.add(targets, spec)
           || DarknessShots.add(targets, spec)
           || ReapparitionShots.add(targets, spec);

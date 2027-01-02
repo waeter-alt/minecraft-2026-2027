@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.arena;
 
+import fr.kodistan.interregne.arena.build.ArenaBuildParts;
 import fr.kodistan.interregne.arena.giant.ArenaGiantParts;
 import fr.kodistan.interregne.arena.gimmick.AbyssesParts;
 import fr.kodistan.interregne.arena.gimmick.ArenaEvents;
@@ -9,6 +10,7 @@ import fr.kodistan.interregne.arena.gimmick.JungleParts;
 import fr.kodistan.interregne.arena.gimmick.PiegeParts;
 import fr.kodistan.interregne.arena.gimmick.PortesParts;
 import fr.kodistan.interregne.arena.gimmick.TenebresParts;
+import fr.kodistan.interregne.arena.match.ArenaMatchParts;
 import net.neoforged.bus.api.IEventBus;
 
 /**
@@ -49,5 +51,8 @@ public final class ArenaRegistries
         // The Rage turned into a playable giant (docs/oneshot/arenes-geant-conception.md)
         ArenaGiantParts.register(modBus);
         ArenaAccueil.register();
+        // The lent builds and the match screen (docs/oneshot/arenes-combat-conception.md)
+        ArenaBuildParts.register(modBus);
+        ArenaMatchParts.register(modBus);
     }
 }

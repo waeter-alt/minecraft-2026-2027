@@ -163,7 +163,7 @@ public final class CroissantGimmick implements ArenaGimmick
     public List<ArenaEventClock.Spec> events()
     {
         return List.of(ArenaEventClock.Spec.around(BLIZZARD, Config.ARENA_GLACE_BLIZZARD_PERIOD.get(), Config.ARENA_EVENT_JITTER.get(),
-          Config.ARENA_EVENT_WARNING_SECONDS.get(), Config.ARENA_GLACE_BLIZZARD_DURATION.get()));
+          Config.ARENA_EVENT_NOTICE_SECONDS.get(), Config.ARENA_GLACE_BLIZZARD_DURATION.get()));
     }
 
     @Override
@@ -331,7 +331,7 @@ public final class CroissantGimmick implements ArenaGimmick
         if (ticks % 20 == 0)
         {
             player.displayClientMessage(Component.translatableWithFallback(ticks >= FREEZE_TICKS ? "interregne.arena.glace.frozen"
-              : "interregne.arena.glace.cold", ticks >= FREEZE_TICKS ? "Tu gèles ! Vite, un brasero" : "Froid ! Rejoins un brasero")
+              : "interregne.arena.glace.cold", ticks >= FREEZE_TICKS ? "Tu gèles ! Un brasero te réchauffe" : "Froid ! Un brasero te réchauffe")
               .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), true);
         }
     }
@@ -471,8 +471,6 @@ public final class CroissantGimmick implements ArenaGimmick
             if (isWarm(player))
             {
                 ArenaZoneBonuses.grant(player, ArenaZoneBonuses.WARMTH, WARM_TICKS);
-                player.displayClientMessage(Component.translatable("interregne.arena.glace.warm").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
-                  true);
             }
         }
         InterregneMod.LOGGER.info("Arène {} : Feu de la tour pris par {}", arena.id(),

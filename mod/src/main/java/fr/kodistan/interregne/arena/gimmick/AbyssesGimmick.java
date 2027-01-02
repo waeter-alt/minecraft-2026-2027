@@ -252,7 +252,7 @@ public final class AbyssesGimmick implements ArenaGimmick
     public List<ArenaEventClock.Spec> events()
     {
         return List.of(ArenaEventClock.Spec.around(MAELSTROM, Config.ARENA_ABYSSES_VORTEX_PERIOD.get(), Config.ARENA_EVENT_JITTER.get(),
-          Config.ARENA_EVENT_WARNING_SECONDS.get(), Config.ARENA_ABYSSES_VORTEX_DURATION.get()));
+          Config.ARENA_EVENT_NOTICE_SECONDS.get(), Config.ARENA_ABYSSES_VORTEX_DURATION.get()));
     }
 
     @Override
@@ -599,7 +599,7 @@ public final class AbyssesGimmick implements ArenaGimmick
 
     /**
      * The Heart's Favour for the winners (the side in the zone): Conduit Power and Dolphin's Grace, the dark fog opened
-     * ({@code AbyssesFx}, which reads the HUD line), a halo, a word and the HUD line. The pulse against the enemies stays.
+     * ({@code AbyssesFx}, which reads the HUD line), a halo and the HUD line. The pulse against the enemies stays.
      */
     public static void favour(final List<ServerPlayer> winners, final int ticks)
     {
@@ -609,8 +609,6 @@ public final class AbyssesGimmick implements ArenaGimmick
             winner.addEffect(new MobEffectInstance(MobEffects.DOLPHINS_GRACE, ticks, 0, false, true, true));
             ArenaZoneBonuses.grant(winner, ArenaZoneBonuses.HEART, ticks);
             winner.playNotifySound(ArenaSounds.HEART_CAPTURE, SoundSource.PLAYERS, 1F, 1F);
-            winner.displayClientMessage(Component.translatableWithFallback("interregne.arena.abysses.heart_bonus",
-              "Faveur du Cœur : nage rapide et vision claire (%s s)", (ticks + 19) / 20).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD), true);
         }
     }
 

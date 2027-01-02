@@ -75,7 +75,7 @@ public enum ClasseRpg
       "63gwys64onqg00ry", "rogue_root", "rogues:rogue_armor", "rogues:iron_dagger", 2, 0,
       new Sort("rpg_series:fan_of_knives", "Pluie de lames", "Des lames en éventail qui rebondissent."),
       List.of(new Sort("rogues:shock_powder", "Poudre de choc", "Étourdit les ennemis proches."),
-        new Sort("rogues:shadow_step", "Pas de l'ombre", "Te place derrière ta cible."),
+        new Sort("rogues:shadow_step", "Pas de l'Ombre", "Te place derrière ta cible."),
         new Sort("rogues:vanish", "Disparition", "Te rend furtif jusqu'à ta prochaine action.")),
       List.of(new Tenue("rogues:rogue_armor", "rogues:iron_dagger"), new Tenue("rogues:assassin_armor", "rogues:diamond_dagger"),
         new Tenue("rogues:netherite_assassin_armor", "rogues:netherite_dagger"))),

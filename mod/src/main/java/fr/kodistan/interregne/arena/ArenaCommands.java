@@ -258,7 +258,7 @@ public final class ArenaCommands
         return 1;
     }
 
-    /** Every kit free for everyone, until the arena closes or the command is typed again. */
+    /** Every build free to try for everyone, at both levels, until the arena closes or the command is typed again. */
     static int freeKits(final CommandContext<CommandSourceStack> context)
     {
         final String open = ArenaRuntime.open();

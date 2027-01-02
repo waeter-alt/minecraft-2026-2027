@@ -1,0 +1,115 @@
+{
+  "school": "spell_power:frost",
+  "range": 0.0,
+  "tier": 1,
+  "type": "PASSIVE",
+  "passive": {
+    "triggers": [
+      {
+        "type": "ROLL"
+      }
+    ]
+  },
+  "deliver": {
+    "type": "CLOUD",
+    "clouds": [
+      {
+        "volume": {
+          "radius": 1.5,
+          "area": {
+            "vertical_range_multiplier": 0.3
+          }
+        },
+        "time_to_live_seconds": 8.0,
+        "impact_tick_interval": 4,
+        "impact_cap": 1,
+        "impact": {
+          "particles": [
+            {
+              "id": "spell_engine:magic_frost",
+              "appearance": {
+                "color": 1724710911,
+                "motion": "DECELERATE"
+              },
+              "batch": {
+                "count": 25.0,
+                "shape": "SPHERE",
+                "anchor": "ENTITY",
+                "vertical_origin": 0.1,
+                "min_speed": 0.4,
+                "max_speed": 0.4
+              }
+            }
+          ]
+        },
+        "client_data": {
+          "light_level": 8,
+          "particles": [
+            {
+              "id": "spell_engine:magic_spark",
+              "appearance": {
+                "color": 1724710911,
+                "motion": "DECELERATE"
+              },
+              "batch": {
+                "count": 2.0,
+                "shape": "PILLAR",
+                "anchor": "ENTITY",
+                "min_speed": 0.01,
+                "max_speed": 0.02
+              }
+            },
+            {
+              "id": "spell_engine:snowflake",
+              "appearance": {},
+              "batch": {
+                "count": 2.0,
+                "shape": "PIPE",
+                "anchor": "ENTITY",
+                "min_speed": 0.02,
+                "max_speed": 0.05
+              }
+            }
+          ],
+          "particle_spawn_interval": 20,
+          "interval_particles": [
+            {
+              "id": "spell_engine:area_effect_715",
+              "appearance": {
+                "color": 1724710911,
+                "scale": 2.25
+              },
+              "batch": {
+                "count": 1.0,
+                "shape": "LINE",
+                "anchor": "GROUND"
+              }
+            }
+          ]
+        },
+        "spawn": {
+          "sound": {
+            "id": "skill_tree_rpgs:frost_trap_activate"
+          }
+        }
+      }
+    ]
+  },
+  "impacts": [
+    {
+      "action": {
+        "type": "STATUS_EFFECT",
+        "status_effect": {
+          "effect_id": "wizards:frozen",
+          "duration": 6.0,
+          "amplifier": 1,
+          "amplifier_cap": 4,
+          "apply_mode": "ADD"
+        }
+      }
+    }
+  ],
+  "cost": {
+    "durability": 0
+  }
+}

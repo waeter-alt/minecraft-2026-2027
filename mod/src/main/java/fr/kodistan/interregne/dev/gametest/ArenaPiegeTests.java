@@ -23,6 +23,7 @@ import fr.kodistan.interregne.arena.ArenaTrapParts;
 import fr.kodistan.interregne.arena.ArenaTraps;
 import fr.kodistan.interregne.arena.Arenas;
 import fr.kodistan.interregne.arena.block.ArenaConsoleBlock;
+import fr.kodistan.interregne.arena.gimmick.ArenaEventClock;
 import fr.kodistan.interregne.arena.gimmick.PiegeGimmick;
 import fr.kodistan.interregne.arena.gimmick.PiegePresses;
 import fr.kodistan.interregne.arena.objective.ArenaObjectives;
@@ -930,6 +931,101 @@ public final class ArenaPiegeTests
                 helper.succeed();
             });
         });
+    }
+
+    /**
+     * The Overload's immunity holds against the trapdoor too, when nobody of one's side fired it (the Surge by itself, an
+     * enemy's console): the immune player is put back on its edge, the other falls, and who walks below is left there.
+     */
+    @GameTest(template = "empty", batch = "arene_piege_trappe_immunite", timeoutTicks = 400)
+    public static void anImmunePlayerDoesNotDieInTheSurgesTrapdoor(final GameTestHelper helper)
+    {
+        final ArenaDefinition arena = open(helper);
+        final ServerPlayer immune = fighter(helper, 1);
+        final ServerPlayer enemy = fighter(helper, 2);
+        final ServerPlayer under = fighter(helper, 3);
+        final BlockPos floorFrom = BASE.offset(-2, -1, -2);
+        final BlockPos floorTo = BASE.offset(2, -1, 2);
+        final JsonArray traps = new JsonArray();
+        traps.add(trapJson("trappe_noyau", "trappe", BASE.offset(6, 0, 0), floorFrom, BASE.offset(2, 2, 2), floorFrom, floorTo));
+        final ServerLevel level = setUp(helper, arena, traps, List.of(), BASE.offset(-4, -1, -4), BASE.offset(4, -1, 4));
+        final BlockPos below = BASE.offset(0, -6, 2);
+        final StringBuilder trace = new StringBuilder();
+        final AtomicBoolean falling = gravity(helper, BASE.getY() - 4, trace, immune, enemy);
+        helper.runAfterDelay(JOINED, () -> {
+            standAt(immune, level, BASE);
+            standAt(enemy, level, BASE.offset(1, 0, 0));
+            standAt(under, level, below);
+            ArenaTraps.grantTrapImmunity(immune, 300);
+            ArenaTraps.grantTrapImmunity(under, 300);
+            final ArenaTraps.Trap trap = ArenaTraps.traps(ArenaLayouts.get(arena)).get(0);
+            helper.assertTrue(ArenaTraps.fire(level, arena, trap, null, true) == ArenaTraps.Pull.FIRED, "la trappe ne part pas");
+            helper.runAfterDelay(Config.ARENA_TRAP_SIGNAL_TICKS.get() + 2, () -> {
+                helper.assertTrue(level.getBlockState(BASE.below()).isAir(), "la trappe ne s'ouvre pas");
+                falling.set(true);
+                helper.runAfterDelay(20, () -> {
+                    falling.set(false);
+                    helper.assertTrue(Math.abs(immune.getY() - BASE.getY()) < 0.1 && !trap.floor().isInside(immune.blockPosition().below()),
+                      "l'immunisé n'est pas replacé au bord de la trappe : " + immune.position() + " ; " + trace);
+                    helper.assertTrue(enemy.getY() < BASE.getY() - 1, "l'ennemi ne tombe pas : Y " + enemy.getY());
+                    helper.assertTrue(under.blockPosition().equals(below), "celui qui marchait dessous est déplacé : " + under.position());
+                    done(helper, level, BASE.offset(-6, -8, -6), BASE.offset(7, 4, 7), immune, enemy, under);
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    /** Still going through the floor when it comes back: the immune is put back on the edge, not left in it or under it. */
+    @GameTest(template = "empty", batch = "arene_piege_trappe_fermeture", timeoutTicks = 400)
+    public static void anImmunePlayerInTheClosingTrapdoorIsCaught(final GameTestHelper helper)
+    {
+        final ArenaDefinition arena = open(helper);
+        final ServerPlayer immune = fighter(helper, 1);
+        final BlockPos floorFrom = BASE.offset(-2, -1, -2);
+        final BlockPos floorTo = BASE.offset(2, -1, 2);
+        final JsonArray traps = new JsonArray();
+        traps.add(trapJson("trappe_noyau", "trappe", BASE.offset(6, 0, 0), floorFrom, BASE.offset(2, 2, 2), floorFrom, floorTo));
+        final ServerLevel level = setUp(helper, arena, traps, List.of(), BASE.offset(-4, -1, -4), BASE.offset(4, -1, 4));
+        helper.runAfterDelay(JOINED, () -> {
+            standAt(immune, level, BASE);
+            ArenaTraps.grantTrapImmunity(immune, 300);
+            final ArenaTraps.Trap trap = ArenaTraps.traps(ArenaLayouts.get(arena)).get(0);
+            helper.assertTrue(ArenaTraps.fire(level, arena, trap, null, true) == ArenaTraps.Pull.FIRED, "la trappe ne part pas");
+            final int ouverte = Config.ARENA_TRAP_SIGNAL_TICKS.get() + 2;
+            helper.runAfterDelay(ouverte, () -> {
+                helper.assertTrue(level.getBlockState(BASE.below()).isAir(), "la trappe ne s'ouvre pas");
+                immune.teleportTo(immune.getX(), BASE.getY() - 0.6, immune.getZ());
+            });
+            helper.runAfterDelay(ouverte + trap.effectTicks() - 10L, () -> helper.assertTrue(immune.getY() < BASE.getY(),
+              "replacé avant la fermeture : le test ne prouve rien"));
+            helper.runAfterDelay(ouverte + trap.effectTicks() + 5L, () -> {
+                helper.assertFalse(level.getBlockState(BASE.below()).isAir(), "la trappe ne se referme pas");
+                helper.assertTrue(Math.abs(immune.getY() - BASE.getY()) < 0.1 && !trap.floor().isInside(immune.blockPosition().below()),
+                  "l'immunisé n'est pas replacé au bord : " + immune.position());
+                done(helper, level, BASE.offset(-6, -8, -6), BASE.offset(7, 4, 7), immune);
+                helper.succeed();
+            });
+        });
+    }
+
+    /** While the Surge runs or is announced, the Noyau of the trapdoor calls nobody; the two others still do. */
+    @GameTest(template = "empty", batch = "arene_piege_menace")
+    public static void onlyTheTrapdoorsCoreIsDeadlyInASurge(final GameTestHelper helper)
+    {
+        final ArenaLayout real = ArenaLayouts.get(Arenas.get("piege"));
+        final List<BlockPos> cores = real.objectives().stream().filter(o -> o.id().equals("noyau")).findFirst()
+          .orElseThrow(() -> new GameTestAssertException("noyau absent du fichier")).positions();
+        for (final ArenaEventClock.Phase phase : List.of(ArenaEventClock.Phase.WARNING, ArenaEventClock.Phase.ACTIVE))
+        {
+            final ArenaEventClock.Status surge = new ArenaEventClock.Status(PiegeGimmick.SURGE, phase, 50, 100);
+            for (int i = 0; i < cores.size(); i++)
+            {
+                helper.assertTrue(PiegeGimmick.INSTANCE.menaces(real, surge, cores.get(i)) == (i == 0), phase + " : Noyau " + i + " mal jugé");
+            }
+        }
+        helper.assertFalse(PiegeGimmick.INSTANCE.menaces(real, ArenaEventClock.Status.REST, cores.get(0)), "Noyau dit mortel au repos");
+        helper.succeed();
     }
 
     // ---------------------------------------------------------------------------------------------------------------

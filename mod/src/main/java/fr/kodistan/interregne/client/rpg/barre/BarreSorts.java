@@ -2,7 +2,9 @@ package fr.kodistan.interregne.client.rpg.barre;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.arena.ClientArena;
 import fr.kodistan.interregne.client.cite.ArcheryClient;
+import fr.kodistan.interregne.mixin.client.GuiSubtitlesAccessor;
 import fr.kodistan.interregne.mixin.spellengine.BarreSortsDessin;
 import fr.kodistan.interregne.rpg.RpgCompat;
 import fr.kodistan.interregne.rpg.liaison.PlacesArme;
@@ -22,6 +24,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.spell_engine.api.spell.Spell;
@@ -65,6 +68,8 @@ public final class BarreSorts
     private static final int HAUTEUR = 22;
     /** What the key caps need over the bar. */
     private static final int TOUCHES = 11;
+    /** Our own setting of the bar's place (hud_config.json): one the player has moved stays where they put it. */
+    private static final float PLACE_Y = -84;
     private static final ResourceLocation FOND = ResourceLocation.withDefaultNamespace("textures/gui/sprites/hud/hotbar.png");
     private static final ResourceLocation CADENAS = ResourceLocation.withDefaultNamespace("container/cartography_table/locked");
 
@@ -78,6 +83,8 @@ public final class BarreSorts
     private static Item pour = Items.AIR;
     /** The weapon's own spell sits on its spare key now. */
     private static boolean propreDeplace;
+    /** The rows over the hotbar at the last frame ({@code Gui.leftHeight}): this frame's are drawn after the bar. */
+    private static int rangees = 59;
 
     private BarreSorts()
     {
@@ -227,15 +234,26 @@ public final class BarreSorts
                 return;
             }
             final Gui gui = Minecraft.getInstance().gui;
-            final int rangees = Math.max(gui.leftHeight, gui.rightHeight);
-            // Where Gui writes them (NeoForge's patch): the message 4 pixels over its base line
-            final int haut = event.getGuiGraphics().guiHeight() - (message ? Math.max(rangees + 9, 68) + 4 : Math.max(rangees, 59));
+            final int haut = event.getGuiGraphics().guiHeight() - hauteur(message, Math.max(gui.leftHeight, gui.rightHeight));
             if (haut < barre[3])
             {
                 montee = true;
                 event.getGuiGraphics().pose().pushPose();
                 event.getGuiGraphics().pose().translate(0, barre[1] - (message ? 11 : 22) - haut, 0);
             }
+        }
+
+        /** Where Gui writes them (NeoForge's patch), over the screen's bottom: the message 4 pixels over its base line. */
+        private static int hauteur(final boolean message, final int rangees)
+        {
+            return message ? Math.max(rangees + 9, 68) + 4 : Math.max(rangees, 59);
+        }
+
+        @SubscribeEvent
+        public static void image(final RenderGuiEvent.Post event)
+        {
+            final Gui gui = Minecraft.getInstance().gui;
+            rangees = Math.max(gui.leftHeight, gui.rightHeight);
         }
 
         @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -266,6 +284,24 @@ public final class BarreSorts
         }
         final Vec2 coin = coin(mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
         return new int[] {(int) coin.x + bouts[0] * CELLULE - 1, (int) coin.y - TOUCHES, (int) coin.x + (bouts[1] + 1) * CELLULE + 3, (int) coin.y + HAUTEUR};
+    }
+
+    /** The top of {@link #boite}, or of the lines {@link LignesDuJeu} writes over it now. */
+    static int haut()
+    {
+        final int[] barre = boite();
+        final Minecraft mc = Minecraft.getInstance();
+        if (barre == null)
+        {
+            return mc.getWindow().getGuiScaledHeight();
+        }
+        final GuiSubtitlesAccessor gui = (GuiSubtitlesAccessor) mc.gui;
+        final int bas = mc.getWindow().getGuiScaledHeight() - barre[3];
+        if (gui.interregne$nomObjet() > 0 && LignesDuJeu.hauteur(false, rangees) > bas)
+        {
+            return barre[1] - 22;
+        }
+        return gui.interregne$message() > 0 && LignesDuJeu.hauteur(true, rangees) > bas ? barre[1] - 11 : barre[1];
     }
 
     /** First and last cell shown, null when there is no bar. */
@@ -308,10 +344,18 @@ public final class BarreSorts
         return null;
     }
 
-    /** Top left of the own spell's cell: the bound ones never move, with or without it. */
+    /**
+     * Top left of the own spell's cell: the bound ones never move, with or without it. Elsewhere the bar leaves the item's
+     * name its place over the hearts (docs/rpg-liaison.md); in an arena it goes down onto them, out of the view of the fight,
+     * and the name is written over it.
+     */
     private static Vec2 coin(final int width, final int height)
     {
         final HudElement place = reglages().hotbar;
+        if (ClientArena.inArena() && place.origin == HudElement.Origin.BOTTOM && place.offset.x == 0 && place.offset.y == PLACE_Y)
+        {
+            return new Vec2(width / 2f - (PlacesArme.CASES + 1) * CELLULE / 2f, height - BoiteSorts.basArene(rangees) - HAUTEUR);
+        }
         return place.origin.getPoint(width, height).add(place.offset).add(new Vec2(-(PlacesArme.CASES + 1) * CELLULE / 2f, -HAUTEUR / 2f));
     }
 

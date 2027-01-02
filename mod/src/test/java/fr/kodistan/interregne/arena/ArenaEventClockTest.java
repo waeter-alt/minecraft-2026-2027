@@ -11,6 +11,7 @@ import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -132,5 +133,21 @@ class ArenaEventClockTest
         final ArenaEventClock clock = new ArenaEventClock(List.of(), new Random(1));
         assertEquals(List.of(), clock.tick(10_000));
         assertEquals(ArenaEventClock.Status.REST, clock.status());
+    }
+
+    @Test
+    void theNextEventMovesWithTheClock()
+    {
+        final ArenaEventClock clock = new ArenaEventClock(List.of(BLIZZARD, FRENZY), new Random(1));
+        assertEquals(new ArenaEventClock.Next("blizzard", 120, 20), clock.next());
+        clock.tick(105);
+        assertEquals(new ArenaEventClock.Next("blizzard", 15, 20), clock.next(), "during its warning");
+        clock.force("blizzard", Phase.ACTIVE);
+        assertNull(clock.next(), "while one is active, its end moves the others");
+        clock.stop();
+        // The Blizzard rests again (100 + 20); the Frenzy, due 5 ticks later, is held back by the gap
+        assertEquals(new ArenaEventClock.Next("blizzard", 120, 20), clock.next());
+        assertEquals(ArenaEventClock.GAP_TICKS, clock.dueIn("frenesie"));
+        assertNull(new ArenaEventClock(List.of(), new Random(1)).next());
     }
 }

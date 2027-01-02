@@ -128,12 +128,12 @@ public final class Appraisal
      * A Sophisticated Backpacks bag keeps its contents in the mod's own storage, out of sight of {@link #hasContents}: bought
      * as empty, it would be resold full. Every item of that mod is refused rather than guessing which ones hold things.
      */
-    private static boolean isBackpack(final ItemStack stack)
+    public static boolean isBackpack(final ItemStack stack)
     {
         return "sophisticatedbackpacks".equals(BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace());
     }
 
-    private static boolean hasContents(final ItemStack stack)
+    public static boolean hasContents(final ItemStack stack)
     {
         final var container = stack.get(DataComponents.CONTAINER);
         if (container != null && container.nonEmptyItems().iterator().hasNext())

@@ -21,14 +21,12 @@ import fr.kodistan.interregne.arena.entity.ArenaLavaBomb;
 import fr.kodistan.interregne.network.ArenaFxPayload;
 import fr.kodistan.interregne.network.ArenaGimmickPayload;
 import fr.kodistan.interregne.network.ArenaStatePayload;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -350,7 +348,7 @@ public final class FeuGimmick implements ArenaGimmick
     public List<ArenaEventClock.Spec> events()
     {
         return List.of(ArenaEventClock.Spec.around(ERUPTION, Config.ARENA_FEU_ERUPTION_PERIOD.get(), Config.ARENA_EVENT_JITTER.get(),
-          Math.max(ERUPTION_WARNING_SECONDS, Config.ARENA_EVENT_WARNING_SECONDS.get()), Config.ARENA_FEU_ERUPTION_DURATION.get()));
+          Math.max(ERUPTION_WARNING_SECONDS, Config.ARENA_EVENT_NOTICE_SECONDS.get()), Config.ARENA_FEU_ERUPTION_DURATION.get()));
     }
 
     @Override
@@ -389,7 +387,6 @@ public final class FeuGimmick implements ArenaGimmick
             {
                 for (final ServerPlayer player : players)
                 {
-                    player.playNotifySound(ERUPTION_SOUND, SoundSource.AMBIENT, 0.7F, 0.45F);
                     player.playNotifySound(ArenaSounds.VOLCANO_RUMBLE, SoundSource.AMBIENT, 1F, 1F);
                 }
                 forced(level, players, ParticleTypes.LARGE_SMOKE, volcano, 30, 0.6, 1.5, 0.6, 0.05);
@@ -1131,6 +1128,16 @@ public final class FeuGimmick implements ArenaGimmick
         return level.isLoaded(pos) && level.getFluidState(pos).is(FluidTags.LAVA);
     }
 
+    /** The flooded box, until the lava has started to fall back. */
+    @Override
+    public boolean menaces(final ArenaLayout layout, final ArenaEventClock.Status status, final BlockPos pos)
+    {
+        final BoundingBox box = floodBox(layout);
+        final Rise now = rise;
+        return status.running() && ERUPTION.equals(status.event()) && box != null && box.isInside(pos)
+          && pos.getY() <= Config.ARENA_FEU_FLOOD_TOP.get() && (now == null || now.elapsed * 2 < now.duration);
+    }
+
     // ---------------------------------------------------------------------------------------------------------------
     // The chimneys' mouths, for the client's smoke
 
@@ -1414,9 +1421,6 @@ public final class FeuGimmick implements ArenaGimmick
         player.playNotifySound(ArenaSounds.MOLTEN_IGNITE, SoundSource.PLAYERS, 1F, 1F);
         player.playNotifySound(ArenaSounds.MOLTEN_ANVIL, SoundSource.PLAYERS, 0.6F, 1F);
         player.playNotifySound(FORGE_ARDENTE_SOUND, SoundSource.PLAYERS, 1F, 1F);
-        player.displayClientMessage(Component.translatableWithFallback("interregne.arena.feu.molten", "Lame en fusion")
-          .append(Component.literal(" : " + (ticks + 19) / 20 + " s"))
-          .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), true);
         ArenaHud.push(player);
     }
 
@@ -1488,7 +1492,7 @@ public final class FeuGimmick implements ArenaGimmick
         return 1 + Config.ARENA_FEU_FORGE_DAMAGE.get();
     }
 
-    /** The flames of the Molten blades, seen from afar; the countdown on the action bar; the end. */
+    /** The flames of the Molten blades, seen from afar; the end. What is left is on the HUD's plate. */
     private void moltenTick(final ServerLevel level, final ArenaDefinition arena, final int now)
     {
         if (molten.isEmpty())
@@ -1507,8 +1511,6 @@ public final class FeuGimmick implements ArenaGimmick
             if (entry.getValue() <= now)
             {
                 cool(player);
-                player.displayClientMessage(Component.translatableWithFallback("interregne.arena.feu.molten_end", "La lame refroidit")
-                  .withStyle(ChatFormatting.GRAY), true);
                 player.playNotifySound(ArenaSounds.MOLTEN_END, SoundSource.PLAYERS, 0.8F, 1F);
                 continue;
             }
@@ -1532,20 +1534,10 @@ public final class FeuGimmick implements ArenaGimmick
             {
                 forced(level, viewers, ParticleTypes.LAVA, player.position().add(0, 0.6, 0), 1, 0.3, 0.3, 0.3, 0);
             }
-            final int left = (ticksLeft + 19) / 20;
             if (ticksLeft == COOLING_WARNING_TICKS)
             {
                 player.playNotifySound(ArenaSounds.FORGE_COOLING, SoundSource.PLAYERS, 0.6F, 1F);
                 player.playNotifySound(ArenaSounds.FORGE_BELL, SoundSource.PLAYERS, 0.8F, 1F);
-            }
-            if (ticksLeft % 20 == 0 && left > 0)
-            {
-                final Component line = ticksLeft <= COOLING_WARNING_TICKS
-                  ? Component.translatableWithFallback("interregne.arena.feu.forge_cools", "La forge refroidit")
-                      .append(Component.literal(" : " + left + " s")).withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
-                  : Component.translatableWithFallback("interregne.arena.feu.molten", "Lame en fusion")
-                      .append(Component.literal(" : " + left + " s")).withStyle(ChatFormatting.GOLD);
-                player.displayClientMessage(line, true);
             }
         }
     }

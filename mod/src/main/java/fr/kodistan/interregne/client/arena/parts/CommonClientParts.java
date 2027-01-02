@@ -8,17 +8,13 @@ import fr.kodistan.interregne.arena.ArenaStreakRewards;
 import fr.kodistan.interregne.arena.entity.ArenaLifeShard;
 import fr.kodistan.interregne.client.arena.BountyHud;
 import fr.kodistan.interregne.client.arena.ClientArena;
-import fr.kodistan.interregne.client.arena.EventBannerHud;
 import fr.kodistan.interregne.client.arena.GimmickFx;
 import fr.kodistan.interregne.client.arena.GimmickHudLayer;
 import fr.kodistan.interregne.client.arena.HitMarkerHud;
-import fr.kodistan.interregne.client.arena.HudPart;
+import fr.kodistan.interregne.client.arena.match.SuiviMatch;
 import fr.kodistan.interregne.network.ArenaFxPayload;
 import fr.kodistan.interregne.network.ArenaGimmickPayload;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -26,7 +22,6 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
@@ -42,8 +37,8 @@ import org.joml.Matrix4f;
 
 /**
  * Client side of the common items (mod/docs/arenes-gameplay.md, 5): the dead's heart's renderer, the leader's crown and
- * golden beam, the HUD parts (event banner, bounty, hit marker, series reward), and the {@code commun} effects
- * (series reward banner, « +PV » of a dead's heart). Called once from {@link ArenaClientParts}.
+ * golden beam, the HUD parts (bounty arrow, hit marker), and the {@code commun} effects
+ * (series reward, « +PV » of a dead's heart). Called once from {@link ArenaClientParts}.
  */
 public final class CommonClientParts
 {
@@ -61,11 +56,8 @@ public final class CommonClientParts
         NeoForge.EVENT_BUS.addListener(RenderPlayerEvent.Post.class, CommonClientParts::crown);
         NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.class, CommonClientParts::beam);
 
-        GimmickHudLayer.add(new EventBannerHud());
-        GimmickHudLayer.add(new BountyHud.Banner());
         GimmickHudLayer.add(new BountyHud.Arrow());
         GimmickHudLayer.add(new HitMarkerHud());
-        GimmickHudLayer.add(new StreakRewardHud());
         GimmickHudLayer.addHitListener(HitMarkerHud::onHit);
         GimmickFx.register(ArenaStreakRewards.FX, CommonClientParts::onFx);
     }
@@ -74,7 +66,7 @@ public final class CommonClientParts
     {
         if (payload.kind().startsWith("serie_"))
         {
-            StreakRewardHud.show(payload.kind().substring("serie_".length()), Math.round(payload.strength()), payload.ticks());
+            SuiviMatch.recompense(payload.kind().substring("serie_".length()), Math.round(payload.strength()));
         }
         else if (payload.kind().equals("eclat"))
         {
@@ -190,97 +182,6 @@ public final class CommonClientParts
         public ResourceLocation getTextureLocation(final ArenaLifeShard shard)
         {
             return TextureAtlas.LOCATION_BLOCKS;
-        }
-    }
-
-    // ---------------------------------------------------------------------------------------------------------------
-    // The series reward banner
-
-    /**
-     * « Série de 5 : compétences rechargées », a small gold plate for the player alone, under the big announcement of the kill
-     * that earned it (the top centre is full of the event and the objectives when the fight is on).
-     */
-    public static final class StreakRewardHud implements HudPart
-    {
-        private static String reward = "";
-        private static int streak;
-        private static long shownAt;
-        private static long shownMs;
-        private static boolean frozen;
-
-        static void show(final String what, final int series, final int ticks)
-        {
-            reward = what;
-            streak = series;
-            shownAt = System.currentTimeMillis();
-            shownMs = ticks * 50L;
-            frozen = false;
-        }
-
-        /** UiShot: held still. */
-        public static void demo(final String what, final int series)
-        {
-            show(what, series, 60);
-            frozen = true;
-        }
-
-        @Override
-        public Anchor anchor()
-        {
-            return Anchor.UNDER_CENTRE;
-        }
-
-        @Override
-        public int order()
-        {
-            return 30;
-        }
-
-        @Override
-        public int render(final GuiGraphics graphics, final DeltaTracker delta, final int y)
-        {
-            final long age = frozen ? 300 : System.currentTimeMillis() - shownAt;
-            if (reward.isEmpty() || age > shownMs)
-            {
-                return 0;
-            }
-            final Minecraft mc = Minecraft.getInstance();
-            final Font font = mc.font;
-            final String text = Component.translatableWithFallback("interregne.arena.streak.reward." + reward, "Série de %s", streak).getString();
-            final float scale = scaleOf(mc);
-            final int tw = font.width(text);
-            final int width = tw + 12;
-            final float fit = Math.min(scale, graphics.guiWidth() * 0.44F / width);
-            // Pops in, then fades out over its last half second
-            final float in = Math.min(1F, age / 150F);
-            final float out = Math.min(1F, (shownMs - age) / 500F);
-            final int alpha = Mth.clamp((int) (255 * Math.min(in, out)), 0, 255);
-            if (alpha < 8)
-            {
-                return 0;
-            }
-            if (GimmickHudLayer.measuring())
-            {
-                return Math.round(15 * fit);
-            }
-            graphics.pose().pushPose();
-            graphics.pose().translate(graphics.guiWidth() / 2F, y, 0);
-            final float pop = fit * (1F + 0.25F * (1F - in));
-            graphics.pose().scale(pop, pop, 1);
-            final int x0 = -width / 2;
-            graphics.fill(x0 - 1, -1, x0 + width + 1, 13, (alpha << 24));
-            graphics.fill(x0, 0, x0 + width, 12, ((alpha * 200 / 255) << 24) | 0x3A2606);
-            graphics.fill(x0, 11, x0 + width, 12, (alpha << 24) | 0xFFC940);
-            graphics.drawString(font, text, -tw / 2, 2, (alpha << 24) | 0xFFE9A6, true);
-            graphics.pose().popPose();
-            GimmickHudLayer.span(graphics.guiWidth() / 2F - (width / 2F + 1) * pop, graphics.guiWidth() / 2F + (width / 2F + 1) * pop);
-            return Math.round(15 * fit);
-        }
-
-        private static float scaleOf(final Minecraft mc)
-        {
-            final double guiScale = mc.getWindow().getGuiScale();
-            return guiScale > 2 ? (float) (1.95 / guiScale) : 1F;
         }
     }
 }

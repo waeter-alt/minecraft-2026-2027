@@ -2,10 +2,10 @@ package fr.kodistan.interregne.client.arena;
 
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaCamps;
+import fr.kodistan.interregne.client.arena.match.SuiviMatch;
 import fr.kodistan.interregne.network.ArenaDeathPayload;
 import fr.kodistan.interregne.network.ArenaEnterPayload;
 import fr.kodistan.interregne.network.ArenaEventPayload;
-import fr.kodistan.interregne.network.ArenaKitsPayload;
 import fr.kodistan.interregne.network.ArenaStatePayload;
 import fr.kodistan.interregne.network.ArenaStillDeadPayload;
 import net.minecraft.Util;
@@ -123,6 +123,15 @@ public final class ClientArena
 
     public static void onState(final ArenaStatePayload payload)
     {
+        // A capture in a real arena: the server's state would take the place of the one shown
+        if (!EventBannerHud.frozen())
+        {
+            poser(payload);
+        }
+    }
+
+    private static void poser(final ArenaStatePayload payload)
+    {
         state = payload;
         stateGameTime = gameTime();
     }
@@ -149,7 +158,7 @@ public final class ClientArena
     {
         onEnter(entered);
         enteredAtMillis = System.currentTimeMillis() - enteredMillisAgo;
-        onState(demoState);
+        poser(demoState);
     }
 
     /** A living player of one's own arena colony: outlined in the colony's color, through walls. */
@@ -176,6 +185,8 @@ public final class ClientArena
         {
             events.removeFirst();
         }
+        // Now and not at the next tick: the gain of a kill comes right behind it and is written on it
+        SuiviMatch.evenement(event);
     }
 
     public static List<Received> events()
@@ -197,9 +208,7 @@ public final class ClientArena
         {
             dead = null;
             ArenaDeathCamera.stop();
-            // The kit menu too: it goes back to the respawn screen when closed, which nothing would close any more
-            if (minecraft.screen instanceof ArenaRespawnScreen
-                  || minecraft.screen instanceof ArenaKitScreen kits && kits.context() == ArenaKitsPayload.Context.RESPAWN)
+            if (minecraft.screen instanceof ArenaRespawnScreen)
             {
                 minecraft.setScreen(null);
             }

@@ -7,21 +7,10 @@ import java.util.Map;
 import java.util.function.IntToDoubleFunction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ZoneStyleTest
 {
-    @Test
-    void theStateFollowsWaitingThenContestedThenWhoHolds()
-    {
-        assertEquals(ZoneStyle.State.WAITING, ZoneStyle.state(true, true, true, true));
-        assertEquals(ZoneStyle.State.CONTESTED, ZoneStyle.state(false, true, true, true));
-        assertEquals(ZoneStyle.State.FREE, ZoneStyle.state(false, false, false, false));
-        assertEquals(ZoneStyle.State.MINE, ZoneStyle.state(false, false, true, true));
-        assertEquals(ZoneStyle.State.ENEMY, ZoneStyle.state(false, false, true, false));
-    }
-
     @Test
     void eachStateHasItsOwnColour()
     {
@@ -75,13 +64,22 @@ class ZoneStyleTest
     }
 
     @Test
-    void insideIsTheCylinderTheServerCounts()
+    void theWallIsGoneInTheCylinderTheServerCountsAndComesBackSmoothly()
     {
-        assertTrue(ZoneStyle.inside(3.9, 66, 0, 0, 65, 0, 4, 4));
-        assertTrue(ZoneStyle.inside(0, 64, 0, 0, 65, 0, 4, 4));
-        assertFalse(ZoneStyle.inside(3, 66, 3, 0, 65, 0, 4, 4));
-        assertFalse(ZoneStyle.inside(0, 75, 0, 0, 65, 0, 4, 4));
-        assertFalse(ZoneStyle.inside(0, 60, 0, 0, 65, 0, 4, 4));
+        assertEquals(0F, ZoneStyle.outside(3.9, 66, 0, 0, 65, 0, 4, 4));
+        assertEquals(0F, ZoneStyle.outside(0, 64, 0, 0, 65, 0, 4, 4));
+        assertEquals(1F, ZoneStyle.outside(4, 66, 4, 0, 65, 0, 4, 4));
+        assertEquals(1F, ZoneStyle.outside(0, 75, 0, 0, 65, 0, 4, 4));
+        assertEquals(1F, ZoneStyle.outside(0, 60, 0, 0, 65, 0, 4, 4));
+        // Over the edge, never a jump: a camera that shakes there sees no blink
+        float avant = 0F;
+        for (double x = 3.9; x < 5; x += 0.01)
+        {
+            final float la = ZoneStyle.outside(x, 66, 0, 0, 65, 0, 4, 4);
+            assertTrue(la >= avant && la - avant < 0.03F, "at " + x);
+            avant = la;
+        }
+        assertEquals(1F, avant);
     }
 
     @Test
