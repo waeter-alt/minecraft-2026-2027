@@ -281,6 +281,8 @@ public final class Rivale
         Tutorial.onGuerre(defender, null, Parcours.REPOUSSE);
         fr.kodistan.interregne.politics.Diplomacy.absents(server, defender, "L'assaut de " + e.nom + " sur ta ville est repoussé.");
         envoyer(server, defender, e);
+        // Else his key still opens « t'attaque ! », and the war he must now declare stays greyed until the next refresh
+        fr.kodistan.interregne.politics.Alliances.broadcast(server, attacker, defender);
     }
 
     /** {@code Diplomacy.victory}: a town hall fell. */
