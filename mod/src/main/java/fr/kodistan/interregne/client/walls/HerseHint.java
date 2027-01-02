@@ -5,7 +5,6 @@ import com.minecolonies.api.blocks.decorative.AbstractBlockGate;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.IColonyView;
 import fr.kodistan.interregne.InterregneMod;
-import fr.kodistan.interregne.client.tutorial.Bandeaux;
 import fr.kodistan.interregne.client.tutorial.Dessin;
 import fr.kodistan.interregne.client.tutorial.Geste;
 import fr.kodistan.interregne.client.tutorial.ZonesReservees;
@@ -221,7 +220,6 @@ public final class HerseHint
         {
             event.registerAbove(VanillaGuiLayers.CROSSHAIR, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "herse_indication"), HerseHint::render);
             event.registerAbove(VanillaGuiLayers.BOSS_OVERLAY, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "bandeau_guerre"), fr.kodistan.interregne.client.war.BandeauGuerre::render);
-            Bandeaux.attendre(fr.kodistan.interregne.client.war.BandeauGuerre::visible);
             Herses.clientPorte = pos -> {
                 final Minecraft minecraft = Minecraft.getInstance();
                 return minecraft.level != null && ClientWalls.porte(minecraft.level, pos) != null;

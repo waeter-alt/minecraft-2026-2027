@@ -306,7 +306,7 @@ public final class ForceTests
         egal(helper, prisALaTroupe, prisAuGarde, ou + "vie perdue par coup");
     }
 
-    @GameTest(template = "empty", batch = "force_bonus", timeoutTicks = 1200)
+    @GameTest(template = "empty", batch = "force_bonus", timeoutTicks = 2000)
     public static void lesBonusNAtteignentQueLesEnnemis(final GameTestHelper helper)
     {
         final Terrain t = new Terrain(helper, "Bonus");
@@ -414,12 +414,26 @@ public final class ForceTests
                     t.poser(garde, ici);
                     t.poser(troupe, ici.offset(0, 0, tick == reprise[0] ? -7 : -12));
                     troupe.setDeltaMovement(Vec3.ZERO);
+                    garde.setHealth(garde.getMaxHealth());
+                    troupe.setHealth(troupe.getMaxHealth());
+                    if (!inverse[0])
+                    {
+                        troupe.setTarget(garde);
+                    }
                     return;
                 }
                 vu[0] |= chargeur.hasEffect(MobEffects.MOVEMENT_SPEED);
                 recul[0] = Math.max(recul[0], cible.getDeltaMovement().horizontalDistance());
-                helper.assertTrue(tick < 1100, (inverse[0] ? "le garde" : "la troupe") + " ne charge pas : élan " + vu[0] + ", recul " + recul[0]
+                helper.assertTrue(tick < 1900, (inverse[0] ? "le garde" : "la troupe") + " ne charge pas : élan " + vu[0] + ", recul " + recul[0]
                   + ", distance " + chargeur.distanceTo(cible) + ", cible en vie " + cible.isAlive());
+                if (vu[0] && recul[0] < 1 && !chargeur.hasEffect(MobEffects.MOVEMENT_SPEED))
+                {
+                    // A rush lasts 2 s and may wear off before its blow, when the other one's blows hold it back: another one in 10 s
+                    vu[0] = false;
+                    recul[0] = 0;
+                    reprise[0] = tick + 205;
+                    return;
+                }
                 if (!vu[0] || recul[0] < 1)
                 {
                     return;

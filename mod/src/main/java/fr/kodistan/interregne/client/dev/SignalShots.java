@@ -19,7 +19,7 @@ import java.util.UUID;
 
 /**
  * UiShot, les deux appels des gardes ({@code screen=signal}) : {@code signal-formation}, {@code signal-repli} (sa ville),
- * {@code -ennemi} (l'attaquant) et {@code -allie}, épée en main pour la barre de sorts, avec les trois barres d'une vraie bataille. La lumière dans le
+ * {@code -ennemi} (l'attaquant) et {@code -allie}, épée en main pour la barre de sorts, avec les barres d'une vraie bataille. La lumière dans le
  * monde ne s'y voit pas : elle demande une bataille ({@code tools/guerre_simple}).
  */
 final class SignalShots
@@ -42,12 +42,12 @@ final class SignalShots
                     final int place = inv.selected;
                     final ItemStack tenu = inv.getItem(place);
                     inv.setItem(place, new ItemStack(Items.DIAMOND_SWORD));
-                    final List<UUID> barres = barres(mc);
+                    final Runnable barres = barres(mc);
                     figer(genre, camp);
                     UiScenarios.apresCapture(() -> {
                         BandeauGuerre.figer(null);
                         inv.setItem(place, tenu);
-                        barres.forEach(evenements(mc)::remove);
+                        barres.run();
                     });
                 }, Objects::isNull));
             }
@@ -64,15 +64,16 @@ final class SignalShots
         return ((BossHealthOverlayAccessor) mc.gui.getBossOverlay()).interregne$events();
     }
 
-    private static List<UUID> barres(final Minecraft mc)
+    /** The bars of an assault, one more than a small screen has room for; what takes them away. */
+    static Runnable barres(final Minecraft mc)
     {
-        final List<UUID> ids = List.of(new UUID(7, 1), new UUID(7, 2), new UUID(7, 3));
-        final List<String> noms = List.of("⚔ Assaut sur Saint-Aubin-des-Bruyères — 7:42", "Muraille", "Hôtel de ville");
+        final List<UUID> ids = List.of(new UUID(7, 1), new UUID(7, 2), new UUID(7, 3), new UUID(7, 4), new UUID(7, 5));
+        final List<String> noms = List.of("⚔ Assaut sur Saint-Aubin-des-Bruyères — 7:42", "Muraille", "Hôtel de ville", "Caserne", "Tour de garde");
         for (int i = 0; i < ids.size(); i++)
         {
             evenements(mc).put(ids.get(i), new LerpingBossEvent(ids.get(i), Component.literal(noms.get(i)), 0.6F, i == 0 ? BossEvent.BossBarColor.YELLOW : BossEvent.BossBarColor.RED,
               i == 0 ? BossEvent.BossBarOverlay.PROGRESS : BossEvent.BossBarOverlay.NOTCHED_10, false, false, false));
         }
-        return ids;
+        return () -> ids.forEach(evenements(mc)::remove);
     }
 }

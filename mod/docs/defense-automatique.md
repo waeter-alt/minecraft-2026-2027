@@ -24,13 +24,13 @@ En repli, les gardes courent et ne se retournent pas : ils ne se battent de nouv
 | Son | cor du jeu `goat_horn.sound.1` : court (2,5 s), monte d'une octave | `goat_horn.sound.5` : long (7,5 s), descend |
 | Dans le monde, 5 s | un rai de lumière sur chaque garde, des vagues au sol qui partent des rangs | le même rai, des vagues qui se resserrent sur l'hôtel de ville, une colonne au-dessus de lui |
 | Membre de la ville attaquée | « Tes gardes se mettent en formation » | « Repli des troupes en défense de l'hôtel de ville » |
-| Son alliée | « Les gardes de X sont en formation » | le même |
-| L'attaquant et ses alliées | « Les gardes de X sont en formation » | « Les gardes de X se replient sur l'hôtel de ville » |
+| Son alliée | « Les gardes alliés sont en formation » | le même |
+| L'attaquant et ses alliées | « Les gardes ennemis sont en formation » | « Les gardes ennemis se replient sur l'hôtel de ville » |
 
 - Un membre de la ville attaquée les reçoit où qu'il soit dans ce monde ; les autres à 160 blocs du front ou de l'hôtel de ville au plus. Qui n'a pas de camp ne reçoit rien. L'attaquant apprend la formation quand la moitié des gardes est en place, ou quand il approche : contre la rivale du tuto, en arrivant devant la ville.
 - Une fois par joueur et par signal, même s'il se reconnecte. Un joueur absent au moment du signal le reçoit s'il revient dans les 15 s.
 - Bleu pour son camp, rouge pour l'autre (`Camps`).
-- Le serveur n'envoie qu'un message par joueur (`war/SignalDefense`, `SignalDefensePayload`) : son, lumière et bandeau sont faits par le client (`client/war/SignalDefenseFx`, `BandeauGuerre`, le bandeau des portes qui se ferment). Le bandeau prend son tour avec ceux du tuto ; un nouveau signal remplace le précédent.
+- Le serveur n'envoie qu'un message par joueur (`war/SignalDefense`, `SignalDefensePayload`) : son, lumière et bandeau sont faits par le client (`client/war/SignalDefenseFx`, `BandeauGuerre`, le bandeau des portes qui se ferment). Le bandeau prend son tour avec ceux du tuto ; un nouveau signal remplace le précédent. Il passe sous les barres de la bataille et à côté ou en dessous de la carte du tuto ; elle ne s'efface (5,5 s) que si l'écran n'a pas la place des deux.
 
 **Quand elle commence** : 60 s avant l'arrivée des troupes dans une guerre ; dès que le terrain de la rivale du tuto est chargé, après « Attaquer » (ils y attendent le joueur sans limite de temps, sans manger : ils sont nourris quand l'assaut part) ; à l'apparition des troupes quand rien ne les annonce (attaque de la rivale, « Faire arriver », `/war assaut-de`) : elles restent alors 15 s en rangs, chronomètre arrêté. Les contingents des alliées arrivent au même moment. `WarAssaults.launch`, le lancement immédiat des tests, ne fait pas attendre les troupes.
 

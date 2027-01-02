@@ -320,6 +320,16 @@ public final class TutoShots
             SignalShots.figer(fr.kodistan.interregne.network.SignalDefensePayload.Genre.REPLI, fr.kodistan.interregne.network.SignalDefensePayload.Camp.SIEN);
             UiScenarios.apresCapture(() -> fr.kodistan.interregne.client.war.BandeauGuerre.figer(null));
         });
+        carte(targets, "tuto-carte-signal-assaut", () -> {
+            guerre(key, Set.of(), fr.kodistan.interregne.network.RivaleSyncPayload.ASSAUT);
+            CarteHud.forcerBarres(null);
+            final Runnable ranger = SignalShots.barres(Minecraft.getInstance());
+            SignalShots.figer(fr.kodistan.interregne.network.SignalDefensePayload.Genre.REPLI, fr.kodistan.interregne.network.SignalDefensePayload.Camp.SIEN);
+            UiScenarios.apresCapture(() -> {
+                fr.kodistan.interregne.client.war.BandeauGuerre.figer(null);
+                ranger.run();
+            });
+        });
         carte(targets, "tuto-carte-reconstruire", () -> guerre(key, Set.of(), fr.kodistan.interregne.network.RivaleSyncPayload.RECONSTRUIRE));
         carte(targets, "tuto-carte-attaquer", () -> guerre(key, Set.of(Parcours.REPOUSSE), fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE));
         carte(targets, "tuto-carte-prendre",
@@ -941,7 +951,8 @@ public final class TutoShots
         if (r == null)
         {
             // A change of task: the central plate
-            if (boites.isEmpty() && (fr.kodistan.interregne.client.zone.PanneauZone.carteCede() || fr.kodistan.interregne.client.hud.ColonyBanner.carteCede()))
+            if (boites.isEmpty() && (fr.kodistan.interregne.client.zone.PanneauZone.carteCede() || fr.kodistan.interregne.client.hud.ColonyBanner.carteCede()
+                                       || fr.kodistan.interregne.client.war.BandeauGuerre.carteCede()))
             {
                 out.add("    carte effacée le temps de l'enseigne du haut (aucune place libre à cette taille)");
             }

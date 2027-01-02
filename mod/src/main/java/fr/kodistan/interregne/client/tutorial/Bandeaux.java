@@ -266,6 +266,10 @@ public final class Bandeaux
         {
             return false;
         }
+        if (fr.kodistan.interregne.client.war.BandeauGuerre.visible())
+        {
+            return false;
+        }
         for (final BooleanSupplier attente : ATTENTES)
         {
             if (attente.getAsBoolean())

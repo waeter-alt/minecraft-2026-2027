@@ -6,9 +6,10 @@ import fr.kodistan.interregne.client.hud.InterregneHud;
 import fr.kodistan.interregne.client.tutorial.Bandeaux;
 import fr.kodistan.interregne.client.tutorial.CarteHud;
 import fr.kodistan.interregne.client.tutorial.Dessin;
-import fr.kodistan.interregne.client.tutorial.ZonesReservees;
+import fr.kodistan.interregne.client.tutorial.consigne.ConsigneMise;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.zone.PanneauZone;
+import fr.kodistan.interregne.mixin.client.BossHealthOverlayAccessor;
 import fr.kodistan.interregne.network.SignalDefensePayload;
 import fr.kodistan.interregne.war.Camps;
 import net.minecraft.ChatFormatting;
@@ -17,6 +18,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.LerpingBossEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
@@ -48,8 +50,6 @@ public final class BandeauGuerre
     private static final long PERIME_SIGNAL_MS = 15_000;
     private static final int LISERE = 0xFFC03A2A;
     private static final int ICONE = 24;
-    /** Lower than this part of the screen it would sit on the crosshair. */
-    private static final float LIMITE = 0.45f;
 
     /** @param signal a call of the guards: the newest drives out the one before, which is no longer true */
     record Annonce(boolean signal, String titre, String ligne, ItemStack icone, int lisere, long recue)
@@ -63,8 +63,8 @@ public final class BandeauGuerre
     @Nullable
     private static Annonce figee;
     private static long debut;
-    /** Its top row: under the boss bars. The tutorial's arrows and card give way to it (ZonesReservees). */
-    private static int bas;
+    /** No free place on this screen: the tutorial's card steps aside until the banner has gone. */
+    private static boolean carteCede;
     @Nullable
     private static int[] boite;
 
@@ -107,13 +107,18 @@ public final class BandeauGuerre
         {
             return seul ? "Ton garde prend position" : "Tes gardes se mettent en formation";
         }
-        final String qui = (seul ? "Le garde de " : "Les gardes de ") + signal.ville();
+        final String qui = (seul ? "Le garde " : "Les gardes ") + (signal.camp() == SignalDefensePayload.Camp.ALLIE ? "allié" : "ennemi") + (seul ? "" : "s");
         return repli ? qui + (seul ? " se replie sur l'hôtel de ville" : " se replient sur l'hôtel de ville") : qui + (seul ? " est en position" : " sont en formation");
     }
 
     public static boolean visible()
     {
         return courante != null || figee != null;
+    }
+
+    public static boolean carteCede()
+    {
+        return carteCede && visible();
     }
 
     /** {left, top, right, bottom} while it is on screen, null otherwise. */
@@ -127,7 +132,7 @@ public final class BandeauGuerre
     public static void figer(@Nullable final SignalDefensePayload signal)
     {
         figee = signal == null ? null : annonce(signal);
-        bas = 6;
+        carteCede = false;
         boite = null;
     }
 
@@ -147,7 +152,6 @@ public final class BandeauGuerre
         }
         if (figee != null)
         {
-            bas = 6;
             dessiner(g, minecraft, figee, 1, 0);
             return;
         }
@@ -161,7 +165,7 @@ public final class BandeauGuerre
             }
             courante = FILE.poll();
             debut = now;
-            bas = 6;
+            carteCede = false;
             boite = null;
             if (!courante.signal())
             {
@@ -186,6 +190,22 @@ public final class BandeauGuerre
         dessiner(g, minecraft, courante, Math.max(0.05f, Math.min(entree, sortie)), (1 - entree) * -10);
     }
 
+    /** The tutorial's card, and the boss bars with their titles, often wider than them. */
+    private static List<int[]> sousQuoi(final Minecraft minecraft, final int largeur)
+    {
+        final List<int[]> out = CarteHud.boites();
+        int demi = 0;
+        for (final LerpingBossEvent each : ((BossHealthOverlayAccessor) minecraft.gui.getBossOverlay()).interregne$events().values())
+        {
+            demi = Math.max(demi, Math.max(91, minecraft.font.width(each.getName()) / 2));
+        }
+        if (demi > 0)
+        {
+            out.add(new int[] {largeur / 2 - demi, 0, largeur / 2 + demi, Bandeaux.sousLesBarres(minecraft)});
+        }
+        return out;
+    }
+
     private static void dessiner(final GuiGraphics g, final Minecraft minecraft, final Annonce annonce, final float alpha, final float glisse)
     {
         final Font font = minecraft.font;
@@ -203,24 +223,13 @@ public final class BandeauGuerre
         final int w = 6 + ICONE + 6 + texte + 10;
         final int contenu = (titre.size() + lignes.size()) * 11 + (lignes.isEmpty() ? 0 : 2);
         final int h = Math.max(ICONE + 8, contenu + 11);
-        final int x = (g.guiWidth() - w) / 2;
-        final List<int[]> zones = ZonesReservees.occupees(minecraft, g.guiWidth(), g.guiHeight());
-        // Its card gives way to the banner, and would leave it hanging in the middle of the screen
-        zones.removeAll(CarteHud.boites());
-        zones.remove(boite);
-        for (boolean libre = false; !libre;)
-        {
-            libre = true;
-            for (final int[] each : zones)
-            {
-                if (x < each[2] + 4 && each[0] - 4 < x + w && bas < each[3] + 4 && each[1] - 4 < bas + h && each[3] + 4 + h < g.guiHeight() * LIMITE)
-                {
-                    bas = each[3] + 4;
-                    libre = false;
-                }
-            }
-        }
-        final int y = bas;
+        final int x0 = (g.guiWidth() - w) / 2;
+        // Beside or under the tutorial's card, which steps aside only when neither holds; never over the boss bars
+        final int[] libre = carteCede ? null : ConsigneMise.degager(sousQuoi(minecraft, g.guiWidth()), x0, w, h + 6, CarteHud.droiteLibre(), g.guiHeight());
+        carteCede = libre == null;
+        final int haut = Bandeaux.haut(minecraft);
+        final int x = libre == null ? x0 : libre[0];
+        final int y = libre == null ? Math.max(haut - 8, Math.min(haut, g.guiHeight() / 2 - 9 - h)) : Math.max(6, libre[1] + 1);
         boite = new int[] {x, y, x + w, y + h};
         g.pose().pushPose();
         g.pose().translate(0, glisse, 0);
