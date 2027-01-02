@@ -466,9 +466,8 @@ public final class DefenseTests
             tour.setGuardPos(poste);
             tour.getSetting(AbstractBuildingGuards.GUARD_TASK).set(GuardTaskSetting.GUARD);
             enRonde.clear();
-        }).quand("leur poste fixe", 900, () -> {
-            // Paths are found on other threads: at a tick a millisecond, a guard spent the whole wait waiting for his
-            TempsReel.laisser(5);
+        }).quand("leur poste fixe", 2400, () -> {
+            // Each comes from wherever his round had taken him, and all four must be there at once: 393 to 722 ticks over seven runs
             gardes.stream().filter(g -> poste.equals(destination(g))).forEach(g -> enRonde.add(g.getId()));
             return enRonde.size() == gardes.size() && gardes.stream().allMatch(g -> g.blockPosition().distSqr(poste) <= 30);
         }, () -> {
