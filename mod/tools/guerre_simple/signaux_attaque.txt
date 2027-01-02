@@ -24,7 +24,7 @@ attends 120 \[défense\] .* signal FORMATION :: signal de la formation
 capture 1 formation
 dors 1
 capture 1 formation-suite
-rcon tp Duncan 240 66 -695 -90 -5
+rcon tp Duncan 268 67 -690 -115 -8
 attends 150 \[bataille\] début .*heure=(?P<DEBUT>\d+) :: bataille commencée
 attends 300 \[défense\] .* signal REPLI :: signal du repli
 capture 1 repli

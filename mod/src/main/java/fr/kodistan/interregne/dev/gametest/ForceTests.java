@@ -306,7 +306,7 @@ public final class ForceTests
         egal(helper, prisALaTroupe, prisAuGarde, ou + "vie perdue par coup");
     }
 
-    @GameTest(template = "empty", batch = "force_bonus", timeoutTicks = 2000)
+    @GameTest(template = "empty", batch = "force_bonus", timeoutTicks = 1200)
     public static void lesBonusNAtteignentQueLesEnnemis(final GameTestHelper helper)
     {
         final Terrain t = new Terrain(helper, "Bonus");
@@ -318,9 +318,13 @@ public final class ForceTests
         t.autres.add(c);
         final EntityCitizen[] gens = new EntityCitizen[3];
         final List<AssaultTroop> troupes = new ArrayList<>();
+        // Out of everyone's reach: with him, the guard sent home below is not half of the garrison, and the other one holds his ground
+        final EntityCitizen[] tiers = new EntityCitizen[1];
         helper.runAfterDelay(70, () -> t.etape(() -> {
             gens[0] = t.garde(Garrison.LEGIONNAIRE, 1);
             gens[1] = t.garde(Garrison.LEGIONNAIRE, 1);
+            tiers[0] = t.garde(Garrison.LEGIONNAIRE, 1);
+            tiers[0].setNoAi(true);
             final ICitizenData habitant = t.ville.getCitizenManager().createAndRegisterCivilianData();
             t.ville.getCitizenManager().spawnOrCreateCivilian(habitant, t.level, helper.absolutePos(new BlockPos(LOIN - 4, 2, 44)), true);
             gens[2] = t.entite(habitant);
@@ -390,6 +394,10 @@ public final class ForceTests
         final long[] reprise = new long[1];
         helper.onEachTick(() -> {
             final long tick = helper.getTick();
+            if (tiers[0] != null)
+            {
+                t.poser(tiers[0], new BlockPos(LOIN - 30, 30, 20));
+            }
             if (tick <= 205 || vu[1])
             {
                 return;
@@ -414,26 +422,17 @@ public final class ForceTests
                     t.poser(garde, ici);
                     t.poser(troupe, ici.offset(0, 0, tick == reprise[0] ? -7 : -12));
                     troupe.setDeltaMovement(Vec3.ZERO);
-                    garde.setHealth(garde.getMaxHealth());
-                    troupe.setHealth(troupe.getMaxHealth());
-                    if (!inverse[0])
-                    {
-                        troupe.setTarget(garde);
-                    }
                     return;
                 }
                 vu[0] |= chargeur.hasEffect(MobEffects.MOVEMENT_SPEED);
-                recul[0] = Math.max(recul[0], cible.getDeltaMovement().horizontalDistance());
-                helper.assertTrue(tick < 1900, (inverse[0] ? "le garde" : "la troupe") + " ne charge pas : élan " + vu[0] + ", recul " + recul[0]
-                  + ", distance " + chargeur.distanceTo(cible) + ", cible en vie " + cible.isAlive());
-                if (vu[0] && recul[0] < 1 && !chargeur.hasEffect(MobEffects.MOVEMENT_SPEED))
+                if (chargeur.hasEffect(MobEffects.MOVEMENT_SPEED))
                 {
-                    // A rush lasts 2 s and may wear off before its blow, when the other one's blows hold it back: another one in 10 s
-                    vu[0] = false;
-                    recul[0] = 0;
-                    reprise[0] = tick + 205;
-                    return;
+                    // MineColonies finds its paths on another thread, in real time: here the 2 s of a rush go by in some 40 ms, over before the path comes
+                    java.util.concurrent.locks.LockSupport.parkNanos(5_000_000L);
                 }
+                recul[0] = Math.max(recul[0], cible.getDeltaMovement().horizontalDistance());
+                helper.assertTrue(tick < 1100, (inverse[0] ? "le garde" : "la troupe") + " ne charge pas : élan " + vu[0] + ", recul " + recul[0]
+                  + ", distance " + chargeur.distanceTo(cible) + ", cible en vie " + cible.isAlive());
                 if (!vu[0] || recul[0] < 1)
                 {
                     return;
